@@ -231,6 +231,15 @@ public class SmtpHealthCheck : IHealthCheck
             var apiKey = _configuration["Email:Resend:ApiKey"];
             if (string.IsNullOrWhiteSpace(apiKey))
             {
+                var fallbackPass = _configuration["Email:Pass"];
+                if (!string.IsNullOrWhiteSpace(fallbackPass) && fallbackPass.StartsWith("re_", StringComparison.OrdinalIgnoreCase))
+                {
+                    apiKey = fallbackPass;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
                 return HealthCheckResult.Degraded("Email provider Resend selected but API key is missing");
             }
             return HealthCheckResult.Healthy("Email provider Resend (HTTPS API) configured");

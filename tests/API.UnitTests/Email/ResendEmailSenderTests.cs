@@ -181,4 +181,34 @@ public sealed class ResendEmailSenderTests
         atts[0].GetProperty("filename").GetString().Should().Be("test.txt");
         atts[0].GetProperty("content").GetString().Should().Be(Convert.ToBase64String("Sample Data"u8.ToArray()));
     }
+
+    [Fact]
+    public async Task SendEmailAsync_FallsBackToPass_WhenResendApiKeyIsNullAndPassStartsWithRe()
+    {
+        // Arrange
+        var settings = new EmailSettings
+        {
+            Provider = "Resend",
+            Mode = "Prod",
+            FromEmail = "support@mail.scripe.org",
+            FromName = "SCRIPE",
+            Pass = "re_pass_fallback_test",
+            Resend = new ResendSettings
+            {
+                ApiKey = null,
+                ApiUrl = "https://api.resend.com"
+            }
+        };
+
+        var (sender, handler) = CreateSender(settings);
+
+        // Act
+        await sender.SendEmailAsync("user@example.com", "Test Fallback", "<p>Content</p>");
+
+        // Assert
+        handler.Captured.Should().HaveCount(1);
+        var (req, _) = handler.Captured[0];
+        req.Headers.Authorization!.Scheme.Should().Be("Bearer");
+        req.Headers.Authorization.Parameter.Should().Be("re_pass_fallback_test");
+    }
 }

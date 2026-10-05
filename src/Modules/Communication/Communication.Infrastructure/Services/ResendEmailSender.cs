@@ -23,6 +23,7 @@ public sealed class ResendEmailSender : IEmailSender
     private readonly string? _logoUrl;
     private readonly (string Email, string Name)? _fromOverride;
     private readonly EmailSenderRole _role;
+    private readonly string? _apiKey;
 
     public ResendEmailSender(
         HttpClient httpClient,
@@ -40,10 +41,14 @@ public sealed class ResendEmailSender : IEmailSender
         _fromOverride = null;
         _role = EmailSenderRole.Default;
 
+        _apiKey = !string.IsNullOrWhiteSpace(_settings.Resend.ApiKey)
+            ? _settings.Resend.ApiKey
+            : (_settings.Pass?.StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true ? _settings.Pass : null);
+
         // Fail closed at startup if Resend provider is active without an API key
         if (
             string.Equals(_settings.Mode, "Prod", StringComparison.OrdinalIgnoreCase)
-            && string.IsNullOrWhiteSpace(_settings.Resend.ApiKey)
+            && string.IsNullOrWhiteSpace(_apiKey)
         )
         {
             throw new InvalidOperationException(
@@ -60,7 +65,8 @@ public sealed class ResendEmailSender : IEmailSender
         string? logoUrl,
         ILogger<ResendEmailSender> logger,
         (string Email, string Name) fromOverride,
-        EmailSenderRole role
+        EmailSenderRole role,
+        string? apiKey
     )
     {
         _httpClient = httpClient;
@@ -70,6 +76,7 @@ public sealed class ResendEmailSender : IEmailSender
         _logger = logger;
         _fromOverride = fromOverride;
         _role = role;
+        _apiKey = apiKey;
     }
 
     /// <inheritdoc />
@@ -84,7 +91,8 @@ public sealed class ResendEmailSender : IEmailSender
             _logoUrl,
             _logger,
             resolved,
-            role
+            role,
+            _apiKey
         );
     }
 
@@ -167,7 +175,7 @@ public sealed class ResendEmailSender : IEmailSender
 
         request.Headers.Authorization = new AuthenticationHeaderValue(
             "Bearer",
-            _settings.Resend.ApiKey
+            _apiKey
         );
 
         try

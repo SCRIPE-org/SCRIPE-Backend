@@ -133,6 +133,15 @@ public static class SecretValidationExtensions
                 var resendKey = config["Email:Resend:ApiKey"];
                 if (string.IsNullOrEmpty(resendKey))
                 {
+                    var fallbackPass = config["Email:Pass"];
+                    if (!string.IsNullOrEmpty(fallbackPass) && fallbackPass.StartsWith("re_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        resendKey = fallbackPass;
+                    }
+                }
+
+                if (string.IsNullOrEmpty(resendKey))
+                {
                     errors.Add(
                         "Email:Resend:ApiKey is not configured (Email:Provider is 'Resend'). "
                             + "Set the 'Email__Resend__ApiKey' environment variable."
