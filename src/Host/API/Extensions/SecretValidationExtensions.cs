@@ -123,17 +123,32 @@ public static class SecretValidationExtensions
             );
         }
 
-        // ─── Email Password (only when email sending isn't stubbed out) ──
+        // ─── Email Credentials (only when email sending isn't stubbed out) ──
         var emailMode = config["Email:Mode"];
         if (!string.Equals(emailMode, "Dev", StringComparison.OrdinalIgnoreCase))
         {
-            var emailPass = config["Email:Pass"];
-            if (string.IsNullOrEmpty(emailPass))
+            var emailProvider = config["Email:Provider"];
+            if (string.Equals(emailProvider, "Resend", StringComparison.OrdinalIgnoreCase))
             {
-                errors.Add(
-                    "Email:Pass is not configured (Email:Mode is not 'Dev'). "
-                        + "Set the 'Email__Pass' environment variable."
-                );
+                var resendKey = config["Email:Resend:ApiKey"];
+                if (string.IsNullOrEmpty(resendKey))
+                {
+                    errors.Add(
+                        "Email:Resend:ApiKey is not configured (Email:Provider is 'Resend'). "
+                            + "Set the 'Email__Resend__ApiKey' environment variable."
+                    );
+                }
+            }
+            else
+            {
+                var emailPass = config["Email:Pass"] ?? config["Email:Smtp:Pass"];
+                if (string.IsNullOrEmpty(emailPass))
+                {
+                    errors.Add(
+                        "Email:Pass is not configured (Email:Mode is not 'Dev'). "
+                            + "Set the 'Email__Pass' or 'Email__Smtp__Pass' environment variable."
+                    );
+                }
             }
         }
 
