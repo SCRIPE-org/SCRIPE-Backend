@@ -1,10 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
 public sealed record ChangeReservationResourceRequest(
-    [property: Required] string TargetResourceId,
+    [Required] string TargetResourceId,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
-    [property: Required] string IdempotencyKey,
+    [Required] string IdempotencyKey,
     string? PriceQuoteId = null);

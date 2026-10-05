@@ -31,7 +31,7 @@ public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
         ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "Venue.Enabled",
+        FeatureFlag: "CatalogPricing.Enabled",
         HomeRoute: "/venue"
     );
 
@@ -45,6 +45,7 @@ public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
                 Icon: "BadgeDollarSign",
                 Route: "/venue/pricing",
                 Resource: "catalog-pricing.view-commercials",
+                FeatureFlag: "CatalogPricing.Enabled",
                 SortOrder: 70),
         }.AsReadOnly();
 }

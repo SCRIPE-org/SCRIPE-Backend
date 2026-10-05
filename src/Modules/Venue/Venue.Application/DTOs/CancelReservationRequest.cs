@@ -1,7 +1,7 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
 public sealed record CancelReservationRequest(
-    [property: Required] string IdempotencyKey,
-    [property: Required, MaxLength(1000)] string Reason);
+    [Required] string IdempotencyKey,
+    [Required, MaxLength(1000)] string Reason);

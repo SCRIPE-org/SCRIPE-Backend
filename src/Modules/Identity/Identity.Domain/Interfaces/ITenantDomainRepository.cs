@@ -25,6 +25,12 @@ public interface ITenantDomainRepository : IRepository<TenantDomain, Guid>
     Task<bool> DomainExistsAsync(string domain, Guid? excludeId = null, CancellationToken ct = default);
 
     /// <summary>
+    /// Find any domain record by its domain name (case-insensitive), including soft-deleted ones.
+    /// Used for conflict detection and resurrecting soft-deleted domains.
+    /// </summary>
+    Task<TenantDomain?> GetAnyByDomainAsync(string domain, CancellationToken ct = default);
+
+    /// <summary>
     /// Count custom domains for a tenant (excludes auto-generated).
     /// </summary>
     Task<int> CountCustomDomainsAsync(Guid tenantId, CancellationToken ct = default);

@@ -1,4 +1,4 @@
-﻿using Venue.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Entities;
@@ -23,7 +23,9 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<Facility>());
+        var query = AsNoTracking()
+            .Include(e => e.VenueProfileNavigation)
+            .Where(new NotDeletedSpec<Facility>());
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -40,6 +42,13 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
 
         return (items, totalCount);
     }
+
+    public override async Task<Facility?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        await DbSet
+            .Include(f => f.VenueProfileNavigation)
+            .Where(e => !e.IsDeleted)
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
+
 
     // No !IsDeleted filter: the DB unique index on (VenueProfileId, Code) (FacilityConfiguration)
     // has no filter either, so it applies to soft-deleted rows too. The inherited AsNoTracking()

@@ -7,5 +7,5 @@ namespace CatalogPricing.Application.Queries;
 
 public sealed record GetTaxCategoriesQuery : IQuery<Result<IReadOnlyList<TaxCategoryResponse>>>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

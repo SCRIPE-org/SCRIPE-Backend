@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
@@ -9,5 +9,5 @@ namespace Venue.Application.DTOs;
 /// clean message instead of a raw SQL truncation error at the database boundary.
 /// </summary>
 public sealed record UsageTypeInput(
-    [property: MaxLength(50)] string Code,
-    [property: MaxLength(200)] string Label);
+    [MaxLength(50)] string Code,
+    [MaxLength(200)] string Label);

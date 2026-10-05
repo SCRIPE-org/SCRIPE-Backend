@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mapper;
+using AstraFlow.Mapper;
 using Venue.Application.DTOs;
 
 namespace Venue.Application.Mapping;
@@ -41,7 +41,8 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
                 entity.Code,
                 entity.Name,
                 entity.Description,
-                entity.CreatedAt
+                entity.CreatedAt,
+                entity.VenueProfileNavigation?.Name
             );
         }
 
@@ -54,7 +55,8 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
                 entity.Name,
                 entity.Description,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                entity.VenueProfileNavigation?.Name);
         }
 
         throw new InvalidOperationException(

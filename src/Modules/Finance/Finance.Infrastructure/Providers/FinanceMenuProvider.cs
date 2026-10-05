@@ -20,7 +20,7 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
         ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "Venue.Enabled",
+        FeatureFlag: "Finance.Enabled",
         HomeRoute: "/venue"
     );
 
@@ -32,6 +32,7 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                 NameEn: "Money",
                 NameAr: "المال",
                 Icon: "WalletCards",
+                FeatureFlag: "Finance.Enabled",
                 SortOrder: 80,
                 Children: new List<MenuItemDefinition>
                 {
@@ -42,6 +43,7 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                         Icon: "ReceiptText",
                         Route: "/venue/money/receivables",
                         Resource: "finance.receivables",
+                        FeatureFlag: "Finance.Enabled",
                         SortOrder: 1),
                     new(
                         Slug: "venue-payments",
@@ -50,6 +52,7 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                         Icon: "CreditCard",
                         Route: "/venue/money/payments",
                         Resource: "finance.payments",
+                        FeatureFlag: "Finance.Enabled",
                         SortOrder: 2),
                 }.AsReadOnly()
             ),

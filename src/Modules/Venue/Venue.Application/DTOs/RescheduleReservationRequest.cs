@@ -1,10 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
 public sealed record RescheduleReservationRequest(
-    [property: Required] string ResourceId,
+    [Required] string ResourceId,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
-    [property: Required] string IdempotencyKey,
+    [Required] string IdempotencyKey,
     string? PriceQuoteId = null);

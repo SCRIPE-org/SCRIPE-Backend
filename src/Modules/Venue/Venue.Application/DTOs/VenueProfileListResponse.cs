@@ -1,4 +1,4 @@
-﻿namespace Venue.Application.DTOs;
+namespace Venue.Application.DTOs;
 
 /// <summary>Response DTO for venueProfile list (GET list).</summary>
 public sealed record VenueProfileListResponse(
@@ -8,5 +8,7 @@ public sealed record VenueProfileListResponse(
     string Name,
     string? Description,
     bool IsActive,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? SiteName = null
 );
+
