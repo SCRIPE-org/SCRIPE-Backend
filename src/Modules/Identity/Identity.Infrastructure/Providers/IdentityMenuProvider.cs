@@ -62,23 +62,23 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Resource: "dashboard"
                     ),
                     new(
+                        Slug: "platform-health",
+                        NameEn: "Health",
+                        NameAr: "الصحة",
+                        Route: "/platform-health",
+                        Icon: "Activity",
+                        SortOrder: 2,
+                        Resource: "observability",
+                        RequiresPlatformContext: true
+                    ),
+                    new(
                         Slug: "analytics",
                         NameEn: "Tenant Analytics",
                         NameAr: "تحليلات المستأجرين",
                         Route: "/analytics",
                         Icon: "TrendingUp",
-                        SortOrder: 2,
-                        Resource: "analytics"
-                    ),
-                    new(
-                        Slug: "security",
-                        NameEn: "Security",
-                        NameAr: "الأمان",
-                        Route: "/security",
-                        Icon: "ShieldCheck",
                         SortOrder: 3,
-                        Resource: "security",
-                        RequiresPlatformContext: true
+                        Resource: "analytics"
                     ),
                     new(
                         Slug: "audit",
@@ -91,13 +91,13 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         RequiresPlatformContext: true
                     ),
                     new(
-                        Slug: "platform-health",
-                        NameEn: "Health",
-                        NameAr: "الصحة",
-                        Route: "/platform-health",
-                        Icon: "Activity",
+                        Slug: "security",
+                        NameEn: "Security",
+                        NameAr: "الأمان",
+                        Route: "/security",
+                        Icon: "ShieldCheck",
                         SortOrder: 5,
-                        Resource: "observability",
+                        Resource: "security",
                         RequiresPlatformContext: true
                     ),
                 }.AsReadOnly()

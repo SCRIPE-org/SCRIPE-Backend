@@ -291,10 +291,13 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.ParentTenant?.Name,
             src.HierarchyLevel,
             src.IsActive,
+            EditionName: src.EditionName,
             PrimaryDomain: src.Domains?.FirstOrDefault(d => d.IsPrimary)?.Domain,
             DomainCount: src.Domains?.Count ?? 0,
             CountryCode: src.CountryCode,
-            TimeZone: src.TimeZone);
+            TimeZone: src.TimeZone,
+            CreatedAt: src.CreatedAt,
+            IsSuspended: src.IsSuspended);
 
     private TenantTreeNode ToTenantTreeNode(Tenant src, IMapper mapper) =>
         new()
