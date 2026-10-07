@@ -226,15 +226,6 @@ public sealed class PlatformHealthService : IPlatformHealthService
                 Description = $"Mode: {redisHealth.Mode}",
                 LastCheckedAt = DateTime.UtcNow
             });
-            externalDeps.Add(new ExternalDependencyDto
-            {
-                Name = "Cloudflare CDN Edge",
-                Category = "Network",
-                Status = "Healthy",
-                LatencyMs = 28,
-                Description = "Global edge cache and reverse proxy",
-                LastCheckedAt = DateTime.UtcNow
-            });
         }
 
         var totalChecks = healthCheckItems.Count;

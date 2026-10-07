@@ -5,6 +5,7 @@ using CatalogPricing.Application.Commands;
 using CatalogPricing.Application.DTOs;
 using CatalogPricing.Application.Queries;
 using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers.CatalogPricing;
@@ -12,6 +13,7 @@ namespace API.Controllers.CatalogPricing;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/catalog-pricing/resource-rental-prices")]
+[BelongsToModule("CatalogPricing")]
 public sealed class ResourceRentalPricingController(ISender mediator) : ControllerBase
 {
     /// <summary>Returns the authoritative configured standard rate for one operationally scoped resource.</summary>
