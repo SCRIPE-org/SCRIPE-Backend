@@ -49,8 +49,8 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
 
         public async Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await (from sr in Context.Set<Entity>()
-                      join frp in Context.Set<Venue.Domain.Entities.FacilityResourceProfile>() on sr.FacilityResourceProfileId equals frp.Id
+        return await (from sr in Context.Set<Entity>().AsNoTracking()
+                      join frp in Context.Set<Venue.Domain.Entities.FacilityResourceProfile>().AsNoTracking() on sr.FacilityResourceProfileId equals frp.Id
                       where !sr.IsDeleted && sr.TenantId == tenantId && !frp.IsDeleted
                       select new ValueTuple<Guid, Guid, Guid>(frp.Facility.VenueProfile.SiteId, frp.FacilityId, sr.Id))
                      .ToListAsync(ct);

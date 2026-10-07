@@ -61,21 +61,17 @@ public sealed class GetVenueProfilesQueryHandler
         var dtos = _mapper.Map<List<VenueProfileListResponse>>(items);
 
         var distinctSitePairs = items
-            .Select(v => (TenantId: v.TenantId ?? tenantId, v.SiteId))
+            .Select(v => (TenantId: v.TenantId ?? tenantId, SiteId: v.SiteId))
             .Where(x => x.TenantId != Guid.Empty && x.SiteId != Guid.Empty)
             .Distinct()
             .ToList();
 
-        var sitePairs = await Task.WhenAll(distinctSitePairs.Select(async pair => 
-        {
-            var res = await _siteReader.GetByIdAsync(pair.TenantId, pair.SiteId, ct);
-            return (pair.SiteId, Name: res.Value?.Name);
-        }));
+        var distinctSiteIds = distinctSitePairs.Select(x => x.SiteId).ToList();
+        var siteResults = await _siteReader.GetByIdsAsync(tenantId, distinctSiteIds, ct);
 
-        var siteNames = sitePairs
-            .Where(x => !string.IsNullOrWhiteSpace(x.Name))
-            .GroupBy(x => x.SiteId)
-            .ToDictionary(g => g.Key, g => g.First().Name!);
+        var siteNames = siteResults
+            .Where(x => x.IsSuccess)
+            .ToDictionary(r => r.Value.SiteId, r => r.Value.Name);
 
         var enrichedDtos = dtos.Select((dto, index) =>
         {
