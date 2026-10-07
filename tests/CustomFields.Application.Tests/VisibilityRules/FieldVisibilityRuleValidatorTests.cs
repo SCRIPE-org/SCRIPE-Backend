@@ -55,20 +55,33 @@ public sealed class FieldVisibilityRuleValidatorTests
 
     private static CustomField Status() => new()
     {
-        Id = StatusId, EntityTypeKey = "party.person", Key = "status", LabelEn = "Status",
-        ValueType = CustomFieldValueType.Text, IsActive = true,
+        Id = StatusId,
+        EntityTypeKey = "party.person",
+        Key = "status",
+        LabelEn = "Status",
+        ValueType = CustomFieldValueType.Text,
+        IsActive = true,
     };
 
     private static CustomField Reason(bool required = false) => new()
     {
-        Id = ReasonId, EntityTypeKey = "party.person", Key = "reason", LabelEn = "Reason",
-        ValueType = CustomFieldValueType.Text, IsActive = true, IsRequired = required,
+        Id = ReasonId,
+        EntityTypeKey = "party.person",
+        Key = "reason",
+        LabelEn = "Reason",
+        ValueType = CustomFieldValueType.Text,
+        IsActive = true,
+        IsRequired = required,
     };
 
     private static CustomField Notes() => new()
     {
-        Id = NotesId, EntityTypeKey = "party.person", Key = "notes", LabelEn = "Notes",
-        ValueType = CustomFieldValueType.Text, IsActive = true,
+        Id = NotesId,
+        EntityTypeKey = "party.person",
+        Key = "notes",
+        LabelEn = "Notes",
+        ValueType = CustomFieldValueType.Text,
+        IsActive = true,
     };
 
     private static string Expression(string operandKey, string op = "equals", string? value = "\"x\"")

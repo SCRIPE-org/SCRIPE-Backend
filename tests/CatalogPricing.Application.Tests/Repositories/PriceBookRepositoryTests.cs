@@ -16,8 +16,12 @@ public class PriceBookRepositoryTests
         var repo = new PriceBookRepository(context);
         var book = new PriceBook
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, Name = "Standard 2026", Code = "STD-2026",
-            DefaultCurrencyCode = "USD", Status = PriceBookStatus.Active,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Name = "Standard 2026",
+            Code = "STD-2026",
+            DefaultCurrencyCode = "USD",
+            Status = PriceBookStatus.Active,
         };
 
         await repo.AddAsync(book);

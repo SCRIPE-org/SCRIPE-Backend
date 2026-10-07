@@ -43,7 +43,11 @@ public class CatalogItemRepositoryTests
         var repo = new CatalogItemRepository(context);
         await repo.AddAsync(new CatalogItem
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, Name = "Court Rental", Code = "COURT-STD", Status = CatalogItemStatus.Active,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Name = "Court Rental",
+            Code = "COURT-STD",
+            Status = CatalogItemStatus.Active,
         });
         await context.SaveChangesAsync();
 
@@ -58,7 +62,11 @@ public class CatalogItemRepositoryTests
         var repo = new CatalogItemRepository(context);
         var item = new CatalogItem
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, Name = "Retired Item", Code = "RETIRED-1", Status = CatalogItemStatus.Retired,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Name = "Retired Item",
+            Code = "RETIRED-1",
+            Status = CatalogItemStatus.Retired,
         };
         await repo.AddAsync(item);
         await context.SaveChangesAsync();

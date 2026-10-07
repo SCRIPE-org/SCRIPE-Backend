@@ -47,7 +47,7 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
         return (items, totalCount);
     }
 
-        public async Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
     {
         return await (from sr in Context.Set<Entity>().AsNoTracking()
                       join frp in Context.Set<Venue.Domain.Entities.FacilityResourceProfile>().AsNoTracking() on sr.FacilityResourceProfileId equals frp.Id

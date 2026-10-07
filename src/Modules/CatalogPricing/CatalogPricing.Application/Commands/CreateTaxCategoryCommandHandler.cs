@@ -43,8 +43,12 @@ public sealed class CreateTaxCategoryCommandHandler(
 
         var tax = new TaxCategory
         {
-            Id = Guid.NewGuid(), TenantId = tenantId.Value, Name = name, Code = code,
-            RatePercentage = request.RatePercentage, IsInclusive = request.IsInclusive,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            Name = name,
+            Code = code,
+            RatePercentage = request.RatePercentage,
+            IsInclusive = request.IsInclusive,
             Status = TaxCategoryStatus.Active,
         };
         await taxes.AddAsync(tax, ct);

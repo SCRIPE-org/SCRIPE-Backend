@@ -72,8 +72,13 @@ public sealed class FieldVisibilityRuleCrudTests
 
     private CustomField Field(Guid? tenantId = null) => new()
     {
-        Id = FieldId, TenantId = tenantId, EntityTypeKey = "party.person", Key = "reason",
-        LabelEn = "Reason", ValueType = CustomFieldValueType.Text, IsActive = true,
+        Id = FieldId,
+        TenantId = tenantId,
+        EntityTypeKey = "party.person",
+        Key = "reason",
+        LabelEn = "Reason",
+        ValueType = CustomFieldValueType.Text,
+        IsActive = true,
     };
 
     private void PublishedVersionExists(int number = 1)
@@ -90,8 +95,11 @@ public sealed class FieldVisibilityRuleCrudTests
         _versions.GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns(new FieldVersion
             {
-                Id = VersionId, FieldDefinitionId = FieldId, VersionNumber = number,
-                Status = FieldVersionStatus.Published, ValueType = CustomFieldValueType.Text,
+                Id = VersionId,
+                FieldDefinitionId = FieldId,
+                VersionNumber = number,
+                Status = FieldVersionStatus.Published,
+                ValueType = CustomFieldValueType.Text,
             });
     }
 
@@ -114,15 +122,22 @@ public sealed class FieldVisibilityRuleCrudTests
         _versions.GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns(new FieldVersion
             {
-                Id = VersionId, FieldDefinitionId = FieldId, VersionNumber = 1,
-                Status = FieldVersionStatus.Published, ValueType = CustomFieldValueType.Text,
+                Id = VersionId,
+                FieldDefinitionId = FieldId,
+                VersionNumber = 1,
+                Status = FieldVersionStatus.Published,
+                ValueType = CustomFieldValueType.Text,
             });
     }
 
     private FieldVisibilityRule StoredRule(Guid? tenantId = null) => new()
     {
-        Id = RuleId, TenantId = tenantId ?? TenantId, FieldVersionId = VersionId,
-        RuleType = FieldVisibilityRuleType.Context, ExpressionJson = Expr, Priority = 1,
+        Id = RuleId,
+        TenantId = tenantId ?? TenantId,
+        FieldVersionId = VersionId,
+        RuleType = FieldVisibilityRuleType.Context,
+        ExpressionJson = Expr,
+        Priority = 1,
     };
 
     // ── Create ──────────────────────────────────────────────────────────────────────────────────

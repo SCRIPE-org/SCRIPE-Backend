@@ -17,10 +17,14 @@ public class DiscountRuleRepositoryTests
         var offeringId = Guid.NewGuid();
         var discount = new DiscountRule
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, Priority = 10,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OfferingId = offeringId,
+            Priority = 10,
             StackingPolicy = StackingPolicy.Cumulative,
             CalculationType = DiscountCalculationType.PercentageOff,
-            Value = 0.10m, CurrencyCode = null,
+            Value = 0.10m,
+            CurrencyCode = null,
             EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
 
@@ -41,9 +45,13 @@ public class DiscountRuleRepositoryTests
         var repo = new DiscountRuleRepository(context);
         var discount = new DiscountRule
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = Guid.NewGuid(), Priority = 5,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OfferingId = Guid.NewGuid(),
+            Priority = 5,
             CalculationType = DiscountCalculationType.AmountOff,
-            Value = 15m, CurrencyCode = "USD",
+            Value = 15m,
+            CurrencyCode = "USD",
             EffectiveFromUtc = DateTime.UtcNow,
         };
 

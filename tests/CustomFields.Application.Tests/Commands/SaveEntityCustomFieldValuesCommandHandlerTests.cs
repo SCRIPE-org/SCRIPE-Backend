@@ -167,14 +167,24 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
 
     private Entity TextField(bool required = false) => new()
     {
-        Id = FieldId, EntityTypeKey = "party.person", Key = "shirt_size",
-        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsRequired = required, IsActive = true,
+        Id = FieldId,
+        EntityTypeKey = "party.person",
+        Key = "shirt_size",
+        LabelEn = "Shirt Size",
+        ValueType = CustomFieldValueType.Text,
+        IsRequired = required,
+        IsActive = true,
     };
 
     private Entity DateField(bool required = false) => new()
     {
-        Id = FieldId, EntityTypeKey = "party.person", Key = "birthday",
-        LabelEn = "Birthday", ValueType = CustomFieldValueType.Date, IsRequired = required, IsActive = true,
+        Id = FieldId,
+        EntityTypeKey = "party.person",
+        Key = "birthday",
+        LabelEn = "Birthday",
+        ValueType = CustomFieldValueType.Date,
+        IsRequired = required,
+        IsActive = true,
     };
 
     [Fact]
@@ -298,11 +308,17 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     {
         var globalRow = new ValueEntity
         {
-            Id = Guid.NewGuid(), CustomFieldId = FieldId, TenantId = null, ValueText = "GLOBAL-DEFAULT",
+            Id = Guid.NewGuid(),
+            CustomFieldId = FieldId,
+            TenantId = null,
+            ValueText = "GLOBAL-DEFAULT",
         };
         var tenantRow = new ValueEntity
         {
-            Id = Guid.NewGuid(), CustomFieldId = FieldId, TenantId = TenantId, ValueText = "S",
+            Id = Guid.NewGuid(),
+            CustomFieldId = FieldId,
+            TenantId = TenantId,
+            ValueText = "S",
         };
         _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { TextField() });
@@ -330,8 +346,13 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     {
         var selectField = new Entity
         {
-            Id = FieldId, EntityTypeKey = "party.person", Key = "size", LabelEn = "Size",
-            ValueType = CustomFieldValueType.Select, Options = "S\nM\nL", IsActive = true,
+            Id = FieldId,
+            EntityTypeKey = "party.person",
+            Key = "size",
+            LabelEn = "Size",
+            ValueType = CustomFieldValueType.Select,
+            Options = "S\nM\nL",
+            IsActive = true,
         };
         _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { selectField });
@@ -351,8 +372,12 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     {
         var numberField = new Entity
         {
-            Id = FieldId, EntityTypeKey = "party.person", Key = "age", LabelEn = "Age",
-            ValueType = CustomFieldValueType.Number, IsActive = true,
+            Id = FieldId,
+            EntityTypeKey = "party.person",
+            Key = "age",
+            LabelEn = "Age",
+            ValueType = CustomFieldValueType.Number,
+            IsActive = true,
         };
         _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { numberField });
@@ -371,8 +396,12 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     {
         var boolField = new Entity
         {
-            Id = FieldId, EntityTypeKey = "party.person", Key = "is_captain", LabelEn = "Is Captain",
-            ValueType = CustomFieldValueType.Boolean, IsActive = true,
+            Id = FieldId,
+            EntityTypeKey = "party.person",
+            Key = "is_captain",
+            LabelEn = "Is Captain",
+            ValueType = CustomFieldValueType.Boolean,
+            IsActive = true,
         };
         _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { boolField });
@@ -489,8 +518,13 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
 
     private Entity SelectField(bool required = false) => new()
     {
-        Id = FieldId, EntityTypeKey = "party.person", Key = "size",
-        LabelEn = "Size", ValueType = CustomFieldValueType.Select, IsRequired = required, IsActive = true,
+        Id = FieldId,
+        EntityTypeKey = "party.person",
+        Key = "size",
+        LabelEn = "Size",
+        ValueType = CustomFieldValueType.Select,
+        IsRequired = required,
+        IsActive = true,
         Options = "Small\nMedium\nLarge",
     };
 
@@ -578,7 +612,10 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = definitionId, ValueText = "original" };
         var existingEfv = new EntityFieldValue
         {
-            Id = existing.Id, FieldDefinitionId = definitionId, FieldVersionId = versionId, ValueText = "original",
+            Id = existing.Id,
+            FieldDefinitionId = definitionId,
+            FieldVersionId = versionId,
+            ValueText = "original",
         };
         _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity>
@@ -632,8 +669,11 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = definitionId, ValueText = "Medium" };
         var existingEfv = new EntityFieldValue
         {
-            Id = existing.Id, FieldDefinitionId = definitionId, FieldVersionId = versionId,
-            ValueText = "Medium", ValueOptionId = Guid.NewGuid(),
+            Id = existing.Id,
+            FieldDefinitionId = definitionId,
+            FieldVersionId = versionId,
+            ValueText = "Medium",
+            ValueOptionId = Guid.NewGuid(),
         };
         _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity>
@@ -804,12 +844,16 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
             });
         var rowMatchedById = new EntityFieldValue
         {
-            Id = existingCustomFieldValueId, FieldDefinitionId = Guid.NewGuid(), FieldVersionId = versionId,
+            Id = existingCustomFieldValueId,
+            FieldDefinitionId = Guid.NewGuid(),
+            FieldVersionId = versionId,
             ValueText = "before-a",
         };
         var rowMatchedByDefinitionId = new EntityFieldValue
         {
-            Id = Guid.NewGuid(), FieldDefinitionId = definitionId, FieldVersionId = versionId,
+            Id = Guid.NewGuid(),
+            FieldDefinitionId = definitionId,
+            FieldVersionId = versionId,
             ValueText = "should-not-change",
         };
         _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -1089,20 +1133,29 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
             });
         var existingEfv = new EntityFieldValue
         {
-            Id = existingEfvId, FieldDefinitionId = definitionId, FieldVersionId = versionId,
-            TenantId = TenantId, ValueText = "Red\nGreen",
+            Id = existingEfvId,
+            FieldDefinitionId = definitionId,
+            FieldVersionId = versionId,
+            TenantId = TenantId,
+            ValueText = "Red\nGreen",
         };
         _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValue> { existingEfv });
         var keptRow = new EntityFieldValueOption
         {
-            Id = Guid.NewGuid(), EntityFieldValueId = existingEfvId, FieldOptionId = redId,
-            SortOrder = 0, OptionLabelSnapshot = "Red",
+            Id = Guid.NewGuid(),
+            EntityFieldValueId = existingEfvId,
+            FieldOptionId = redId,
+            SortOrder = 0,
+            OptionLabelSnapshot = "Red",
         };
         var droppedRow = new EntityFieldValueOption
         {
-            Id = Guid.NewGuid(), EntityFieldValueId = existingEfvId, FieldOptionId = greenId,
-            SortOrder = 1, OptionLabelSnapshot = "Green",
+            Id = Guid.NewGuid(),
+            EntityFieldValueId = existingEfvId,
+            FieldOptionId = greenId,
+            SortOrder = 1,
+            OptionLabelSnapshot = "Green",
         };
         _entityFieldValueOptions.GetByEntityFieldValueIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValueOption> { keptRow, droppedRow });
@@ -1149,15 +1202,21 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
             });
         var existingEfv = new EntityFieldValue
         {
-            Id = existingEfvId, FieldDefinitionId = definitionId, FieldVersionId = versionId,
-            TenantId = TenantId, ValueText = "Red",
+            Id = existingEfvId,
+            FieldDefinitionId = definitionId,
+            FieldVersionId = versionId,
+            TenantId = TenantId,
+            ValueText = "Red",
         };
         _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValue> { existingEfv });
         var existingRow = new EntityFieldValueOption
         {
-            Id = Guid.NewGuid(), EntityFieldValueId = existingEfvId, FieldOptionId = redId,
-            SortOrder = 0, OptionLabelSnapshot = "Red",
+            Id = Guid.NewGuid(),
+            EntityFieldValueId = existingEfvId,
+            FieldOptionId = redId,
+            SortOrder = 0,
+            OptionLabelSnapshot = "Red",
         };
         _entityFieldValueOptions.GetByEntityFieldValueIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValueOption> { existingRow });

@@ -128,10 +128,14 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
                 {
                     calendar.Windows.Add(new AvailabilityWindow
                     {
-                        Id = Guid.NewGuid(), TenantId = tenantId.Value,
-                        ResourceId = calendar.ResourceId, AvailabilityCalendarId = calendar.Id,
-                        DayOfWeek = input.DayOfWeek, StartLocal = input.StartLocal,
-                        EndLocal = input.EndLocal, CapacityOverride = input.CapacityOverride,
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId.Value,
+                        ResourceId = calendar.ResourceId,
+                        AvailabilityCalendarId = calendar.Id,
+                        DayOfWeek = input.DayOfWeek,
+                        StartLocal = input.StartLocal,
+                        EndLocal = input.EndLocal,
+                        CapacityOverride = input.CapacityOverride,
                     });
                 }
 

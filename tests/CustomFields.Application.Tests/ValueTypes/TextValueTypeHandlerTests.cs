@@ -98,7 +98,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+            ValueType = CustomFieldValueType.Text,
+            Key = "swift",
+            ValidatorKind = ValidatorKind.SwiftBic,
         };
 
         var result = CreateHandler().Validate("DEUTDEFF", definition);
@@ -112,7 +114,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+            ValueType = CustomFieldValueType.Text,
+            Key = "swift",
+            ValidatorKind = ValidatorKind.SwiftBic,
         };
 
         var result = CreateHandler().Validate("DEUTDEFF500", definition);
@@ -126,7 +130,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+            ValueType = CustomFieldValueType.Text,
+            Key = "swift",
+            ValidatorKind = ValidatorKind.SwiftBic,
         };
         _localizer["customFields.values.swiftBicInvalid", Arg.Any<object>()].Returns("Not a valid SWIFT/BIC code");
 
@@ -152,7 +158,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "iban", ValidatorKind = ValidatorKind.Iban,
+            ValueType = CustomFieldValueType.Text,
+            Key = "iban",
+            ValidatorKind = ValidatorKind.Iban,
         };
 
         // The Deutsche Bundesbank's own canonical sample IBAN, quoted
@@ -169,7 +177,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "iban", ValidatorKind = ValidatorKind.Iban,
+            ValueType = CustomFieldValueType.Text,
+            Key = "iban",
+            ValidatorKind = ValidatorKind.Iban,
         };
         _localizer["customFields.values.ibanInvalid", Arg.Any<object>()].Returns("Not a valid IBAN");
 
@@ -187,7 +197,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "iban", ValidatorKind = ValidatorKind.Iban,
+            ValueType = CustomFieldValueType.Text,
+            Key = "iban",
+            ValidatorKind = ValidatorKind.Iban,
         };
         _localizer["customFields.values.ibanInvalid", Arg.Any<object>()].Returns("Not a valid IBAN");
 
@@ -209,7 +221,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "imei", ValidatorKind = ValidatorKind.Imei,
+            ValueType = CustomFieldValueType.Text,
+            Key = "imei",
+            ValidatorKind = ValidatorKind.Imei,
         };
 
         // Wikipedia's own worked example for the Luhn algorithm article.
@@ -224,7 +238,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "imei", ValidatorKind = ValidatorKind.Imei,
+            ValueType = CustomFieldValueType.Text,
+            Key = "imei",
+            ValidatorKind = ValidatorKind.Imei,
         };
         _localizer["customFields.values.imeiInvalid", Arg.Any<object>()].Returns("Not a valid IMEI");
 
@@ -241,7 +257,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "imei", ValidatorKind = ValidatorKind.Imei,
+            ValueType = CustomFieldValueType.Text,
+            Key = "imei",
+            ValidatorKind = ValidatorKind.Imei,
         };
         _localizer["customFields.values.imeiInvalid", Arg.Any<object>()].Returns("Not a valid IMEI");
 
@@ -263,7 +281,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "plate", ValidatorKind = ValidatorKind.VehiclePlate,
+            ValueType = CustomFieldValueType.Text,
+            Key = "plate",
+            ValidatorKind = ValidatorKind.VehiclePlate,
         };
 
         var result = CreateHandler().Validate("ABC-1234", definition);
@@ -277,7 +297,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "plate", ValidatorKind = ValidatorKind.VehiclePlate,
+            ValueType = CustomFieldValueType.Text,
+            Key = "plate",
+            ValidatorKind = ValidatorKind.VehiclePlate,
         };
         _localizer["customFields.values.vehiclePlateInvalid", Arg.Any<object>()].Returns("Not a valid plate");
 
@@ -299,7 +321,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "nid", ValidatorKind = ValidatorKind.EgyptianNationalId,
+            ValueType = CustomFieldValueType.Text,
+            Key = "nid",
+            ValidatorKind = ValidatorKind.EgyptianNationalId,
         };
 
         // Constructed example: century 2 (1900s), DOB 1990-05-15, governorate
@@ -315,7 +339,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "nid", ValidatorKind = ValidatorKind.EgyptianNationalId,
+            ValueType = CustomFieldValueType.Text,
+            Key = "nid",
+            ValidatorKind = ValidatorKind.EgyptianNationalId,
         };
         _localizer["customFields.values.egyptianNationalIdInvalid", Arg.Any<object>()]
             .Returns("Not a valid Egyptian National ID");
@@ -338,7 +364,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "said", ValidatorKind = ValidatorKind.SaudiNationalId,
+            ValueType = CustomFieldValueType.Text,
+            Key = "said",
+            ValidatorKind = ValidatorKind.SaudiNationalId,
         };
 
         var result = CreateHandler().Validate("1234567897", definition);
@@ -352,7 +380,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "said", ValidatorKind = ValidatorKind.SaudiNationalId,
+            ValueType = CustomFieldValueType.Text,
+            Key = "said",
+            ValidatorKind = ValidatorKind.SaudiNationalId,
         };
         _localizer["customFields.values.saudiNationalIdInvalid", Arg.Any<object>()]
             .Returns("Not a valid Saudi National ID");
@@ -371,7 +401,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "said", ValidatorKind = ValidatorKind.SaudiNationalId,
+            ValueType = CustomFieldValueType.Text,
+            Key = "said",
+            ValidatorKind = ValidatorKind.SaudiNationalId,
         };
         _localizer["customFields.values.saudiNationalIdInvalid", Arg.Any<object>()]
             .Returns("Not a valid Saudi National ID");
@@ -394,7 +426,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "eid", ValidatorKind = ValidatorKind.EmiratiNationalId,
+            ValueType = CustomFieldValueType.Text,
+            Key = "eid",
+            ValidatorKind = ValidatorKind.EmiratiNationalId,
         };
 
         var result = CreateHandler().Validate("784-1990-1234567-8", definition);
@@ -408,7 +442,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "eid", ValidatorKind = ValidatorKind.EmiratiNationalId,
+            ValueType = CustomFieldValueType.Text,
+            Key = "eid",
+            ValidatorKind = ValidatorKind.EmiratiNationalId,
         };
         _localizer["customFields.values.emiratiNationalIdInvalid", Arg.Any<object>()]
             .Returns("Not a valid Emirates ID");
@@ -437,7 +473,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "n",
+            ValidatorKind = ValidatorKind.NumericRange,
             ValidatorParam = "1,10",
         };
 
@@ -452,7 +490,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "n",
+            ValidatorKind = ValidatorKind.NumericRange,
             ValidatorParam = ",10",
         };
 
@@ -466,7 +506,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "n",
+            ValidatorKind = ValidatorKind.NumericRange,
             ValidatorParam = "1,10",
         };
         _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
@@ -482,7 +524,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "n",
+            ValidatorKind = ValidatorKind.NumericRange,
             ValidatorParam = "1,10",
         };
         _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
@@ -500,7 +544,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "n",
+            ValidatorKind = ValidatorKind.NumericRange,
             ValidatorParam = "abc,def",
         };
         _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
@@ -518,7 +564,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "l", ValidatorKind = ValidatorKind.LengthRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "l",
+            ValidatorKind = ValidatorKind.LengthRange,
             ValidatorParam = "2,5",
         };
 
@@ -533,7 +581,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "l", ValidatorKind = ValidatorKind.LengthRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "l",
+            ValidatorKind = ValidatorKind.LengthRange,
             ValidatorParam = "2,5",
         };
         _localizer["customFields.values.lengthRangeTooLong", Arg.Any<object>()].Returns("Too long");
@@ -549,7 +599,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "l", ValidatorKind = ValidatorKind.LengthRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "l",
+            ValidatorKind = ValidatorKind.LengthRange,
             ValidatorParam = "2,5",
         };
         _localizer["customFields.values.lengthRangeTooShort", Arg.Any<object>()].Returns("Too short");
@@ -569,7 +621,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "l", ValidatorKind = ValidatorKind.LengthRange,
+            ValueType = CustomFieldValueType.Text,
+            Key = "l",
+            ValidatorKind = ValidatorKind.LengthRange,
             ValidatorParam = "abc,def",
         };
         _localizer["customFields.values.lengthRangeInvalid", Arg.Any<object>()].Returns("Misconfigured");
@@ -587,7 +641,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "o", ValidatorKind = ValidatorKind.OneOfList,
+            ValueType = CustomFieldValueType.Text,
+            Key = "o",
+            ValidatorKind = ValidatorKind.OneOfList,
             ValidatorParam = "Red\nGreen\nBlue",
         };
 
@@ -602,7 +658,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "o", ValidatorKind = ValidatorKind.OneOfList,
+            ValueType = CustomFieldValueType.Text,
+            Key = "o",
+            ValidatorKind = ValidatorKind.OneOfList,
             ValidatorParam = "Red\nGreen\nBlue",
         };
         _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
@@ -620,7 +678,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "o", ValidatorKind = ValidatorKind.OneOfList,
+            ValueType = CustomFieldValueType.Text,
+            Key = "o",
+            ValidatorKind = ValidatorKind.OneOfList,
             ValidatorParam = "Red\nGreen\nBlue",
         };
         _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
@@ -640,7 +700,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "o", ValidatorKind = ValidatorKind.OneOfList,
+            ValueType = CustomFieldValueType.Text,
+            Key = "o",
+            ValidatorKind = ValidatorKind.OneOfList,
             ValidatorParam = null,
         };
         _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
@@ -658,7 +720,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardContains,
+            ValueType = CustomFieldValueType.Text,
+            Key = "w",
+            ValidatorKind = ValidatorKind.WildcardContains,
             ValidatorParam = "foo",
         };
 
@@ -673,7 +737,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardContains,
+            ValueType = CustomFieldValueType.Text,
+            Key = "w",
+            ValidatorKind = ValidatorKind.WildcardContains,
             ValidatorParam = "foo",
         };
         _localizer["customFields.values.wildcardContainsInvalid", Arg.Any<object>()].Returns("Missing substring");
@@ -692,7 +758,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardContains,
+            ValueType = CustomFieldValueType.Text,
+            Key = "w",
+            ValidatorKind = ValidatorKind.WildcardContains,
             ValidatorParam = null,
         };
         _localizer["customFields.values.wildcardContainsInvalid", Arg.Any<object>()].Returns("Missing substring");
@@ -710,7 +778,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardStartsWith,
+            ValueType = CustomFieldValueType.Text,
+            Key = "w",
+            ValidatorKind = ValidatorKind.WildcardStartsWith,
             ValidatorParam = "foo",
         };
 
@@ -725,7 +795,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardStartsWith,
+            ValueType = CustomFieldValueType.Text,
+            Key = "w",
+            ValidatorKind = ValidatorKind.WildcardStartsWith,
             ValidatorParam = "foo",
         };
         _localizer["customFields.values.wildcardStartsWithInvalid", Arg.Any<object>()].Returns("Wrong prefix");
@@ -743,7 +815,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardStartsWith,
+            ValueType = CustomFieldValueType.Text,
+            Key = "w",
+            ValidatorKind = ValidatorKind.WildcardStartsWith,
             ValidatorParam = null,
         };
         _localizer["customFields.values.wildcardStartsWithInvalid", Arg.Any<object>()].Returns("Wrong prefix");
@@ -787,7 +861,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValueType = CustomFieldValueType.Text,
+            Key = "postal",
+            ValidatorKind = ValidatorKind.PostalCode,
             ValidatorParam = country,
         };
 
@@ -802,7 +878,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValueType = CustomFieldValueType.Text,
+            Key = "postal",
+            ValidatorKind = ValidatorKind.PostalCode,
             ValidatorParam = "EG",
         };
         _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
@@ -822,7 +900,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValueType = CustomFieldValueType.Text,
+            Key = "postal",
+            ValidatorKind = ValidatorKind.PostalCode,
             ValidatorParam = "eg",
         };
 
@@ -854,7 +934,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValueType = CustomFieldValueType.Text,
+            Key = "postal",
+            ValidatorKind = ValidatorKind.PostalCode,
             ValidatorParam = country,
         };
         _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
@@ -875,7 +957,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValueType = CustomFieldValueType.Text,
+            Key = "postal",
+            ValidatorKind = ValidatorKind.PostalCode,
             ValidatorParam = "not-a-country",
         };
         _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
@@ -898,7 +982,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "field", ValidatorKind = (ValidatorKind)999,
+            ValueType = CustomFieldValueType.Text,
+            Key = "field",
+            ValidatorKind = (ValidatorKind)999,
         };
         _localizer["customFields.unsupportedValidatorKind", Arg.Any<object>()].Returns("Not supported");
 
@@ -921,7 +1007,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+            ValueType = CustomFieldValueType.Text,
+            Key = "swift",
+            ValidatorKind = ValidatorKind.SwiftBic,
         };
         _localizer["customFields.values.textTooLong", Arg.Any<object>()].Returns("Too long");
         var value = new string('A', 4001);
@@ -952,7 +1040,9 @@ public sealed class TextValueTypeHandlerTests
     {
         var definition = new CustomField
         {
-            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+            ValueType = CustomFieldValueType.Text,
+            Key = "swift",
+            ValidatorKind = ValidatorKind.SwiftBic,
         };
         _localizer["customFields.values.swiftBicInvalid", Arg.Any<object>()].Returns("Not a valid SWIFT/BIC code");
 
@@ -993,7 +1083,9 @@ public sealed class TextValueTypeHandlerTests
         {
             var definition = new CustomField
             {
-                ValueType = CustomFieldValueType.Text, Key = "k", ValidatorKind = kind,
+                ValueType = CustomFieldValueType.Text,
+                Key = "k",
+                ValidatorKind = kind,
             };
 
             var act = () => handler.Validate("ABCDEFGH", definition);

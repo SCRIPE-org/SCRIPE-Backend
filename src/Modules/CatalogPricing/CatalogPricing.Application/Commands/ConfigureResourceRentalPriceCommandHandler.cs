@@ -126,21 +126,34 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
 
             var catalogItem = new CatalogItem
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, Name = displayName, Code = code,
-                Category = "Venue resource rental", Status = CatalogItemStatus.Active,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                Name = displayName,
+                Code = code,
+                Category = "Venue resource rental",
+                Status = CatalogItemStatus.Active,
             };
             offering = new Offering
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, CatalogItemId = catalogItem.Id,
-                Name = displayName, Status = OfferingStatus.Published, PublishedAtUtc = clock.UtcNow,
-                DefaultCurrencyCode = currency, PricingUnit = PricingUnit.PerHour,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                CatalogItemId = catalogItem.Id,
+                Name = displayName,
+                Status = OfferingStatus.Published,
+                PublishedAtUtc = clock.UtcNow,
+                DefaultCurrencyCode = currency,
+                PricingUnit = PricingUnit.PerHour,
                 TaxCategoryId = taxCategoryId,
             };
             rental = new ResourceRentalOffering
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, OfferingId = offering.Id,
-                ResourceId = resourceId.Value, MinDurationMinutes = request.MinDurationMinutes,
-                MaxDurationMinutes = request.MaxDurationMinutes, IncrementMinutes = request.IncrementMinutes,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                OfferingId = offering.Id,
+                ResourceId = resourceId.Value,
+                MinDurationMinutes = request.MinDurationMinutes,
+                MaxDurationMinutes = request.MaxDurationMinutes,
+                IncrementMinutes = request.IncrementMinutes,
             };
             await catalogItems.AddAsync(catalogItem, ct);
             await offerings.AddAsync(offering, ct);
@@ -151,20 +164,33 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
 
         var book = new PriceBook
         {
-            Id = Guid.NewGuid(), TenantId = tenantId.Value,
-            Name = $"{offering.Name} standard rate", Code = $"PB-{Guid.NewGuid():N}",
-            DefaultCurrencyCode = currency, Status = PriceBookStatus.Active,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            Name = $"{offering.Name} standard rate",
+            Code = $"PB-{Guid.NewGuid():N}",
+            DefaultCurrencyCode = currency,
+            Status = PriceBookStatus.Active,
         };
         var version = new PriceBookVersion
         {
-            Id = Guid.NewGuid(), TenantId = tenantId.Value, PriceBookId = book.Id, VersionNumber = 1,
-            Status = PriceBookVersionStatus.Published, EffectiveFromUtc = request.EffectiveFromUtc,
-            PublishedAtUtc = clock.UtcNow, ConfigurationIdempotencyKey = idempotencyKey,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            PriceBookId = book.Id,
+            VersionNumber = 1,
+            Status = PriceBookVersionStatus.Published,
+            EffectiveFromUtc = request.EffectiveFromUtc,
+            PublishedAtUtc = clock.UtcNow,
+            ConfigurationIdempotencyKey = idempotencyKey,
         };
         var entry = new PriceEntry
         {
-            Id = Guid.NewGuid(), TenantId = tenantId.Value, PriceBookVersionId = version.Id,
-            OfferingId = offering.Id, Priority = 0, UnitPrice = request.UnitPrice, CurrencyCode = currency,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            PriceBookVersionId = version.Id,
+            OfferingId = offering.Id,
+            Priority = 0,
+            UnitPrice = request.UnitPrice,
+            CurrencyCode = currency,
         };
 
         rental.PriceBookId = book.Id;

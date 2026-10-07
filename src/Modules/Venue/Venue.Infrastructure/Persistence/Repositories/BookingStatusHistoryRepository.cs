@@ -1,5 +1,5 @@
 ﻿using Venue.Infrastructure.Persistence;
-﻿using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Interfaces;
 

@@ -156,12 +156,16 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
     {
         var statusRow = new ValueEntity
         {
-            Id = Guid.NewGuid(), CustomFieldId = StatusFieldId, TenantId = TenantId,
+            Id = Guid.NewGuid(),
+            CustomFieldId = StatusFieldId,
+            TenantId = TenantId,
             ValueText = status,
         };
         var reasonRow = new ValueEntity
         {
-            Id = Guid.NewGuid(), CustomFieldId = ReasonFieldId, TenantId = TenantId,
+            Id = Guid.NewGuid(),
+            CustomFieldId = ReasonFieldId,
+            TenantId = TenantId,
             ValueText = reason,
         };
         _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
@@ -349,8 +353,12 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
         SetRules(new FieldVisibilityRule
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, FieldVersionId = ReasonVersionId,
-            RuleType = FieldVisibilityRuleType.Context, ExpressionJson = "{ not json", Priority = 0,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            FieldVersionId = ReasonVersionId,
+            RuleType = FieldVisibilityRuleType.Context,
+            ExpressionJson = "{ not json",
+            Priority = 0,
         });
 
         var result = await _handler.Handle(
@@ -451,7 +459,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
         SetRules(new FieldVisibilityRule
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, FieldVersionId = ReasonVersionId,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            FieldVersionId = ReasonVersionId,
             RuleType = FieldVisibilityRuleType.Permission,
             ExpressionJson =
                 "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"equals\","

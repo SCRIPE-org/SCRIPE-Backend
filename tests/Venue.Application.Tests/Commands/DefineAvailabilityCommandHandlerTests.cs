@@ -30,7 +30,9 @@ public sealed class DefineAvailabilityCommandHandlerTests
         _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
             .Returns(new SchedulableResource
             {
-                Id = _resourceId, TenantId = _tenantId, Name = "Court 1",
+                Id = _resourceId,
+                TenantId = _tenantId,
+                Name = "Court 1",
                 Capacity = new CapacityPolicy { MaxConcurrentUsage = 4 },
             });
         _calendarRepository.HasOverlappingActiveCalendarAsync(

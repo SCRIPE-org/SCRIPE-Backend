@@ -384,19 +384,19 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             switch (request)
             {
                 case CreateCustomFieldCommand createCommand:
-                {
-                    await using var context = _contextFactory();
-                    var handler = BuildCreateHandler(context, _currentUser);
-                    var result = await handler.Handle(createCommand, cancellationToken);
-                    return (TResponse)(object)result;
-                }
+                    {
+                        await using var context = _contextFactory();
+                        var handler = BuildCreateHandler(context, _currentUser);
+                        var result = await handler.Handle(createCommand, cancellationToken);
+                        return (TResponse)(object)result;
+                    }
                 case SaveEntityCustomFieldValuesCommand saveCommand:
-                {
-                    await using var context = _contextFactory();
-                    var handler = BuildSaveHandler(context, _currentUser);
-                    var result = await handler.Handle(saveCommand, cancellationToken);
-                    return (TResponse)(object)result;
-                }
+                    {
+                        await using var context = _contextFactory();
+                        var handler = BuildSaveHandler(context, _currentUser);
+                        var result = await handler.Handle(saveCommand, cancellationToken);
+                        return (TResponse)(object)result;
+                    }
                 default:
                     // This fixture is deliberately scoped to exactly the two command types
                     // Task 11's proofs need (Create, SaveValues) -- anything else reaching

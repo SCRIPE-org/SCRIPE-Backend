@@ -17,9 +17,13 @@ public class PriceQuoteLineRepositoryTests
         var quoteId = Guid.NewGuid();
         var line = new PriceQuoteLine
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, PriceQuoteId = quoteId,
-            Description = "Weekend discount", LineType = PriceQuoteLineType.Discount,
-            Amount = -10m, SortOrder = 2,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            PriceQuoteId = quoteId,
+            Description = "Weekend discount",
+            LineType = PriceQuoteLineType.Discount,
+            Amount = -10m,
+            SortOrder = 2,
         };
 
         await repo.AddAsync(line);
