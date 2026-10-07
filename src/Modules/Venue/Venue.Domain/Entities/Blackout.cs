@@ -22,7 +22,7 @@ public class Blackout : AuditableEntity<Guid>, ITenantAwareEntity
     public DateTime EndUtc { get; set; }
 
     /// <summary>IANA timezone id the operator authored this blackout in — kept for explainability.</summary>
-    public string TimeZoneId { get; set; } = null!;
+    public string TimeZoneId { get; set; } = string.Empty;
 
     /// <summary>True when this is a hard safety closure that requires a privileged override to bypass.</summary>
     public bool HardBlock { get; set; }
@@ -31,5 +31,8 @@ public class Blackout : AuditableEntity<Guid>, ITenantAwareEntity
     public long Version { get; set; } = 1;
 
     /// <summary>Operator-facing reason — surfaced by the conflict engine as a machine-readable-adjacent explanation (Architecture Map §6.5).</summary>
-    public string Reason { get; set; } = null!;
+    public string Reason { get; set; } = string.Empty;
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

@@ -2,12 +2,15 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
-namespace Venue.Infrastructure.Persistence.Configurations;
+namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
 public class BookingHoldConfiguration : IEntityTypeConfiguration<BookingHold>
 {
     public void Configure(EntityTypeBuilder<BookingHold> builder)
     {
+        builder.ToTable("BookingHolds");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);

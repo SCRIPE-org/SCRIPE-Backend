@@ -13,14 +13,17 @@ public class Facility : AuditableEntity<Guid>, ITenantAwareEntity
 
     public Guid VenueProfileId { get; set; }
 
-    public virtual VenueProfile VenueProfileNavigation { get; set; } = null!;
+    public virtual VenueProfile VenueProfile { get; set; } = default!;
 
     /// <summary>Tenant-unique facility code within its venue (e.g. "BLD-A").</summary>
-    public string Code { get; set; } = null!;
+    public string Code { get; set; } = string.Empty;
 
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     public string? Description { get; set; }
 
     public virtual ICollection<FacilityResourceProfile> ResourceProfiles { get; set; } = new List<FacilityResourceProfile>();
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

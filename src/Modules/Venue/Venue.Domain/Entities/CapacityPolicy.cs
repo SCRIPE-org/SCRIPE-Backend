@@ -20,4 +20,7 @@ public class CapacityPolicy
     /// without a schema change.
     /// </summary>
     public bool OverbookingAllowed { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

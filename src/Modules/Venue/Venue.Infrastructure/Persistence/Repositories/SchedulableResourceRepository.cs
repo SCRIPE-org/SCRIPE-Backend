@@ -21,6 +21,7 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
         int pageSize,
         string? search = null,
         IReadOnlyCollection<Guid>? facilityResourceProfileIds = null,
+        IReadOnlyCollection<Guid>? allowedIds = null,
         CancellationToken ct = default)
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
@@ -44,6 +45,15 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
             .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+        public async Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await (from sr in Context.Set<Entity>()
+                      join frp in Context.Set<Venue.Domain.Entities.FacilityResourceProfile>() on sr.FacilityResourceProfileId equals frp.Id
+                      where !sr.IsDeleted && sr.TenantId == tenantId && !frp.IsDeleted
+                      select new ValueTuple<Guid, Guid, Guid>(frp.Facility.VenueProfile.SiteId, frp.FacilityId, sr.Id))
+                     .ToListAsync(ct);
     }
 
     public async Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default) =>
@@ -102,3 +112,7 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
             .ToListAsync(ct);
     }
 }
+
+
+
+

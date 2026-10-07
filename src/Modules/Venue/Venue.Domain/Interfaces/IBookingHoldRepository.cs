@@ -1,4 +1,4 @@
-ï»¿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -8,12 +8,12 @@ using Entity = Entities.BookingHold;
 /// <summary>BookingHold repository interface.</summary>
 public interface IBookingHoldRepository : IRepository<Entity, Guid>
 {
-    /// <summary>The hold created under this idempotency key for the tenant, if one exists (ambient query filter scopes this). Unique per (TenantId, IdempotencyKey) â€” Test/Security/Migration Matrix Â§5.4.</summary>
+    /// <summary>The hold created under this idempotency key for the tenant, if one exists (ambient query filter scopes this). Unique per (TenantId, IdempotencyKey) — Test/Security/Migration Matrix §5.4.</summary>
     Task<Entity?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default);
 
     /// <summary>
     /// Distinct tenant ids with at least one <see cref="BookingHoldStatus.Active"/> hold whose
-    /// <see cref="Entity.ExpiresAtUtc"/> is at or before <paramref name="nowUtc"/> â€” the
+    /// <see cref="Entity.ExpiresAtUtc"/> is at or before <paramref name="nowUtc"/> — the
     /// hold-expiry job's tenant-discovery step. The job runs with no ambient tenant, so it
     /// must bypass the tenant filter explicitly and loop tenants explicitly rather than rely on
     /// the ambient filter.
@@ -23,7 +23,7 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
 
     /// <summary>
     /// Every <see cref="BookingHoldStatus.Active"/> hold for <paramref name="tenantId"/> whose
-    /// <see cref="Entity.ExpiresAtUtc"/> is at or before <paramref name="nowUtc"/> â€” candidates for
+    /// <see cref="Entity.ExpiresAtUtc"/> is at or before <paramref name="nowUtc"/> — candidates for
     /// the hold-expiry job to attempt releasing. Bypasses the tenant filter explicitly (R-04); the
     /// explicit <paramref name="tenantId"/> predicate is what actually scopes the result, matching
     /// the per-tenant loop the job drives this with.
@@ -36,13 +36,13 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     /// <c>UPDATE ... SET Status = Expired WHERE Id=@holdId AND TenantId=@tenantId AND Status = Active</c>.
     /// Executes immediately against the database (bypassing the change tracker and the tenant
     /// filter) so the caller observes the true row count. Returns 0 when the hold already advanced
-    /// concurrently (converted, released, or expired by another job instance) â€” per D-24, that
+    /// concurrently (converted, released, or expired by another job instance) — per D-24, that
     /// means "take no action", never retry and never force the transition.
     /// </summary>
     Task<int> TryExpireAsync(Guid tenantId, Guid holdId, CancellationToken ct = default);
 
     /// <summary>
-    /// VEN-11A.2 â€” T06's CAS transition, the mirror of <see cref="TryExpireAsync"/>:
+    /// VEN-11A.2 — T06's CAS transition, the mirror of <see cref="TryExpireAsync"/>:
     /// <c>UPDATE ... SET Status = Converted WHERE Id=@holdId AND TenantId=@tenantId
     /// AND Status = Active AND ExpiresAtUtc &gt; @nowUtc</c>. Returns 0 when the hold already left
     /// <see cref="BookingHoldStatus.Active"/>, or when it has reached its expiry instant even if the
@@ -63,7 +63,7 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     Task<int> TryReleaseAsync(Guid tenantId, Guid holdId, CancellationToken ct = default);
 
     /// <summary>
-    /// VEN-11B.2. Counts a tenant's live holds â€” the source of truth for reserved quota.
+    /// VEN-11B.2. Counts a tenant's live holds — the source of truth for reserved quota.
     ///
     /// Deliberately counts every <see cref="BookingHoldStatus.Active"/> hold, INCLUDING ones already
     /// past <c>ExpiresAtUtc</c> that the expiry sweep has not yet taken. Those still consume capacity
@@ -75,7 +75,7 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     Task<int> CountActiveForTenantAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
-    /// Tenants with any hold activity â€” the other half of the sweep work list. Discovery includes
+    /// Tenants with any hold activity — the other half of the sweep work list. Discovery includes
     /// resolved holds: if an expiry/release committed in RSB but its cross-module quota release
     /// failed, no active hold remains to discover even though <c>Reserved</c> must be repaired to
     /// zero. The authoritative count itself still includes only Active rows.
@@ -87,11 +87,13 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     /// remains active. This deliberately does not interpret wall-clock expiry: an expired-but-unswept
     /// hold is still Active and still consumes capacity/quota until the expiry job wins its CAS.
     /// Commands that require a live hold must put the expiry boundary in their own atomic update.
-    /// Ambient-filtered â€” this serves request-scoped command handlers, not the background job.
+    /// Ambient-filtered — this serves request-scoped command handlers, not the background job.
     /// </summary>
     Task<Entity?> GetActiveByReservationIdAsync(Guid reservationId, CancellationToken ct = default);
 
-    /// <summary>Paged bookingHolds, optionally scoped to one reservation (the natural filter â€” a BookingHold references its owning Reservation by id and has no ResourceId of its own).</summary>
+    /// <summary>Paged bookingHolds, optionally scoped to one reservation (the natural filter — a BookingHold references its owning Reservation by id and has no ResourceId of its own).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? reservationId = null, CancellationToken ct = default);
+        int page, int pageSize, Guid? reservationId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
 }
+
+

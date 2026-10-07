@@ -1,35 +1,49 @@
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 using Venue.Domain.Specifications;
 using Venue.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Venue.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// FacilityResourceProfile repository implementation
 /// </summary>
-public class FacilityResourceProfileRepository : Repository<FacilityResourceProfile, Guid>, IFacilityResourceProfileRepository
+public class FacilityResourceProfileRepository
+    : Repository<FacilityResourceProfile, Guid>,
+        IFacilityResourceProfileRepository
 {
     public FacilityResourceProfileRepository(VenueDbContext context)
-    : base(context) { }
+        : base(context) { }
 
     public async Task<(IReadOnlyList<FacilityResourceProfile> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          Guid? facilityId = null,
-          CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? search = null,
+        Guid? facilityId = null,
+        IReadOnlyCollection<Guid>? allowedIds = null,
+        CancellationToken ct = default
+    )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<FacilityResourceProfile>());
+        var query = AsNoTracking()
+            .Include(x => x.Facility)
+                .ThenInclude(x => x.VenueProfile)
+            .Where(new NotDeletedSpec<FacilityResourceProfile>());
+
+        if (allowedIds != null)
+        {
+            query = query.Where(x => allowedIds.Contains(x.Id));
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -44,12 +58,34 @@ public class FacilityResourceProfileRepository : Repository<FacilityResourceProf
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .ToListAsync(ct);
+            .OrderByDescending(e => e.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    public async Task<
+        IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>
+    > GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await DbSet
+            .AsNoTracking()
+            .Where(x =>
+                x.TenantId == tenantId
+                && !x.IsDeleted
+                && x.Facility != null
+                && !x.Facility.IsDeleted
+                && x.Facility.VenueProfile != null
+                && !x.Facility.VenueProfile.IsDeleted
+            )
+            .Select(x => new ValueTuple<Guid, Guid, Guid>(
+                x.Facility.VenueProfile.SiteId,
+                x.FacilityId,
+                x.Id
+            ))
+            .ToListAsync(ct);
     }
 
     // No !IsDeleted filter: the DB unique index on (FacilityId, Code)
@@ -59,8 +95,18 @@ public class FacilityResourceProfileRepository : Repository<FacilityResourceProf
     // global query filter) — matching avoids a DbUpdateException on insert when a code collides
     // with a soft-deleted FacilityResourceProfile.
     public async Task<bool> CodeExistsAsync(
-        Guid facilityId, string code, Guid? excludeId = null, CancellationToken ct = default) =>
-        await DbSet.AsNoTracking().AnyAsync(
-            e => e.FacilityId == facilityId && e.Code == code && (!excludeId.HasValue || e.Id != excludeId.Value),
-            ct);
+        Guid facilityId,
+        string code,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    ) =>
+        await DbSet
+            .AsNoTracking()
+            .AnyAsync(
+                e =>
+                    e.FacilityId == facilityId
+                    && e.Code == code
+                    && (!excludeId.HasValue || e.Id != excludeId.Value),
+                ct
+            );
 }

@@ -17,19 +17,22 @@ public class FacilityResourceProfile : AuditableEntity<Guid>, ITenantAwareEntity
 
     public Guid FacilityId { get; set; }
 
-    public virtual Facility FacilityNavigation { get; set; } = null!;
+    public virtual Facility Facility { get; set; } = default!;
 
     /// <summary>Tenant-unique code within its facility (e.g. "PITCH-1").</summary>
-    public string Code { get; set; } = null!;
+    public string Code { get; set; } = string.Empty;
 
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     public string? Description { get; set; }
 
     /// <summary>Free-text resource kind (e.g. "Pitch", "Court", "Room", "Lane").</summary>
-    public string ResourceKindCode { get; set; } = null!;
+    public string ResourceKindCode { get; set; } = string.Empty;
 
     public virtual OperatingPolicy? OperatingPolicy { get; set; }
 
     public virtual ICollection<FacilityResourceUsageType> UsageTypes { get; set; } = new List<FacilityResourceUsageType>();
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

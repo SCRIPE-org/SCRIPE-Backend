@@ -17,5 +17,7 @@ public interface IAvailabilityExceptionRepository : IRepository<Entity, Guid>
 
     /// <summary>Paged availabilityExceptions, optionally scoped to one resource (the natural filter — an exception always applies to one resource).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default);
+        int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
 }
+
+

@@ -9,7 +9,10 @@
 public class FacilityResourceUsageType
 {
     /// <summary>Stable short code, e.g. "football-5aside".</summary>
-    public string Code { get; set; } = null!;
+    public string Code { get; set; } = string.Empty;
 
-    public string Label { get; set; } = null!;
+    public string Label { get; set; } = string.Empty;
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

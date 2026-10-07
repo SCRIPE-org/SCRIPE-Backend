@@ -16,20 +16,20 @@ public sealed class GetVenueProfilesQueryHandler
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IMapper _mapper;
-    private readonly FacilityOperationalScopeGuard _scopeGuard;
+    private readonly IOperationalScopeAccessResolver _scope;
     private readonly ISiteReader _siteReader;
     private readonly ICurrentUser _currentUser;
 
     public GetVenueProfilesQueryHandler(
         IVenueProfileRepository repository,
         IMapper mapper,
-        FacilityOperationalScopeGuard scopeGuard,
+        IOperationalScopeAccessResolver scope,
         ISiteReader siteReader,
         ICurrentUser currentUser)
     {
         _repository = repository;
         _mapper = mapper;
-        _scopeGuard = scopeGuard;
+        _scope = scope;
         _siteReader = siteReader;
         _currentUser = currentUser;
     }
@@ -38,41 +38,48 @@ public sealed class GetVenueProfilesQueryHandler
         GetVenueProfilesQuery request,
         CancellationToken ct)
     {
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            ct);
-
-        var authorized = new List<Venue.Domain.Entities.VenueProfile>();
-        foreach (var item in items)
+        var tenantId = _currentUser.EffectiveTenantId ?? Guid.Empty;
+        if (tenantId == Guid.Empty)
         {
-            if ((await _scopeGuard.EnsureCanAccessAsync(item, ct)).IsSuccess)
-                authorized.Add(item);
+            return Error.Unauthorized("NotAuthenticated", "A tenant context is required.");
         }
 
-        var visible = authorized.Count == items.Count ? items : authorized;
-        var dtos = _mapper.Map<List<VenueProfileListResponse>>(visible);
+        var targetTuples = await _repository.GetAllTargetsAsync(tenantId, ct);
+        var targets = targetTuples.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
+        var allowedSiteIds = await _scope.GetAccessibleSiteIdsAsync(tenantId, targets, ct);
 
-        var distinctSitePairs = visible
-            .Select(v => (TenantId: v.TenantId ?? _currentUser.TenantId ?? Guid.Empty, v.SiteId))
+        var page = Math.Max(1, request.Page);
+        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+
+        var (items, totalCount) = await _repository.GetPagedAsync(
+            page,
+            pageSize,
+            request.Search,
+            allowedSiteIds,
+            ct);
+
+        var dtos = _mapper.Map<List<VenueProfileListResponse>>(items);
+
+        var distinctSitePairs = items
+            .Select(v => (TenantId: v.TenantId ?? tenantId, v.SiteId))
             .Where(x => x.TenantId != Guid.Empty && x.SiteId != Guid.Empty)
             .Distinct()
             .ToList();
 
-        var siteNames = new Dictionary<Guid, string>();
-        foreach (var (tenantId, siteId) in distinctSitePairs)
+        var sitePairs = await Task.WhenAll(distinctSitePairs.Select(async pair => 
         {
-            var siteResult = await _siteReader.GetByIdAsync(tenantId, siteId, ct);
-            if (siteResult.IsSuccess && !string.IsNullOrWhiteSpace(siteResult.Value.Name))
-            {
-                siteNames[siteId] = siteResult.Value.Name;
-            }
-        }
+            var res = await _siteReader.GetByIdAsync(pair.TenantId, pair.SiteId, ct);
+            return (pair.SiteId, Name: res.Value?.Name);
+        }));
 
-        var enrichedDtos = dtos.Select((dto, idx) =>
+        var siteNames = sitePairs
+            .Where(x => !string.IsNullOrWhiteSpace(x.Name))
+            .GroupBy(x => x.SiteId)
+            .ToDictionary(g => g.Key, g => g.First().Name!);
+
+        var enrichedDtos = dtos.Select((dto, index) =>
         {
-            var entity = visible[idx];
+            var entity = items[index];
             return siteNames.TryGetValue(entity.SiteId, out var sName)
                 ? dto with { SiteName = sName }
                 : dto;
@@ -80,8 +87,8 @@ public sealed class GetVenueProfilesQueryHandler
 
         return new PagedResult<VenueProfileListResponse>(
             enrichedDtos,
-            authorized.Count == items.Count ? totalCount : authorized.Count,
-            request.Page,
-            request.PageSize);
+            totalCount,
+            page,
+            pageSize);
     }
 }

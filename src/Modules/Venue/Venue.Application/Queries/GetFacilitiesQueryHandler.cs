@@ -1,4 +1,4 @@
-﻿using Core.Application.Common;
+using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -16,41 +16,50 @@ public sealed class GetFacilitiesQueryHandler
 {
     private readonly IFacilityRepository _repository;
     private readonly IMapper _mapper;
-    private readonly FacilityOperationalScopeGuard _scopeGuard;
+    private readonly IOperationalScopeAccessResolver _scope;
+    private readonly ICurrentUser _currentUser;
 
     public GetFacilitiesQueryHandler(
         IFacilityRepository repository,
         IMapper mapper,
-        FacilityOperationalScopeGuard scopeGuard)
+        IOperationalScopeAccessResolver scope,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _mapper = mapper;
-        _scopeGuard = scopeGuard;
+        _scope = scope;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<FacilityListResponse>>> Handle(
         GetFacilitiesQuery request,
         CancellationToken ct)
     {
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            ct);
-
-        var authorized = new List<Venue.Domain.Entities.Facility>();
-        foreach (var item in items)
+        var tenantId = _currentUser.EffectiveTenantId ?? Guid.Empty;
+        if (tenantId == Guid.Empty)
         {
-            if ((await _scopeGuard.EnsureCanAccessAsync(item, ct)).IsSuccess)
-                authorized.Add(item);
+            return Error.Unauthorized("NotAuthenticated", "A tenant context is required.");
         }
 
-        var visible = authorized.Count == items.Count ? items : authorized;
-        var dtos = _mapper.Map<List<FacilityListResponse>>(visible);
+        var targetTuples = await _repository.GetAllTargetsAsync(tenantId, ct);
+        var targets = targetTuples.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
+        var allowedFacilityIds = await _scope.GetAccessibleFacilityIdsAsync(tenantId, targets, ct);
+
+        var page = Math.Max(1, request.Page);
+        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+
+        var (items, totalCount) = await _repository.GetPagedAsync(
+            page,
+            pageSize,
+            request.Search,
+            allowedFacilityIds,
+            ct);
+
+        var dtos = _mapper.Map<List<FacilityListResponse>>(items);
         return new PagedResult<FacilityListResponse>(
             dtos,
-            authorized.Count == items.Count ? totalCount : authorized.Count,
-            request.Page,
-            request.PageSize);
+            totalCount,
+            page,
+            pageSize);
     }
 }

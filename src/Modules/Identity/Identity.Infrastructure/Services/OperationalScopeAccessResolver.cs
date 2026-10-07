@@ -170,4 +170,141 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
             .Select(target => target.ResourceId)
             .ToArray();
     }
+
+    public async Task<IReadOnlyCollection<Guid>> GetAccessibleFacilityIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<OperationalScopeTarget> targets,
+        CancellationToken ct = default)
+    {
+        var distinctTargets = targets
+            .Where(target => target.FacilityId != Guid.Empty)
+            .GroupBy(target => target.FacilityId)
+            .Select(group => group.First())
+            .ToArray();
+        if (distinctTargets.Length == 0 || !_currentUser.Id.HasValue || !_currentUser.IsAdmin)
+        {
+            return [];
+        }
+
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.CanAccessTenant(tenantId))
+        {
+            return [];
+        }
+
+        if (_currentUser.IsSystemProtectedAdmin)
+        {
+            return distinctTargets.Select(target => target.FacilityId).ToArray();
+        }
+
+        var tenant = await _tenants.GetByIdWithSettingsAsync(tenantId, ct);
+        if (tenant is null || tenant.IsDeleted)
+        {
+            return [];
+        }
+
+        if (tenant.Settings?.VenueOperatorScopeMode != VenueOperatorScopeMode.Restricted)
+        {
+            return distinctTargets.Select(target => target.FacilityId).ToArray();
+        }
+
+        var owner = await _admins.GetProtectedAdminAsync(tenantId, ct);
+        if (owner?.Id == _currentUser.Id.Value)
+        {
+            return distinctTargets.Select(target => target.FacilityId).ToArray();
+        }
+
+        if (_currentUser.HasPermission(OverridePermission))
+        {
+            await _audit.WriteLogAsync(
+                new AuditLog
+                {
+                    EventType = "VenueOperationalScopeOverrideUsed",
+                    EntityType = "OperationalScopeTargetSet",
+                    EntityId = tenantId.ToString(),
+                    Metadata = $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{distinctTargets.Length},\"operation\":\"bulk-read-facilities\"}}",
+                    UserId = _currentUser.Id,
+                    Username = _currentUser.Username,
+                    IsAdmin = true,
+                    Timestamp = DateTime.UtcNow,
+                },
+                ct);
+            return distinctTargets.Select(target => target.FacilityId).ToArray();
+        }
+
+        var grants = await _grants.GetActiveForAdminAndTenantAsync(_currentUser.Id.Value, tenantId, ct);
+        return distinctTargets
+            .Where(target => grants.Any(grant =>
+                (grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId)
+                || (grant.TargetKind == OperationalScopeTargetKind.Facility && grant.TargetId == target.FacilityId)))
+            .Select(target => target.FacilityId)
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> GetAccessibleSiteIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<OperationalScopeTarget> targets,
+        CancellationToken ct = default)
+    {
+        var distinctTargets = targets
+            .Where(target => target.SiteId != Guid.Empty)
+            .GroupBy(target => target.SiteId)
+            .Select(group => group.First())
+            .ToArray();
+        if (distinctTargets.Length == 0 || !_currentUser.Id.HasValue || !_currentUser.IsAdmin)
+        {
+            return [];
+        }
+
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.CanAccessTenant(tenantId))
+        {
+            return [];
+        }
+
+        if (_currentUser.IsSystemProtectedAdmin)
+        {
+            return distinctTargets.Select(target => target.SiteId).ToArray();
+        }
+
+        var tenant = await _tenants.GetByIdWithSettingsAsync(tenantId, ct);
+        if (tenant is null || tenant.IsDeleted)
+        {
+            return [];
+        }
+
+        if (tenant.Settings?.VenueOperatorScopeMode != VenueOperatorScopeMode.Restricted)
+        {
+            return distinctTargets.Select(target => target.SiteId).ToArray();
+        }
+
+        var owner = await _admins.GetProtectedAdminAsync(tenantId, ct);
+        if (owner?.Id == _currentUser.Id.Value)
+        {
+            return distinctTargets.Select(target => target.SiteId).ToArray();
+        }
+
+        if (_currentUser.HasPermission(OverridePermission))
+        {
+            await _audit.WriteLogAsync(
+                new AuditLog
+                {
+                    EventType = "VenueOperationalScopeOverrideUsed",
+                    EntityType = "OperationalScopeTargetSet",
+                    EntityId = tenantId.ToString(),
+                    Metadata = $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{distinctTargets.Length},\"operation\":\"bulk-read-sites\"}}",
+                    UserId = _currentUser.Id,
+                    Username = _currentUser.Username,
+                    IsAdmin = true,
+                    Timestamp = DateTime.UtcNow,
+                },
+                ct);
+            return distinctTargets.Select(target => target.SiteId).ToArray();
+        }
+
+        var grants = await _grants.GetActiveForAdminAndTenantAsync(_currentUser.Id.Value, tenantId, ct);
+        return distinctTargets
+            .Where(target => grants.Any(grant =>
+                grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId))
+            .Select(target => target.SiteId)
+            .ToArray();
+    }
 }

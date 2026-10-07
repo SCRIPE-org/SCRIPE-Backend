@@ -17,7 +17,7 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>The FacilityOperations resource profile this schedules against (cross-module id, no FK).</summary>
     public Guid FacilityResourceProfileId { get; set; }
 
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     public string? Description { get; set; }
 
@@ -54,4 +54,7 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity
     public DateTime? PublishedAtUtc { get; set; }
 
     public DateTime? ArchivedAtUtc { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

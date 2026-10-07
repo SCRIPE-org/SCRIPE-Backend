@@ -33,4 +33,7 @@ public class ResourceCapacityBucket : AuditableEntity<Guid>, ITenantAwareEntity
     public int Version { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

@@ -1,11 +1,12 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Venue.Application.DTOs;
-using Venue.Application.Authorization;
 using Venue.Domain.Interfaces;
+using Core.Application.Authorization;
+
 
 namespace Venue.Application.Queries;
 
@@ -18,7 +19,8 @@ public sealed class GetAvailabilityExceptionsQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly ISchedulableResourceRepository _resources;
-    private readonly VenueOperationalScopeGuard _scope;
+    private readonly IOperationalScopeAccessResolver _scopeGuard;
+    private readonly ICurrentUser _currentUser;
 
     public GetAvailabilityExceptionsQueryHandler(
         IAvailabilityExceptionRepository repository,
@@ -26,14 +28,16 @@ public sealed class GetAvailabilityExceptionsQueryHandler
         IMapper mapper,
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
-        VenueOperationalScopeGuard scope)
+        IOperationalScopeAccessResolver scopeGuard,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
         _resources = resources;
-        _scope = scope;
+        _scopeGuard = scopeGuard;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<AvailabilityExceptionListResponse>>> Handle(
@@ -53,21 +57,24 @@ public sealed class GetAvailabilityExceptionsQueryHandler
             resourceId = decrypted.Value;
         }
 
-        var (items, totalCount) = await _repository.GetPagedAsync(request.Page, request.PageSize, resourceId, ct);
+        var tenantId = _currentUser.EffectiveTenantId!.Value;
+        var targets = await _resources.GetAllTargetsAsync(tenantId, ct);
+        var scopeTargets = targets.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
+        
+        var allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(tenantId, scopeTargets, ct);
 
-        var authorized = new List<Venue.Domain.Entities.AvailabilityException>();
-        foreach (var exception in items)
-        {
-            var resource = await _resources.GetByIdAsync(exception.ResourceId, ct);
-            if (resource is not null && !resource.IsDeleted && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
-                authorized.Add(exception);
-        }
-        var dtos = _mapper.Map<List<AvailabilityExceptionListResponse>>(
-            authorized.Count == items.Count ? items : authorized);
+        var page = Math.Max(1, request.Page);
+        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+
+        var (items, totalCount) = await _repository.GetPagedAsync(page, pageSize, resourceId, allowedIds, ct);
+
+        var dtos = _mapper.Map<List<AvailabilityExceptionListResponse>>(items);
         return new PagedResult<AvailabilityExceptionListResponse>(
             dtos,
-            authorized.Count == items.Count ? totalCount : authorized.Count,
-            request.Page,
-            request.PageSize);
+            totalCount,
+            page,
+            pageSize);
     }
 }
+
+
