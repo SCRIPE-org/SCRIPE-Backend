@@ -46,8 +46,8 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "dashboard-group",
-                NameEn: "Dashboard",
-                NameAr: "لوحة التحكم",
+                NameEn: "Monitoring",
+                NameAr: "المراقبة",
                 Icon: "LayoutDashboard",
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
@@ -63,8 +63,8 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                     ),
                     new(
                         Slug: "analytics",
-                        NameEn: "Analytics",
-                        NameAr: "التحليلات",
+                        NameEn: "Tenant Analytics",
+                        NameAr: "تحليلات المستأجرين",
                         Route: "/analytics",
                         Icon: "TrendingUp",
                         SortOrder: 2,
@@ -92,8 +92,8 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                     ),
                     new(
                         Slug: "platform-health",
-                        NameEn: "Platform Health",
-                        NameAr: "صحة المنصة",
+                        NameEn: "Health",
+                        NameAr: "الصحة",
                         Route: "/platform-health",
                         Icon: "Activity",
                         SortOrder: 5,
