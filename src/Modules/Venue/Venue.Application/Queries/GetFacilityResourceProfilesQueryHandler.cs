@@ -42,12 +42,6 @@ public sealed class GetFacilityResourceProfilesQueryHandler
         GetFacilityResourceProfilesQuery request,
         CancellationToken ct)
     {
-        var tenantId = _currentUser.EffectiveTenantId ?? Guid.Empty;
-        if (tenantId == Guid.Empty)
-        {
-            return Error.Unauthorized("NotAuthenticated", "A tenant context is required.");
-        }
-
         Guid? facilityId = null;
         if (!string.IsNullOrWhiteSpace(request.FacilityId))
         {
@@ -57,9 +51,14 @@ public sealed class GetFacilityResourceProfilesQueryHandler
                     _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
         }
 
-        var targetTuples = await _repository.GetAllTargetsAsync(tenantId, ct);
-        var targets = targetTuples.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
-        var allowedResourceIds = await _scope.GetAccessibleResourceIdsAsync(tenantId, targets, ct);
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? Guid.Empty;
+        IReadOnlyCollection<Guid>? allowedResourceIds = null;
+        if (tenantId != Guid.Empty)
+        {
+            var targetTuples = await _repository.GetAllTargetsAsync(tenantId, ct);
+            var targets = targetTuples.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
+            allowedResourceIds = await _scope.GetAccessibleResourceIdsAsync(tenantId, targets, ct);
+        }
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);

@@ -1,4 +1,4 @@
-﻿namespace Venue.Domain.Entities;
+namespace Venue.Domain.Entities;
 
 /// <summary>
 /// Owned value object: the capacity policy for a leaf (non-composite) <see cref="SchedulableResource"/>.
@@ -20,7 +20,4 @@ public class CapacityPolicy
     /// without a schema change.
     /// </summary>
     public bool OverbookingAllowed { get; set; }
-
-    [Timestamp]
-    public byte[] RowVersion { get; set; } = [];
 }

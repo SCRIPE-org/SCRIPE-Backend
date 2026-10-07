@@ -62,11 +62,14 @@ public sealed class GetBookingHoldsQueryHandler
             reservationId = decrypted.Value;
         }
 
-        var tenantId = _currentUser.EffectiveTenantId!.Value;
-        var targets = await _resources.GetAllTargetsAsync(tenantId, ct);
-        var scopeTargets = targets.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
-        
-        var allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(tenantId, scopeTargets, ct);
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? Guid.Empty;
+        IReadOnlyCollection<Guid>? allowedIds = null;
+        if (tenantId != Guid.Empty)
+        {
+            var targets = await _resources.GetAllTargetsAsync(tenantId, ct);
+            var scopeTargets = targets.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
+            allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(tenantId, scopeTargets, ct);
+        }
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);

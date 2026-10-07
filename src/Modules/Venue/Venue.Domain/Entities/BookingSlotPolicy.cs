@@ -27,7 +27,4 @@ public class BookingSlotPolicy
     /// Defaults to false (Release 1 common case: fixed single slot).
     /// </summary>
     public bool AllowMultiSlot { get; set; } = false;
-
-    [Timestamp]
-    public byte[] RowVersion { get; set; } = [];
 }

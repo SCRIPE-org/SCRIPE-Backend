@@ -83,7 +83,7 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         var workspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
         var ordered = workspaces.OrderBy(w => w.SortOrder).ThenBy(w => w.Key).ToList();
 
-        if (!adminTenantId.HasValue && !isSuperAdmin)
+        if (!adminTenantId.HasValue)
             ordered = ordered.Where(w => w.Type != Identity.Domain.Entities.WorkspaceType.Module).ToList();
 
         // 6. Build workspace → routes map
@@ -167,12 +167,18 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         HashSet<string> enabledFeatureFlags
     )
     {
-        // SuperAdmin bypasses all permission/visibility gates — they must be
-        // able to reach every route so the route guard (frontend allRoutes check) never blocks them.
-        if (isSuperAdmin) return true;
-
+        // Context gating applies to every admin, including SuperAdmin — a route that
+        // only makes sense inside a tenant (or only at platform level) is never
+        // in-context for someone who hasn't drilled into one, regardless of role.
+        //   RequiresTenantContext  → item only makes sense inside a tenant (Catalog, Installed…)
+        //   RequiresPlatformContext → item only makes sense at platform level (Definitions…)
         if (item.RequiresTenantContext && !adminTenantId.HasValue) return false;
         if (item.RequiresPlatformContext && adminTenantId.HasValue) return false;
+
+        // SuperAdmin bypasses the remaining permission/visibility gates — they must be
+        // able to reach every in-context route so the route guard (frontend allRoutes
+        // check) never blocks them.
+        if (isSuperAdmin) return true;
 
         if (explicitlyHidden.Contains(item.Id)) return false;
         if (explicitlyVisible.Contains(item.Id)) return true;
