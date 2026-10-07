@@ -1,4 +1,4 @@
-﻿using Venue.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Interfaces;
@@ -21,9 +21,9 @@ public class BookingRequestRepository : Repository<Entity, Guid>, IBookingReques
             .FirstOrDefaultAsync(ct);
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? reservationId = null, CancellationToken ct = default)
+        int page, int pageSize, Guid? reservationId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default)
     {
-        // Clamp paging before Skip/Take — an unclamped page<=0 (negative OFFSET) or pageSize<=0
+        // Clamp paging before Skip/Take � an unclamped page<=0 (negative OFFSET) or pageSize<=0
         // (invalid Take) is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
@@ -46,3 +46,5 @@ public class BookingRequestRepository : Repository<Entity, Guid>, IBookingReques
         return (items, totalCount);
     }
 }
+
+

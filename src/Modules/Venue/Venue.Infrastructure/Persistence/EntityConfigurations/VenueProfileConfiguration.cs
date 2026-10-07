@@ -2,12 +2,15 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
-namespace Venue.Infrastructure.Persistence.Configurations;
+namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
 public class VenueProfileConfiguration : IEntityTypeConfiguration<VenueProfile>
 {
     public void Configure(EntityTypeBuilder<VenueProfile> builder)
     {
+        builder.ToTable("VenueProfiles");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index — the global tenant filter runs on every read.

@@ -1,9 +1,9 @@
-﻿using Core.Application.Abstractions;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Core.Domain.Primitives;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
@@ -26,10 +26,12 @@ namespace Venue.Application.Commands;
 /// 5. Atomic Capacity Allocation: Executes compare-and-swap allocation within an isolated database transaction,
 ///    committing holds, ledger entries, and audit history simultaneously with compensatory release on failure.
 /// </remarks>
-public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand, Result<CreateHoldResult>>
+public sealed partial class CreateHoldCommandHandler
+    : IRequestHandler<CreateHoldCommand, Result<CreateHoldResult>>
 {
     private const string CreatePermission = "booking-holds.create";
     private const string OperationName = "ResourceSchedulingBooking.CreateHold";
+
     // VEN-01B: the canonical shared constant, not a literal. Entitlements provisions the counter
     // row under this same value, so a mismatch is now a compile error rather than a silently
     // unenforced quota — a missing row makes TryReserveSlotAsync grant unconditionally.
@@ -57,6 +59,7 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
     private readonly ILogger<CreateHoldCommandHandler> _logger;
     private readonly VenueOperationalScopeGuard _scope;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateHoldCommandHandler"/> class with required domain repositories and services.
@@ -78,6 +81,11 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
     /// <param name="logger">Structured logger instance.</param>
     /// <param name="scope">Operational scope guard.</param>
     /// <param name="featureChecker">Feature and quota checker.</param>
+    /// <param name="slotPolicyValidator">Optional validator for resource slot policies.</param>
+    /// <exception cref="ArgumentNullException">Thrown if any required dependency is null.</exception>
+    /// <remarks>
+    /// This constructor enforces non-null dependencies, ensuring that all required services are provided.
+    /// </remarks>
     public CreateHoldCommandHandler(
         IReservationRepository reservationRepository,
         IBookingRequestRepository bookingRequestRepository,
@@ -95,7 +103,9 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         ICurrentUser currentUser,
         ILogger<CreateHoldCommandHandler> logger,
         VenueOperationalScopeGuard scope,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null
+    )
     {
         _reservationRepository = reservationRepository;
         _bookingRequestRepository = bookingRequestRepository;
@@ -114,6 +124,7 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         _logger = logger;
         _scope = scope;
         _featureChecker = featureChecker;
+        _slotPolicyValidator = slotPolicyValidator;
     }
 
     /// <summary>
@@ -122,7 +133,10 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
     /// <param name="request">The command containing reservation details and idempotency key.</param>
     /// <param name="ct">A token to monitor for cancellation requests.</param>
     /// <returns>A result containing encrypted identifiers and hold expiration, or a descriptive error.</returns>
-    public async Task<Result<CreateHoldResult>> Handle(CreateHoldCommand request, CancellationToken ct)
+    public async Task<Result<CreateHoldResult>> Handle(
+        CreateHoldCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -135,18 +149,30 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         {
             _logger.LogWarning(
                 "Booking hold denied: actor {ActorId} tenant {TenantId} lacks permission {Permission} (correlation {CorrelationId}).",
-                _currentUser.Id, tenantId, CreatePermission, Guid.NewGuid());
+                _currentUser.Id,
+                tenantId,
+                CreatePermission,
+                Guid.NewGuid()
+            );
             return Error.Forbidden(ErrorCodes.Forbidden, _l["booking.permissionDenied"]);
         }
 
-        var idempotencyKeyResult = IdempotencyKey.Create(tenantId.Value, OperationName, request.IdempotencyKey);
+        var idempotencyKeyResult = IdempotencyKey.Create(
+            tenantId.Value,
+            OperationName,
+            request.IdempotencyKey
+        );
         if (!idempotencyKeyResult.IsSuccess)
         {
             return Result.Failure<CreateHoldResult>(idempotencyKeyResult.Error);
         }
 
         // Return prior result if the command was already processed under this idempotency key.
-        var existingRecord = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
+        var existingRecord = await _idempotencyRepository.GetAsync(
+            OperationName,
+            request.IdempotencyKey,
+            ct
+        );
         if (existingRecord is not null)
         {
             return BookingIdempotencyRecordMapper.Deserialize<CreateHoldResult>(existingRecord);
@@ -155,7 +181,10 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         var reservationId = _idEncryption.TryDecrypt(request.ReservationId);
         if (!reservationId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("reservation") }]
+            );
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
@@ -185,41 +214,90 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
 
         if (resource.IsComposite || resource.Capacity is null)
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["booking.compositeNotBookable"]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["booking.compositeNotBookable"]
+            );
+        }
+
+        if (_slotPolicyValidator is not null)
+        {
+            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(
+                resource,
+                reservation.RequestedStartUtc,
+                reservation.RequestedEndUtc,
+                ct
+            );
+            if (!slotValidation.IsSuccess)
+            {
+                return Result.Failure<CreateHoldResult>(slotValidation.Error);
+            }
         }
 
         var capacityPolicy = resource.Capacity;
 
         var interval = new TimeInterval(
             DateTime.SpecifyKind(reservation.RequestedStartUtc, DateTimeKind.Utc),
-            DateTime.SpecifyKind(reservation.RequestedEndUtc, DateTimeKind.Utc));
+            DateTime.SpecifyKind(reservation.RequestedEndUtc, DateTimeKind.Utc)
+        );
 
         var allocationRequest = new AllocationRequest(resource.Id, reservation.Quantity, interval);
 
-        var availabilityResult = await _availabilityResolver.ResolveAsync(resource.Id, allocationRequest.EffectiveInterval, ct);
+        var availabilityResult = await _availabilityResolver.ResolveAsync(
+            resource.Id,
+            allocationRequest.EffectiveInterval,
+            ct
+        );
         if (!availabilityResult.IsSuccess)
         {
             return Result.Failure<CreateHoldResult>(availabilityResult.Error);
         }
 
-        var maxActiveHolds = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxActiveHolds", ct);
+        var maxActiveHolds = await _featureChecker.GetLimitAsync(
+            tenantId.Value,
+            "Venue.MaxActiveHolds",
+            ct
+        );
         if (maxActiveHolds >= 0)
         {
-            var activeHoldsCount = await _bookingHoldRepository.CountActiveForTenantAsync(tenantId.Value, ct);
+            var activeHoldsCount = await _bookingHoldRepository.CountActiveForTenantAsync(
+                tenantId.Value,
+                ct
+            );
             if (activeHoldsCount >= maxActiveHolds)
             {
-                var holdQuotaError = Error.Validation(ErrorCodes.QuotaExceeded, _l["booking.maxActiveHoldsExceeded"]);
-                await PersistIdempotencyOutcomeAsync(tenantId.Value, request.IdempotencyKey, Result.Failure<CreateHoldResult>(holdQuotaError), ct);
+                var holdQuotaError = Error.Validation(
+                    ErrorCodes.QuotaExceeded,
+                    _l["booking.maxActiveHoldsExceeded"]
+                );
+                await PersistIdempotencyOutcomeAsync(
+                    tenantId.Value,
+                    request.IdempotencyKey,
+                    Result.Failure<CreateHoldResult>(holdQuotaError),
+                    ct
+                );
                 return holdQuotaError;
             }
         }
 
         // Pre-reserve quota slot before acquiring capacity lock to avoid compensating capacity allocations on quota exhaustion.
-        var quotaReserved = await _quotaCounterService.TryReserveSlotAsync(tenantId.Value, QuotaResourceType, ct);
+        var quotaReserved = await _quotaCounterService.TryReserveSlotAsync(
+            tenantId.Value,
+            QuotaResourceType,
+            ct
+        );
         if (!quotaReserved)
         {
-            var quotaError = Error.Validation(ErrorCodes.QuotaExceeded, _l["booking.quotaExceeded"]);
-            await PersistIdempotencyOutcomeAsync(tenantId.Value, request.IdempotencyKey, Result.Failure<CreateHoldResult>(quotaError), ct);
+            var quotaError = Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                _l["booking.quotaExceeded"]
+            );
+            await PersistIdempotencyOutcomeAsync(
+                tenantId.Value,
+                request.IdempotencyKey,
+                Result.Failure<CreateHoldResult>(quotaError),
+                ct
+            );
             return quotaError;
         }
 
@@ -230,12 +308,22 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         try
         {
             var allocationResult = await _capacityAllocator.TryAllocateAsync(
-                tenantId.Value, graph, policies, availabilityResult.Value, allocationRequest, ct);
+                tenantId.Value,
+                graph,
+                policies,
+                availabilityResult.Value,
+                allocationRequest,
+                ct
+            );
 
             if (!allocationResult.IsSuccess)
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceType, ct);
+                await _quotaCounterService.ReleaseReservationAsync(
+                    tenantId.Value,
+                    QuotaResourceType,
+                    ct
+                );
                 return Result.Failure<CreateHoldResult>(allocationResult.Error);
             }
 
@@ -243,20 +331,38 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
             if (!outcome.Evaluation.IsAllowed)
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceType, ct);
+                await _quotaCounterService.ReleaseReservationAsync(
+                    tenantId.Value,
+                    QuotaResourceType,
+                    ct
+                );
                 var rejection = ConflictRejectionMapper.ToError(outcome.Evaluation, _l);
-                await PersistIdempotencyOutcomeAsync(tenantId.Value, request.IdempotencyKey, Result.Failure<CreateHoldResult>(rejection), ct);
+                await PersistIdempotencyOutcomeAsync(
+                    tenantId.Value,
+                    request.IdempotencyKey,
+                    Result.Failure<CreateHoldResult>(rejection),
+                    ct
+                );
                 return rejection;
             }
 
             // Atomically record hold, capacity ledger entries, status transition history, and commit transaction.
             return await CommitHoldAllocationAsync(
-                tenantId.Value, reservation, outcome, request.IdempotencyKey, ct);
+                tenantId.Value,
+                reservation,
+                outcome,
+                request.IdempotencyKey,
+                ct
+            );
         }
         catch
         {
             await _unitOfWork.RollbackTransactionAsync(ct);
-            await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceType, ct);
+            await _quotaCounterService.ReleaseReservationAsync(
+                tenantId.Value,
+                QuotaResourceType,
+                ct
+            );
             throw;
         }
     }

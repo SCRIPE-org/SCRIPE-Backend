@@ -28,4 +28,7 @@ public class CapacityLedgerEntry : AuditableEntity<Guid>, ITenantAwareEntity
     public int DeltaQuantity { get; set; }
 
     public CapacityLedgerEntryReason Reason { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

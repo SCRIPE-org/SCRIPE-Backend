@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +44,7 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
     /// </summary>
     public VenueDbContext CreateContext(Guid tenantId)
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlVenueDbContext>()
+        var options = new DbContextOptionsBuilder<TestSqliteVenueDbContext>()
             .UseSqlite(_connectionString)
             .Options;
 
@@ -53,11 +53,33 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
         currentUser.EffectiveTenantId.Returns(tenantId);
 
         // SQLite is not one of BaseDbContext's known providers, so DetectProvider falls back to this
-        // value. PostgreSql because it is the primary deployment target.
-        return new PostgreSqlVenueDbContext(
+        // value. PostgreSql because it is the primary deployment target. TestSqliteVenueDbContext provides
+        // test-safe rowversion defaults for SQLite in-memory execution.
+        return new TestSqliteVenueDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql" },
             currentUser);
+    }
+
+    private sealed class TestSqliteVenueDbContext(
+        DbContextOptions<TestSqliteVenueDbContext> options,
+        DatabaseOptions dbOptions,
+        ICurrentUser currentUser) : VenueDbContext(options, dbOptions, currentUser)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            foreach (var entity in modelBuilder.Model.GetEntityTypes())
+            {
+                var rowVersionProp = entity.FindProperty("RowVersion");
+                if (rowVersionProp != null && rowVersionProp.ClrType == typeof(byte[]))
+                {
+                    rowVersionProp.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
+                    rowVersionProp.SetDefaultValue(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0 });
+                }
+            }
+        }
     }
 
     public ReservationRepository CreateRepository(VenueDbContext ctx) => new(ctx);

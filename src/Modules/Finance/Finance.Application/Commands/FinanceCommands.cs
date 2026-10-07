@@ -19,7 +19,7 @@ public sealed record IssueCustomerInvoiceCommand(
     string? SourceReference,
     IReadOnlyList<FinanceInvoiceLineInput> Lines) : ICommand<string>, IRequireFeature, IInvalidatesCache
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinanceInvoices:"];
 }
 
@@ -35,7 +35,7 @@ public sealed record RecordExternalPaymentCommand(
     string? ExternalReference,
     string? Reason) : ICommand<RecordedPaymentResponse>, IRequireFeature, IInvalidatesCache
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinancePayments:", "FinanceInvoices:"];
 }
 
@@ -45,7 +45,7 @@ public sealed record AllocatePaymentCommand(
     decimal Amount,
     string IdempotencyKey) : ICommand<PaymentAllocationResponse>, IRequireFeature, IInvalidatesCache
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinancePayments:", "FinanceInvoices:"];
 }
 
@@ -54,7 +54,7 @@ public sealed record IssuePaymentReceiptCommand(
     string IdempotencyKey,
     string? Notes) : ICommand<PaymentReceiptResponse>, IRequireFeature, IInvalidatesCache
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinancePayments:"];
 }
 
@@ -66,6 +66,6 @@ public sealed record RefundPaymentCommand(
     string Reason,
     string? ExternalReference) : ICommand<PaymentRefundResponse>, IRequireFeature, IInvalidatesCache
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinancePayments:", "FinanceInvoices:"];
 }

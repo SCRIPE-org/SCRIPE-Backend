@@ -2,12 +2,15 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
-namespace Venue.Infrastructure.Persistence.Configurations;
+namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
-public class AvailabilityExceptionConfiguration : IEntityTypeConfiguration<AvailabilityException>
+public class BlackoutConfiguration : IEntityTypeConfiguration<Blackout>
 {
-    public void Configure(EntityTypeBuilder<AvailabilityException> builder)
+    public void Configure(EntityTypeBuilder<Blackout> builder)
     {
+        builder.ToTable("Blackouts");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);
@@ -21,9 +24,12 @@ public class AvailabilityExceptionConfiguration : IEntityTypeConfiguration<Avail
         builder.Property(e => e.StartUtc).IsRequired();
         builder.Property(e => e.EndUtc).IsRequired();
         builder.Property(e => e.TimeZoneId).IsRequired().HasMaxLength(100);
-        builder.Property(e => e.Mode).IsRequired();
+        builder.Property(e => e.HardBlock).IsRequired();
+        builder.Property(e => e.Version)
+            .IsRequired()
+            .HasDefaultValue(1L)
+            .IsConcurrencyToken();
         builder.Property(e => e.Reason).IsRequired().HasMaxLength(500);
-        builder.Property(e => e.Source).IsRequired();
 
         // Test/Security/Migration Matrix §5.4: Index TenantId+ResourceId+StartUtc+EndUtc.
         builder.HasIndex(e => new { e.TenantId, e.ResourceId, e.StartUtc, e.EndUtc });

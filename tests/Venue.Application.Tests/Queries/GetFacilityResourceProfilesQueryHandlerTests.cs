@@ -16,11 +16,13 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+        private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetFacilityResourceProfilesQueryHandler _handler;
 
     public GetFacilityResourceProfilesQueryHandlerTests()
     {
-        _handler = new GetFacilityResourceProfilesQueryHandler(_repository, _mapper, _ids, _l, FacilityOperationalScopeGuardTestDouble.Allow());
+        _handler = new GetFacilityResourceProfilesQueryHandler(_repository, _mapper, _ids, _l, _scope, _currentUser);
     }
 
     [Fact]
@@ -40,7 +42,7 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
         var facilityId = Guid.NewGuid();
         IReadOnlyList<FacilityResourceProfile> items = [];
         _ids.TryDecrypt("facility-id").Returns(facilityId);
-        _repository.GetPagedAsync(1, 20, null, facilityId, Arg.Any<CancellationToken>())
+        _repository.GetPagedAsync(1, 20, null, facilityId, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns((items, 0));
         _mapper.Map<List<FacilityResourceProfileListResponse>>(items).Returns([]);
 
@@ -49,7 +51,7 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         await _repository.Received(1).GetPagedAsync(
-            1, 20, null, facilityId, Arg.Any<CancellationToken>());
+            1, 20, null, facilityId, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -63,7 +65,7 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _repository.DidNotReceive().GetPagedAsync(
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<Guid?>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
     }
 }
 

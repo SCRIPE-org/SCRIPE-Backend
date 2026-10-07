@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mapper;
+using AstraFlow.Mapper;
 using Venue.Application.DTOs;
 
 namespace Venue.Application.Mapping;
@@ -55,6 +55,14 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 : new CapacityPolicyResponse(
                     entity.Capacity.AllocationMode, entity.Capacity.MaxConcurrentUsage, entity.Capacity.OverbookingAllowed);
 
+            var slotPolicy = entity.SlotPolicy is null
+                ? null
+                : new BookingSlotPolicyResponse(
+                    entity.SlotPolicy.SlotDurationMinutes,
+                    entity.SlotPolicy.StartIncrementMinutes,
+                    entity.SlotPolicy.TimeZoneId,
+                    entity.SlotPolicy.AllowMultiSlot);
+
             return new SchedulableResourceResponse(
                 _ids.Encrypt(entity.Id),
                 _ids.Encrypt(entity.FacilityResourceProfileId),
@@ -70,7 +78,8 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 entity.ArchivedAtUtc,
                 CommercialReadinessNote,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                slotPolicy);
         }
 
         throw new InvalidOperationException(

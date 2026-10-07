@@ -469,6 +469,9 @@ public sealed class CustomFieldScopeHttpPipelineTests
         public Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(CancellationToken ct = default) =>
             Task.FromResult(new HashSet<string>());
 
+        public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
+            Task.FromResult<Guid?>(null);
+
         public void PrimeCache(
             Guid adminId,
             IReadOnlyList<string> roles,

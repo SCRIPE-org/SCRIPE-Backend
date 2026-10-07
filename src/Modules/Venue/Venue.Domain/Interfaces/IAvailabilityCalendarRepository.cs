@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -52,5 +52,10 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
 
     /// <summary>Paged availabilityCalendars, optionally scoped to one resource (the natural filter — a calendar always governs exactly one resource).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default);
+        int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Entity>> GetActiveForResourcesAsync(
+        IReadOnlyCollection<Guid> resourceIds, DateTime instantUtc, CancellationToken ct = default);
 }
+
+

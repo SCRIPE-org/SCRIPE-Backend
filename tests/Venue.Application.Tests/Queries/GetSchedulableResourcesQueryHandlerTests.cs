@@ -17,12 +17,14 @@ public sealed class GetSchedulableResourcesQueryHandlerTests
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+        private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetSchedulableResourcesQueryHandler _handler;
 
     public GetSchedulableResourcesQueryHandlerTests()
     {
         _l[Arg.Any<string>()].Returns("localized message");
-        _handler = new GetSchedulableResourcesQueryHandler(_repository, _ids, _mapper, _l, VenueOperationalScopeGuardTestDouble.Allow());
+        _handler = new GetSchedulableResourcesQueryHandler(_repository, _ids, _mapper, _l, _scope, _currentUser);
     }
 
     [Fact]
@@ -34,7 +36,7 @@ public sealed class GetSchedulableResourcesQueryHandlerTests
         _ids.TryDecrypt("profile-one").Returns(firstProfileId);
         _ids.TryDecrypt("profile-two").Returns(secondProfileId);
         _repository.GetPagedAsync(1, 100, null, Arg.Is<IReadOnlyCollection<Guid>>(ids =>
-                ids.Count == 2 && ids.Contains(firstProfileId) && ids.Contains(secondProfileId)), Arg.Any<CancellationToken>())
+                ids.Count == 2 && ids.Contains(firstProfileId) && ids.Contains(secondProfileId)), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<SchedulableResource>)items, 0));
         _mapper.Map<List<SchedulableResourceListResponse>>(items).Returns([]);
 
@@ -45,7 +47,7 @@ public sealed class GetSchedulableResourcesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         await _repository.Received(1).GetPagedAsync(1, 100, null,
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(firstProfileId) && ids.Contains(secondProfileId)),
-            Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -60,7 +62,7 @@ public sealed class GetSchedulableResourcesQueryHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
         await _repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-﻿namespace Venue.Domain.Entities;
+namespace Venue.Domain.Entities;
 
 /// <summary>
 /// Owned value object: the capacity policy for a leaf (non-composite) <see cref="SchedulableResource"/>.

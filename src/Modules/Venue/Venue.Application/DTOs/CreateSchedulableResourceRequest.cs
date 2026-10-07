@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.DTOs;
@@ -13,5 +13,6 @@ public sealed record CreateSchedulableResourceRequest(
     [MaxLength(100)] string? NamedUnitLabel,
     int UnitCount,
     ResourceAllocationMode AllocationMode,
-    int MaxConcurrentUsage
+    int MaxConcurrentUsage,
+    BookingSlotPolicyInput? SlotPolicy = null
 );

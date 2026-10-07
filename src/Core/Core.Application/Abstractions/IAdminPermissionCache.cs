@@ -48,6 +48,11 @@ public interface IAdminPermissionCache
     Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// Get the default active tenant ID for fallback operations when superadmin has no explicit tenant context.
+    /// </summary>
+    Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Prime the cache with pre-extracted token data (called on login, refresh, impersonate).
     /// </summary>
     void PrimeCache(

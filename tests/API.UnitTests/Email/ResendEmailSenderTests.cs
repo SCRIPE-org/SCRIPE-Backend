@@ -1,0 +1,214 @@
+using System.Net;
+using System.Text.Json;
+using Core.Application.Abstractions;
+using Core.Application.Emails;
+using Core.Application.Settings;
+using Core.Domain.Enums;
+using Communication.Infrastructure.Services;
+using Communication.Infrastructure.Settings;
+using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace API.UnitTests.Email;
+
+public sealed class ResendEmailSenderTests
+{
+    private sealed class MockHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler)
+        : HttpMessageHandler
+    {
+        public List<(HttpRequestMessage Request, string? Body)> Captured { get; } = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            string? body = null;
+            if (request.Content != null)
+            {
+                body = await request.Content.ReadAsStringAsync(cancellationToken);
+            }
+            Captured.Add((request, body));
+            return handler(request);
+        }
+    }
+
+    private static (ResendEmailSender Sender, MockHttpMessageHandler Handler) CreateSender(
+        EmailSettings? settings = null,
+        HttpResponseMessage? responseToReturn = null
+    )
+    {
+        var handler = new MockHttpMessageHandler(req =>
+        {
+            return responseToReturn ?? new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"id\":\"msg_123\"}")
+            };
+        });
+
+        var client = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://api.resend.com")
+        };
+
+        var emailSettings = settings ?? new EmailSettings
+        {
+            Provider = "Resend",
+            Mode = "Prod",
+            FromEmail = "support@mail.scripe.org",
+            FromName = "SCRIPE",
+            Resend = new ResendSettings
+            {
+                ApiKey = "re_test_key_12345",
+                ApiUrl = "https://api.resend.com"
+            },
+            Senders = new Dictionary<string, EmailSenderProfile>
+            {
+                ["Auth"] = new() { FromEmail = "noreply@mail.scripe.org", FromName = "SCRIPE Security" },
+                ["Billing"] = new() { FromEmail = "billing@mail.scripe.org", FromName = "SCRIPE Billing" }
+            }
+        };
+
+        var tenancySettings = new TenancySettings
+        {
+            FrontendBaseUrl = "https://admin.scripe.org"
+        };
+
+        var templateService = new ScripeEmailTemplateService();
+
+        var sender = new ResendEmailSender(
+            client,
+            Options.Create(emailSettings),
+            Options.Create(tenancySettings),
+            templateService,
+            NullLogger<ResendEmailSender>.Instance
+        );
+
+        return (sender, handler);
+    }
+
+    [Fact]
+    public async Task SendEmailAsync_DispatchesExpectedAuthorizationAndJsonPayload()
+    {
+        // Arrange
+        var (sender, handler) = CreateSender();
+
+        // Act
+        await sender.SendEmailAsync(
+            "user@example.com",
+            "Welcome",
+            "<p>Hello World</p>"
+        );
+
+        // Assert
+        handler.Captured.Should().HaveCount(1);
+        var (req, body) = handler.Captured[0];
+        req.Method.Should().Be(HttpMethod.Post);
+        req.RequestUri!.ToString().Should().Be("https://api.resend.com/emails");
+        req.Headers.Authorization!.Scheme.Should().Be("Bearer");
+        req.Headers.Authorization.Parameter.Should().Be("re_test_key_12345");
+
+        body.Should().NotBeNull();
+        using var doc = JsonDocument.Parse(body!);
+        var root = doc.RootElement;
+
+        root.GetProperty("from").GetString().Should().Be("SCRIPE <support@mail.scripe.org>");
+        root.GetProperty("to")[0].GetString().Should().Be("user@example.com");
+        root.GetProperty("subject").GetString().Should().Be("Welcome");
+        root.GetProperty("html").GetString().Should().Be("<p>Hello World</p>");
+        root.GetProperty("text").GetString().Should().Be("Hello World");
+    }
+
+    [Fact]
+    public async Task ForRole_OverridesFromAddressAndSuppressesUnsubscribeHeaders()
+    {
+        // Arrange
+        var (baseSender, handler) = CreateSender();
+        var authSender = baseSender.ForRole(EmailSenderRole.Auth);
+
+        // Act
+        await authSender.SendEmailAsync(
+            "user@example.com",
+            "Your OTP",
+            "<p>Code: 123456</p>"
+        );
+
+        // Assert
+        handler.Captured.Should().HaveCount(1);
+        var (_, body) = handler.Captured[0];
+        body.Should().NotBeNull();
+        using var doc = JsonDocument.Parse(body!);
+        var root = doc.RootElement;
+
+        root.GetProperty("from").GetString().Should().Be("SCRIPE Security <noreply@mail.scripe.org>");
+
+        // Auth emails must never include List-Unsubscribe headers
+        var headers = root.GetProperty("headers");
+        headers.TryGetProperty("List-Unsubscribe", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SendEmailAsync_WithAttachments_EncodesContentToBase64()
+    {
+        // Arrange
+        var (sender, handler) = CreateSender();
+        var attachments = new[]
+        {
+            new EmailAttachment("test.txt", "Sample Data"u8.ToArray(), "text/plain")
+        };
+
+        // Act
+        await sender.SendEmailAsync(
+            "user@example.com",
+            "Receipt",
+            "<p>Your receipt</p>",
+            cc: null,
+            bcc: null,
+            attachments: attachments
+        );
+
+        // Assert
+        handler.Captured.Should().HaveCount(1);
+        var (_, body) = handler.Captured[0];
+        body.Should().NotBeNull();
+        using var doc = JsonDocument.Parse(body!);
+        var root = doc.RootElement;
+
+        var atts = root.GetProperty("attachments");
+        atts.GetArrayLength().Should().Be(1);
+        atts[0].GetProperty("filename").GetString().Should().Be("test.txt");
+        atts[0].GetProperty("content").GetString().Should().Be(Convert.ToBase64String("Sample Data"u8.ToArray()));
+    }
+
+    [Fact]
+    public async Task SendEmailAsync_FallsBackToPass_WhenResendApiKeyIsNullAndPassStartsWithRe()
+    {
+        // Arrange
+        var settings = new EmailSettings
+        {
+            Provider = "Resend",
+            Mode = "Prod",
+            FromEmail = "support@mail.scripe.org",
+            FromName = "SCRIPE",
+            Pass = "re_pass_fallback_test",
+            Resend = new ResendSettings
+            {
+                ApiKey = null,
+                ApiUrl = "https://api.resend.com"
+            }
+        };
+
+        var (sender, handler) = CreateSender(settings);
+
+        // Act
+        await sender.SendEmailAsync("user@example.com", "Test Fallback", "<p>Content</p>");
+
+        // Assert
+        handler.Captured.Should().HaveCount(1);
+        var (req, _) = handler.Captured[0];
+        req.Headers.Authorization!.Scheme.Should().Be("Bearer");
+        req.Headers.Authorization.Parameter.Should().Be("re_pass_fallback_test");
+    }
+}

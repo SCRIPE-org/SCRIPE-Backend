@@ -1,13 +1,16 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
-namespace Venue.Infrastructure.Persistence.Configurations;
+namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
 public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<FacilityResourceProfile>
 {
     public void Configure(EntityTypeBuilder<FacilityResourceProfile> builder)
     {
+        builder.ToTable("FacilityResourceProfiles");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);
@@ -20,7 +23,7 @@ public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<Fac
         builder.Property(e => e.Description).HasMaxLength(1000);
         builder.Property(e => e.ResourceKindCode).IsRequired().HasMaxLength(50);
 
-        builder.HasOne(e => e.FacilityNavigation)
+        builder.HasOne(e => e.Facility)
             .WithMany(f => f.ResourceProfiles)
             .HasForeignKey(e => e.FacilityId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -28,7 +31,7 @@ public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<Fac
         builder.OwnsOne(e => e.OperatingPolicy, op =>
         {
             // Table-split 1:1 owned type: force its shadow FK/PK to alias the owner's own "Id"
-            // column rather than a distinct "FacilityResourceProfileId" column — otherwise EF
+            // column rather than a distinct "FacilityResourceProfileId" column � otherwise EF
             // treats them as two different primary keys on the same table.
             op.WithOwner().HasForeignKey("Id");
             op.HasKey("Id");

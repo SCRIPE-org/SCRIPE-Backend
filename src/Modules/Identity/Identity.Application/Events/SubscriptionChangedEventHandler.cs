@@ -117,6 +117,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 effectiveFeatures["CatalogPricing.Enabled"] = "true";
                 effectiveFeatures["CatalogPricing.DynamicRules.Enabled"] = "true";
                 effectiveFeatures["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+                effectiveFeatures["Finance.Enabled"] = "true";
             }
 
             var result = await _tenantPermissionManager.SyncPermissionsForModulesAsync(

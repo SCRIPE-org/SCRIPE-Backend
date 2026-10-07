@@ -42,7 +42,7 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
                 entity.Name,
                 entity.Description,
                 entity.CreatedAt,
-                entity.VenueProfileNavigation?.Name
+                entity.VenueProfile?.Name
             );
         }
 
@@ -56,7 +56,7 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
                 entity.Description,
                 entity.CreatedAt,
                 entity.ModifiedAt,
-                entity.VenueProfileNavigation?.Name);
+                entity.VenueProfile?.Name);
         }
 
         throw new InvalidOperationException(

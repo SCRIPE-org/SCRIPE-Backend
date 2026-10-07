@@ -295,6 +295,7 @@ public static class FeatureGatePolicyRegistry
         "DeleteMenuItemCommand",
         "ReorderMenuItemsCommand",
         "AddTenantDomainCommand",
+        "UpdateTenantDomainCommand",
         "RemoveTenantDomainCommand",
         "SetPrimaryDomainCommand",
         "VerifyTenantDomainCommand",

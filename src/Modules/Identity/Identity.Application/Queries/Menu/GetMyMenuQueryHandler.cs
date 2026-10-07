@@ -1,4 +1,4 @@
-﻿// FILE-EXCEPTION: file length
+// FILE-EXCEPTION: file length
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;

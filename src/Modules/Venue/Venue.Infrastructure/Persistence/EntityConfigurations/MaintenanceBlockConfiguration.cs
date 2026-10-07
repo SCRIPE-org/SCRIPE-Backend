@@ -2,12 +2,15 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
-namespace Venue.Infrastructure.Persistence.Configurations;
+namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
-public class BlackoutConfiguration : IEntityTypeConfiguration<Blackout>
+public class MaintenanceBlockConfiguration : IEntityTypeConfiguration<MaintenanceBlock>
 {
-    public void Configure(EntityTypeBuilder<Blackout> builder)
+    public void Configure(EntityTypeBuilder<MaintenanceBlock> builder)
     {
+        builder.ToTable("MaintenanceBlocks");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);
