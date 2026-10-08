@@ -53,6 +53,13 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
 
+        // ADR-002: the Party category is a canonical identity invariant, not an editable profile field.
+        // In particular, a Person may not be relabelled Organization while its child profile exists.
+        if (request.Type != entity.Type)
+        {
+            return Error.Validation(ErrorCodes.ValidationFailed, "Party type cannot be changed after creation.");
+        }
+
         // Cross-module references: Admin/User live in Identity, which PartyKernel cannot
         // reference directly (rule 9). Validated via the read-only IAdminReader/IUserReader
         // adapters against the party's own tenant — see F-18b. A party with no tenant
@@ -76,7 +83,6 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
             }
         }
 
-        entity.Type = request.Type;
         entity.DisplayName = request.DisplayName;
         entity.LinkedAdminId = request.LinkedAdminId;
         entity.LinkedUserId = request.LinkedUserId;
