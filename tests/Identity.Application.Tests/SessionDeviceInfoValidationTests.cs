@@ -37,6 +37,9 @@ public sealed class SessionDeviceInfoValidationTests
         new ApproveQrSessionCommandValidator()
             .Validate(new ApproveQrSessionCommand("valid-token", deviceInfo, null))
             .IsValid.Should().BeTrue();
+        new CreateQrSessionCommandValidator()
+            .Validate(new CreateQrSessionCommand(null, null, deviceInfo))
+            .IsValid.Should().BeTrue();
         new VerifyMagicLinkLoginCommandValidator()
             .Validate(new VerifyMagicLinkLoginCommand("valid-token", null, deviceInfo, null))
             .IsValid.Should().BeTrue();
@@ -65,6 +68,18 @@ public sealed class SessionDeviceInfoValidationTests
         var token = new RefreshToken { DeviceInfo = new string('x', length) };
 
         token.DeviceInfo.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(500)]
+    [InlineData(501)]
+    [InlineData(8192)]
+    public void QrLoginSession_KeepsBoundedUserAgentForDeviceApproval(int length)
+    {
+        var fullUserAgent = "Mozilla/5.0 " + new string('x', length);
+        var session = new QrLoginSession { InitiatorUserAgent = fullUserAgent };
+
+        session.InitiatorUserAgent.Should().Be(fullUserAgent[..Math.Min(fullUserAgent.Length, QrLoginSession.MaxInitiatorUserAgentLength)]);
     }
 
     [Fact]
