@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.IdentityProvider;
 
 /// <summary>
-/// Validator for DeleteIdentityProviderCommandValidator.
+/// Validator for DeleteIdentityProviderCommand.
 /// </summary>
 public sealed class DeleteIdentityProviderCommandValidator : AbstractValidator<DeleteIdentityProviderCommand>
 {
     public DeleteIdentityProviderCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

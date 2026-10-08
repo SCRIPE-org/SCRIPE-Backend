@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Validator for CancelTenantRewrapMigrationCommandValidator.
+/// Validator for CancelTenantRewrapMigrationCommand.
 /// </summary>
 public sealed class CancelTenantRewrapMigrationCommandValidator : AbstractValidator<CancelTenantRewrapMigrationCommand>
 {
     public CancelTenantRewrapMigrationCommandValidator()
     {
-            RuleFor(v => v.SessionId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.SessionId).NotEmpty();
+    }
 }

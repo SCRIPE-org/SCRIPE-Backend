@@ -3,12 +3,12 @@ using FluentValidation;
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Validator for MoveDateValuesToDateOnlyCommandValidator.
+/// Validator for MoveDateValuesToDateOnlyCommand.
 /// </summary>
 public sealed class MoveDateValuesToDateOnlyCommandValidator : AbstractValidator<MoveDateValuesToDateOnlyCommand>
 {
     public MoveDateValuesToDateOnlyCommandValidator()
     {
-        // No properties to validate
+            // Specific rules were not generated
     }
 }

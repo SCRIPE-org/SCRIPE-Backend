@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for CompleteSamlLoginCommandValidator.
+/// Validator for CompleteSamlLoginCommand.
 /// </summary>
 public sealed class CompleteSamlLoginCommandValidator : AbstractValidator<CompleteSamlLoginCommand>
 {
@@ -11,5 +11,5 @@ public sealed class CompleteSamlLoginCommandValidator : AbstractValidator<Comple
     {
             RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
             RuleFor(v => v.State).NotEmpty().MaximumLength(200);
-        }
+    }
 }

@@ -5,7 +5,7 @@ using Core.Domain.Enums;
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
-/// Promotional pricing for editions â€” Stripe-style Coupon + Promotion Code pattern.
+/// Promotional pricing for editions — Stripe-style Coupon + Promotion Code pattern.
 /// Each promotion defines a discount that can be auto-applied or require a promo code.
 ///
 /// Examples:
@@ -44,12 +44,12 @@ public class EditionPromotion : AuditableEntity<Guid>
     /// <summary>Required when Type=FixedAmount. The currency of the fixed discount.</summary>
     public Currency? DiscountCurrency { get; set; }
 
-    // â”€â”€ Duration (Stripe-representable subset â€” R12) â”€â”€
+    // â”€â”€ Duration (Stripe-representable subset — R12) â”€â”€
 
     /// <summary>
     /// How long the discount lasts.
     /// Once = applies to one invoice; Forever = applies until cancelled; Months = repeating(DurationMonths).
-    /// DurationDays (legacy) is deprecated â€” kept for migration, no longer read.
+    /// DurationDays (legacy) is deprecated — kept for migration, no longer read.
     /// </summary>
     public PromotionDurationType DurationType { get; set; } = PromotionDurationType.Once;
 
@@ -60,14 +60,14 @@ public class EditionPromotion : AuditableEntity<Guid>
     public int? DurationMonths { get; set; }
 
     /// <summary>
-    /// DEPRECATED â€” use DurationType instead. Kept in DB for migration; no longer read.
+    /// DEPRECATED — use DurationType instead. Kept in DB for migration; no longer read.
     /// How many days the discount lasts after applying (0 = forever).
     /// </summary>
     public int DurationDays { get; set; }
 
     /// <summary>
     /// Optional: restrict to a specific billing cycle. Null = all cycles.
-    /// NOTE: ApplicableCycle is NOT representable in Stripe v1 â€” creation/flip validation
+    /// NOTE: ApplicableCycle is NOT representable in Stripe v1 — creation/flip validation
     /// rejects syncing promotions with this field set for self-service editions (R12).
     /// </summary>
     public BillingCycle? ApplicableCycle { get; set; }
@@ -100,7 +100,7 @@ public class EditionPromotion : AuditableEntity<Guid>
 
     /// <summary>
     /// If true, only first-time subscribers can use this promotion.
-    /// NOT enforced via Stripe's first_time_transaction (meaningless â€” new Customer per signup).
+    /// NOT enforced via Stripe's first_time_transaction (meaningless — new Customer per signup).
     /// Enforced locally at webhook time via PromotionRedemption table (R12).
     /// </summary>
     public bool FirstTimeOnly { get; set; }
@@ -158,7 +158,7 @@ public enum PromotionType
 }
 
 /// <summary>
-/// How long the Stripe coupon discount applies (Stripe-representable subset â€” R12).
+/// How long the Stripe coupon discount applies (Stripe-representable subset — R12).
 /// Maps directly to Stripe coupon duration field.
 /// </summary>
 public enum PromotionDurationType

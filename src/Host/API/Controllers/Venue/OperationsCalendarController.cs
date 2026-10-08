@@ -18,7 +18,6 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [Authorize]
 [AdminOnly]
-[]
 public sealed class OperationsCalendarController : ControllerBase
 {
     private readonly ISender _mediator;

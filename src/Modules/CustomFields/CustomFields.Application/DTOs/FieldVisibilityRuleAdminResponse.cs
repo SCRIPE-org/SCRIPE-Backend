@@ -3,7 +3,7 @@
 namespace CustomFields.Application.DTOs;
 
 /// <summary>
-/// One visibility rule as the ADMINISTRATION surface sees it â€” Wave 5 row 5.3.
+/// One visibility rule as the ADMINISTRATION surface sees it — Wave 5 row 5.3.
 ///
 /// Distinct from <see cref="FieldVisibilityRuleDescriptor"/>, which is what a data form receives. The
 /// two differ on purpose: this one carries the rule's own encrypted id (so it can be edited or deleted)
@@ -16,7 +16,7 @@ namespace CustomFields.Application.DTOs;
 /// <param name="OperandFieldKey">Parsed out for display, so a list of rules is readable without the caller
 /// having to parse JSON. Null when the stored expression cannot be read.</param>
 /// <param name="Operator">Parsed out for display. Null when the expression cannot be read.</param>
-/// <param name="Priority">Evaluation order, for determinism and diagnostics only â€” not precedence.</param>
+/// <param name="Priority">Evaluation order, for determinism and diagnostics only — not precedence.</param>
 /// <param name="IsUnreadable">
 /// True when the stored expression fails to parse. Surfaced rather than hidden because such a rule
 /// HIDES its target field at runtime (the evaluator's fail-closed policy), so an administrator looking
@@ -48,7 +48,7 @@ public sealed record CreateFieldVisibilityRuleRequest(
     int Priority = 0
 );
 
-/// <summary>Update-rule request body. The target field is immutable â€” see the command's doc comment.</summary>
+/// <summary>Update-rule request body. The target field is immutable — see the command's doc comment.</summary>
 /// <summary>
 /// Represents the UpdateFieldVisibilityRuleRequest type.
 /// </summary>

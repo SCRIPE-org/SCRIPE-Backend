@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
+using Core.Application.Caching;
 
 namespace Identity.Application.Commands.TenantDomain;
 

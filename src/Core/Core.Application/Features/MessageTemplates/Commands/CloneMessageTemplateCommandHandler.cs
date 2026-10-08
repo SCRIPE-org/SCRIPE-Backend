@@ -59,7 +59,7 @@ public sealed class CloneMessageTemplateCommandHandler
             Body = source.Body,
             Language = source.Language,
             IsActive = false, // Clones start inactive
-            // Always scope the clone to the caller's own tenant â€” never silently inherit the
+            // Always scope the clone to the caller's own tenant — never silently inherit the
             // source's TenantId. Reading a global (or own-tenant) source to clone from is fine
             // (globals are visible to everyone by design), but without this, any tenant-scoped
             // admin cloning a global template would silently mint ANOTHER global template,

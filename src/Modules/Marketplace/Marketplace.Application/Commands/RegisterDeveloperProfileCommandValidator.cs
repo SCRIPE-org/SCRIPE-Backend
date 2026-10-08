@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Marketplace.Application.Commands;
 
 /// <summary>
-/// Validator for RegisterDeveloperProfileCommandValidator.
+/// Validator for RegisterDeveloperProfileCommand.
 /// </summary>
 public sealed class RegisterDeveloperProfileCommandValidator : AbstractValidator<RegisterDeveloperProfileCommand>
 {
@@ -14,5 +14,5 @@ public sealed class RegisterDeveloperProfileCommandValidator : AbstractValidator
             RuleFor(v => v.Website).NotEmpty().MaximumLength(200);
             RuleFor(v => v.SupportEmail).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Bio).NotEmpty().MaximumLength(200);
-        }
+    }
 }

@@ -1,17 +1,17 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for CreateFacilityCommandValidator.
+/// Validator for CreateFacilityCommand.
 /// </summary>
 public sealed class CreateFacilityCommandValidator : AbstractValidator<CreateFacilityCommand>
 {
     public CreateFacilityCommandValidator()
     {
-            RuleFor(v => v.VenueProfileId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.VenueProfileId).NotEmpty();
             RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(200);
-        }
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+    }
 }

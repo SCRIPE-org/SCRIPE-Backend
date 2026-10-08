@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace OrganizationCore.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteBranchCommandValidator.
+/// Validator for DeleteBranchCommand.
 /// </summary>
 public sealed class DeleteBranchCommandValidator : AbstractValidator<DeleteBranchCommand>
 {
     public DeleteBranchCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

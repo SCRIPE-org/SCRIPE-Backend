@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.SignupContent.DeleteSignupCustomerLogo;
 
 /// <summary>
-/// Validator for DeleteSignupCustomerLogoCommandValidator.
+/// Validator for DeleteSignupCustomerLogoCommand.
 /// </summary>
 public sealed class DeleteSignupCustomerLogoCommandValidator : AbstractValidator<DeleteSignupCustomerLogoCommand>
 {
     public DeleteSignupCustomerLogoCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

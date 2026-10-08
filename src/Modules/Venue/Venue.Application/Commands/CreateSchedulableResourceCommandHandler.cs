@@ -111,8 +111,8 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
                 return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("schedulableResource"));
             }
 
-            // A brand-new resource can never be its own ancestor â€” nothing can reference an id that
-            // doesn't exist yet â€” so the composition-cycle guard only applies on reparenting an
+            // A brand-new resource can never be its own ancestor — nothing can reference an id that
+            // doesn't exist yet — so the composition-cycle guard only applies on reparenting an
             // EXISTING resource (see UpdateSchedulableResourceCommandHandler).
             Guid? parentId = null;
             if (!string.IsNullOrWhiteSpace(request.ParentSchedulableResourceId))

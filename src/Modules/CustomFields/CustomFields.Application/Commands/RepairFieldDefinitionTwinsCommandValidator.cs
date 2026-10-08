@@ -3,12 +3,12 @@ using FluentValidation;
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Validator for RepairFieldDefinitionTwinsCommandValidator.
+/// Validator for RepairFieldDefinitionTwinsCommand.
 /// </summary>
 public sealed class RepairFieldDefinitionTwinsCommandValidator : AbstractValidator<RepairFieldDefinitionTwinsCommand>
 {
     public RepairFieldDefinitionTwinsCommandValidator()
     {
-        // No properties to validate
+            // Specific rules were not generated
     }
 }

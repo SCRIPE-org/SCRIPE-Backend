@@ -23,13 +23,13 @@ public sealed record ChangeEditionCommand(
     /// <summary>
     /// When true, skips the payment-gated flow and activates the subscription immediately.
     /// Use for admin-assisted billing, demos, or manual payment reconciliation.
-    /// Default false â€” paid editions require checkout completion.
+    /// Default false — paid editions require checkout completion.
     /// </summary>
     bool SkipPayment = false
 ) : ICommand, IInvalidatesCache, IWebhookEmitterDynamic
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
-    // Upgrade vs downgrade is determined by handler at runtime â€” default to "upgraded"
+    // Upgrade vs downgrade is determined by handler at runtime — default to "upgraded"
     // The handler can override via direct DispatchAsync if needed
     public string ResolveWebhookEventType() => "subscription.upgraded";
 }

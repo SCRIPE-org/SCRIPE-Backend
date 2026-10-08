@@ -17,7 +17,7 @@ namespace API.Controllers;
 /// and multi-part chunked file uploads (session-based).
 ///
 /// <para>
-/// THE IMAGE AND VIDEO ENDPOINTS ACCEPT AN OPTIONAL OWNER PAIR â€” the record the
+/// THE IMAGE AND VIDEO ENDPOINTS ACCEPT AN OPTIONAL OWNER PAIR — the record the
 /// uploaded file is attached to. Omitting it produces a library-style asset with
 /// no owning record (tenant branding, folder assets), which is what every caller
 /// did before the pair existed and is still the default. Supplying it writes
@@ -48,10 +48,10 @@ namespace API.Controllers;
 /// <para>
 /// The chunked <c>init</c>/<c>chunk</c> flow below deliberately carries no owner
 /// pair: it runs on <see cref="IUploadService"/>, which writes to disk and
-/// records nothing in the Media module â€” no <c>MediaFile</c> row is created
-/// anywhere along it â€” so there is no row for an owner pair to live on. The
-/// separate chunked flow that DOES create one â€” <c>MediasController.StartUploadSession</c>/
-/// <c>UploadChunk</c> (Media's <c>StartUploadSessionCommand</c>/<c>UploadChunkCommand</c>) â€”
+/// records nothing in the Media module — no <c>MediaFile</c> row is created
+/// anywhere along it — so there is no row for an owner pair to live on. The
+/// separate chunked flow that DOES create one — <c>MediasController.StartUploadSession</c>/
+/// <c>UploadChunk</c> (Media's <c>StartUploadSessionCommand</c>/<c>UploadChunkCommand</c>) —
 /// accepts the same optional owner pair on the same terms, validated by
 /// <c>StartUploadSessionCommandHandler</c> at session start and carried through the
 /// session's on-disk metadata to the row <c>UploadChunkCommandHandler</c> creates when
@@ -127,7 +127,7 @@ public class UploadsController : ControllerBase
     ///
     /// <para>
     /// Optionally attach the image to a record by sending both
-    /// <c>ownerEntityTypeKey</c> and <c>ownerEntityId</c> form fields â€” see
+    /// <c>ownerEntityTypeKey</c> and <c>ownerEntityId</c> form fields — see
     /// <see cref="MediaUploadOwnerForm"/> and <see cref="ResolveUploadOwnerAsync"/>.
     /// Sending neither is the pre-existing behaviour and is unchanged.
     /// </para>
@@ -175,14 +175,14 @@ public class UploadsController : ControllerBase
 
         // Makes the upload discoverable via CanAccessFileQuery/DownloadsController.
         // No tenant context (a system/global admin with no drill-down) means this
-        // is genuinely tenant-global â€” e.g. a system-wide default logo â€” never a
+        // is genuinely tenant-global — e.g. a system-wide default logo — never a
         // guess at a specific tenant's ownership.
         //
         // A null TenantId TOGETHER WITH an owner pair is a legal and safe
         // combination, not a contradiction to be "fixed" later: a tenant-global row
         // is visible to every caller through the ambient filter, but
         // CanAccessFileQuery returns true immediately only for a row with NO owner
-        // pair â€” with one, it additionally requires IEntityReadAuthorizer to
+        // pair — with one, it additionally requires IEntityReadAuthorizer to
         // authorize the owning record, which resolves through that module's own
         // tenant-filtered context. Recording the owner therefore makes such a row
         // strictly more restricted than leaving it ownerless, never less.
@@ -209,7 +209,7 @@ public class UploadsController : ControllerBase
     /// <para>
     /// Takes the same optional owner pair as <see cref="UploadImage"/>, on the
     /// same terms. It is offered here too because the owner pair is about which
-    /// record a file belongs to, not about what kind of file it is â€” the P-2
+    /// record a file belongs to, not about what kind of file it is — the P-2
     /// download authorization in <c>CanAccessFileQuery</c> reads it for every
     /// media row regardless of type. (A File custom field can hold a video; only
     /// the Image value type narrows by content type.)
@@ -244,7 +244,7 @@ public class UploadsController : ControllerBase
                 }
             );
 
-        // Before the storage write â€” see UploadImage.
+        // Before the storage write — see UploadImage.
         var resolvedOwner = await ResolveUploadOwnerAsync(owner, ct);
         if (resolvedOwner.Failure is not null)
             return resolvedOwner.Failure;
@@ -253,7 +253,7 @@ public class UploadsController : ControllerBase
         var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
         var url = await _fileService.SaveFileAsync(stream, file.FileName, "video", uniqueFileName);
 
-        // See UploadImage â€” makes the upload discoverable via CanAccessFileQuery.
+        // See UploadImage — makes the upload discoverable via CanAccessFileQuery.
         await _mediaFileRegistrar.RegisterAsync(
             new MediaFileRegistration(
                 Name: Path.GetFileNameWithoutExtension(file.FileName),
@@ -286,7 +286,7 @@ public class UploadsController : ControllerBase
     ///
     /// <para>
     /// THE GATE IS A MIRROR OF <c>SaveEntityCustomFieldValuesCommandHandler.Handle</c>'s
-    /// â€” deliberately, and in the same order, because it is answering the same
+    /// — deliberately, and in the same order, because it is answering the same
     /// question about the same record: registered type, then update permission on
     /// that type's own permission resource, then decrypt, then tenant-scoped
     /// existence. Its error codes and localized messages are reused rather than
@@ -300,7 +300,7 @@ public class UploadsController : ControllerBase
     /// UPDATE PERMISSION, NOT MERE EXISTENCE, and that is a deliberate choice
     /// against the weaker option. Existence alone does prove tenancy, and the
     /// custom-field save path re-checks update permission before it will store a
-    /// reference â€” so for THAT consumer, existence here would have been enough.
+    /// reference — so for THAT consumer, existence here would have been enough.
     /// But the owner pair has a second consumer with no such recheck:
     /// <c>CanAccessFileQuery</c>'s P-2 branch grants a download to anyone who can
     /// READ the owning record. Writing the pair therefore mints a claim that
@@ -314,7 +314,7 @@ public class UploadsController : ControllerBase
     /// <para>
     /// THE PERSISTED KEY IS THE REGISTRY'S CANONICAL ONE, never the caller's
     /// spelling. <c>IEntityTypeRegistry</c> resolves case-insensitively, so
-    /// <c>"Media.File"</c> and <c>"media.file"</c> both resolve â€” but the key is
+    /// <c>"Media.File"</c> and <c>"media.file"</c> both resolve — but the key is
     /// then handed to <c>IEntityExistenceRegistry</c>, whose per-module checkers
     /// switch on the exact key, and it is stored on the row for later comparison.
     /// Canonicalizing once here is what keeps those three uses agreeing.
@@ -334,7 +334,7 @@ public class UploadsController : ControllerBase
 
         // Exactly one half. Refused, never half-honoured: silently dropping the
         // supplied half would return 200 for an upload the caller believes is
-        // attached to a record and which is in fact an unowned library asset â€”
+        // attached to a record and which is in fact an unowned library asset —
         // and unowned is the weaker state, since CanAccessFileQuery treats a null
         // pair as "tenant filter alone decides". A malformed request shape, so a
         // plain 400 in this controller's own existing style, alongside "No file
@@ -448,7 +448,7 @@ public class UploadsController : ControllerBase
 /// single method that reads it (<c>UploadsController.ResolveUploadOwnerAsync</c>)
 /// must decide between "no owner", "refuse" and "one validated
 /// <c>MediaFileOwner</c>" before anything else can touch the halves. Nothing
-/// downstream â€” not the registrar, not the row â€” ever receives one half.
+/// downstream — not the registrar, not the row — ever receives one half.
 /// </para>
 ///
 /// <para>
@@ -468,7 +468,7 @@ public class UploadsController : ControllerBase
 /// </para>
 ///
 /// <para>
-/// The id is ENCRYPTED, like every other id this API accepts from a client â€” it is
+/// The id is ENCRYPTED, like every other id this API accepts from a client — it is
 /// decrypted with <c>IIdEncryptionService.TryDecrypt</c> and refused on failure.
 /// A raw Guid is not accepted here, and accepting one would be a hole: it would let
 /// a caller name a record by its internal key.
@@ -483,7 +483,7 @@ public sealed record MediaUploadOwnerForm
     public string? OwnerEntityId { get; init; }
 
     /// <summary>
-    /// Neither half supplied â€” a library-style asset with no owning record, which
+    /// Neither half supplied — a library-style asset with no owning record, which
     /// is the default and the pre-existing behaviour. Whitespace counts as absent:
     /// an empty form field is what a client sends when it means "no owner", and
     /// treating <c>""</c> as supplied would turn that into a half-supplied 400.
@@ -492,7 +492,7 @@ public sealed record MediaUploadOwnerForm
         string.IsNullOrWhiteSpace(OwnerEntityTypeKey) && string.IsNullOrWhiteSpace(OwnerEntityId);
 
     /// <summary>
-    /// Exactly one half supplied. Always a client error â€” see
+    /// Exactly one half supplied. Always a client error — see
     /// <c>UploadsController.ResolveUploadOwnerAsync</c> for why it is refused
     /// rather than treated as either of the two complete states.
     /// </summary>

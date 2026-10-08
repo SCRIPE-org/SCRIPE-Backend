@@ -1,20 +1,17 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.TenantDomain;
 
 /// <summary>
-/// Validator for UpdateTenantDomainCommandValidator.
+/// Validator for UpdateTenantDomainCommand.
 /// </summary>
 public sealed class UpdateTenantDomainCommandValidator : AbstractValidator<UpdateTenantDomainCommand>
 {
     public UpdateTenantDomainCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.DomainId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.TenantId).NotEmpty();
+            RuleFor(v => v.DomainId).NotEmpty();
             RuleFor(v => v.RowVersion).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+            RuleFor(v => v.RedirectTo).MaximumLength(200).When(v => v.RedirectTo != null);
+    }
 }

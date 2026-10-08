@@ -48,7 +48,7 @@ public sealed class CreateMessageTemplateCommandHandler
             return Error.Validation("Invalid channel. Must be 'Email', 'SMS', or 'Push'.");
 
         // Tenant scoping is derived server-side from the caller's own session, never from a
-        // client-supplied value â€” a tenant-scoped admin can only ever create a template owned by
+        // client-supplied value — a tenant-scoped admin can only ever create a template owned by
         // their own tenant; only a platform-level caller (no TenantId) can create a global
         // (TenantId = null) template. Previously this command trusted a raw client-supplied
         // `TenantId` string with zero ownership check, letting any caller stamp an arbitrary

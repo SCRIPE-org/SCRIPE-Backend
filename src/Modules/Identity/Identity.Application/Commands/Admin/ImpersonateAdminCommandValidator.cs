@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Validator for ImpersonateAdminCommandValidator.
+/// Validator for ImpersonateAdminCommand.
 /// </summary>
 public sealed class ImpersonateAdminCommandValidator : AbstractValidator<ImpersonateAdminCommand>
 {
     public ImpersonateAdminCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.AdminId).NotEmpty();
+    }
 }

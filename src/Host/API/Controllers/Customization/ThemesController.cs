@@ -112,7 +112,7 @@ public class ThemesController : ControllerBase
 
     /// <summary>
     /// Apply a theme to the current tenant's draft branding.
-    /// Does NOT auto-publish â€” the tenant must publish via the customization studio.
+    /// Does NOT auto-publish — the tenant must publish via the customization studio.
     /// All business logic (edition check, merge, usage tracking) is server-side.
     /// </summary>
     [HttpPost("{slug}/apply")]
@@ -180,7 +180,7 @@ public class ThemesController : ControllerBase
     }
 
     /// <summary>
-    /// Update an existing theme. Partial update â€” only non-null fields are changed.
+    /// Update an existing theme. Partial update — only non-null fields are changed.
     /// System admin only.
     /// </summary>
     [HttpPut("{slug}")]

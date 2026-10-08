@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Validator for ResetBrandingToDefaultCommandValidator.
+/// Validator for ResetBrandingToDefaultCommand.
 /// </summary>
 public sealed class ResetBrandingToDefaultCommandValidator : AbstractValidator<ResetBrandingToDefaultCommand>
 {
     public ResetBrandingToDefaultCommandValidator()
     {
-            RuleFor(v => v.Type).NotNull();
-        }
+            // Specific rules were not generated
+    }
 }

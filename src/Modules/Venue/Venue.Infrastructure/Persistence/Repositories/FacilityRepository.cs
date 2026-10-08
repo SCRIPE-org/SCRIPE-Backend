@@ -83,7 +83,7 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
     // No !IsDeleted filter: the DB unique index on (VenueProfileId, Code) (FacilityConfiguration)
     // has no filter either, so it applies to soft-deleted rows too. The inherited AsNoTracking()
     // helper hard-excludes soft-deleted rows, so it is deliberately bypassed here in favor of the
-    // raw DbSet (still tenant-filtered via the model's global query filter) â€” matching avoids a
+    // raw DbSet (still tenant-filtered via the model's global query filter) — matching avoids a
     // DbUpdateException on insert when a code collides with a soft-deleted Facility.
     public async Task<bool> CodeExistsAsync(
         Guid venueProfileId,

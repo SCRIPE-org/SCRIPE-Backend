@@ -31,7 +31,7 @@ public class ResourceRentalOfferingConfiguration : IEntityTypeConfiguration<Reso
         builder.HasIndex(e => new { e.TenantId, e.PriceBookId });
         builder.Property(e => e.Version).IsConcurrencyToken().HasDefaultValue(1L);
 
-        // Cross-module id (ResourceSchedulingBooking.SchedulableResource) â€” indexed, never FK'd
+        // Cross-module id (ResourceSchedulingBooking.SchedulableResource) — indexed, never FK'd
         // (AGENTS.md Â§6.1: no cross-module EF navigation/FK).
         builder.Property(e => e.ResourceId).IsRequired();
         builder.HasIndex(e => e.ResourceId);

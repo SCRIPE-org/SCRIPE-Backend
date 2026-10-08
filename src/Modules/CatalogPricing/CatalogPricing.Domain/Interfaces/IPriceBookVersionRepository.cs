@@ -15,7 +15,7 @@ public interface IPriceBookVersionRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByPriceBookIdAsync(Guid priceBookId, CancellationToken ct = default);
 
     /// <summary>The highest <see cref="Entity.VersionNumber"/> already assigned under
-    /// <paramref name="priceBookId"/>, or 0 when none exist â€” used to assign the next version
+    /// <paramref name="priceBookId"/>, or 0 when none exist — used to assign the next version
     /// number.</summary>
     Task<int> GetMaxVersionNumberAsync(Guid priceBookId, CancellationToken ct = default);
 

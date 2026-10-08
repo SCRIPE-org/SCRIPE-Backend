@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Features.DeleteFeature;
 
 /// <summary>
-/// Validator for DeleteFeatureCommandValidator.
+/// Validator for DeleteFeatureCommand.
 /// </summary>
 public sealed class DeleteFeatureCommandValidator : AbstractValidator<DeleteFeatureCommand>
 {
     public DeleteFeatureCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

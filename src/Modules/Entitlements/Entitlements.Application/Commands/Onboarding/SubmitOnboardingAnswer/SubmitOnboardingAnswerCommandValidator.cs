@@ -1,15 +1,16 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 
 /// <summary>
-/// Defines utility methods and parameters for the Submit Onboarding Answer Command Validator component within the identity, billing, or system layers.
+/// Validator for SubmitOnboardingAnswerCommand.
 /// </summary>
-public class SubmitOnboardingAnswerCommandValidator : AbstractValidator<SubmitOnboardingAnswerCommand>
+public sealed class SubmitOnboardingAnswerCommandValidator : AbstractValidator<SubmitOnboardingAnswerCommand>
 {
     public SubmitOnboardingAnswerCommandValidator()
     {
-            RuleFor(v => v.state).NotNull();
-            RuleFor(v => v.FK).NotNull();
-        }
+            RuleFor(v => v.SessionRef).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.QuestionKey).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.ValueJson).NotEmpty().MaximumLength(2000);
+    }
 }

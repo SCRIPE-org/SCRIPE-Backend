@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Compliance.Application.Commands.DataInventory;
 
 /// <summary>
-/// Validator for UpdateDataInventoryCommandValidator.
+/// Validator for UpdateDataInventoryCommand.
 /// </summary>
 public sealed class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataInventoryCommand>
 {
@@ -14,11 +14,7 @@ public sealed class UpdateDataInventoryCommandValidator : AbstractValidator<Upda
             RuleFor(v => v.EntityName).NotEmpty().MaximumLength(200);
             RuleFor(v => v.FieldName).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Category).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(200);
-            RuleFor(v => v.IsErasable).NotNull();
-            RuleFor(v => v.IsExportable).NotNull();
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
             RuleFor(v => v.LegalBasis).NotEmpty().MaximumLength(200);
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+    }
 }

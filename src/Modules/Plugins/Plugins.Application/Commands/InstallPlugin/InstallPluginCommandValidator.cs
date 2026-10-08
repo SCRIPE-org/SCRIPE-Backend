@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.InstallPlugin;
 
 /// <summary>
-/// Validator for InstallPluginCommandValidator.
+/// Validator for InstallPluginCommand.
 /// </summary>
 public sealed class InstallPluginCommandValidator : AbstractValidator<InstallPluginCommand>
 {
@@ -12,6 +12,6 @@ public sealed class InstallPluginCommandValidator : AbstractValidator<InstallPlu
             RuleFor(v => v.PluginDefinitionId).NotEmpty();
             RuleFor(v => v.TenantId).NotEmpty();
             RuleFor(v => v.InstalledByUserId).NotEmpty();
-            RuleFor(v => v.SettingsJson).MaximumLength(200);
-        }
+            RuleFor(v => v.SettingsJson).MaximumLength(200).When(v => v.SettingsJson != null);
+    }
 }

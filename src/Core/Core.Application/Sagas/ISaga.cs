@@ -1,7 +1,7 @@
 ﻿namespace Core.Application.Sagas;
 
 /// <summary>
-/// Defines a saga â€” a sequence of steps that must all succeed or all be compensated.
+/// Defines a saga — a sequence of steps that must all succeed or all be compensated.
 /// <para>
 /// Each step has an Execute action and a Compensate action (undo).
 /// If step N fails, steps N-1 â†’ 0 are compensated in reverse order.

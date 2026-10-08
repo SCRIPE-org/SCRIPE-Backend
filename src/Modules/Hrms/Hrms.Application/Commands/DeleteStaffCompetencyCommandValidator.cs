@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Hrms.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteStaffCompetencyCommandValidator.
+/// Validator for DeleteStaffCompetencyCommand.
 /// </summary>
 public sealed class DeleteStaffCompetencyCommandValidator : AbstractValidator<DeleteStaffCompetencyCommand>
 {
     public DeleteStaffCompetencyCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

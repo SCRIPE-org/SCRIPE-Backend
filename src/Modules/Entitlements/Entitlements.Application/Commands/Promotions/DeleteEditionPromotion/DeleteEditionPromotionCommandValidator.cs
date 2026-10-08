@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Promotions.DeleteEditionPromotion;
 
 /// <summary>
-/// Validator for DeleteEditionPromotionCommandValidator.
+/// Validator for DeleteEditionPromotionCommand.
 /// </summary>
 public sealed class DeleteEditionPromotionCommandValidator : AbstractValidator<DeleteEditionPromotionCommand>
 {
     public DeleteEditionPromotionCommandValidator()
     {
-            RuleFor(v => v.PromotionId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.PromotionId).NotEmpty();
+    }
 }

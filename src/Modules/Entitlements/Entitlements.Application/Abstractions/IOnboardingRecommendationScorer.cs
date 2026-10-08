@@ -7,14 +7,14 @@ namespace Entitlements.Application.Abstractions;
 /// Pure, data-driven scorer for the signup onboarding recommendation.
 ///
 /// Reads ONLY the seeded catalog passed in (no DB access) so it is fully unit-testable:
-///   â€¢ the user's structured answers (business type, chosen scale, priorities, top priority);
-///   â€¢ the seeded scale + priority options carrying SignalWeight (the demand signal);
-///   â€¢ the live public editions with their tier + features.
+///   • the user's structured answers (business type, chosen scale, priorities, top priority);
+///   • the seeded scale + priority options carrying SignalWeight (the demand signal);
+///   • the live public editions with their tier + features.
 ///
 /// score(edition) = scaleFit + priorityCoverage
-///   scaleFit         â€” how well the edition's tier matches the demand implied by the
+///   scaleFit         — how well the edition's tier matches the demand implied by the
 ///                      chosen scale option's SignalWeight (bigger org â†’ higher tier).
-///   priorityCoverage â€” sum over chosen priorities of (priority SignalWeight Ã— whether the
+///   priorityCoverage — sum over chosen priorities of (priority SignalWeight Ã— whether the
 ///                      edition's features cover that priority); the top priority is weighted
 ///                      highest.
 ///

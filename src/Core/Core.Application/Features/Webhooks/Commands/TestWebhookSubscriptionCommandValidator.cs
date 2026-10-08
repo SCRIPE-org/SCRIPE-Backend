@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Core.Application.Features.Webhooks.Commands;
 
 /// <summary>
-/// Validator for TestWebhookSubscriptionCommandValidator.
+/// Validator for TestWebhookSubscriptionCommand.
 /// </summary>
 public sealed class TestWebhookSubscriptionCommandValidator : AbstractValidator<TestWebhookSubscriptionCommand>
 {
     public TestWebhookSubscriptionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

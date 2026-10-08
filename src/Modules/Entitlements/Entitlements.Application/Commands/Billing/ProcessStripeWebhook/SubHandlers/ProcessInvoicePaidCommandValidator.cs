@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
 
 /// <summary>
-/// Validator for ProcessInvoicePaidCommandValidator.
+/// Validator for ProcessInvoicePaidCommand.
 /// </summary>
 public sealed class ProcessInvoicePaidCommandValidator : AbstractValidator<ProcessInvoicePaidCommand>
 {
     public ProcessInvoicePaidCommandValidator()
     {
-        // No validation rules necessary
+            // Specific rules were not generated
     }
 }

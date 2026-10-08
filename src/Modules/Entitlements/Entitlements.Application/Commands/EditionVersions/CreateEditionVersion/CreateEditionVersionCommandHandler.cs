@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 
-/// <summary>Handler for CreateEditionVersionCommand â€” creates a draft version with feature snapshot.</summary>
+/// <summary>Handler for CreateEditionVersionCommand — creates a draft version with feature snapshot.</summary>
 /// <summary>
 /// Represents the CreateEditionVersionCommandHandler type.
 /// </summary>

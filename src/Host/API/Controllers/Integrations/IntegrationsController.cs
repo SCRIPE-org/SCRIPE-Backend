@@ -333,7 +333,7 @@ public class IntegrationsController : ControllerBase
     }
 
     /// <summary>
-    /// Rotate an API key â€” generates new secret, preserves all settings
+    /// Rotate an API key — generates new secret, preserves all settings
     /// </summary>
     [HttpPost("apikeys/{id}/rotate")]
     [PermissionRequired("apikeys.update")]

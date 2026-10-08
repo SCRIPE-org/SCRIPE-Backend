@@ -12,7 +12,7 @@ namespace Core.Application.Features.Email.Commands;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Cancel a pending email â€” only emails with Pending status can be cancelled.
+/// Cancel a pending email — only emails with Pending status can be cancelled.
 /// </summary>
 public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>;
 

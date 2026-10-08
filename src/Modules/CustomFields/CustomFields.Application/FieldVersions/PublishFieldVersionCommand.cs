@@ -52,8 +52,8 @@ public sealed record PublishFieldVersionResult(
     int RulesOnPublishedVersion);
 
 /// <summary>
-/// Publishes the draft. Follows the shape of <c>PublishTenantPlanCommandHandler</c> in Entitlements â€”
-/// demote the incumbent, promote the new one, one save â€” with one addition that module does not need.
+/// Publishes the draft. Follows the shape of <c>PublishTenantPlanCommandHandler</c> in Entitlements —
+/// demote the incumbent, promote the new one, one save — with one addition that module does not need.
 ///
 /// <para>
 /// <b>It refuses to publish a draft that would lose visibility-rule enforcement.</b> If the outgoing

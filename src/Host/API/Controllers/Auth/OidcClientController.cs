@@ -14,7 +14,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// OIDC Client endpoints for SSO login.
-/// Public endpoints â€” no authentication required.
+/// Public endpoints — no authentication required.
 /// Used by both Admin and User login pages to initiate and handle SSO login.
 /// </summary>
 [ApiController]
@@ -68,7 +68,7 @@ public class OidcClientController : ControllerBase
     }
 
     /// <summary>
-    /// Initiate SSO login â€” generates the authorization URL.
+    /// Initiate SSO login — generates the authorization URL.
     /// The frontend should redirect the user to the returned URL.
     /// </summary>
     [HttpPost("challenge")]
@@ -93,7 +93,7 @@ public class OidcClientController : ControllerBase
     }
 
     /// <summary>
-    /// Handle SSO callback â€” exchanges the auth code for user information,
+    /// Handle SSO callback — exchanges the auth code for user information,
     /// finds or links the admin/user, and generates a JWT session.
     /// </summary>
     [HttpPost("callback")]

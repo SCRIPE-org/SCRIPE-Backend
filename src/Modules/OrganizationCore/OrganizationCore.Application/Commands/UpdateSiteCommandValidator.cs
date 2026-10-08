@@ -1,20 +1,17 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace OrganizationCore.Application.Commands;
 
 /// <summary>
-/// Validator for UpdateSiteCommandValidator.
+/// Validator for UpdateSiteCommand.
 /// </summary>
 public sealed class UpdateSiteCommandValidator : AbstractValidator<UpdateSiteCommand>
 {
     public UpdateSiteCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Id).NotEmpty();
             RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+            RuleFor(v => v.Address).MaximumLength(200).When(v => v.Address != null);
+            RuleFor(v => v.TimeZone).MaximumLength(200).When(v => v.TimeZone != null);
+    }
 }

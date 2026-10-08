@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Compliance.Application.Commands.DataInventory;
 
 /// <summary>
-/// Validator for CreateDataInventoryCommandValidator.
+/// Validator for CreateDataInventoryCommand.
 /// </summary>
 public sealed class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataInventoryCommand>
 {
@@ -14,9 +14,7 @@ public sealed class CreateDataInventoryCommandValidator : AbstractValidator<Crea
             RuleFor(v => v.EntityName).NotEmpty().MaximumLength(200);
             RuleFor(v => v.FieldName).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Category).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(200);
-            RuleFor(v => v.IsErasable).NotNull();
-            RuleFor(v => v.IsExportable).NotNull();
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
             RuleFor(v => v.LegalBasis).NotEmpty().MaximumLength(200);
-        }
+    }
 }

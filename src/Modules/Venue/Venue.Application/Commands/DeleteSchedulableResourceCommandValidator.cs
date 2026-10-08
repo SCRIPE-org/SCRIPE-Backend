@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteSchedulableResourceCommandValidator.
+/// Validator for DeleteSchedulableResourceCommand.
 /// </summary>
 public sealed class DeleteSchedulableResourceCommandValidator : AbstractValidator<DeleteSchedulableResourceCommand>
 {
     public DeleteSchedulableResourceCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

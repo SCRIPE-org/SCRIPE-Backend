@@ -16,7 +16,7 @@ namespace CustomFields.Application.Services;
 /// <param name="LegacyValueCount">
 /// Live rows in the pre-Wave-1 <c>CustomFieldValue</c> table, which is still dual-written. Reported
 /// SEPARATELY rather than summed into <see cref="TotalValueCount"/>: the two tables are not
-/// guaranteed to agree â€” the reconciliation report exists because they can drift â€” so a summed
+/// guaranteed to agree — the reconciliation report exists because they can drift — so a summed
 /// figure would match neither table and could not be verified against either.
 /// </param>
 /// <param name="IsPlatformOwned">
@@ -33,7 +33,7 @@ namespace CustomFields.Application.Services;
 /// </param>
 /// <param name="AffectedTenantCount">
 /// How many distinct tenants hold at least one value. Populated only when
-/// <see cref="IsPlatformWideScope"/> is true â€” a caller-scoped probe already knows the answer is
+/// <see cref="IsPlatformWideScope"/> is true — a caller-scoped probe already knows the answer is
 /// "yours". A COUNT and never the ids: an impact decision needs the blast radius, not the names.
 /// </param>
 /// <summary>
@@ -52,8 +52,8 @@ public sealed record FieldUsageSnapshot(
     /// Whether deleting this definition would destroy data.
     ///
     /// <para>
-    /// Both tables count. The legacy table is still dual-written, so a field with rows only there â€”
-    /// possible for a definition created before Wave 1's twin backfill â€” is genuinely in use, and a
+    /// Both tables count. The legacy table is still dual-written, so a field with rows only there —
+    /// possible for a definition created before Wave 1's twin backfill — is genuinely in use, and a
     /// gate reading only the new table would wave it through.
     /// </para>
     /// </summary>
@@ -67,7 +67,7 @@ public sealed record FieldUsageSnapshot(
 /// ----------------------------------------------------------
 /// The usage page and the deletion gate must report the SAME number. If the gate counted differently
 /// from the page that told the admin what they were about to destroy, the refusal message would be a
-/// lie â€” and the admin's decision to force the delete anyway would be made on a figure nothing
+/// lie — and the admin's decision to force the delete anyway would be made on a figure nothing
 /// produced. One implementation, two callers.
 ///
 /// THE TWO METHODS ARE SEPARATE ON PURPOSE
@@ -83,7 +83,7 @@ public interface IFieldUsageProbe
     ///
     /// <para>
     /// Correct for a tenant-owned definition, and correct for a tenant admin asking about a
-    /// platform-owned one â€” "how many of MY records use this field" is a legitimate and useful
+    /// platform-owned one — "how many of MY records use this field" is a legitimate and useful
     /// question, and the answer is marked caller-scoped so it cannot be mistaken for a total.
     /// </para>
     /// </summary>
@@ -100,7 +100,7 @@ public interface IFieldUsageProbe
     /// <b>Only correct for a platform-owned definition, and only for a caller entitled to
     /// platform-wide figures.</b> A platform-owned field's values belong to tenants while the
     /// definition belongs to nobody, so a caller-scoped count of one returns roughly zero while
-    /// thousands of rows exist â€” which is exactly how a deletion gate comes to wave through the most
+    /// thousands of rows exist — which is exactly how a deletion gate comes to wave through the most
     /// destructive delete the product offers.
     /// </para>
     /// </summary>

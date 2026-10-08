@@ -13,7 +13,6 @@ namespace API.Controllers.CatalogPricing;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/catalog-pricing/resource-rental-prices")]
-[]
 public sealed class ResourceRentalPricingController(ISender mediator) : ControllerBase
 {
     /// <summary>Returns the authoritative configured standard rate for one operationally scoped resource.</summary>

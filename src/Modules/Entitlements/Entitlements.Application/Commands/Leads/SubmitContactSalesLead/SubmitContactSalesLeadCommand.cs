@@ -16,7 +16,7 @@ public sealed record SubmitContactSalesLeadCommand(
     string? Phone,
     string? EditionKey,
     string? Message,
-    // Discovery Intelligence â€” from onboarding wizard Q1/Q2/Q3 (all optional)
+    // Discovery Intelligence — from onboarding wizard Q1/Q2/Q3 (all optional)
     string? BusinessType = null,
     string? TeamSize = null,
     string? PrimaryPriority = null

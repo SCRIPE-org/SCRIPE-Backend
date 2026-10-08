@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Marketplace.Application.Commands;
 
 /// <summary>
-/// Validator for ApproveSubmissionCommandValidator.
+/// Validator for ApproveSubmissionCommand.
 /// </summary>
 public sealed class ApproveSubmissionCommandValidator : AbstractValidator<ApproveSubmissionCommand>
 {
@@ -11,5 +11,5 @@ public sealed class ApproveSubmissionCommandValidator : AbstractValidator<Approv
     {
             RuleFor(v => v.SubmissionId).NotEmpty();
             RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
-        }
+    }
 }

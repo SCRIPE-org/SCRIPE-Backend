@@ -16,7 +16,7 @@ namespace CustomFields.Application.DTOs;
 /// than no field:
 /// <list type="bullet">
 /// <item>
-/// A deployment with no audit store reachable returns a FAILURE, not a qualified success â€” an empty
+/// A deployment with no audit store reachable returns a FAILURE, not a qualified success — an empty
 /// 200 would say "nothing changed" when the truth is "nothing was recorded".
 /// </item>
 /// <item>
@@ -45,7 +45,7 @@ public sealed record FieldHistoryResponse(
 /// </param>
 /// <param name="Timestamp">When the change was committed (UTC).</param>
 /// <param name="ChangeKind">
-/// What happened, derived from the payload â€” see <see cref="FieldHistoryChangeKind"/> for why this
+/// What happened, derived from the payload — see <see cref="FieldHistoryChangeKind"/> for why this
 /// is derived rather than read from a stored column. Serialized as its name, not its number.
 /// </param>
 /// <param name="Part">
@@ -64,8 +64,8 @@ public sealed record FieldHistoryResponse(
 /// </param>
 /// <param name="PerformedById">The actor's id, encrypted. Null for system-initiated changes.</param>
 /// <param name="CorrelationId">
-/// Request-trace id, when one was captured. Groups the several rows one API call produces â€” a
-/// single field update writes to CustomField, FieldDefinition and FieldVersion â€” so a reader can
+/// Request-trace id, when one was captured. Groups the several rows one API call produces — a
+/// single field update writes to CustomField, FieldDefinition and FieldVersion — so a reader can
 /// see them as one action rather than three.
 /// </param>
 /// <summary>

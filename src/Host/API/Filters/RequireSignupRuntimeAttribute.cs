@@ -11,8 +11,6 @@ using Microsoft.Extensions.Options;
 using Core.Application.Settings;
 
 namespace API.Filters;
-
-[]
 public sealed class RequireSignupRuntimeAttribute : ActionFilterAttribute
 {
     public override void OnActionExecuting(ActionExecutingContext context)

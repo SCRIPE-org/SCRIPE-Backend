@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Marketplace.Application.Commands;
 
 /// <summary>
-/// Validator for VerifyDeveloperCommandValidator.
+/// Validator for VerifyDeveloperCommand.
 /// </summary>
 public sealed class VerifyDeveloperCommandValidator : AbstractValidator<VerifyDeveloperCommand>
 {
     public VerifyDeveloperCommandValidator()
     {
             RuleFor(v => v.Id).NotEmpty();
-        }
+    }
 }

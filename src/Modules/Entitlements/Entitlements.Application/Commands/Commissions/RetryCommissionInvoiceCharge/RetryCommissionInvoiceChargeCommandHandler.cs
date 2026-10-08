@@ -33,7 +33,7 @@ public sealed class RetryCommissionInvoiceChargeCommandHandler(
         var invoiceId = decryptedInvoiceId.Value;
 
         // GetForSystemChargeAsync is a system/job-only fetch (IgnoreQueryFilters, no tenant
-        // predicate) reused here from an ordinary HTTP endpoint â€” without this check, any
+        // predicate) reused here from an ordinary HTTP endpoint — without this check, any
         // admin holding commissions.manage could force-retry ANY tenant's commission invoice
         // by id. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-3.
         var invoice = await invoices.GetForSystemChargeAsync(invoiceId, cancellationToken);

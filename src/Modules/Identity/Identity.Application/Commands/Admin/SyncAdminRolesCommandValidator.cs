@@ -1,16 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Validator for SyncAdminRolesCommandValidator.
+/// Validator for SyncAdminRolesCommand.
 /// </summary>
 public sealed class SyncAdminRolesCommandValidator : AbstractValidator<SyncAdminRolesCommand>
 {
     public SyncAdminRolesCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.AdminId).NotEmpty();
             RuleFor(v => v.Assignments).NotNull();
-            RuleFor(v => v.null).NotNull();
-        }
+    }
 }

@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.SignupContent.ReorderSignupCustomerLogos;
 
 /// <summary>
-/// Validator for ReorderSignupCustomerLogosCommandValidator.
+/// Validator for ReorderSignupCustomerLogosCommand.
 /// </summary>
 public sealed class ReorderSignupCustomerLogosCommandValidator : AbstractValidator<ReorderSignupCustomerLogosCommand>
 {
     public ReorderSignupCustomerLogosCommandValidator()
     {
-            RuleFor(v => v.OrderedIds).NotNull();
-        }
+            RuleFor(v => v.OrderedIds).NotEmpty();
+    }
 }

@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace API.Controllers;
 
 /// <summary>
-/// Wave 2A-02: Identity Context Extensions â€” actor/tenant context, ad-hoc scope grants,
+/// Wave 2A-02: Identity Context Extensions — actor/tenant context, ad-hoc scope grants,
 /// and multi-device management endpoints.
 /// </summary>
 [ApiController]

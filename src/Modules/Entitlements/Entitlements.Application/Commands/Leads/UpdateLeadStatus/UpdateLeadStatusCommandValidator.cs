@@ -1,24 +1,17 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Leads.UpdateLeadStatus;
 
 /// <summary>
-/// Validator for UpdateLeadStatusCommandValidator.
+/// Validator for UpdateLeadStatusCommand.
 /// </summary>
 public sealed class UpdateLeadStatusCommandValidator : AbstractValidator<UpdateLeadStatusCommand>
 {
     public UpdateLeadStatusCommandValidator()
     {
             RuleFor(v => v.LeadId).NotEmpty();
-            RuleFor(v => v.NewStatus).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.true).NotNull();
-            RuleFor(v => v.false).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+            RuleFor(v => v.Notes).MaximumLength(2000).When(v => v.Notes != null);
+            RuleFor(v => v.EmailSubjectOverride).MaximumLength(200).When(v => v.EmailSubjectOverride != null);
+            RuleFor(v => v.EmailBodyOverride).MaximumLength(200).When(v => v.EmailBodyOverride != null);
+    }
 }

@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.OAuthApplication;
 
 /// <summary>
-/// Validator for DeleteOAuthApplicationCommandValidator.
+/// Validator for DeleteOAuthApplicationCommand.
 /// </summary>
 public sealed class DeleteOAuthApplicationCommandValidator : AbstractValidator<DeleteOAuthApplicationCommand>
 {
     public DeleteOAuthApplicationCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

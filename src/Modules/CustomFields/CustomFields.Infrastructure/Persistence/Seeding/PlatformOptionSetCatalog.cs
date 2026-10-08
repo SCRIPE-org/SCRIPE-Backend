@@ -123,8 +123,8 @@ public static class PlatformOptionSetCatalog
                 c.Code,
                 // The code in the label, not only in the key: a currency select whose rows read
                 // "Egyptian Pound" forces the reader to already know which of the pounds that is.
-                $"{c.Code} â€” {c.NameEn}",
-                c.NameAr is null ? null : $"{c.Code} â€” {c.NameAr}",
+                $"{c.Code} — {c.NameEn}",
+                c.NameAr is null ? null : $"{c.Code} — {c.NameAr}",
                 i))
             .ToList());
 

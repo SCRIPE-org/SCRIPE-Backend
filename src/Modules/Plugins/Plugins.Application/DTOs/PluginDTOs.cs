@@ -167,7 +167,7 @@ public record PluginExecutionLogResponse(
 
 /// <summary>
 /// Request body for upgrading a plugin to a new version.
-/// TenantId is resolved from the JWT claim â€” not included in the body.
+/// TenantId is resolved from the JWT claim — not included in the body.
 /// </summary>
 /// <param name="NewVersionId">The target version to upgrade to.</param>
 /// <summary>
@@ -177,7 +177,7 @@ public record UpgradePluginRequest(string NewVersionId);
 
 /// <summary>
 /// Request body for subscribing a plugin to a platform event.
-/// TenantId is resolved from the JWT claim â€” not included in the body.
+/// TenantId is resolved from the JWT claim — not included in the body.
 /// </summary>
 /// <param name="InstallationId">The installation subscribing to events.</param>
 /// <param name="EventType">The event type key (from webhook catalog).</param>
@@ -189,7 +189,7 @@ public record SubscribeWebhookRequest(string InstallationId, string EventType, s
 
 /// <summary>
 /// Request body for setting a data store entry.
-/// TenantId is resolved from the JWT claim â€” not included in the body.
+/// TenantId is resolved from the JWT claim — not included in the body.
 /// </summary>
 /// <param name="ValueJson">JSON string value to store.</param>
 /// <summary>

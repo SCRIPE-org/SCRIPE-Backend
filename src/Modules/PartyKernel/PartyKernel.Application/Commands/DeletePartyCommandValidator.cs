@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace PartyKernel.Application.Commands;
 
 /// <summary>
-/// Validator for DeletePartyCommandValidator.
+/// Validator for DeletePartyCommand.
 /// </summary>
 public sealed class DeletePartyCommandValidator : AbstractValidator<DeletePartyCommand>
 {
     public DeletePartyCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

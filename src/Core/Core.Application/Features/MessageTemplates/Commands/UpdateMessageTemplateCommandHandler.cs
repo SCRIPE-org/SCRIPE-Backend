@@ -44,10 +44,10 @@ public sealed class UpdateMessageTemplateCommandHandler
             return Error.NotFound("Template not found.");
 
         // Ownership guard: a tenant-scoped caller must never mutate a shared global template
-        // (TenantId == null) or another tenant's override â€” only a platform-level caller (no
+        // (TenantId == null) or another tenant's override — only a platform-level caller (no
         // TenantId) may manage global definitions. Treated as NotFound rather than Forbidden to
         // avoid leaking existence of another tenant's row (matches CustomFields' Update/Delete
-        // guard shape). The null-TenantId branch requires IsSuperAdmin â€” a null-tenant caller with
+        // guard shape). The null-TenantId branch requires IsSuperAdmin — a null-tenant caller with
         // no platform grant is not "trusted", matching this session's other ownership-guard fixes.
         if (_currentUser.TenantId.HasValue)
         {

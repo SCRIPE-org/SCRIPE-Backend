@@ -15,8 +15,8 @@ public partial class EntityReferenceValueTypeHandler
     /// <see cref="CurrencyValueTypeHandler.Parse"/> and <see cref="DateTimeValueTypeHandler.Parse"/>
     /// do not: that helper fails closed on <c>JsonValueKind.Object</c> by design, and a two-piece value
     /// has no single-scalar wire shape to extract in the first place. Both property names are reused
-    /// from concepts this codebase already names â€” <c>entityTypeKey</c> is what
-    /// <see cref="EntityLookupRequest"/> and every values endpoint's route already call it â€” rather
+    /// from concepts this codebase already names — <c>entityTypeKey</c> is what
+    /// <see cref="EntityLookupRequest"/> and every values endpoint's route already call it — rather
     /// than invented here, the same convention DateTime's "timeZoneId" and Currency's "currencyCode"
     /// followed.
     /// </para>
@@ -28,7 +28,7 @@ public partial class EntityReferenceValueTypeHandler
     /// not here: a value that fails to decrypt is a validation failure with a localized message, not an
     /// unparseable payload, and conflating the two would report "malformed request" for what is really
     /// a stale or tampered id. A non-string <c>entityId</c> DOES fail here, closed, because no JSON
-    /// number or object can ever be an encrypted id â€” the same fail-closed posture Currency takes on a
+    /// number or object can ever be an encrypted id — the same fail-closed posture Currency takes on a
     /// non-string currencyCode.
     /// </para>
     ///
@@ -77,7 +77,7 @@ public partial class EntityReferenceValueTypeHandler
     }
 
     /// <summary>
-    /// Reads one optional string property. Absent, null and JSON-null all yield null with success â€”
+    /// Reads one optional string property. Absent, null and JSON-null all yield null with success —
     /// a half-blank submission is <see cref="Validate"/>'s business, not Parse's. Any other JSON kind
     /// (number, bool, array, object) fails the WHOLE payload closed rather than being coerced into a
     /// string that would then be rejected late with a misleading message.
@@ -102,7 +102,7 @@ public partial class EntityReferenceValueTypeHandler
     }
 
     /// <summary>
-    /// "Empty" means BOTH pieces are missing â€” mirroring
+    /// "Empty" means BOTH pieces are missing — mirroring
     /// <see cref="CurrencyValueTypeHandler.IsEmpty"/>'s ruling for its own two-piece value exactly,
     /// and for the same reason: this module never calls Validate when IsEmpty is true, so treating a
     /// half-blank submission as empty would let a genuinely-entered but incomplete reference through

@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.SignupContent.DeleteSignupTrustMark;
 
 /// <summary>
-/// Validator for DeleteSignupTrustMarkCommandValidator.
+/// Validator for DeleteSignupTrustMarkCommand.
 /// </summary>
 public sealed class DeleteSignupTrustMarkCommandValidator : AbstractValidator<DeleteSignupTrustMarkCommand>
 {
     public DeleteSignupTrustMarkCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

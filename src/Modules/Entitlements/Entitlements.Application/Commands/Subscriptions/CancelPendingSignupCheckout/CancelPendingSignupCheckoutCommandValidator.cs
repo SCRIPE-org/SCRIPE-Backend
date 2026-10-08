@@ -3,13 +3,12 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.CancelPendingSignupCheckout;
 
 /// <summary>
-/// Validator for CancelPendingSignupCheckoutCommandValidator.
+/// Validator for CancelPendingSignupCheckoutCommand.
 /// </summary>
 public sealed class CancelPendingSignupCheckoutCommandValidator : AbstractValidator<CancelPendingSignupCheckoutCommand>
 {
     public CancelPendingSignupCheckoutCommandValidator()
     {
-        // No validation rules necessary for this internal or saga command
+            // Specific rules were not generated
     }
 }
-

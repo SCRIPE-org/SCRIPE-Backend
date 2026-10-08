@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.RevokePluginPermission;
 
 /// <summary>
-/// Validator for RevokePluginPermissionCommandValidator.
+/// Validator for RevokePluginPermissionCommand.
 /// </summary>
 public sealed class RevokePluginPermissionCommandValidator : AbstractValidator<RevokePluginPermissionCommand>
 {
@@ -12,5 +12,5 @@ public sealed class RevokePluginPermissionCommandValidator : AbstractValidator<R
             RuleFor(v => v.InstallationId).NotEmpty();
             RuleFor(v => v.TenantId).NotEmpty();
             RuleFor(v => v.Permission).NotEmpty().MaximumLength(200);
-        }
+    }
 }

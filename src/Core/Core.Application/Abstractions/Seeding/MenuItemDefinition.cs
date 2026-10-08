@@ -9,7 +9,7 @@
 /// </summary>
 /// <param name="Slug">
 /// Stable, globally unique natural key (kebab-case, e.g. "crm-contacts", "admin-roles").
-/// This is the identity used for upsert â€” never change a Slug once deployed.
+/// This is the identity used for upsert — never change a Slug once deployed.
 /// </param>
 /// <param name="NameEn">English display name.</param>
 /// <param name="NameAr">Arabic display name.</param>

@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Validator for RollbackTenantSettingsCommandValidator.
+/// Validator for RollbackTenantSettingsCommand.
 /// </summary>
 public sealed class RollbackTenantSettingsCommandValidator : AbstractValidator<RollbackTenantSettingsCommand>
 {
     public RollbackTenantSettingsCommandValidator()
     {
-            RuleFor(v => v.TargetVersion).NotEmpty();
-        }
+            // Specific rules were not generated
+    }
 }

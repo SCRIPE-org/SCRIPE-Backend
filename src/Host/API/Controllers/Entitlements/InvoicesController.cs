@@ -19,7 +19,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Invoice and payment transaction management â€” part of the Entitlements module.
+/// Invoice and payment transaction management — part of the Entitlements module.
 /// Provides read-only access to billing history for admins and super admins.
 /// </summary>
 [ApiController]

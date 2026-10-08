@@ -1,16 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Validator for UpdateMyAdminSettingsCommandValidator.
+/// Validator for UpdateMyAdminSettingsCommand.
 /// </summary>
 public sealed class UpdateMyAdminSettingsCommandValidator : AbstractValidator<UpdateMyAdminSettingsCommand>
 {
     public UpdateMyAdminSettingsCommandValidator()
     {
-            RuleFor(v => v.null).NotNull();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+            RuleFor(v => v.AdminSettingsJson).MaximumLength(200).When(v => v.AdminSettingsJson != null);
+    }
 }

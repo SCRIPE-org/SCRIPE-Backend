@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.Questions.DeleteOnboardingQuestion;
 
 /// <summary>
-/// Validator for DeleteOnboardingQuestionCommandValidator.
+/// Validator for DeleteOnboardingQuestionCommand.
 /// </summary>
 public sealed class DeleteOnboardingQuestionCommandValidator : AbstractValidator<DeleteOnboardingQuestionCommand>
 {
     public DeleteOnboardingQuestionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

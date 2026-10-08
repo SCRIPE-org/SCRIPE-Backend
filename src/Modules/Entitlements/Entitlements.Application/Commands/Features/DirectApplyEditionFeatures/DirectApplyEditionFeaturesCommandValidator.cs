@@ -1,16 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 
 /// <summary>
-/// Validator for DirectApplyEditionFeaturesCommandValidator.
+/// Validator for DirectApplyEditionFeaturesCommand.
 /// </summary>
 public sealed class DirectApplyEditionFeaturesCommandValidator : AbstractValidator<DirectApplyEditionFeaturesCommand>
 {
     public DirectApplyEditionFeaturesCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.FeatureValues).NotNull();
-            RuleFor(v => v.(en).NotNull();
-        }
+            RuleFor(v => v.EditionId).NotEmpty();
+            RuleFor(v => v.FeatureValues).NotEmpty();
+    }
 }

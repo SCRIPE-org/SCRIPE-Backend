@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
 
 /// <summary>
-/// Validator for ProcessSubscriptionDeletedCommandValidator.
+/// Validator for ProcessSubscriptionDeletedCommand.
 /// </summary>
 public sealed class ProcessSubscriptionDeletedCommandValidator : AbstractValidator<ProcessSubscriptionDeletedCommand>
 {
     public ProcessSubscriptionDeletedCommandValidator()
     {
-        // No validation rules necessary
+            // Specific rules were not generated
     }
 }

@@ -1,15 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 
 /// <summary>
-/// Validator for SendInvoiceEmailCommandValidator.
+/// Validator for SendInvoiceEmailCommand.
 /// </summary>
 public sealed class SendInvoiceEmailCommandValidator : AbstractValidator<SendInvoiceEmailCommand>
 {
     public SendInvoiceEmailCommandValidator()
     {
-            RuleFor(v => v.InvoiceId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.null).NotNull();
-        }
+            RuleFor(v => v.InvoiceId).NotEmpty();
+            RuleFor(v => v.OverrideEmail).MaximumLength(200).When(v => v.OverrideEmail != null);
+    }
 }

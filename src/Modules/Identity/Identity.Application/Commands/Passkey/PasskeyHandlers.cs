@@ -21,7 +21,7 @@ namespace Identity.Application.Commands.Passkey;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Begin passkey registration â€” generates a challenge and returns
+/// Begin passkey registration — generates a challenge and returns
 /// PublicKeyCredentialCreationOptions for navigator.credentials.create().
 /// </summary>
 public sealed class BeginPasskeyRegistrationHandler
@@ -120,7 +120,7 @@ public sealed class BeginPasskeyRegistrationHandler
 }
 
 /// <summary>
-/// Complete passkey registration â€” verifies the attestation response
+/// Complete passkey registration — verifies the attestation response
 /// and stores the credential (public key + metadata).
 /// </summary>
 public sealed class CompletePasskeyRegistrationHandler
@@ -250,7 +250,7 @@ public sealed class CompletePasskeyRegistrationHandler
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Begin passkey authentication â€” generates a challenge and returns
+/// Begin passkey authentication — generates a challenge and returns
 /// PublicKeyCredentialRequestOptions for navigator.credentials.get().
 /// </summary>
 public sealed class BeginPasskeyAuthenticationHandler
@@ -308,7 +308,7 @@ public sealed class BeginPasskeyAuthenticationHandler
                     )).ToList();
                 }
             }
-            // Don't reveal that admin wasn't found â€” continue with empty allow list
+            // Don't reveal that admin wasn't found — continue with empty allow list
         }
         // If no identifier, this is a discoverable credential flow (truly passwordless)
 
@@ -350,7 +350,7 @@ public sealed class BeginPasskeyAuthenticationHandler
 }
 
 /// <summary>
-/// Verify passkey authentication â€” validates the assertion response,
+/// Verify passkey authentication — validates the assertion response,
 /// performs all standard login checks, and issues JWT tokens.
 /// </summary>
 /// <remarks>
@@ -361,7 +361,7 @@ public sealed class BeginPasskeyAuthenticationHandler
 /// - Increments failed login count on verification exceptions and triggers temporary account lockout.
 /// - Does NOT skip the account's TOTP 2FA gate: the assertion check only proves user presence
 ///   (see VerifyAssertionAsync), not user verification, so it cannot stand in for a second
-///   factor on its own â€” see the IsTwoFactorEnabled check below (SF-2).
+///   factor on its own — see the IsTwoFactorEnabled check below (SF-2).
 /// </remarks>
 /// <summary>
 /// Represents the VerifyPasskeyAuthenticationHandler type.

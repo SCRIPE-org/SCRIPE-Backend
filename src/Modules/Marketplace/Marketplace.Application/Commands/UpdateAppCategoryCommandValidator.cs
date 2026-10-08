@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Marketplace.Application.Commands;
 
 /// <summary>
-/// Validator for UpdateAppCategoryCommandValidator.
+/// Validator for UpdateAppCategoryCommand.
 /// </summary>
 public sealed class UpdateAppCategoryCommandValidator : AbstractValidator<UpdateAppCategoryCommand>
 {
@@ -14,9 +14,6 @@ public sealed class UpdateAppCategoryCommandValidator : AbstractValidator<Update
             RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Icon).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.SortOrder).NotEmpty();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+            RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
+    }
 }

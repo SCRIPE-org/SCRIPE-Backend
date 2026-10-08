@@ -13,7 +13,6 @@ namespace API.Controllers.CatalogPricing;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/catalog-pricing/tax-categories")]
-[]
 public sealed class TaxCategoriesController(ISender mediator) : ControllerBase
 {
     [HttpGet]

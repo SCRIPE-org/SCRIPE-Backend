@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.SignupContent.CreateSignupTrustMark;
 
 /// <summary>
-/// Validator for CreateSignupTrustMarkCommandValidator.
+/// Validator for CreateSignupTrustMarkCommand.
 /// </summary>
 public sealed class CreateSignupTrustMarkCommandValidator : AbstractValidator<CreateSignupTrustMarkCommand>
 {
@@ -13,8 +13,7 @@ public sealed class CreateSignupTrustMarkCommandValidator : AbstractValidator<Cr
             RuleFor(v => v.Kind).NotEmpty().MaximumLength(200);
             RuleFor(v => v.LabelEn).NotEmpty().MaximumLength(200);
             RuleFor(v => v.LabelAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.IconKey).MaximumLength(200);
-            RuleFor(v => v.AssetUrl).MaximumLength(200);
-            RuleFor(v => v.IsRealData).NotNull();
-        }
+            RuleFor(v => v.IconKey).MaximumLength(200).When(v => v.IconKey != null);
+            RuleFor(v => v.AssetUrl).MaximumLength(200).When(v => v.AssetUrl != null);
+    }
 }

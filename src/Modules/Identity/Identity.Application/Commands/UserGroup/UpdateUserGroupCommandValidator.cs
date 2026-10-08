@@ -1,22 +1,19 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.UserGroup;
 
 /// <summary>
-/// Validator for UpdateUserGroupCommandValidator.
+/// Validator for UpdateUserGroupCommand.
 /// </summary>
 public sealed class UpdateUserGroupCommandValidator : AbstractValidator<UpdateUserGroupCommand>
 {
     public UpdateUserGroupCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Id).NotEmpty();
             RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
             RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.DescriptionEn).MaximumLength(200);
-            RuleFor(v => v.DescriptionAr).MaximumLength(200);
-            RuleFor(v => v.RoleIds).NotNull();
-            RuleFor(v => v.IsActive).NotNull();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+            RuleFor(v => v.DescriptionEn).MaximumLength(2000).When(v => v.DescriptionEn != null);
+            RuleFor(v => v.DescriptionAr).MaximumLength(2000).When(v => v.DescriptionAr != null);
+            RuleFor(v => v.RoleIds).NotEmpty();
+    }
 }

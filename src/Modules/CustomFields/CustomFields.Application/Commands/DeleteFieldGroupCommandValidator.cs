@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteFieldGroupCommandValidator.
+/// Validator for DeleteFieldGroupCommand.
 /// </summary>
 public sealed class DeleteFieldGroupCommandValidator : AbstractValidator<DeleteFieldGroupCommand>
 {
     public DeleteFieldGroupCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

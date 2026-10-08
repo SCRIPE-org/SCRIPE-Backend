@@ -6,7 +6,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Leads;
 
-/// <summary>Handler for GetLeadsQuery â€” paginated list for the admin panel.</summary>
+/// <summary>Handler for GetLeadsQuery — paginated list for the admin panel.</summary>
 /// <summary>
 /// Represents the GetLeadsQueryHandler type.
 /// </summary>
@@ -51,7 +51,7 @@ public sealed class GetLeadsQueryHandler
     }
 }
 
-/// <summary>Handler for GetLeadByIdQuery â€” full detail for the admin detail panel.</summary>
+/// <summary>Handler for GetLeadByIdQuery — full detail for the admin detail panel.</summary>
 /// <summary>
 /// Represents the GetLeadByIdQueryHandler type.
 /// </summary>

@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for AuthenticateExternalSamlUserCommandValidator.
+/// Validator for AuthenticateExternalSamlUserCommand.
 /// </summary>
 public sealed class AuthenticateExternalSamlUserCommandValidator : AbstractValidator<AuthenticateExternalSamlUserCommand>
 {
@@ -13,6 +13,6 @@ public sealed class AuthenticateExternalSamlUserCommandValidator : AbstractValid
             RuleFor(v => v.Subject).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.IpAddress).MaximumLength(200);
-        }
+            RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
+    }
 }

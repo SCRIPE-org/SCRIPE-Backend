@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
 
 /// <summary>
-/// Validator for ResetMessageTemplateDesignCommandValidator.
+/// Validator for ResetMessageTemplateDesignCommand.
 /// </summary>
 public sealed class ResetMessageTemplateDesignCommandValidator : AbstractValidator<ResetMessageTemplateDesignCommand>
 {
     public ResetMessageTemplateDesignCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

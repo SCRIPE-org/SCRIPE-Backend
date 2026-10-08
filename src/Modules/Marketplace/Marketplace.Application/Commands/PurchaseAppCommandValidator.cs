@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Marketplace.Application.Commands;
 
 /// <summary>
-/// Validator for PurchaseAppCommandValidator.
+/// Validator for PurchaseAppCommand.
 /// </summary>
 public sealed class PurchaseAppCommandValidator : AbstractValidator<PurchaseAppCommand>
 {
@@ -11,5 +11,5 @@ public sealed class PurchaseAppCommandValidator : AbstractValidator<PurchaseAppC
     {
             RuleFor(v => v.AppListingId).NotEmpty();
             RuleFor(v => v.TenantId).NotEmpty();
-        }
+    }
 }

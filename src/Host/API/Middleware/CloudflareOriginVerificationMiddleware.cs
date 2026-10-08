@@ -10,7 +10,7 @@ namespace API.Middleware;
 ///
 /// Production architecture:  Client â†’ Cloudflare â†’ api.scripe.org â†’ Render.
 /// Cloudflare adds a secret header (request-header Transform Rule). Direct hits to the
-/// Render origin (or the onrender.com domain) lack it and are rejected with 403 â€” EXCEPT
+/// Render origin (or the onrender.com domain) lack it and are rejected with 403 — EXCEPT
 /// the documented health probes, which Render calls directly.
 ///
 /// On success the request is tagged via <see cref="CloudflareOriginContextExtensions"/>;
@@ -43,7 +43,7 @@ public sealed class CloudflareOriginVerificationMiddleware(
         switch (decision)
         {
             case OriginVerificationDecision.Rejected:
-                // NEVER log the secret or the presented value â€” only the path + client IP.
+                // NEVER log the secret or the presented value — only the path + client IP.
                 logger.LogWarning(
                     "Cloudflare origin verification FAILED for {Method} {Path} from {RemoteIp}. Rejected (403).",
                     context.Request.Method,
@@ -56,14 +56,14 @@ public sealed class CloudflareOriginVerificationMiddleware(
                 return;
 
             case OriginVerificationDecision.Allowed:
-                // Request came through Cloudflare (or enforcement disabled in dev) â€” edge
+                // Request came through Cloudflare (or enforcement disabled in dev) — edge
                 // headers may be trusted downstream (geo country resolution).
                 context.SetCloudflareOriginVerified(true);
                 break;
 
             case OriginVerificationDecision.Bypassed:
             default:
-                // Health probe â€” allow through but DO NOT trust edge headers (no geo needed).
+                // Health probe — allow through but DO NOT trust edge headers (no geo needed).
                 break;
         }
 

@@ -14,7 +14,7 @@ namespace API.Controllers;
 /// <summary>
 /// Controller for handling SAML 2.0 Single Sign-On (SP-Initiated Flow).
 /// Mirrors the exact logic in OidcClientController but utilizes XML AuthnRequests and Assertions.
-/// The ACS endpoint never places access/refresh tokens in the browser-navigated redirect URL â€”
+/// The ACS endpoint never places access/refresh tokens in the browser-navigated redirect URL —
 /// it mints a short-lived, single-use opaque code (bound to a state value) and the frontend
 /// exchanges that code via <see cref="Callback"/> to receive the JWTs in the response body,
 /// exactly like the OIDC code+state exchange in <c>OidcClientController</c>.
@@ -69,7 +69,7 @@ public class SamlClientController : ControllerBase
         // Redirect() carrying a live code+state exchange pair (see AssertionConsumerService).
         // An attacker-supplied absolute/off-origin value would let a victim authenticate
         // for real and have their session tokens redirected straight to the attacker's
-        // origin â€” never accept anything but a same-app relative path here.
+        // origin — never accept anything but a same-app relative path here.
         var safeRedirectUri = IsSafeRelativeRedirectTarget(redirectUri) ? redirectUri : null;
 
         try
@@ -147,7 +147,7 @@ public class SamlClientController : ControllerBase
 
             // SECURITY: Never place access/refresh tokens in the browser-navigated redirect URL
             // (browser history, access logs, CDN/proxy logs, Referer headers). Mint a short-lived,
-            // single-use opaque code bound to a random state value instead â€” the frontend exchanges
+            // single-use opaque code bound to a random state value instead — the frontend exchanges
             // it via POST Callback() to receive the JWTs in the response body, mirroring the OIDC
             // authorization-code exchange pattern used by OidcClientController.
             var code = Guid.NewGuid().ToString("N");
@@ -186,7 +186,7 @@ public class SamlClientController : ControllerBase
     /// <summary>
     /// True only for a same-app relative path: a single leading '/' not followed by another
     /// '/' or '\' (both of which browsers/redirect clients normalize to a protocol-relative,
-    /// i.e. off-origin, target). Anything else â€” an absolute URL, empty, or null â€” is rejected.
+    /// i.e. off-origin, target). Anything else — an absolute URL, empty, or null — is rejected.
     /// This endpoint only ever needs to redirect within our own SPA, so "relative only" is
     /// both the safe default and the only shape a legitimate caller sends.
     /// </summary>
@@ -200,7 +200,7 @@ public class SamlClientController : ControllerBase
 
     /// <summary>
     /// Redeems the short-lived, single-use code minted by <see cref="AssertionConsumerService"/>.
-    /// Returns the JWT access/refresh tokens in the response body only â€” never in a URL â€”
+    /// Returns the JWT access/refresh tokens in the response body only — never in a URL —
     /// mirroring the OIDC callback exchange in <c>OidcClientController.Callback</c>.
     /// </summary>
     [HttpPost("callback")]

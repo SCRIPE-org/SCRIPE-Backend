@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for ConfirmUser2FACommandValidator.
+/// Validator for ConfirmUser2FACommand.
 /// </summary>
 public sealed class ConfirmUser2FACommandValidator : AbstractValidator<ConfirmUser2FACommand>
 {
@@ -11,5 +11,5 @@ public sealed class ConfirmUser2FACommandValidator : AbstractValidator<ConfirmUs
     {
             RuleFor(v => v.UserId).NotEmpty();
             RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
-        }
+    }
 }

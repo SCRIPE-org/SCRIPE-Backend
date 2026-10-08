@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Marketplace.Application.Commands;
 
 /// <summary>
-/// Validator for UpdateDeveloperProfileCommandValidator.
+/// Validator for UpdateDeveloperProfileCommand.
 /// </summary>
 public sealed class UpdateDeveloperProfileCommandValidator : AbstractValidator<UpdateDeveloperProfileCommand>
 {
@@ -14,7 +14,5 @@ public sealed class UpdateDeveloperProfileCommandValidator : AbstractValidator<U
             RuleFor(v => v.Website).NotEmpty().MaximumLength(200);
             RuleFor(v => v.SupportEmail).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Bio).NotEmpty().MaximumLength(200);
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+    }
 }

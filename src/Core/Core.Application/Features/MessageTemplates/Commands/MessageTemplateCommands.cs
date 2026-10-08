@@ -93,7 +93,7 @@ public record ArchiveMessageTemplateCommand(string Id) : ICommand, IRequireFeatu
 
 /// <summary>
 /// Resets one template's DesignVariables JSON to the current platform default. Never touches
-/// Subject/Body â€” those may be genuinely customized and must survive. Global templates already
+/// Subject/Body — those may be genuinely customized and must survive. Global templates already
 /// self-heal to the platform default on every deploy (MessageTemplateSeeder), so this exists for
 /// the templates that don't: tenant-scoped clones, whose DesignVariables were copied at
 /// clone-time and never revisited by anything since.

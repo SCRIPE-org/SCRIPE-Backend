@@ -1,15 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Billing.VerifyTenantGateway;
 
 /// <summary>
-/// Validator for VerifyTenantGatewayCommandValidator.
+/// Validator for VerifyTenantGatewayCommand.
 /// </summary>
 public sealed class VerifyTenantGatewayCommandValidator : AbstractValidator<VerifyTenantGatewayCommand>
 {
     public VerifyTenantGatewayCommandValidator()
     {
             RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.GatewayType).NotNull();
-        }
+    }
 }

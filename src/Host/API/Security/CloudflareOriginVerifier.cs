@@ -13,10 +13,10 @@ public enum OriginVerificationDecision
     /// <summary>Request may proceed and CF/proxy headers may be trusted downstream.</summary>
     Allowed,
 
-    /// <summary>Documented health probe â€” allowed through WITHOUT trusting edge headers.</summary>
+    /// <summary>Documented health probe — allowed through WITHOUT trusting edge headers.</summary>
     Bypassed,
 
-    /// <summary>Missing/invalid secret (or server misconfigured) â€” must be rejected (403).</summary>
+    /// <summary>Missing/invalid secret (or server misconfigured) — must be rejected (403).</summary>
     Rejected,
 }
 
@@ -25,11 +25,11 @@ public enum OriginVerificationDecision
 /// PathString, so it is trivially unit-testable). The middleware is a thin wrapper.
 ///
 /// Security properties:
-///  â€¢ Fixed-time secret comparison (no early-exit timing oracle).
-///  â€¢ Fail-closed: if enforcement is on but the server secret is unset, every non-health
+///  • Fixed-time secret comparison (no early-exit timing oracle).
+///  • Fail-closed: if enforcement is on but the server secret is unset, every non-health
 ///    request is Rejected (never silently allowed).
-///  â€¢ Only an explicit, documented set of health probe paths may bypass.
-///  â€¢ The secret is never returned, logged, or echoed.
+///  • Only an explicit, documented set of health probe paths may bypass.
+///  • The secret is never returned, logged, or echoed.
 /// </summary>
 public static class CloudflareOriginVerifier
 {
@@ -55,7 +55,7 @@ public static class CloudflareOriginVerifier
     /// True in production (RequireCloudflareOriginVerification). When false (local dev),
     /// every request is Allowed so development never breaks.
     /// </param>
-    /// <param name="path">The request path â€” documented health probes bypass verification.</param>
+    /// <param name="path">The request path — documented health probes bypass verification.</param>
     /// <param name="presentedSecret">The value of the origin-verification header on the request.</param>
     /// <param name="expectedSecret">The configured server secret (from env/secret store).</param>
     public static OriginVerificationDecision Decide(

@@ -13,7 +13,7 @@ public sealed class ResetMessageTemplateDesignCommandHandler
 {
     // Mirrors MessageTemplateSeeder's DesignVarsEn/DesignVarsAr constants exactly. Duplicated
     // rather than shared: Core.Application cannot depend on the Communication module (Core is
-    // the shared kernel every module depends on, never the reverse â€” see AGENTS.md Â§6), and the
+    // the shared kernel every module depends on, never the reverse — see AGENTS.md Â§6), and the
     // seeder's constants are private to that class regardless. If the platform palette changes,
     // update both.
     private const string PlatformDefaultDesignVariables =

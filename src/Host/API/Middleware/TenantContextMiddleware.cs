@@ -14,9 +14,9 @@ namespace API.Middleware;
 /// genuinely different questions:
 /// </para>
 /// <list type="number">
-///   <item><description><b>May this user drill down at all?</b> â€” the
+///   <item><description><b>May this user drill down at all?</b> — the
 ///   <c>tenants.drill_down</c> permission.</description></item>
-///   <item><description><b>May this user drill down <i>into that</i> tenant?</b> â€”
+///   <item><description><b>May this user drill down <i>into that</i> tenant?</b> —
 ///   the target must be the caller's own tenant or a descendant of it.</description></item>
 /// </list>
 /// <para>
@@ -24,7 +24,7 @@ namespace API.Middleware;
 /// feeds <c>TenantId</c>, which feeds the global EF query filter, passing an
 /// arbitrary tenant id here granted full read <i>and write</i> access to that
 /// tenant. The permission's own description says "switch context to a CHILD
-/// tenant" â€” this now enforces it.
+/// tenant" — this now enforces it.
 /// </para>
 /// <para>
 /// Failures return 403 and are logged as security events: an out-of-hierarchy

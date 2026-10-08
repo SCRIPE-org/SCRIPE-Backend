@@ -3,13 +3,13 @@ using FluentValidation;
 namespace Identity.Application.Commands.RecycleBin;
 
 /// <summary>
-/// Validator for RestoreDeletedItemCommandValidator.
+/// Validator for RestoreDeletedItemCommand.
 /// </summary>
 public sealed class RestoreDeletedItemCommandValidator : AbstractValidator<RestoreDeletedItemCommand>
 {
     public RestoreDeletedItemCommandValidator()
     {
-        // No validation rules necessary for this internal or saga command
+            RuleFor(v => v.EntityType).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Id).NotEmpty();
     }
 }
-

@@ -24,7 +24,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// User Subscription management â€” assign, cancel, and renew user subscriptions to tenant plans (Tier 2).
+/// User Subscription management — assign, cancel, and renew user subscriptions to tenant plans (Tier 2).
 /// Also exposes the /me endpoint for end-users to check their own subscription.
 /// TenantId is resolved from the JWT context (ICurrentUser), not from query params.
 /// </summary>
@@ -69,7 +69,7 @@ public class UserSubscriptionsController : ControllerBase
     /// <summary>
     /// End-user self-service subscribe: creates a PendingPayment subscription.
     /// The subscription is activated by the Stripe Connect webhook after payment.
-    /// Requires a regular user JWT (not admin) â€” tenantId is derived from the JWT claim.
+    /// Requires a regular user JWT (not admin) — tenantId is derived from the JWT claim.
     /// </summary>
     [HttpPost("self-subscribe")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]

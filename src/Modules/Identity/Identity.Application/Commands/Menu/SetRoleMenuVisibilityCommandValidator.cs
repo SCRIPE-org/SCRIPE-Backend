@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Validator for SetRoleMenuVisibilityCommandValidator.
+/// Validator for SetRoleMenuVisibilityCommand.
 /// </summary>
 public sealed class SetRoleMenuVisibilityCommandValidator : AbstractValidator<SetRoleMenuVisibilityCommand>
 {
@@ -11,6 +11,5 @@ public sealed class SetRoleMenuVisibilityCommandValidator : AbstractValidator<Se
     {
             RuleFor(v => v.RoleId).NotEmpty();
             RuleFor(v => v.MenuItemId).NotEmpty();
-            RuleFor(v => v.IsVisible).NotNull();
-        }
+    }
 }

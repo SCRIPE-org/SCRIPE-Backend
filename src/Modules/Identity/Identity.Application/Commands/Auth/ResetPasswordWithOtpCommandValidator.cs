@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for ResetPasswordWithOtpCommandValidator.
+/// Validator for ResetPasswordWithOtpCommand.
 /// </summary>
 public sealed class ResetPasswordWithOtpCommandValidator : AbstractValidator<ResetPasswordWithOtpCommand>
 {
@@ -12,5 +12,5 @@ public sealed class ResetPasswordWithOtpCommandValidator : AbstractValidator<Res
             RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
             RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(200);
-        }
+    }
 }

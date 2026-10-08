@@ -56,7 +56,7 @@ public sealed class DeleteEditionCommandHandler : IRequestHandler<DeleteEditionC
         if (activeSubs.Count > 0)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                $"Cannot delete this edition â€” {activeSubs.Count} active subscription(s) are still using it. Cancel or migrate them first."
+                $"Cannot delete this edition — {activeSubs.Count} active subscription(s) are still using it. Cancel or migrate them first."
             );
 
         // Check if this edition is referenced as a fallback by another edition
@@ -67,7 +67,7 @@ public sealed class DeleteEditionCommandHandler : IRequestHandler<DeleteEditionC
         if (isReferencedAsFallback)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Cannot delete this edition â€” it is referenced as a fallback plan by another edition. Remove the fallback reference first."
+                "Cannot delete this edition — it is referenced as a fallback plan by another edition. Remove the fallback reference first."
             );
 
         edition.IsDeleted = true;

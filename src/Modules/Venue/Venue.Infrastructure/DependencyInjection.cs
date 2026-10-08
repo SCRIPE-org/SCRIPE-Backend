@@ -50,13 +50,13 @@ namespace Venue.Infrastructure
             services.AddScoped<IFacilityOperationsUnitOfWork>(sp => sp.GetRequiredService<VenueUnitOfWork>());
             services.AddScoped<IResourceSchedulingBookingUnitOfWork>(sp => sp.GetRequiredService<VenueUnitOfWork>());
 
-            // Repositories â€” Physical facilities & venues
+            // Repositories — Physical facilities & venues
             services.AddScoped<IVenueProfileRepository, VenueProfileRepository>();
             services.AddScoped<IFacilityRepository, FacilityRepository>();
             services.AddScoped<IFacilityResourceProfileRepository, FacilityResourceProfileRepository>();
             services.AddScoped<IFacilityResourceProfileReader, FacilityResourceProfileReader>();
 
-            // Repositories â€” Scheduling & resources
+            // Repositories — Scheduling & resources
             services.AddScoped<ISchedulableResourceRepository, SchedulableResourceRepository>();
             services.AddScoped<IAvailabilityCalendarRepository, AvailabilityCalendarRepository>();
             services.AddScoped<IAvailabilityWindowRepository, AvailabilityWindowRepository>();
@@ -65,7 +65,7 @@ namespace Venue.Infrastructure
             services.AddScoped<IMaintenanceBlockRepository, MaintenanceBlockRepository>();
             services.AddScoped<IVenueAttentionRepository, VenueAttentionRepository>();
 
-            // Repositories â€” Booking lifecycle
+            // Repositories — Booking lifecycle
             services.AddScoped<IReservationRepository, ReservationRepository>();
             services.AddScoped<IBookingRequestRepository, BookingRequestRepository>();
             services.AddScoped<IBookingHoldRepository, BookingHoldRepository>();

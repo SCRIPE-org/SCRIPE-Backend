@@ -7,7 +7,7 @@ namespace Entitlements.Domain.Entities;
 ///
 /// Every status change, note addition, assignment, and conversion
 /// is recorded here as an append-only row. Never update or delete
-/// activity rows â€” they are the permanent audit trail of the lead lifecycle.
+/// activity rows — they are the permanent audit trail of the lead lifecycle.
 ///
 /// Actor: the ID of the admin who performed the action.
 ///        Null = system-generated (e.g. auto-close by background job).

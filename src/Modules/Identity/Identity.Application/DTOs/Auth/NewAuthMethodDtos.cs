@@ -161,9 +161,9 @@ public sealed record QrSessionCreatedResponse(
 public sealed record QrSessionStatusResponse(
     /// <summary>"pending", "scanned", "approved", "expired", "rejected", "consumed"</summary>
     string Status,
-    /// <summary>JWT â€” only present when status = "approved" (one-time delivery)</summary>
+    /// <summary>JWT — only present when status = "approved" (one-time delivery)</summary>
     string? AccessToken,
-    /// <summary>Token expiry â€” only present when status = "approved"</summary>
+    /// <summary>Token expiry — only present when status = "approved"</summary>
     DateTime? ExpiresAt,
     /// <summary>Display name of the admin who approved (UX feedback)</summary>
     string? ApproverName,
@@ -225,7 +225,7 @@ public sealed record RequestPhoneOtpLoginRequest(
 /// </summary>
 public sealed record PhoneOtpRequestResponse(
     bool Sent,
-    /// <summary>Masked phone number: "â€¢â€¢â€¢â€¢1234"</summary>
+    /// <summary>Masked phone number: "••••1234"</summary>
     string? MaskedPhone,
     int? RetryAfterSeconds,
     string? Error

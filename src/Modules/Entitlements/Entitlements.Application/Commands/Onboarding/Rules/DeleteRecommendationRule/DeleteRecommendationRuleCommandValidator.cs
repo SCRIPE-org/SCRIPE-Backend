@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.Rules.DeleteRecommendationRule;
 
 /// <summary>
-/// Validator for DeleteRecommendationRuleCommandValidator.
+/// Validator for DeleteRecommendationRuleCommand.
 /// </summary>
 public sealed class DeleteRecommendationRuleCommandValidator : AbstractValidator<DeleteRecommendationRuleCommand>
 {
     public DeleteRecommendationRuleCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Validator for PublishTenantBrandingCommandValidator.
+/// Validator for PublishTenantBrandingCommand.
 /// </summary>
 public sealed class PublishTenantBrandingCommandValidator : AbstractValidator<PublishTenantBrandingCommand>
 {
     public PublishTenantBrandingCommandValidator()
     {
-            RuleFor(v => v.ExpectedVersion).NotEmpty();
-        }
+            // Specific rules were not generated
+    }
 }

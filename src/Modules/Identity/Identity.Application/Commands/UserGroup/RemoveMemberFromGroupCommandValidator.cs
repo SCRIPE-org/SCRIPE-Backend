@@ -1,15 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.UserGroup;
 
 /// <summary>
-/// Validator for RemoveMemberFromGroupCommandValidator.
+/// Validator for RemoveMemberFromGroupCommand.
 /// </summary>
 public sealed class RemoveMemberFromGroupCommandValidator : AbstractValidator<RemoveMemberFromGroupCommand>
 {
     public RemoveMemberFromGroupCommandValidator()
     {
-            RuleFor(v => v.GroupId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.AdminId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.GroupId).NotEmpty();
+            RuleFor(v => v.AdminId).NotEmpty();
+    }
 }

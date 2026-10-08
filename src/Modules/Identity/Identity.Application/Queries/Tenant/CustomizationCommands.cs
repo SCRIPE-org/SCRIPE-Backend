@@ -68,7 +68,7 @@ public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = nu
 
 /// <summary>
 /// Update settings for a specific tenant (system admin drilldown).
-/// Uses encrypted TenantId. All fields optional â€” only provided values are updated.
+/// Uses encrypted TenantId. All fields optional — only provided values are updated.
 /// </summary>
 public sealed record UpdateTenantSettingsCommand(
     string TenantId,
@@ -116,7 +116,7 @@ public sealed record UpdateTenantSettingsCommand(
 /// <summary>
 /// Update settings for the current user's own tenant (self-service).
 /// System admin routes these to system settings automatically.
-/// All fields optional â€” only provided values are updated.
+/// All fields optional — only provided values are updated.
 /// </summary>
 public sealed record UpdateMyTenantSettingsCommand(
     // Quotas

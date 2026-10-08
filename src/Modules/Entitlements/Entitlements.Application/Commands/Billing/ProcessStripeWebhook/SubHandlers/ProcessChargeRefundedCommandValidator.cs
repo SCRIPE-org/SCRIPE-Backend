@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
 
 /// <summary>
-/// Validator for ProcessChargeRefundedCommandValidator.
+/// Validator for ProcessChargeRefundedCommand.
 /// </summary>
 public sealed class ProcessChargeRefundedCommandValidator : AbstractValidator<ProcessChargeRefundedCommand>
 {
     public ProcessChargeRefundedCommandValidator()
     {
-        // No validation rules necessary
+            // Specific rules were not generated
     }
 }

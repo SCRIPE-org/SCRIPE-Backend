@@ -1,23 +1,18 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Finance.Application.Commands;
 
 /// <summary>
-/// Validator for RecordExternalPaymentCommandValidator.
+/// Validator for RecordExternalPaymentCommand.
 /// </summary>
 public sealed class RecordExternalPaymentCommandValidator : AbstractValidator<RecordExternalPaymentCommand>
 {
     public RecordExternalPaymentCommandValidator()
     {
-            RuleFor(v => v.PayerPartyId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ReservationId).MaximumLength(200);
-            RuleFor(v => v.SchedulableResourceId).MaximumLength(200);
-            RuleFor(v => v.FacilityResourceProfileId).MaximumLength(200);
-            RuleFor(v => v.Method).NotNull();
+            RuleFor(v => v.PayerPartyId).NotEmpty();
             RuleFor(v => v.CurrencyCode).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Amount).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ExternalReference).MaximumLength(200);
-            RuleFor(v => v.Reason).MaximumLength(200);
-        }
+            RuleFor(v => v.IdempotencyKey).NotEmpty();
+            RuleFor(v => v.ExternalReference).MaximumLength(200).When(v => v.ExternalReference != null);
+            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+    }
 }

@@ -1,16 +1,16 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Finance.Application.Commands;
 
 /// <summary>
-/// Validator for IssuePaymentReceiptCommandValidator.
+/// Validator for IssuePaymentReceiptCommand.
 /// </summary>
 public sealed class IssuePaymentReceiptCommandValidator : AbstractValidator<IssuePaymentReceiptCommand>
 {
     public IssuePaymentReceiptCommandValidator()
     {
-            RuleFor(v => v.PaymentId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.IdempotencyKey).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Notes).MaximumLength(200);
-        }
+            RuleFor(v => v.PaymentId).NotEmpty();
+            RuleFor(v => v.IdempotencyKey).NotEmpty();
+            RuleFor(v => v.Notes).MaximumLength(2000).When(v => v.Notes != null);
+    }
 }

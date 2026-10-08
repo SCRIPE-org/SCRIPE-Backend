@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace CustomFields.Application.FieldVersions;
 
 /// <summary>
-/// Validator for PublishFieldVersionCommandValidator.
+/// Validator for PublishFieldVersionCommand.
 /// </summary>
 public sealed class PublishFieldVersionCommandValidator : AbstractValidator<PublishFieldVersionCommand>
 {
     public PublishFieldVersionCommandValidator()
     {
-            RuleFor(v => v.FieldId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.FieldId).NotEmpty();
+    }
 }

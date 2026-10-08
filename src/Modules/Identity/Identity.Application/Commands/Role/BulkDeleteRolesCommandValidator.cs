@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Role;
 
 /// <summary>
-/// Validator for BulkDeleteRolesCommandValidator.
+/// Validator for BulkDeleteRolesCommand.
 /// </summary>
 public sealed class BulkDeleteRolesCommandValidator : AbstractValidator<BulkDeleteRolesCommand>
 {
     public BulkDeleteRolesCommandValidator()
     {
-            RuleFor(v => v.Ids).NotNull();
-        }
+            RuleFor(v => v.Ids).NotEmpty();
+    }
 }

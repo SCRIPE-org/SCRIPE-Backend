@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace PartyKernel.Application.Commands;
 
 /// <summary>
-/// Validator for CreatePartyOrganizationCommandValidator.
+/// Validator for CreatePartyOrganizationCommand.
 /// </summary>
 public sealed class CreatePartyOrganizationCommandValidator : AbstractValidator<CreatePartyOrganizationCommand>
 {
@@ -11,6 +11,5 @@ public sealed class CreatePartyOrganizationCommandValidator : AbstractValidator<
     {
             RuleFor(v => v.PartyId).NotEmpty();
             RuleFor(v => v.LegalName).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.TaxId).MaximumLength(200);
-        }
+    }
 }

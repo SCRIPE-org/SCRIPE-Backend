@@ -1,15 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Workspace;
 
 /// <summary>
-/// Validator for ReorderWorkspacesCommandValidator.
+/// Validator for ReorderWorkspacesCommand.
 /// </summary>
 public sealed class ReorderWorkspacesCommandValidator : AbstractValidator<ReorderWorkspacesCommand>
 {
     public ReorderWorkspacesCommandValidator()
     {
-            RuleFor(v => v.Id).NotNull();
-            RuleFor(v => v.SortOrder).NotEmpty();
-        }
+            RuleFor(v => v.Items).NotEmpty();
+    }
 }

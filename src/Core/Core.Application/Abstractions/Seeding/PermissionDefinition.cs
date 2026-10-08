@@ -15,7 +15,7 @@
 /// <param name="RequiredFeature">Feature flag key that must be enabled for this permission to be usable.</param>
 /// <param name="PlatformOnly">
 /// When true, never auto-granted to a tenant's own role regardless of RequiredFeature/module
-/// matching â€” reachable only through an explicit platform-admin role assignment. Set this on
+/// matching — reachable only through an explicit platform-admin role assignment. Set this on
 /// permissions that manage data across ALL tenants, not a tenant's own self-service data.
 /// </param>
 /// <summary>

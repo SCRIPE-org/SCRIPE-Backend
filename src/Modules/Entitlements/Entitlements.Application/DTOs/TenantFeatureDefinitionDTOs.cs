@@ -83,7 +83,7 @@ public sealed record UpdateTenantFeatureDefinitionRequest(
 
 /// <summary>
 /// A category bucket within a tenant feature definition module group.
-/// Backend-pre-grouped â€” no client-side useMemo/reduce needed.
+/// Backend-pre-grouped — no client-side useMemo/reduce needed.
 /// </summary>
 public sealed record TenantFeatureDefinitionCategoryGroup(
     string Category,
@@ -93,7 +93,7 @@ public sealed record TenantFeatureDefinitionCategoryGroup(
 /// <summary>
 /// Response DTO for tenant feature definitions grouped by Category.
 /// Returned by GET /tenant-feature-definitions/grouped.
-/// Single-level grouping (by Category) â€” TenantFeatureDefinitions don't have a module layer.
+/// Single-level grouping (by Category) — TenantFeatureDefinitions don't have a module layer.
 /// </summary>
 public sealed record TenantFeatureDefinitionCategoryGroupResponse(
     string Category,

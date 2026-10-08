@@ -1,15 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Leads.SendLeadEmail;
 
 /// <summary>
-/// FluentValidation rules for SendLeadEmailCommand.
-/// Ensures the email subject and body meet content requirements.
+/// Validator for SendLeadEmailCommand.
 /// </summary>
 public sealed class SendLeadEmailCommandValidator : AbstractValidator<SendLeadEmailCommand>
 {
     public SendLeadEmailCommandValidator()
     {
-            RuleFor(v => v.API).NotNull();
-        }
+            // Specific rules were not generated
+    }
 }

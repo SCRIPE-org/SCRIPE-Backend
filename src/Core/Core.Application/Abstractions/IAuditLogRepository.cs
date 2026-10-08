@@ -21,7 +21,7 @@ public interface IAuditLogRepository
     );
 
     /// <summary>
-    /// Streams all matching audit logs as an async enumerable â€” does NOT buffer
+    /// Streams all matching audit logs as an async enumerable — does NOT buffer
     /// results into a list. Use for large data sets (export, ETL, reporting pipelines).
     /// </summary>
     IAsyncEnumerable<AuditLog> StreamAsync(
@@ -269,10 +269,10 @@ public sealed record TopUserActivity(
 /// </summary>
 public enum ComplianceReportType
 {
-    /// <summary>SOC 2: User access review â€” who has access to what.</summary>
+    /// <summary>SOC 2: User access review — who has access to what.</summary>
     AccessReview = 0,
 
-    /// <summary>GDPR: PII access log â€” who accessed personal data.</summary>
+    /// <summary>GDPR: PII access log — who accessed personal data.</summary>
     PIIAccessLog = 1,
 
     /// <summary>SOC 2 / ISO 27001: Privilege escalation attempts.</summary>

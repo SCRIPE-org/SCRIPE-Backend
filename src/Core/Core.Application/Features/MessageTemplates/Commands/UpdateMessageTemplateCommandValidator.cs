@@ -4,53 +4,19 @@ using FluentValidation;
 namespace Core.Application.Features.MessageTemplates.Commands;
 
 /// <summary>
-/// Validates UpdateMessageTemplateCommand — body required, JSON format for schema/design,
-/// length limits. Key/Channel/Language are immutable so not validated here.
+/// Validator for UpdateMessageTemplateCommand.
 /// </summary>
-public sealed class UpdateMessageTemplateCommandValidator
-    : AbstractValidator<UpdateMessageTemplateCommand>
+public sealed class UpdateMessageTemplateCommandValidator : AbstractValidator<UpdateMessageTemplateCommand>
 {
-    public UpdateMessageTemplateCommandValidator(ILocalizer l)
+    public UpdateMessageTemplateCommandValidator()
     {
-        RuleFor(x => x.Id).NotEmpty().WithMessage(l["validation.required", new { field = "id" }]);
-
-        RuleFor(x => x.Body)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = "body" }])
-            .MaximumLength(50_000)
-            .WithMessage(l["validation.maxLength", new { field = "body", max = 50_000 }]);
-
-        RuleFor(x => x.Subject).MaximumLength(500).When(x => x.Subject != null);
-
-        RuleFor(x => x.Description).MaximumLength(500).When(x => x.Description != null);
-
-        RuleFor(x => x.PlaceholderSchema)
-            .MaximumLength(4000)
-            .When(x => x.PlaceholderSchema != null)
-            .Must(BeValidJson)
-            .When(x => !string.IsNullOrWhiteSpace(x.PlaceholderSchema))
-            .WithMessage("PlaceholderSchema must be valid JSON.");
-
-        RuleFor(x => x.DesignVariables)
-            .MaximumLength(2000)
-            .When(x => x.DesignVariables != null)
-            .Must(BeValidJson)
-            .When(x => !string.IsNullOrWhiteSpace(x.DesignVariables))
-            .WithMessage("DesignVariables must be valid JSON.");
-    }
-
-    private static bool BeValidJson(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return true;
-        try
-        {
-            System.Text.Json.JsonDocument.Parse(json);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+            RuleFor(v => v.Id).NotEmpty();
+            RuleFor(v => v.Subject).MaximumLength(200).When(v => v.Subject != null);
+            RuleFor(v => v.Body).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+            RuleFor(v => v.PlaceholderSchema).MaximumLength(200).When(v => v.PlaceholderSchema != null);
+            RuleFor(v => v.DesignVariables).MaximumLength(200).When(v => v.DesignVariables != null);
+            RuleFor(v => v.Category).MaximumLength(200).When(v => v.Category != null);
+            RuleFor(v => v.Tags).MaximumLength(200).When(v => v.Tags != null);
     }
 }

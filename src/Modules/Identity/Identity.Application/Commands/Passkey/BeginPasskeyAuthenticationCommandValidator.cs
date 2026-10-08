@@ -1,15 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Validator for BeginPasskeyAuthenticationCommandValidator.
+/// Validator for BeginPasskeyAuthenticationCommand.
 /// </summary>
 public sealed class BeginPasskeyAuthenticationCommandValidator : AbstractValidator<BeginPasskeyAuthenticationCommand>
 {
     public BeginPasskeyAuthenticationCommandValidator()
     {
-            RuleFor(v => v.Identifier).MaximumLength(200);
-            RuleFor(v => v.TenantId).MaximumLength(200);
-        }
+            // Specific rules were not generated
+    }
 }

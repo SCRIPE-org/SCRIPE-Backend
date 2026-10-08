@@ -1,15 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Validator for SetAdminActiveCommandValidator.
+/// Validator for SetAdminActiveCommand.
 /// </summary>
 public sealed class SetAdminActiveCommandValidator : AbstractValidator<SetAdminActiveCommand>
 {
     public SetAdminActiveCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.IsActive).NotNull();
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

@@ -1,15 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Validator for ToggleSafeModeCommandValidator.
+/// Validator for ToggleSafeModeCommand.
 /// </summary>
 public sealed class ToggleSafeModeCommandValidator : AbstractValidator<ToggleSafeModeCommand>
 {
     public ToggleSafeModeCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Enable).NotNull();
-        }
+            RuleFor(v => v.TenantId).NotEmpty();
+    }
 }

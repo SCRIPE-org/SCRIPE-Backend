@@ -3,7 +3,7 @@
 namespace Entitlements.Application.DTOs;
 
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// TENANT PLAN DTOs (Elevated â€” Tier 1 parity)
+// TENANT PLAN DTOs (Elevated — Tier 1 parity)
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Full detail response including features, prices, versions, and lifecycle data.</summary>
@@ -47,7 +47,7 @@ public sealed record TenantPlanResponse(
     IReadOnlyList<TenantPlanVersionResponse> Versions
 );
 
-/// <summary>Lightweight list item â€” no feature or price details loaded.</summary>
+/// <summary>Lightweight list item — no feature or price details loaded.</summary>
 /// <summary>
 /// Represents the TenantPlanListResponse type.
 /// </summary>

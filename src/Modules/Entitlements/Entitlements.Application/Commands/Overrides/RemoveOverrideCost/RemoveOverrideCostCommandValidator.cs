@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 
 /// <summary>
-/// Validator for RemoveOverrideCostCommandValidator.
+/// Validator for RemoveOverrideCostCommand.
 /// </summary>
 public sealed class RemoveOverrideCostCommandValidator : AbstractValidator<RemoveOverrideCostCommand>
 {
     public RemoveOverrideCostCommandValidator()
     {
-            RuleFor(v => v.OverrideId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.OverrideId).NotEmpty();
+    }
 }

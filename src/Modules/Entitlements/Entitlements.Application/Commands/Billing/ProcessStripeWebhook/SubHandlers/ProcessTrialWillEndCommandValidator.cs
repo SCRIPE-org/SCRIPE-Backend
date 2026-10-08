@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
 
 /// <summary>
-/// Validator for ProcessTrialWillEndCommandValidator.
+/// Validator for ProcessTrialWillEndCommand.
 /// </summary>
 public sealed class ProcessTrialWillEndCommandValidator : AbstractValidator<ProcessTrialWillEndCommand>
 {
     public ProcessTrialWillEndCommandValidator()
     {
-        // No validation rules necessary
+            // Specific rules were not generated
     }
 }

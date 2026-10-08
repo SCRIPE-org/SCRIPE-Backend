@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.Auth.ExchangePluginToken;
 
 /// <summary>
-/// Validator for ExchangePluginTokenCommandValidator.
+/// Validator for ExchangePluginTokenCommand.
 /// </summary>
 public sealed class ExchangePluginTokenCommandValidator : AbstractValidator<ExchangePluginTokenCommand>
 {
@@ -11,5 +11,5 @@ public sealed class ExchangePluginTokenCommandValidator : AbstractValidator<Exch
     {
             RuleFor(v => v.ApiKey).NotEmpty().MaximumLength(200);
             RuleFor(v => v.InstallationId).NotEmpty();
-        }
+    }
 }

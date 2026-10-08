@@ -1,19 +1,16 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Hrms.Application.Commands;
 
 /// <summary>
-/// Validator for UpdateEmploymentRecordCommandValidator.
+/// Validator for UpdateEmploymentRecordCommand.
 /// </summary>
 public sealed class UpdateEmploymentRecordCommandValidator : AbstractValidator<UpdateEmploymentRecordCommand>
 {
     public UpdateEmploymentRecordCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.StaffMemberId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Id).NotEmpty();
+            RuleFor(v => v.StaffMemberId).NotEmpty();
             RuleFor(v => v.EmploymentType).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.StartDate).NotNull();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+    }
 }

@@ -3,13 +3,13 @@
 namespace Entitlements.Application.DTOs;
 
 /// <summary>
-/// Billing dashboard response â€” all KPIs computed server-side.
+/// Billing dashboard response — all KPIs computed server-side.
 /// MRR, ARR, churn rate, active/trial/cancelled counts, and revenue trend by month.
 /// </summary>
 public record BillingDashboardResponse(
-    /// <summary>Monthly Recurring Revenue â€” sum of all active monthly + proportional yearly.</summary>
+    /// <summary>Monthly Recurring Revenue — sum of all active monthly + proportional yearly.</summary>
     decimal Mrr,
-    /// <summary>Annual Recurring Revenue â€” MRR Ã— 12.</summary>
+    /// <summary>Annual Recurring Revenue — MRR Ã— 12.</summary>
     decimal Arr,
     /// <summary>Total revenue collected from all paid invoices (lifetime).</summary>
     decimal TotalRevenue,

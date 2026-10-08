@@ -26,7 +26,7 @@ public class LeadActivityConfiguration : IEntityTypeConfiguration<LeadActivity>
         // Timestamp index for fast timeline queries
         builder.HasIndex(x => new { x.LeadId, x.OccurredAt });
 
-        // FK â†’ PlatformLeads (restrict â€” activity rows must not cascade-delete)
+        // FK â†’ PlatformLeads (restrict — activity rows must not cascade-delete)
         builder.HasOne(x => x.Lead)
                .WithMany()
                .HasForeignKey(x => x.LeadId)

@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Compliance.Application.Commands.Retention;
 
 /// <summary>
-/// Validator for CreateRetentionPolicyCommandValidator.
+/// Validator for CreateRetentionPolicyCommand.
 /// </summary>
 public sealed class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRetentionPolicyCommand>
 {
@@ -11,9 +11,7 @@ public sealed class CreateRetentionPolicyCommandValidator : AbstractValidator<Cr
     {
             RuleFor(v => v.Category).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(200);
-            RuleFor(v => v.RetentionDays).NotEmpty();
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
             RuleFor(v => v.ExpiryAction).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.IsActive).NotNull();
-        }
+    }
 }

@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.DeprecatePluginDefinition;
 
 /// <summary>
-/// Validator for DeprecatePluginDefinitionCommandValidator.
+/// Validator for DeprecatePluginDefinitionCommand.
 /// </summary>
 public sealed class DeprecatePluginDefinitionCommandValidator : AbstractValidator<DeprecatePluginDefinitionCommand>
 {
     public DeprecatePluginDefinitionCommandValidator()
     {
             RuleFor(v => v.Id).NotEmpty();
-        }
+    }
 }

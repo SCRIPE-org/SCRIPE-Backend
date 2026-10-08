@@ -1,15 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
 
 /// <summary>
-/// Validator for CancelEditionVersionCommandValidator.
+/// Validator for CancelEditionVersionCommand.
 /// </summary>
 public sealed class CancelEditionVersionCommandValidator : AbstractValidator<CancelEditionVersionCommand>
 {
     public CancelEditionVersionCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.VersionId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.EditionId).NotEmpty();
+            RuleFor(v => v.VersionId).NotEmpty();
+    }
 }

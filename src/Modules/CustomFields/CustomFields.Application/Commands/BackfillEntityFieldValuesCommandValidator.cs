@@ -3,12 +3,12 @@ using FluentValidation;
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Validator for BackfillEntityFieldValuesCommandValidator.
+/// Validator for BackfillEntityFieldValuesCommand.
 /// </summary>
 public sealed class BackfillEntityFieldValuesCommandValidator : AbstractValidator<BackfillEntityFieldValuesCommand>
 {
     public BackfillEntityFieldValuesCommandValidator()
     {
-        // No properties to validate
+            // Specific rules were not generated
     }
 }

@@ -13,7 +13,7 @@ namespace CustomFields.Application.FieldVersions;
 
 /// <summary>
 /// Mints a new <see cref="FieldVersion"/> in <see cref="FieldVersionStatus.Draft"/> by cloning the
-/// definition's currently Published version â€” its scalars, its options, and its visibility rules (P-10).
+/// definition's currently Published version — its scalars, its options, and its visibility rules (P-10).
 ///
 /// <para>
 /// Until this existed, versioning was declared in the schema and did not happen: exactly one place in
@@ -64,8 +64,8 @@ public sealed record FieldVersionDraftResult(
 ///
 /// <para>
 /// <b>CARRY-FORWARD HAPPENS HERE, NOT AT PUBLISH, AND THAT IS THE WHOLE DESIGN.</b> A draft begins life
-/// as a complete copy, so by the time it is published there is nothing left to lose. The alternative â€”
-/// publish a thin version and copy children across at that moment â€” makes the copy a step somebody can
+/// as a complete copy, so by the time it is published there is nothing left to lose. The alternative —
+/// publish a thin version and copy children across at that moment — makes the copy a step somebody can
 /// omit, and omitting it is catastrophic in a specific and silent way:
 /// </para>
 ///
@@ -74,7 +74,7 @@ public sealed record FieldVersionDraftResult(
 /// enforcement resolves the CURRENTLY published version and queries rules by that id, with no fallback
 /// to the definition or to an earlier version. Zero rules loaded means zero rules evaluated, and zero
 /// rules evaluated means <b>nothing hidden</b>. So publishing a version with no rules attached does not
-/// fail â€” it silently turns every field an admin had configured to hide conditionally into one that is
+/// fail — it silently turns every field an admin had configured to hide conditionally into one that is
 /// unconditionally visible. Fields become visible that were deliberately hidden, with no error anywhere.
 /// </para>
 ///

@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
-/// Validator for CancelDsrCommandValidator.
+/// Validator for CancelDsrCommand.
 /// </summary>
 public sealed class CancelDsrCommandValidator : AbstractValidator<CancelDsrCommand>
 {
@@ -11,6 +11,6 @@ public sealed class CancelDsrCommandValidator : AbstractValidator<CancelDsrComma
     {
             RuleFor(v => v.DsrId).NotEmpty();
             RuleFor(v => v.CancelledByAdminId).NotEmpty();
-            RuleFor(v => v.Reason).MaximumLength(200);
-        }
+            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+    }
 }

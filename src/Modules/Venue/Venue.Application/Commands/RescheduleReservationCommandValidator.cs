@@ -1,19 +1,16 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for RescheduleReservationCommandValidator.
+/// Validator for RescheduleReservationCommand.
 /// </summary>
 public sealed class RescheduleReservationCommandValidator : AbstractValidator<RescheduleReservationCommand>
 {
     public RescheduleReservationCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ResourceId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.RequestedStartUtc).NotNull();
-            RuleFor(v => v.RequestedEndUtc).NotNull();
-            RuleFor(v => v.IdempotencyKey).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.null).NotNull();
-        }
+            RuleFor(v => v.ReservationId).NotEmpty();
+            RuleFor(v => v.ResourceId).NotEmpty();
+            RuleFor(v => v.IdempotencyKey).NotEmpty();
+    }
 }

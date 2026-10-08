@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Passkey;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Begin passkey registration â€” generates a challenge and returns
+/// Begin passkey registration — generates a challenge and returns
 /// PublicKeyCredentialCreationOptions for navigator.credentials.create().
 /// Requires authenticated admin (existing JWT).
 /// </summary>
@@ -16,7 +16,7 @@ public sealed record BeginPasskeyRegistrationCommand(string? DeviceName = null)
     : ICommand<PasskeyRegistrationOptions>;
 
 /// <summary>
-/// Complete passkey registration â€” verifies the attestation response
+/// Complete passkey registration — verifies the attestation response
 /// and stores the credential (public key + metadata).
 /// </summary>
 public sealed record CompletePasskeyRegistrationCommand(
@@ -31,7 +31,7 @@ public sealed record CompletePasskeyRegistrationCommand(
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Begin passkey authentication â€” generates a challenge and returns
+/// Begin passkey authentication — generates a challenge and returns
 /// PublicKeyCredentialRequestOptions for navigator.credentials.get().
 /// No auth required (this IS the login endpoint).
 /// </summary>
@@ -43,9 +43,9 @@ public sealed record BeginPasskeyAuthenticationCommand(
 ) : ICommand<PasskeyAuthenticationOptions>;
 
 /// <summary>
-/// Verify passkey authentication â€” validates the assertion response,
+/// Verify passkey authentication — validates the assertion response,
 /// performs all standard login checks, and issues JWT tokens.
-/// If the account has TOTP 2FA enabled, no session is issued yet â€” the response carries
+/// If the account has TOTP 2FA enabled, no session is issued yet — the response carries
 /// Requires2FA instead, same as password/phone-OTP login (SF-2).
 /// </summary>
 public sealed record VerifyPasskeyAuthenticationCommand(

@@ -19,7 +19,6 @@ namespace API.Controllers.Marketplace;
 [Route("api/v{version:apiVersion}/marketplace/reviews")]
 [Authorize]
 [BelongsToModule("Marketplace")]
-[]
 public class AppReviewController(
     ISender mediator,
     IIdEncryptionService idEncryption

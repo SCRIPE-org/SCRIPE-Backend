@@ -89,7 +89,7 @@ public record ConnectPayoutEvent(
     decimal AmountInCents
 );
 
-/// <summary>Data from payment_intent.succeeded on a Connected Account â€” used for commission recording.</summary>
+/// <summary>Data from payment_intent.succeeded on a Connected Account — used for commission recording.</summary>
 /// <summary>
 /// Represents the ConnectPaymentIntentEvent type.
 /// </summary>

@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Core.Application.Features.Webhooks.Commands;
 
 /// <summary>
-/// Validator for ReplayDeadLetterCommandValidator.
+/// Validator for ReplayDeadLetterCommand.
 /// </summary>
 public sealed class ReplayDeadLetterCommandValidator : AbstractValidator<ReplayDeadLetterCommand>
 {
     public ReplayDeadLetterCommandValidator()
     {
-            RuleFor(v => v.LogId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.LogId).NotEmpty();
+    }
 }

@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Workspace;
 
 /// <summary>
-/// Validator for CreateWorkspaceCommandValidator.
+/// Validator for CreateWorkspaceCommand.
 /// </summary>
 public sealed class CreateWorkspaceCommandValidator : AbstractValidator<CreateWorkspaceCommand>
 {
@@ -12,7 +12,6 @@ public sealed class CreateWorkspaceCommandValidator : AbstractValidator<CreateWo
             RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
             RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
             RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Icon).MaximumLength(200);
-            RuleFor(v => v.SortOrder).NotEmpty();
-        }
+            RuleFor(v => v.Icon).MaximumLength(200).When(v => v.Icon != null);
+    }
 }

@@ -63,7 +63,7 @@ public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRep
     // No !IsDeleted filter: the DB unique index on (TenantId, Name) (VenueProfileConfiguration)
     // has no filter either, so it applies to soft-deleted rows too. The inherited AsNoTracking()
     // helper hard-excludes soft-deleted rows, so it is deliberately bypassed here in favor of the
-    // raw DbSet (still tenant-filtered via the model's global query filter) â€” matching avoids a
+    // raw DbSet (still tenant-filtered via the model's global query filter) — matching avoids a
     // DbUpdateException on insert when a name collides with a soft-deleted VenueProfile.
     public async Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default) =>
         await DbSet.AsNoTracking().AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);

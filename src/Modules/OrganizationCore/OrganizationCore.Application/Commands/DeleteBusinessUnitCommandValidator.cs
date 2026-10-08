@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace OrganizationCore.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteBusinessUnitCommandValidator.
+/// Validator for DeleteBusinessUnitCommand.
 /// </summary>
 public sealed class DeleteBusinessUnitCommandValidator : AbstractValidator<DeleteBusinessUnitCommand>
 {
     public DeleteBusinessUnitCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

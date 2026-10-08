@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
 
 /// <summary>
-/// Validator for RetryCommissionInvoiceChargeCommandValidator.
+/// Validator for RetryCommissionInvoiceChargeCommand.
 /// </summary>
 public sealed class RetryCommissionInvoiceChargeCommandValidator : AbstractValidator<RetryCommissionInvoiceChargeCommand>
 {
     public RetryCommissionInvoiceChargeCommandValidator()
     {
-            RuleFor(v => v.InvoiceId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.InvoiceId).NotEmpty();
+    }
 }

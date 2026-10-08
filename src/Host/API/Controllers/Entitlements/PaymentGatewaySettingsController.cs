@@ -93,7 +93,7 @@ public class PaymentGatewaySettingsController : ControllerBase
 
     /// <summary>
     /// Test live connection to a specific payment gateway.
-    /// Calls the actual gateway API using the configured credentials â€”
+    /// Calls the actual gateway API using the configured credentials —
     /// returns a real success/failure based on credential validity.
     /// </summary>
     [HttpPost("{gateway}/test-connection")]
@@ -114,7 +114,7 @@ public class PaymentGatewaySettingsController : ControllerBase
 
         try
         {
-            // Resolve the gateway and call VerifyConnectionAsync â€” this makes a real API call.
+            // Resolve the gateway and call VerifyConnectionAsync — this makes a real API call.
             var gatewayImpl = _resolver.Resolve(gatewayType);
             var isConnected = await gatewayImpl.VerifyConnectionAsync(ct);
 

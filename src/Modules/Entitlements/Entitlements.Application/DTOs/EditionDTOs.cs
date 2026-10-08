@@ -44,7 +44,7 @@ public sealed record EditionResponse(
     // â”€â”€ Self-Service Controls â”€â”€
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly,
-    /// <summary>True when the edition has no billing cycles enabled â€” it is permanently free.</summary>
+    /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
     bool IsFree
 );
 
@@ -78,7 +78,7 @@ public sealed record EditionListResponse(
     // â”€â”€ Self-Service Controls â”€â”€
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly,
-    /// <summary>True when the edition has no billing cycles enabled â€” it is permanently free.</summary>
+    /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
     bool IsFree
 );
 

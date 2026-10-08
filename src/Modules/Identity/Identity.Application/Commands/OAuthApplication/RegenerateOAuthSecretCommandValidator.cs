@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.OAuthApplication;
 
 /// <summary>
-/// Validator for RegenerateOAuthSecretCommandValidator.
+/// Validator for RegenerateOAuthSecretCommand.
 /// </summary>
 public sealed class RegenerateOAuthSecretCommandValidator : AbstractValidator<RegenerateOAuthSecretCommand>
 {
     public RegenerateOAuthSecretCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

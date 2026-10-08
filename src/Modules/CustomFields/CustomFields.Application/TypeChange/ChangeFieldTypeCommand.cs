@@ -15,7 +15,7 @@ namespace CustomFields.Application.TypeChange;
 /// </para>
 ///
 /// <para>
-/// That is not caution for its own sake â€” a partial conversion produces a genuinely corrupt field. A
+/// That is not caution for its own sake — a partial conversion produces a genuinely corrupt field. A
 /// Text-to-Number change where three values do not parse would leave those three holding
 /// <c>ValueText</c> while the field declares itself Number, so every read path looks in
 /// <c>ValueNumber</c>, finds nothing, and shows those records as empty. The data is still there and is
@@ -26,7 +26,7 @@ namespace CustomFields.Application.TypeChange;
 /// <param name="TargetType">The type to change it to.</param>
 /// <param name="ConfirmDataLoss">
 /// Required for a conversion <see cref="ValueTypeConversion.Classify"/> calls Lossy. Never accepted
-/// for an Impossible one â€” those are refused outright, with no flag that overrides them.
+/// for an Impossible one — those are refused outright, with no flag that overrides them.
 /// </param>
 /// <summary>
 /// Represents the ChangeFieldTypeCommand type.
@@ -45,7 +45,7 @@ public sealed record ChangeFieldTypeCommand(
 /// <summary>One value that could not be converted, and why.</summary>
 /// <param name="EntityFieldValueId">The value row.</param>
 /// <param name="OwnerEntityId">
-/// The record holding it â€” the only identifier an admin can actually act on, since they cannot look
+/// The record holding it — the only identifier an admin can actually act on, since they cannot look
 /// up a value row but they can open the person or the booking it belongs to.
 /// </param>
 /// <param name="Reason">Why this row cannot convert, in words an admin can act on.</param>
@@ -58,7 +58,7 @@ public sealed record ConversionRefusal(Guid EntityFieldValueId, Guid OwnerEntity
 /// The outcome of a type-change attempt.
 /// </summary>
 /// <param name="JobRunId">
-/// The rollback handle. Non-empty only when values were actually written â€” a refused dry run has
+/// The rollback handle. Non-empty only when values were actually written — a refused dry run has
 /// nothing to roll back, and returning an id for it would invite an admin to "undo" a change that
 /// never happened.
 /// </param>
@@ -66,7 +66,7 @@ public sealed record ConversionRefusal(Guid EntityFieldValueId, Guid OwnerEntity
 /// <param name="Examined">How many values were walked.</param>
 /// <param name="Converted">How many were written. Zero on a refused dry run.</param>
 /// <param name="Refusals">
-/// Every row that could not convert. Capped for transport â€” see <see cref="MaxReportedRefusals"/> â€”
+/// Every row that could not convert. Capped for transport — see <see cref="MaxReportedRefusals"/> —
 /// with <paramref name="TotalRefusals"/> carrying the true count.
 /// </param>
 /// <param name="TotalRefusals">The real number of failures, whether or not all are listed.</param>

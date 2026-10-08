@@ -5,7 +5,7 @@ using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 
-/// <summary>DTO for global subscription list items â€” includes TenantId (string) for frontend resolution.</summary>
+/// <summary>DTO for global subscription list items — includes TenantId (string) for frontend resolution.</summary>
 /// <summary>
 /// Represents the GlobalSubscriptionItem type.
 /// </summary>

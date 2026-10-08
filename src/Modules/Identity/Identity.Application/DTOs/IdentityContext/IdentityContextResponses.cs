@@ -1,6 +1,6 @@
 ﻿namespace Identity.Application.DTOs.IdentityContext;
 
-/// <summary>Identity context response DTOs â€” actor context, scope grants, memberships, devices.</summary>
+/// <summary>Identity context response DTOs — actor context, scope grants, memberships, devices.</summary>
 
 /// <summary>
 /// Represents the ActorContextResponse type.

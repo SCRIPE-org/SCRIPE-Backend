@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Core.Application.Features.Email.Commands;
 
 /// <summary>
-/// Validator for ResendEmailCommandValidator.
+/// Validator for ResendEmailCommand.
 /// </summary>
 public sealed class ResendEmailCommandValidator : AbstractValidator<ResendEmailCommand>
 {
     public ResendEmailCommandValidator()
     {
-            RuleFor(v => v.OriginalEmailId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.OriginalEmailId).NotEmpty();
+    }
 }

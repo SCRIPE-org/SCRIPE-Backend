@@ -49,7 +49,7 @@ public class MagicLinkController : ControllerBase
             new RequestMagicLinkLoginCommand(body.Email, body.TenantId),
             ct);
 
-        // Always 200 â€” never reveal whether the account exists
+        // Always 200 — never reveal whether the account exists
         return Ok(new { sent = true });
     }
 
@@ -77,7 +77,7 @@ public class MagicLinkController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        // Return the full auth response â€” CookieAuthMiddleware intercepts the body,
+        // Return the full auth response — CookieAuthMiddleware intercepts the body,
         // moves refreshToken into the httpOnly scr_refresh_token cookie, and strips it
         // from the response body. Same pattern as AdminAuthController.Login.
         var response = result.Value;

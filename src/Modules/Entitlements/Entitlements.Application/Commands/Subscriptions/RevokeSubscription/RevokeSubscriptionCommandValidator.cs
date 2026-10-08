@@ -1,21 +1,18 @@
-﻿using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 using Core.Application.Localization;
 using Core.Domain.Enums;
+using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 using Entitlements.Domain.Entities;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 
-/// <summary>Validates RevokeSubscriptionCommand inputs.</summary>
 /// <summary>
-/// Represents the RevokeSubscriptionCommandValidator type.
+/// Validator for RevokeSubscriptionCommand.
 /// </summary>
 public sealed class RevokeSubscriptionCommandValidator : AbstractValidator<RevokeSubscriptionCommand>
 {
-    public RevokeSubscriptionCommandValidator(ILocalizer l)
+    public RevokeSubscriptionCommandValidator()
     {
-        RuleFor(x => x.SubscriptionId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.subscriptionId"] }]);
+            RuleFor(v => v.SubscriptionId).NotEmpty();
     }
 }

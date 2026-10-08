@@ -23,7 +23,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Tenant Plan management â€” CRUD for plans a tenant creates for their end-users (Tier 2).
+/// Tenant Plan management — CRUD for plans a tenant creates for their end-users (Tier 2).
 /// Admin-only: tenants manage their own plans through this controller.
 /// TenantId is resolved from the JWT context (ICurrentUser), not from query params.
 /// </summary>

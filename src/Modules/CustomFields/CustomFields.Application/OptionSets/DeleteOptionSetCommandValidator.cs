@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace CustomFields.Application.OptionSets;
 
 /// <summary>
-/// Validator for DeleteOptionSetCommandValidator.
+/// Validator for DeleteOptionSetCommand.
 /// </summary>
 public sealed class DeleteOptionSetCommandValidator : AbstractValidator<DeleteOptionSetCommand>
 {
     public DeleteOptionSetCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

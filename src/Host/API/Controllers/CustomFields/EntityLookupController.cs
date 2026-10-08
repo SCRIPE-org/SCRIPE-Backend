@@ -18,7 +18,7 @@ namespace API.Controllers;
 ///
 /// <para>
 /// A SEPARATE CONTROLLER FROM <c>CustomFieldsController</c>, and not merely for file size. That one is
-/// blanket-gated on <c>custom-fields.view</c> â€” the permission to administer field DEFINITIONS. These
+/// blanket-gated on <c>custom-fields.view</c> — the permission to administer field DEFINITIONS. These
 /// endpoints read other modules' DATA, so the only correct gate is the target entity type's own
 /// <c>{PermissionResource}.view</c>, which depends on a route parameter and therefore cannot be a
 /// static <c>[PermissionRequired]</c> attribute. Hanging them off the definitions controller would put
@@ -29,7 +29,7 @@ namespace API.Controllers;
 /// <para>
 /// SO WHERE IS THE AUTHORIZATION? Entirely inside <see cref="IEntityLookupRegistry"/>, which resolves
 /// the entity type, requires that type's own view permission, checks a provider is composed into this
-/// host, and dispatches to the owning module's tenant- and soft-delete-filtered repository â€” the
+/// host, and dispatches to the owning module's tenant- and soft-delete-filtered repository — the
 /// identical sequence for both the paged and the single-record path, shared in one private method there
 /// so the two cannot drift. This controller adds no authorization of its own beyond the coarse
 /// <c>[Authorize]</c>/<c>[AdminOnly]</c> that every sibling carries, and deliberately duplicates none:
@@ -39,7 +39,7 @@ namespace API.Controllers;
 /// <para>
 /// IDS ARE ENCRYPTED IN BOTH DIRECTIONS. Every id these endpoints emit is
 /// <see cref="IIdEncryptionService.Encrypt"/>ed, and the one they accept is decrypted with
-/// <c>TryDecrypt</c> â€” never <c>Decrypt</c>, so a stale or tampered value becomes a clean 400 rather
+/// <c>TryDecrypt</c> — never <c>Decrypt</c>, so a stale or tampered value becomes a clean 400 rather
 /// than an exception. These are other modules' primary keys; this product does not put raw primary keys
 /// on the wire, and a picker is exactly the surface that would otherwise leak thousands of them at
 /// once.
@@ -73,13 +73,13 @@ public class EntityLookupController : ControllerBase
     }
 
     /// <summary>
-    /// The entity types this caller may actually pick from right now â€” registered, backed by a live
+    /// The entity types this caller may actually pick from right now — registered, backed by a live
     /// provider in this deployment, and permitted.
     ///
     /// <para>
     /// Returning the filtered set rather than the full catalog is the point: a UI that rendered every
-    /// registered type would offer choices that 403 the moment they are used, and the alternative â€”
-    /// probing each key and discarding the failures â€” is a fistful of denials per page load. An empty
+    /// registered type would offer choices that 403 the moment they are used, and the alternative —
+    /// probing each key and discarding the failures — is a fistful of denials per page load. An empty
     /// list here is a legitimate answer meaning "you may not reference anything", not an error.
     /// </para>
     /// </summary>
@@ -96,12 +96,12 @@ public class EntityLookupController : ControllerBase
     }
 
     /// <summary>
-    /// One page of selectable records of a given type â€” the picker's own list call.
+    /// One page of selectable records of a given type — the picker's own list call.
     /// </summary>
     /// <remarks>
     /// pageSize is capped at <see cref="PagedResult{T}.MaxPageSize"/> by <c>PagedResult</c> itself, and
     /// clamped here as well so the cap is visible at the endpoint rather than only as a surprise
-    /// downstream â€” the same belt-and-braces every sibling list endpoint in this codebase applies.
+    /// downstream — the same belt-and-braces every sibling list endpoint in this codebase applies.
     /// </remarks>
     [HttpGet("{entityTypeKey}")]
     [ProducesResponseType(typeof(PagedResult<EntityLookupItemResponse>), StatusCodes.Status200OK)]
@@ -125,26 +125,26 @@ public class EntityLookupController : ControllerBase
     }
 
     /// <summary>
-    /// Resolves one reference the caller already holds back to the record it points at â€” the read half
+    /// Resolves one reference the caller already holds back to the record it points at — the read half
     /// of the feature, and the only way a stored EntityReference/UserReference ever renders as a name.
     ///
     /// <para>
     /// WHY A SEPARATE CALL RATHER THAN THE NAME TRAVELLING WITH THE VALUE. Two reasons, and the second
     /// is the binding one. A name resolved at write time and stored alongside the id would be readable
     /// by anyone holding the OWNER record's permission, while the name itself is guarded by the TARGET
-    /// type's â€” so snapshotting is a permission bypass wearing a performance argument. And a name
+    /// type's — so snapshotting is a permission bypass wearing a performance argument. And a name
     /// resolved inline on every values read would fan out one cross-module query per referencing field
     /// per row, which on the bulk values endpoint is a query per cell.
     /// </para>
     ///
     /// <para>
     /// WHAT THE FAILURE CODES TELL THE CALLER. 403 means the caller lacks the target type's view
-    /// permission â€” their own role, not a fact about the record. 404 means the record does not resolve:
+    /// permission — their own role, not a fact about the record. 404 means the record does not resolve:
     /// deleted, soft-deleted, or another tenant's, deliberately merged into one answer so this endpoint
     /// cannot be used to test whether an id exists in a tenant the caller cannot see. Those two being
     /// distinguishable, and the three inside the 404 not being, is the exact line
     /// <see cref="IEntityLookupRegistry.ResolveAsync"/> documents and exists to hold. A UI should render
-    /// them differently â€” "no access" versus "record deleted" â€” because the fixes are a role change and
+    /// them differently — "no access" versus "record deleted" — because the fixes are a role change and
     /// a data change respectively, and a single grey dash for both is what makes a dangling reference
     /// invisible for a year.
     /// </para>
@@ -174,7 +174,7 @@ public class EntityLookupController : ControllerBase
 
     /// <summary>
     /// The single projection both read endpoints go through, so the paged shape and the resolved shape
-    /// cannot diverge â€” a client that renders a picked row and a stored reference is rendering the same
+    /// cannot diverge — a client that renders a picked row and a stored reference is rendering the same
     /// contract. Encrypting here rather than in the registry keeps
     /// <see cref="EntityLookupItem"/> a plain domain-facing projection for in-process callers, and puts
     /// the wire concern at the wire.
@@ -185,7 +185,7 @@ public class EntityLookupController : ControllerBase
 
 /// <summary>One entity type a caller may reference, for populating a "pick a record type" control.</summary>
 /// <param name="Key">The stable cross-module key to send back as <c>entityTypeKey</c>.</param>
-/// <param name="OwningModule">Which module owns it â€” lets a UI group the list.</param>
+/// <param name="OwningModule">Which module owns it — lets a UI group the list.</param>
 /// <param name="DisplayNameEn">English label.</param>
 /// <param name="DisplayNameAr">Arabic label.</param>
 /// <summary>
@@ -196,13 +196,13 @@ public sealed record EntityLookupTypeResponse(
 
 /// <summary>
 /// One selectable or resolved record. Mirrors <see cref="EntityLookupItem"/> exactly except that the id
-/// is the ENCRYPTED string, never the raw Guid â€” which is the entire reason this response type exists
+/// is the ENCRYPTED string, never the raw Guid — which is the entire reason this response type exists
 /// rather than the projection being returned directly.
 /// </summary>
 /// <param name="Id">Encrypted record id. Send this back verbatim as the reference value's <c>entityId</c>.</param>
 /// <param name="DisplayName">Primary label. Never blank.</param>
 /// <param name="Secondary">Optional disambiguator; null when the owning module judged that any such field would be PII the picker does not need.</param>
-/// <param name="IsActive">False for a row that still exists and is still selectable but is dormant. Never means deleted â€” a deleted row does not resolve at all.</param>
+/// <param name="IsActive">False for a row that still exists and is still selectable but is dormant. Never means deleted — a deleted row does not resolve at all.</param>
 /// <summary>
 /// Represents the EntityLookupItemResponse type.
 /// </summary>

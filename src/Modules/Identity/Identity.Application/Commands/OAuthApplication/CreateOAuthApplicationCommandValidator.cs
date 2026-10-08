@@ -4,33 +4,22 @@ using FluentValidation;
 namespace Identity.Application.Commands.OAuthApplication;
 
 /// <summary>
-/// Validator for CreateOAuthApplicationCommand
+/// Validator for CreateOAuthApplicationCommand.
 /// </summary>
-public sealed class CreateOAuthApplicationCommandValidator
-    : AbstractValidator<CreateOAuthApplicationCommand>
+public sealed class CreateOAuthApplicationCommandValidator : AbstractValidator<CreateOAuthApplicationCommand>
 {
-    public CreateOAuthApplicationCommandValidator(ILocalizer l)
+    public CreateOAuthApplicationCommandValidator()
     {
-        RuleFor(x => x.DisplayName)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.displayName"] }])
-            .MaximumLength(200);
-
-        RuleFor(x => x.ClientType)
-            .Must(t => t == null || t == "confidential" || t == "public")
-            .WithMessage(l["validation.invalidClientType"]);
-
-        RuleFor(x => x.AllowedScopes).MaximumLength(1000);
-        RuleFor(x => x.AllowedGrantTypes).MaximumLength(500);
-        RuleFor(x => x.LogoUri).MaximumLength(500);
-        RuleFor(x => x.Description).MaximumLength(1000);
-
-        RuleFor(x => x.AccessTokenLifetimeMinutes)
-            .GreaterThan(0)
-            .When(x => x.AccessTokenLifetimeMinutes.HasValue);
-
-        RuleFor(x => x.RefreshTokenLifetimeDays)
-            .GreaterThan(0)
-            .When(x => x.RefreshTokenLifetimeDays.HasValue);
+            RuleFor(v => v.DisplayName).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Protocol).MaximumLength(200).When(v => v.Protocol != null);
+            RuleFor(v => v.SamlAcsUrl).MaximumLength(200).When(v => v.SamlAcsUrl != null);
+            RuleFor(v => v.SamlSpCertificate).MaximumLength(200).When(v => v.SamlSpCertificate != null);
+            RuleFor(v => v.ClientType).MaximumLength(200).When(v => v.ClientType != null);
+            RuleFor(v => v.RedirectUrisJson).MaximumLength(200).When(v => v.RedirectUrisJson != null);
+            RuleFor(v => v.PostLogoutRedirectUrisJson).MaximumLength(200).When(v => v.PostLogoutRedirectUrisJson != null);
+            RuleFor(v => v.AllowedScopes).MaximumLength(200).When(v => v.AllowedScopes != null);
+            RuleFor(v => v.AllowedGrantTypes).MaximumLength(200).When(v => v.AllowedGrantTypes != null);
+            RuleFor(v => v.LogoUri).MaximumLength(200).When(v => v.LogoUri != null);
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
     }
 }

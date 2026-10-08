@@ -18,7 +18,7 @@ public interface IAvailabilityExceptionRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetOverlappingForResourcesAsync(
         IReadOnlyCollection<Guid> resourceIds, DateTime startUtc, DateTime endUtc, CancellationToken ct = default);
 
-    /// <summary>Paged availabilityExceptions, optionally scoped to one resource (the natural filter â€” an exception always applies to one resource).</summary>
+    /// <summary>Paged availabilityExceptions, optionally scoped to one resource (the natural filter — an exception always applies to one resource).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
 }

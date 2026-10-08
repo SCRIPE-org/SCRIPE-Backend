@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for Disable2FACommandValidator.
+/// Validator for Disable2FACommand.
 /// </summary>
 public sealed class Disable2FACommandValidator : AbstractValidator<Disable2FACommand>
 {
@@ -12,5 +12,5 @@ public sealed class Disable2FACommandValidator : AbstractValidator<Disable2FACom
             RuleFor(v => v.AdminId).NotEmpty();
             RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
             RuleFor(v => v.TwoFactorCode).NotEmpty().MaximumLength(200);
-        }
+    }
 }

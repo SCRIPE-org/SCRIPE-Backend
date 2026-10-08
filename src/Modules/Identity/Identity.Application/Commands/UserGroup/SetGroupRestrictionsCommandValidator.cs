@@ -1,15 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.UserGroup;
 
 /// <summary>
-/// Validator for SetGroupRestrictionsCommandValidator.
+/// Validator for SetGroupRestrictionsCommand.
 /// </summary>
 public sealed class SetGroupRestrictionsCommandValidator : AbstractValidator<SetGroupRestrictionsCommand>
 {
     public SetGroupRestrictionsCommandValidator()
     {
-            RuleFor(v => v.GroupId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.GroupId).NotEmpty();
             RuleFor(v => v.Restrictions).NotNull();
-        }
+    }
 }

@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Media.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteMediasCommandValidator.
+/// Validator for DeleteMediasCommand.
 /// </summary>
 public sealed class DeleteMediasCommandValidator : AbstractValidator<DeleteMediasCommand>
 {
     public DeleteMediasCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

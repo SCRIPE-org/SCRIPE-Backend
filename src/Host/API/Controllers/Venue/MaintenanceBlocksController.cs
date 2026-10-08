@@ -15,7 +15,6 @@ namespace API.Controllers;
 
 /// <summary>Explicit operational authoring API for RSB maintenance-block truth.</summary>
 [ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/[controller]")]
-[]
 public sealed class MaintenanceBlocksController(ISender mediator) : ControllerBase
 {
     [HttpGet]

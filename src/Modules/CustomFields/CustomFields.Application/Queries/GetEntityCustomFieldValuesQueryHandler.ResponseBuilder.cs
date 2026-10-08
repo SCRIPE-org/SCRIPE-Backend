@@ -112,7 +112,7 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         if (!isHidden && definition.Sensitivity >= FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
         {
             isMasked = true;
-            displayValue = "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢";
+            displayValue = "••••••••";
         }
 
         return new EntityCustomFieldValueResponse(

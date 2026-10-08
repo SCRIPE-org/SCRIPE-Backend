@@ -176,7 +176,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         }
 
         // Auto-initialize ALL features with disabled/zero defaults.
-        // Every edition starts with everything OFF â€” admin must explicitly enable what they want.
+        // Every edition starts with everything OFF — admin must explicitly enable what they want.
         var allFeatures = await _featureRepo.GetAllActiveAsync(ct);
 
         // Build a lookup of explicit overrides from request (value + optional display labels)

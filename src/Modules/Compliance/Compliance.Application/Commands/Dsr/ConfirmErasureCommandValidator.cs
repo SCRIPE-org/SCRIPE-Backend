@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
-/// Validator for ConfirmErasureCommandValidator.
+/// Validator for ConfirmErasureCommand.
 /// </summary>
 public sealed class ConfirmErasureCommandValidator : AbstractValidator<ConfirmErasureCommand>
 {
@@ -11,5 +11,5 @@ public sealed class ConfirmErasureCommandValidator : AbstractValidator<ConfirmEr
     {
             RuleFor(v => v.DsrId).NotEmpty();
             RuleFor(v => v.AdminId).NotEmpty();
-        }
+    }
 }

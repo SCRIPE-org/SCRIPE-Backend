@@ -10,7 +10,7 @@ namespace Venue.Application.Commands;
 /// Create a new schedulable resource against a FacilityOperations resource profile
 /// (cross-module id, validated fail-closed via <c>IFacilityResourceProfileReader</c>).
 /// A composite resource (<paramref name="IsComposite"/> true) has no capacity policy of its
-/// own â€” <paramref name="MaxConcurrentUsage"/>/<paramref name="AllocationMode"/> are ignored for
+/// own — <paramref name="MaxConcurrentUsage"/>/<paramref name="AllocationMode"/> are ignored for
 /// composite resources.
 /// </summary>
 public sealed record CreateSchedulableResourceCommand(
@@ -80,7 +80,7 @@ public sealed record DeleteSchedulableResourceCommand(string Id) : ICommand, IRe
 
 /// <summary>
 /// Publish a schedulable resource for operational scheduling. Fails with the full unmet
-/// checklist (every blocker, not just the first) when any Slice A prerequisite is unmet â€” see
+/// checklist (every blocker, not just the first) when any Slice A prerequisite is unmet — see
 /// <see cref="Queries.PublicationChecklistReport"/>. This is operational publication only;
 /// commercial-booking readiness depends on CatalogPricing (Slice C), not modeled here.
 /// </summary>

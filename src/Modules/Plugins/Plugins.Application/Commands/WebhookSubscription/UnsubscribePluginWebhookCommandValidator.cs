@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
 /// <summary>
-/// Validator for UnsubscribePluginWebhookCommandValidator.
+/// Validator for UnsubscribePluginWebhookCommand.
 /// </summary>
 public sealed class UnsubscribePluginWebhookCommandValidator : AbstractValidator<UnsubscribePluginWebhookCommand>
 {
@@ -12,5 +12,5 @@ public sealed class UnsubscribePluginWebhookCommandValidator : AbstractValidator
             RuleFor(v => v.SubscriptionId).NotEmpty();
             RuleFor(v => v.TenantId).NotEmpty();
             RuleFor(v => v.CallerInstallationId).NotEmpty();
-        }
+    }
 }

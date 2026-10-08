@@ -29,7 +29,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Edition management endpoints â€” manage subscription plans with feature toggles.
+/// Edition management endpoints — manage subscription plans with feature toggles.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]

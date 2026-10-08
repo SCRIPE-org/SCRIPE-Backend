@@ -13,7 +13,7 @@ namespace Analytics.Application.Queries;
 /// Gated by <c>Analytics.Enabled</c> (<see cref="IRequireFeature"/>): the module's
 /// feature flags were previously enforced only as UI-nav visibility
 /// (<c>AnalyticsMenuProvider</c>'s <c>Analytics.Access</c> gate), never in the request
-/// pipeline itself â€” a disabled tenant's admin holding the raw
+/// pipeline itself — a disabled tenant's admin holding the raw
 /// <c>analytics-events.view</c> permission could still call this query directly. This
 /// closes that gap the same way every other feature-gated query/command in the
 /// codebase does, via <c>FeatureCheckBehavior</c>.
@@ -34,7 +34,7 @@ public sealed record GetAnalyticsEventsQuery(
 /// Daily operational-projection buckets for one event name over an inclusive UTC
 /// date range.
 /// </summary>
-/// <remarks>Gated by <c>Analytics.Enabled</c> â€” see <see cref="GetAnalyticsEventsQuery"/>.</remarks>
+/// <remarks>Gated by <c>Analytics.Enabled</c> — see <see cref="GetAnalyticsEventsQuery"/>.</remarks>
 /// <summary>
 /// Represents the GetDailyMetricsQuery type.
 /// </summary>

@@ -109,7 +109,7 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
     /// <para>
     /// Ambiguous by nature and honest about it. <c>ValueNumber</c> is shared by Number, Percent and
     /// Rating, and <c>ValueText</c> by Text and several format-validated types, so this cannot recover
-    /// the exact member in those families â€” it recovers the column family. Returns null for an empty
+    /// the exact member in those families — it recovers the column family. Returns null for an empty
     /// prior state, because a row that held nothing carries no evidence of its own type.
     /// </para>
     ///

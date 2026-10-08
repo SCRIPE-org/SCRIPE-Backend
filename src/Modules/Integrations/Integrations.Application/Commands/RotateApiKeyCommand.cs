@@ -62,7 +62,7 @@ public sealed class RotateApiKeyCommandHandler : IRequestHandler<RotateApiKeyCom
         var hashedBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(plainTextKey));
         var newKeyHash = Convert.ToBase64String(hashedBytes);
 
-        // Update key â€” preserve all settings, reset usage tracking
+        // Update key — preserve all settings, reset usage tracking
         key.Prefix = newPrefix;
         key.KeyHash = newKeyHash;
         key.LastUsedAt = null;

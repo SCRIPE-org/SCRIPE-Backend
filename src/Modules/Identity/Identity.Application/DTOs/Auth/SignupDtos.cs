@@ -58,7 +58,7 @@ public sealed record SelfServiceSignupResult(
     string? TenantId,
     string? TenantCode,
     string? TenantName,
-    /// <summary>Redirect URL after signup â€” defaults to "/" (root/hub page)</summary>
+    /// <summary>Redirect URL after signup — defaults to "/" (root/hub page)</summary>
     string? RedirectUrl,
     /// <summary>The user profile of the newly created admin</summary>
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
@@ -73,13 +73,13 @@ public sealed record SelfServiceSignupResult(
 );
 
 /// <summary>
-/// Result of GET /signup/status â€” frontend polling response.
+/// Result of GET /signup/status — frontend polling response.
 /// </summary>
 public sealed record SignupStatusResult(
     /// <summary>"pending" | "awaiting_payment" | "active" | "failed" | "consumed" | "abandoned" | "unknown"</summary>
     string Status,
     /// <summary>
-    /// Human-readable status description â€” shown in the finalize/slow degrade UI (U13).
+    /// Human-readable status description — shown in the finalize/slow degrade UI (U13).
     /// </summary>
     string? StatusMessage,
     /// <summary>
@@ -90,7 +90,7 @@ public sealed record SignupStatusResult(
 );
 
 /// <summary>
-/// Result of POST /signup/complete-session â€” JWT issuance after successful payment.
+/// Result of POST /signup/complete-session — JWT issuance after successful payment.
 /// </summary>
 public sealed record SignupCompleteResult(
     string AccessToken,
@@ -207,7 +207,7 @@ public sealed record ContactSalesRequest(
 
 
 /// <summary>
-/// Result of POST /signup/resume â€” validates and returns plan snapshot for UI restore.
+/// Result of POST /signup/resume — validates and returns plan snapshot for UI restore.
 /// Null is returned by the handler when the ref is unknown / hard-deleted.
 /// </summary>
 public sealed record ResumeSessionResult(
@@ -228,13 +228,13 @@ public sealed record ResumeSessionResult(
 /// and (b) create a new checkout session with the existing tenant.
 /// </summary>
 public sealed record PrepareChangePlanResult(
-    /// <summary>Encrypted Identity tenant ID â€” passed to AssignEditionSelfServiceCommand.</summary>
+    /// <summary>Encrypted Identity tenant ID — passed to AssignEditionSelfServiceCommand.</summary>
     string TenantId,
     /// <summary>Encrypted Entitlements subscription ID to cancel (null if session never reached AwaitingPayment).</summary>
     string? SubscriptionId,
     /// <summary>Stripe checkout session ID to expire (null if never created).</summary>
     string? OldCheckoutSessionId,
-    /// <summary>Signup email address â€” for the new Stripe checkout customer email field.</summary>
+    /// <summary>Signup email address — for the new Stripe checkout customer email field.</summary>
     string CustomerEmail
 );
 

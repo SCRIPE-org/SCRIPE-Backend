@@ -1,17 +1,16 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
-/// Validator for ReviewDsrCommandValidator.
+/// Validator for ReviewDsrCommand.
 /// </summary>
 public sealed class ReviewDsrCommandValidator : AbstractValidator<ReviewDsrCommand>
 {
     public ReviewDsrCommandValidator()
     {
             RuleFor(v => v.DsrId).NotEmpty();
-            RuleFor(v => v.IsApproved).NotNull();
             RuleFor(v => v.ReviewingAdminId).NotEmpty();
-            RuleFor(v => v.Resolution).MaximumLength(200);
-        }
+            RuleFor(v => v.Resolution).MaximumLength(200).When(v => v.Resolution != null);
+    }
 }

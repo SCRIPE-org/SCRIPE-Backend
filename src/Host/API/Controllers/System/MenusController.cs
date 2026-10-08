@@ -16,7 +16,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// Menu management endpoints.
-/// All IDs are encrypted in transit â€” decrypted on input, encrypted on output.
+/// All IDs are encrypted in transit — decrypted on input, encrypted on output.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -88,7 +88,7 @@ public class MenusController : ControllerBase
 
     /// <summary>
     /// Get lightweight workspace metadata stubs (no menu items) for the primary rail workspace switcher.
-    /// Returns only workspace IDs, keys, names, icons, and types â€” no menu items at all.
+    /// Returns only workspace IDs, keys, names, icons, and types — no menu items at all.
     /// Menu items for each workspace are loaded lazily on demand via GET /Menus/my?workspace={key}.
     /// Payload: O(N workspaces Ã— ~8 fields) instead of O(N Ã— M menu items Ã— K children).
     ///
@@ -101,7 +101,7 @@ public class MenusController : ControllerBase
     public async Task<IActionResult> GetMyWorkspaces()
     {
         // Bootstrap: auto-pin the admin's first workspace if they have no pins yet.
-        // Idempotent â€” no-op after first call. Safe under concurrent requests (unique index guard).
+        // Idempotent — no-op after first call. Safe under concurrent requests (unique index guard).
         await _mediator.Send(new BootstrapAdminPinsCommand());
 
         var result = await _mediator.Send(new GetMyWorkspacesQuery());

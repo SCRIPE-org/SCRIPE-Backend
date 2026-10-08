@@ -1,4 +1,4 @@
-﻿// FENCE: Future Catalog.CustomerPlanVersion â€” do NOT add new features. Migrate when Catalog (Phase 7) is ready.
+﻿// FENCE: Future Catalog.CustomerPlanVersion — do NOT add new features. Migrate when Catalog (Phase 7) is ready.
 using System.ComponentModel.DataAnnotations;
 
 namespace Entitlements.Domain.Entities;
@@ -63,9 +63,9 @@ public enum PlanVersionStatus
     /// <summary>Version created but not yet published.</summary>
     Draft = 0,
 
-    /// <summary>Active version â€” new subscribers get this version.</summary>
+    /// <summary>Active version — new subscribers get this version.</summary>
     Published = 1,
 
-    /// <summary>Superseded by a newer version â€” only for grandfathered subscribers.</summary>
+    /// <summary>Superseded by a newer version — only for grandfathered subscribers.</summary>
     Archived = 2,
 }

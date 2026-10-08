@@ -1,16 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace CustomFields.Application.TypeChange;
 
 /// <summary>
-/// Validator for ChangeFieldTypeCommandValidator.
+/// Validator for ChangeFieldTypeCommand.
 /// </summary>
 public sealed class ChangeFieldTypeCommandValidator : AbstractValidator<ChangeFieldTypeCommand>
 {
     public ChangeFieldTypeCommandValidator()
     {
-            RuleFor(v => v.FieldId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.TargetType).NotNull();
-            RuleFor(v => v.false).NotNull();
-        }
+            RuleFor(v => v.FieldId).NotEmpty();
+    }
 }

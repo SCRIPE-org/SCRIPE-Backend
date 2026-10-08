@@ -4,7 +4,7 @@ namespace Core.Application.Abstractions;
 
 /// <summary>
 /// SCRIPE semantic marker for read operations (queries that only read state).
-/// Wraps <see cref="IRequest{TResponse}"/> directly with the response type â€”
+/// Wraps <see cref="IRequest{TResponse}"/> directly with the response type —
 /// queries return their result directly (not wrapped in Result) since reads
 /// do not mutate state and failures surface as empty collections or null.
 ///

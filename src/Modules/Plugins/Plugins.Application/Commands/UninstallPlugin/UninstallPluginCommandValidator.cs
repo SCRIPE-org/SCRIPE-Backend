@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.UninstallPlugin;
 
 /// <summary>
-/// Validator for UninstallPluginCommandValidator.
+/// Validator for UninstallPluginCommand.
 /// </summary>
 public sealed class UninstallPluginCommandValidator : AbstractValidator<UninstallPluginCommand>
 {
@@ -11,5 +11,5 @@ public sealed class UninstallPluginCommandValidator : AbstractValidator<Uninstal
     {
             RuleFor(v => v.InstallationId).NotEmpty();
             RuleFor(v => v.TenantId).NotEmpty();
-        }
+    }
 }

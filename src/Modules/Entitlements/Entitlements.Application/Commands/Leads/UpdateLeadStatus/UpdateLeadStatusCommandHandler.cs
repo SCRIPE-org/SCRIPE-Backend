@@ -151,7 +151,7 @@ public sealed class UpdateLeadStatusCommandHandler
             _logger.LogError(ex,
                 "Failed to send status notification email to lead {LeadId} ({Email}) for status {Status}",
                 lead.Id, lead.Email, request.NewStatus);
-            // Non-fatal â€” status update already persisted above
+            // Non-fatal — status update already persisted above
         }
     }
 

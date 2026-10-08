@@ -144,7 +144,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
 
         // Quota check: daily manual email limit (Communication.ManualEmails.MaxPerDay). This was
         // previously only enforced by the dead Communication.Application.Commands.Send vertical,
-        // never on this live send path â€” any tenant could send unlimited manual emails regardless
+        // never on this live send path — any tenant could send unlimited manual emails regardless
         // of their edition's configured cap.
         var maxEmailsPerDay = await _featureChecker.GetLimitAsync(
             tenantId.Value,
@@ -209,7 +209,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
             }
         }
 
-        // Sanitize HTML body â€” strip dangerous tags and inline event handlers
+        // Sanitize HTML body — strip dangerous tags and inline event handlers
         body = HtmlAllowlistSanitizer.SanitizeEmail(body);
 
         // Append signature if provided
@@ -227,7 +227,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
             request.ScheduledAt
             ?? DateTime.UtcNow.AddMinutes(Math.Max(0, _emailSettings.ManualEmailDelayMinutes));
 
-        // Create audit log entry â€” email is deferred, not sent immediately
+        // Create audit log entry — email is deferred, not sent immediately
         var logEntry = new SentEmailLog
         {
             Id = Guid.NewGuid(),

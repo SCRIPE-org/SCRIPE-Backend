@@ -1,19 +1,16 @@
-using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 
 /// <summary>
-/// Validates RefreshOnboardingLinkCommand.
-/// OWASP: Input validation (A03:2021)
+/// Validator for RefreshOnboardingLinkCommand.
 /// </summary>
 public sealed class RefreshOnboardingLinkCommandValidator : AbstractValidator<RefreshOnboardingLinkCommand>
 {
-    public RefreshOnboardingLinkCommandValidator(ILocalizer l)
+    public RefreshOnboardingLinkCommandValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.tenantId"] }]);
+            RuleFor(v => v.TenantId).NotEmpty();
     }
 }

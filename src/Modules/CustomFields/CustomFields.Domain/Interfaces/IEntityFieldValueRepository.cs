@@ -114,7 +114,7 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     /// (Wave 6 row 6.3). Tenant-scoped by the DbContext global filter.
     ///
     /// <para>
-    /// Soft-deleted value rows are EXCLUDED. A deleted value is not "in use" â€” counting it would
+    /// Soft-deleted value rows are EXCLUDED. A deleted value is not "in use" — counting it would
     /// make the deletion gate refuse a delete that would destroy nothing.
     /// </para>
     /// </summary>
@@ -126,7 +126,7 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     /// The same breakdown across EVERY tenant (Wave 6 row 6.3).
     ///
     /// <para>
-    /// <b>Only correct to call for a platform-owned definition</b> â€” one whose own
+    /// <b>Only correct to call for a platform-owned definition</b> — one whose own
     /// <c>TenantId</c> is null. Such a definition is inherited by every tenant, so its VALUES belong
     /// to tenants while the definition belongs to nobody: a tenant-scoped count returns roughly zero
     /// while thousands of rows exist. Without this, the deletion gate would wave through the single

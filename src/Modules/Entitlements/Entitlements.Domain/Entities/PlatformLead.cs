@@ -80,7 +80,7 @@ public class PlatformLead : AuditableEntity<Guid>
 
     /// <summary>
     /// ID of the admin who owns this lead.  Null = unassigned.
-    /// Cross-module reference â€” stored as opaque Guid; resolved by display layer if needed.
+    /// Cross-module reference — stored as opaque Guid; resolved by display layer if needed.
     /// </summary>
     public Guid? AssignedToAdminId { get; set; }
 
@@ -91,7 +91,7 @@ public class PlatformLead : AuditableEntity<Guid>
     // â”€â”€ Discovery Intelligence â”€â”€
     // Captured from the onboarding wizard discovery step (Q1/Q2/Q3).
     // Used by the sales team for lead qualification and scoring.
-    // NEVER used for access control or pricing decisions â€” CRM data only.
+    // NEVER used for access control or pricing decisions — CRM data only.
 
     /// <summary>
     /// The category key the prospect selected in Discovery Q1 (e.g. "general", "erp", "healthcare").

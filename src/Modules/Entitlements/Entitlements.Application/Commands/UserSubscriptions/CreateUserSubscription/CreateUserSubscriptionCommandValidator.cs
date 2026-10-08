@@ -1,32 +1,21 @@
-using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 
 /// <summary>
-/// Defines utility methods and parameters for the Create User Subscription Command Validator component within the identity, billing, or system layers.
+/// Validator for CreateUserSubscriptionCommand.
 /// </summary>
-public sealed class CreateUserSubscriptionCommandValidator
-    : AbstractValidator<CreateUserSubscriptionCommand>
+public sealed class CreateUserSubscriptionCommandValidator : AbstractValidator<CreateUserSubscriptionCommand>
 {
-    public CreateUserSubscriptionCommandValidator(ILocalizer l)
+    public CreateUserSubscriptionCommandValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.tenantId"] }]);
-
-        RuleFor(x => x.UserId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.userId"] }]);
-
-        RuleFor(x => x.TenantPlanId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.planId"] }]);
-
-        RuleFor(x => x.Notes)
-            .MaximumLength(1000)
-            .WithMessage(l["validation.maxLength", new { field = l["fields.notes"], max = 1000 }])
-            .When(x => x.Notes != null);
+            RuleFor(v => v.TenantId).NotEmpty();
+            RuleFor(v => v.UserId).NotEmpty();
+            RuleFor(v => v.TenantPlanId).NotEmpty();
+            RuleFor(v => v.BillingCycle).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Notes).MaximumLength(2000).When(v => v.Notes != null);
+            RuleFor(v => v.PromotionCode).MaximumLength(200).When(v => v.PromotionCode != null);
     }
 }

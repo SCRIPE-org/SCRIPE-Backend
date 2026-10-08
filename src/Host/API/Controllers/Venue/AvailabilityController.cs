@@ -17,7 +17,6 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [Authorize]
 [AdminOnly]
-[]
 public sealed class AvailabilityController : ControllerBase
 {
     private readonly ISender _mediator;

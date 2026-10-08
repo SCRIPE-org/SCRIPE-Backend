@@ -14,14 +14,14 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// query filter installed by <c>BaseDbContext.ApplyTenantFilters</c>
 /// (<c>TenantId == null || TenantId == CurrentTenantId</c>). That filter is the
 /// tenant boundary, and it is deliberately absolute: as the base context states,
-/// there is no bypass for any admin â€” a system admin must drill down to reach a
+/// there is no bypass for any admin — a system admin must drill down to reach a
 /// tenant's rows.
 /// </para>
 /// <para>
 /// <c>IgnoreQueryFilters()</c> therefore removes the boundary and must never
 /// appear on a path reachable from a user request. It survives on exactly three
-/// methods below â€” the Stripe-webhook lookup, the dunning job's overdue sweep,
-/// and the global invoice-number sequence â€” each of which runs in a system
+/// methods below — the Stripe-webhook lookup, the dunning job's overdue sweep,
+/// and the global invoice-number sequence — each of which runs in a system
 /// context with no authenticated tenant to filter by, and each annotated with why.
 /// Previously every read in this class bypassed the filter, which let
 /// <c>GET /api/v1/Invoices</c> return every tenant's invoices.
@@ -78,7 +78,7 @@ public class InvoiceRepository : IInvoiceRepository
     /// <summary>
     /// Looks an invoice up by its Stripe id.
     /// <para>
-    /// SYSTEM PATH â€” filter bypass is intentional. Stripe webhooks arrive with no
+    /// SYSTEM PATH — filter bypass is intentional. Stripe webhooks arrive with no
     /// authenticated principal, so <c>CurrentTenantId</c> is null and the global
     /// filter would match nothing. The lookup key is Stripe's own identifier,
     /// which the caller has already authenticated by HMAC signature, so no user
@@ -104,7 +104,7 @@ public class InvoiceRepository : IInvoiceRepository
     /// <summary>
     /// Overdue invoices across all tenants.
     /// <para>
-    /// SYSTEM PATH â€” filter bypass is intentional. This feeds the dunning job,
+    /// SYSTEM PATH — filter bypass is intentional. This feeds the dunning job,
     /// which runs on a timer with no authenticated principal and must see every
     /// tenant. It takes no caller input. Never expose it through a controller.
     /// </para>
@@ -130,7 +130,7 @@ public class InvoiceRepository : IInvoiceRepository
         // the database auto-increment on SequenceNumber (IDENTITY/SERIAL/SEQUENCE).
         // After SaveChangesAsync, the DB-assigned SequenceNumber is the authoritative value.
         // Using MAX (not COUNT) prevents gaps when invoices are soft-deleted.
-        // SYSTEM PATH â€” the invoice number sequence is global, and this projects
+        // SYSTEM PATH — the invoice number sequence is global, and this projects
         // a single integer rather than any tenant's data, so the bypass leaks
         // nothing beyond the platform-wide invoice count.
         var maxSeq = await _db.Invoices

@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
 /// <summary>
-/// Validator for SubscribePluginWebhookCommandValidator.
+/// Validator for SubscribePluginWebhookCommand.
 /// </summary>
 public sealed class SubscribePluginWebhookCommandValidator : AbstractValidator<SubscribePluginWebhookCommand>
 {
@@ -14,5 +14,5 @@ public sealed class SubscribePluginWebhookCommandValidator : AbstractValidator<S
             RuleFor(v => v.EventType).NotEmpty().MaximumLength(200);
             RuleFor(v => v.CallbackUrl).NotEmpty().MaximumLength(200);
             RuleFor(v => v.CallerInstallationId).NotEmpty();
-        }
+    }
 }

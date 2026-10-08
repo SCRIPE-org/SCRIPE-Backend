@@ -3,7 +3,7 @@
 /// <summary>
 /// Owned value object: the capacity policy for a leaf (non-composite) <see cref="SchedulableResource"/>.
 /// A composite resource (<see cref="SchedulableResource.IsComposite"/> true) has no capacity policy
-/// of its own â€” its bookable capacity is the aggregate of its children, which is a Slice B
+/// of its own — its bookable capacity is the aggregate of its children, which is a Slice B
 /// conflict-engine concern, not modeled here.
 /// </summary>
 // ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
@@ -18,7 +18,7 @@ public class CapacityPolicy
     public int MaxConcurrentUsage { get; set; } = 1;
 
     /// <summary>
-    /// Always false in Slice A â€” overbooking policy is a Slice B conflict-engine concern.
+    /// Always false in Slice A — overbooking policy is a Slice B conflict-engine concern.
     /// Stored (not hardcoded in code) so Slice B can introduce it as a real per-tenant toggle
     /// without a schema change.
     /// </summary>

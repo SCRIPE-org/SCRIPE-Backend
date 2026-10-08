@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Workspace;
 
 /// <summary>
-/// Validator for UpdateWorkspaceCommandValidator.
+/// Validator for UpdateWorkspaceCommand.
 /// </summary>
 public sealed class UpdateWorkspaceCommandValidator : AbstractValidator<UpdateWorkspaceCommand>
 {
@@ -12,10 +12,6 @@ public sealed class UpdateWorkspaceCommandValidator : AbstractValidator<UpdateWo
             RuleFor(v => v.Id).NotEmpty();
             RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
             RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Icon).MaximumLength(200);
-            RuleFor(v => v.SortOrder).NotEmpty();
-            RuleFor(v => v.IsEnabled).NotNull();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+            RuleFor(v => v.Icon).MaximumLength(200).When(v => v.Icon != null);
+    }
 }

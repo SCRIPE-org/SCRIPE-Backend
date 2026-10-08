@@ -1,20 +1,16 @@
-using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 
 /// <summary>
-/// Validates CreateConnectAccountCommand.
-/// OWASP: Input validation (A03:2021)
-/// ASVS: V5.1 Input Validation Requirements
+/// Validator for CreateConnectAccountCommand.
 /// </summary>
 public sealed class CreateConnectAccountCommandValidator : AbstractValidator<CreateConnectAccountCommand>
 {
-    public CreateConnectAccountCommandValidator(ILocalizer l)
+    public CreateConnectAccountCommandValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.tenantId"] }]);
+            RuleFor(v => v.TenantId).NotEmpty();
     }
 }

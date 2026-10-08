@@ -6,12 +6,12 @@
 /// </summary>
 public enum FeatureValueType
 {
-    /// <summary>"true" / "false" â€” module/feature toggles.</summary>
+    /// <summary>"true" / "false" — module/feature toggles.</summary>
     Boolean = 0,
 
-    /// <summary>Integer value â€” quotas/limits. -1 means unlimited.</summary>
+    /// <summary>Integer value — quotas/limits. -1 means unlimited.</summary>
     Numeric = 1,
 
-    /// <summary>Freeform string â€” config values like "csv", "pdf,csv,xlsx".</summary>
+    /// <summary>Freeform string — config values like "csv", "pdf,csv,xlsx".</summary>
     Text = 2,
 }

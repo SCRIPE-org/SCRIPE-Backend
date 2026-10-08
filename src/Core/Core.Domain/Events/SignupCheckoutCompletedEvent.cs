@@ -11,13 +11,13 @@
 ///
 /// The frontend finalize page then polls GET /signup/status until "active" and calls
 /// POST /signup/complete-session, which atomically consumes the ref (Active â†’ Consumed)
-/// and issues JWTs â€” consumption happens there, not here.
+/// and issues JWTs — consumption happens there, not here.
 ///
-/// Cross-module boundary: published via IPublisher (in-process, monolith-only â€” R14/G15).
+/// Cross-module boundary: published via IPublisher (in-process, monolith-only — R14/G15).
 /// Entitlements raises it; Identity handles it. No direct module-to-module reference.
 /// </summary>
 /// <param name="TenantId">The tenant ID from SCRIPE's local subscription record.</param>
-/// <param name="CheckoutSessionId">The Stripe checkout.session ID â€” correlation key to SignupSession.ActiveCheckoutSessionId.</param>
+/// <param name="CheckoutSessionId">The Stripe checkout.session ID — correlation key to SignupSession.ActiveCheckoutSessionId.</param>
 /// <param name="StripeSubscriptionId">The Stripe subscription ID (audit trail).</param>
 /// <param name="StripeCustomerId">The Stripe customer ID (audit trail).</param>
 /// <param name="IsTrialing">True when the Stripe subscription started in a trial period.</param>

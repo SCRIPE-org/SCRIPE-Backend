@@ -1,16 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteBlackoutCommandValidator.
+/// Validator for DeleteBlackoutCommand.
 /// </summary>
 public sealed class DeleteBlackoutCommandValidator : AbstractValidator<DeleteBlackoutCommand>
 {
     public DeleteBlackoutCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ExpectedVersion).NotEmpty();
-            RuleFor(v => v.default!).NotNull();
-        }
+            RuleFor(v => v.Id).NotEmpty();
+            RuleFor(v => v.RowVersion).NotNull();
+    }
 }

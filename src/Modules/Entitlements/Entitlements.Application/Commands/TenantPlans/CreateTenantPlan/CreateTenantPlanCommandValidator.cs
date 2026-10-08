@@ -1,64 +1,24 @@
-using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 
 /// <summary>
-/// Defines utility methods and parameters for the Create Tenant Plan Command Validator component within the identity, billing, or system layers.
+/// Validator for CreateTenantPlanCommand.
 /// </summary>
 public sealed class CreateTenantPlanCommandValidator : AbstractValidator<CreateTenantPlanCommand>
 {
-    public CreateTenantPlanCommandValidator(ILocalizer l)
+    public CreateTenantPlanCommandValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.tenantId"] }]);
-
-        RuleFor(x => x.Name)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.name"] }])
-            .MaximumLength(200)
-            .WithMessage(l["validation.maxLength", new { field = l["fields.name"], max = 200 }]);
-
-        RuleFor(x => x.Description)
-            .MaximumLength(2000)
-            .WithMessage(l["validation.maxLength", new { field = l["fields.description"], max = 2000 }])
-            .When(x => x.Description != null);
-
-        RuleFor(x => x.Tagline)
-            .MaximumLength(200)
-            .When(x => x.Tagline != null);
-
-        RuleFor(x => x.MaxUsers)
-            .GreaterThanOrEqualTo(-1)
-            .WithMessage(l["validation.invalidValue", new { field = l["fields.maxUsers"] }]);
-
-        RuleFor(x => x.TrialDays)
-            .GreaterThanOrEqualTo(0)
-            .WithMessage(l["validation.positiveNumber", new { field = l["fields.trialDays"] }])
-            .LessThanOrEqualTo(365)
-            .WithMessage(l["validation.maxLength", new { field = l["fields.trialDays"], max = 365 }]);
-
-        RuleFor(x => x.GracePeriodDays)
-            .GreaterThanOrEqualTo(0)
-            .LessThanOrEqualTo(90);
-
-        RuleFor(x => x.TierLevel)
-            .GreaterThanOrEqualTo(0)
-            .LessThanOrEqualTo(100);
-
-        RuleForEach(x => x.Prices).ChildRules(price =>
-        {
-            price.RuleFor(p => p.Currency).NotEmpty().Length(3);
-            price.RuleFor(p => p.BillingCycle).NotEmpty();
-            price.RuleFor(p => p.Amount).GreaterThanOrEqualTo(0);
-        }).When(x => x.Prices != null);
-
-        RuleForEach(x => x.Features).ChildRules(feat =>
-        {
-            feat.RuleFor(f => f.FeatureDefinitionId).NotEmpty();
-            feat.RuleFor(f => f.Value).NotEmpty().MaximumLength(500);
-        }).When(x => x.Features != null);
+            RuleFor(v => v.TenantId).NotEmpty();
+            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.DisplayNameEn).MaximumLength(200).When(v => v.DisplayNameEn != null);
+            RuleFor(v => v.DisplayNameAr).MaximumLength(200).When(v => v.DisplayNameAr != null);
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+            RuleFor(v => v.Tagline).MaximumLength(200).When(v => v.Tagline != null);
+            RuleFor(v => v.BadgeText).MaximumLength(200).When(v => v.BadgeText != null);
+            RuleFor(v => v.Color).MaximumLength(200).When(v => v.Color != null);
+            RuleFor(v => v.IconName).MaximumLength(200).When(v => v.IconName != null);
     }
 }

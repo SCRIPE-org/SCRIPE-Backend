@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for PublishSchedulableResourceCommandValidator.
+/// Validator for PublishSchedulableResourceCommand.
 /// </summary>
 public sealed class PublishSchedulableResourceCommandValidator : AbstractValidator<PublishSchedulableResourceCommand>
 {
     public PublishSchedulableResourceCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

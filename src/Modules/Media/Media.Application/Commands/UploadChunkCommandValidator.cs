@@ -1,16 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Media.Application.Commands;
 
 /// <summary>
-/// Validator for UploadChunkCommandValidator.
+/// Validator for UploadChunkCommand.
 /// </summary>
 public sealed class UploadChunkCommandValidator : AbstractValidator<UploadChunkCommand>
 {
     public UploadChunkCommandValidator()
     {
             RuleFor(v => v.SessionId).NotEmpty();
-            RuleFor(v => v.ChunkIndex).NotEmpty();
             RuleFor(v => v.ChunkData).NotNull();
-        }
+    }
 }

@@ -6,11 +6,11 @@ using AstraFlow.Mediator;
 namespace CustomFields.Application.Queries;
 
 /// <summary>
-/// Exports custom-field DEFINITIONS as an XLSX workbook â€” Wave 6 row 6.4.
+/// Exports custom-field DEFINITIONS as an XLSX workbook — Wave 6 row 6.4.
 ///
 /// <para>
 /// Definitions only. The VALUE export capability C08 describes lives in
-/// <see cref="ExportCustomFieldValuesQuery"/> â€” it was blocked on prerequisite P-1 (per-record read
+/// <see cref="ExportCustomFieldValuesQuery"/> — it was blocked on prerequisite P-1 (per-record read
 /// authorization for every registered entity type), which closed 2026-08-22, so it is no longer
 /// missing rather than merely no longer blocked.
 /// </para>

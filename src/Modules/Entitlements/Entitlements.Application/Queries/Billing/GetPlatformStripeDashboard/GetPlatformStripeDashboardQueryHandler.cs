@@ -40,13 +40,13 @@ public sealed class GetPlatformStripeDashboardQueryHandler
     {
         try
         {
-            // â”€â”€ Stripe API calls (live data) â€” fire all in parallel (HTTP-based, no shared state) â”€â”€
+            // â”€â”€ Stripe API calls (live data) — fire all in parallel (HTTP-based, no shared state) â”€â”€
             var accountTask = _stripePlatform.GetAccountInfoAsync(ct);
             var balanceTask = _stripePlatform.GetBalanceAsync(ct);
             var transactionsTask = _stripePlatform.GetRecentTransactionsAsync(10, ct);
             var payoutsTask = _stripePlatform.GetRecentPayoutsAsync(5, ct);
 
-            // â”€â”€ Internal database queries â€” run SEQUENTIALLY (shared scoped DbContext is NOT thread-safe) â”€â”€
+            // â”€â”€ Internal database queries — run SEQUENTIALLY (shared scoped DbContext is NOT thread-safe) â”€â”€
             var (totalAccounts, activeAccounts, pendingOnboarding, disabledAccounts) =
                 await _accountRepo.GetAccountStatusCountsAsync(ct);
             var platformStats = await _commissionRepo.GetPlatformStatsAsync(ct);

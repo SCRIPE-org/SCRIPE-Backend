@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace CustomFields.Application.OptionSets;
 
 /// <summary>
-/// Validator for UnbindOptionSetCommandValidator.
+/// Validator for UnbindOptionSetCommand.
 /// </summary>
 public sealed class UnbindOptionSetCommandValidator : AbstractValidator<UnbindOptionSetCommand>
 {
     public UnbindOptionSetCommandValidator()
     {
-            RuleFor(v => v.FieldVersionId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.FieldVersionId).NotEmpty();
+    }
 }

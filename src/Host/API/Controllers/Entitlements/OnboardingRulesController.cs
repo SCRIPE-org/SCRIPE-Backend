@@ -22,7 +22,6 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [Authorize]
 [AdminOnly]
-[]
 public class OnboardingRulesController : ControllerBase
 {
     private readonly ISender _mediator;

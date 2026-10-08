@@ -152,7 +152,7 @@ public class MediasController : ControllerBase
     ///
     /// <para>
     /// Optionally attach the completed file to a record by sending both
-    /// <c>ownerEntityTypeKey</c> and <c>ownerEntityId</c> â€” the same optional owner pair
+    /// <c>ownerEntityTypeKey</c> and <c>ownerEntityId</c> — the same optional owner pair
     /// <c>UploadsController</c>'s <c>/uploads/image</c> and <c>/uploads/video</c> accept, on
     /// the same terms: omit both for a library-style asset (today's behaviour, unchanged);
     /// supply both to attach the file, validated by
@@ -233,7 +233,7 @@ public class MediasController : ControllerBase
 /// <param name="TotalChunks">Number of chunks the client will upload.</param>
 /// <param name="FolderId">Optional Media folder to file the completed upload under.</param>
 /// <param name="OwnerEntityTypeKey">
-/// Optional owner pair (P-2) â€” see <see cref="MediasController.StartUploadSession"/>. A key
+/// Optional owner pair (P-2) — see <see cref="MediasController.StartUploadSession"/>. A key
 /// registered in <c>IEntityTypeRegistry</c>, or null/omitted for a library-style asset.
 /// </param>
 /// <param name="OwnerEntityId">The owning record's ENCRYPTED id, required together with <paramref name="OwnerEntityTypeKey"/>.</param>

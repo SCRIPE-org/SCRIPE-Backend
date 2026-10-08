@@ -23,7 +23,7 @@ public static class HealthCheckExtensions
                 HealthStatus.Unhealthy,
                 tags: ["db", "ready", "startup", "deep"])
 
-            // â”€â”€ Redis (conditional â€” only relevant when Redis is configured) â”€â”€
+            // â”€â”€ Redis (conditional — only relevant when Redis is configured) â”€â”€
             .AddCheck<RedisHealthCheck>("redis",
                 HealthStatus.Degraded,
                 tags: ["cache", "ready", "deep"])
@@ -64,17 +64,17 @@ public static class HealthCheckExtensions
     public static WebApplication MapHealthCheckEndpoints(this WebApplication app)
     {
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // /health/live â€” Kubernetes LIVENESS probe
+        // /health/live — Kubernetes LIVENESS probe
         // Always returns 200 if the process is alive. No dependency checks.
         // If this fails, K8s kills and restarts the pod.
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks("/health/live", new HealthCheckOptions
         {
-            Predicate = _ => false, // No checks â€” just 200 if process runs
+            Predicate = _ => false, // No checks — just 200 if process runs
         });
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // /health/startup â€” Kubernetes STARTUP probe
+        // /health/startup — Kubernetes STARTUP probe
         // Verifies DB is migrated and seed data exists.
         // K8s uses this to know when the pod is ready to receive traffic.
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -85,7 +85,7 @@ public static class HealthCheckExtensions
         });
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // /health/ready â€” Kubernetes READINESS probe
+        // /health/ready — Kubernetes READINESS probe
         // Checks critical runtime dependencies: DB + Redis + Modules.
         // If this fails, K8s removes the pod from load balancer endpoints.
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -96,7 +96,7 @@ public static class HealthCheckExtensions
         });
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // /health â€” Detailed health (requires authentication)
+        // /health — Detailed health (requires authentication)
         // Shows all health checks with details. For admin dashboards.
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks("/health", new HealthCheckOptions
@@ -106,7 +106,7 @@ public static class HealthCheckExtensions
         }).RequireAuthorization();
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // /health/deep â€” Full deep health check (requires authentication)
+        // /health/deep — Full deep health check (requires authentication)
         // Includes ALL checks: DB, Redis, SMTP, Storage, Modules.
         // Use for monitoring dashboards and incident investigation.
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

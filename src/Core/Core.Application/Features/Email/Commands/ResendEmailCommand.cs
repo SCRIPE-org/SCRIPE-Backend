@@ -12,7 +12,7 @@ namespace Core.Application.Features.Email.Commands;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Resend a previously sent or failed email â€” creates a new SentEmailLog entry
+/// Resend a previously sent or failed email — creates a new SentEmailLog entry
 /// linked to the original, increments retry count, and queues for sending.
 /// </summary>
 public sealed record ResendEmailCommand(string OriginalEmailId) : ICommand<string>;

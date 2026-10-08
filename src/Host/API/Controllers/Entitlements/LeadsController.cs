@@ -167,7 +167,7 @@ public class LeadsController : ControllerBase
         if (!Enum.TryParse<LeadStatus>(body.Status, ignoreCase: true, out var newStatus))
             return BadRequest(new { error = "invalid_status", message = $"Status '{body.Status}' is not valid." });
 
-        // We need the raw Guid â€” inject IIdEncryptionService in the controller or resolve in handler.
+        // We need the raw Guid — inject IIdEncryptionService in the controller or resolve in handler.
         // Here we simply pass an encrypted ID and handle it in the handler's overload.
         // Use UpdateLeadStatusByEncryptedIdCommand pattern to keep clean arch.
         var result = await _mediator.Send(
@@ -415,7 +415,7 @@ public class LeadsController : ControllerBase
     // â”€â”€ Close Lead â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
-    /// Close a lead (CRM action â€” marks as Closed, preserves audit history).
+    /// Close a lead (CRM action — marks as Closed, preserves audit history).
     /// This is the preferred action over DELETE. Closed leads are hidden from
     /// the default list view but remain in the database for audit purposes.
     /// </summary>

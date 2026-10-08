@@ -1,16 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteMaintenanceBlockCommandValidator.
+/// Validator for DeleteMaintenanceBlockCommand.
 /// </summary>
 public sealed class DeleteMaintenanceBlockCommandValidator : AbstractValidator<DeleteMaintenanceBlockCommand>
 {
     public DeleteMaintenanceBlockCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ExpectedVersion).NotEmpty();
-            RuleFor(v => v.default!).NotNull();
-        }
+            RuleFor(v => v.Id).NotEmpty();
+            RuleFor(v => v.RowVersion).NotNull();
+    }
 }

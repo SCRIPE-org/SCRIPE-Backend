@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for RequestBookingCommandValidator.
+/// Validator for RequestBookingCommand.
 /// </summary>
 public sealed class RequestBookingCommandValidator : AbstractValidator<RequestBookingCommand>
 {
     public RequestBookingCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.ReservationId).NotEmpty();
+    }
 }

@@ -34,7 +34,7 @@ using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
-/// Subscription management endpoints â€” full lifecycle: assign, change, renew, convert, suspend, resume, cancel.
+/// Subscription management endpoints — full lifecycle: assign, change, renew, convert, suspend, resume, cancel.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -292,7 +292,7 @@ public class SubscriptionsController : ControllerBase
     // DOWNGRADE IMPACT
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-    /// <summary>Preview the impact of changing to a different edition â€” shows which resources would overflow.</summary>
+    /// <summary>Preview the impact of changing to a different edition — shows which resources would overflow.</summary>
     [HttpGet("tenants/{tenantId}/subscription/downgrade-impact")]
     [PermissionRequired("editions.view")]
     [ProducesResponseType(typeof(DowngradeImpactReport), StatusCodes.Status200OK)]

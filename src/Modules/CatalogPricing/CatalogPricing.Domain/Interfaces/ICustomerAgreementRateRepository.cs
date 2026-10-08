@@ -12,6 +12,6 @@ using Entity = Entities.CustomerAgreementRate;
 public interface ICustomerAgreementRateRepository : IRepository<Entity, Guid>
 {
     /// <summary>Negotiated rates for a given party and offering (there may be more than one across
-    /// different effective windows â€” the caller resolves which is effective as of a given instant).</summary>
+    /// different effective windows — the caller resolves which is effective as of a given instant).</summary>
     Task<IReadOnlyList<Entity>> GetByPartyAndOfferingAsync(Guid partyId, Guid offeringId, CancellationToken ct = default);
 }

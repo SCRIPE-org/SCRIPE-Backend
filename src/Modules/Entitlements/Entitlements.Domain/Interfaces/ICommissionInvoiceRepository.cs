@@ -3,7 +3,7 @@
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
-/// Repository for CommissionInvoice â€” monthly rollup invoices charged to tenants
+/// Repository for CommissionInvoice — monthly rollup invoices charged to tenants
 /// for accumulated PayPal/Paymob commissions.
 /// </summary>
 public interface ICommissionInvoiceRepository
@@ -19,7 +19,7 @@ public interface ICommissionInvoiceRepository
     Task<(IReadOnlyList<CommissionInvoice> Items, int TotalCount)> GetByTenantAsync(
         Guid tenantId, CommissionInvoiceStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
 
-    /// <summary>Paginated admin view â€” cross-tenant, filterable by status.</summary>
+    /// <summary>Paginated admin view — cross-tenant, filterable by status.</summary>
     Task<(IReadOnlyList<CommissionInvoice> Items, int TotalCount)> GetPagedAsync(
         Guid? tenantId, CommissionInvoiceStatus? status, DateTime? from, DateTime? endDate,
         int page, int pageSize, CancellationToken cancellationToken = default);

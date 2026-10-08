@@ -12,7 +12,7 @@ using Entity = Venue.Domain.Entities.SchedulableResource;
 public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
 {
     private const string CommercialReadinessNote =
-        "Commercial booking readiness is not available yet â€” CatalogPricing (Slice C) has not been built.";
+        "Commercial booking readiness is not available yet — CatalogPricing (Slice C) has not been built.";
 
     private static readonly ObjectMappingPair[] MappingPairs =
     [

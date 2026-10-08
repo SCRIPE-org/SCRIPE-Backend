@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Identity.Application.Queries.Theme;
 
 /// <summary>
-/// Validator for ReorderThemesCommandValidator.
+/// Validator for ReorderThemesCommand.
 /// </summary>
 public sealed class ReorderThemesCommandValidator : AbstractValidator<ReorderThemesCommand>
 {
     public ReorderThemesCommandValidator()
     {
-        // No validation rules necessary
+            RuleFor(v => v.SlugToDisplayOrder).NotEmpty();
     }
 }

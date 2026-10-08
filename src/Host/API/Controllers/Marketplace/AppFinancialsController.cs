@@ -18,13 +18,13 @@ namespace API.Controllers.Marketplace;
 /// Manages financial operations for the Marketplace module.
 ///
 /// Endpoints:
-///   GET  /marketplace/financials/purchases               â€” paginated purchase history (admin)
-///   POST /marketplace/financials/purchases               â€” record a new app purchase
-///   GET  /marketplace/financials/payouts                 â€” paginated payout history for a developer
-///   POST /marketplace/financials/payouts/{id}/process    â€” trigger payout transfer (platform admin)
-///   POST /marketplace/financials/payouts/{id}/retry       â€” retry a Failed payout transfer (platform admin)
-///   GET  /marketplace/financials/commission-settings      â€” current platform commission rate
-///   PUT  /marketplace/financials/commission-settings      â€” update the platform commission rate (platform admin)
+///   GET  /marketplace/financials/purchases               — paginated purchase history (admin)
+///   POST /marketplace/financials/purchases               — record a new app purchase
+///   GET  /marketplace/financials/payouts                 — paginated payout history for a developer
+///   POST /marketplace/financials/payouts/{id}/process    — trigger payout transfer (platform admin)
+///   POST /marketplace/financials/payouts/{id}/retry       — retry a Failed payout transfer (platform admin)
+///   GET  /marketplace/financials/commission-settings      — current platform commission rate
+///   PUT  /marketplace/financials/commission-settings      — update the platform commission rate (platform admin)
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -39,7 +39,7 @@ public class AppFinancialsController(
 {
     /// <summary>
     /// Returns a paginated list of all app purchases, optionally filtered by tenant.
-    /// Platform admin only â€” requires "apppurchases.view".
+    /// Platform admin only — requires "apppurchases.view".
     /// </summary>
     [HttpGet("purchases")]
     [PermissionRequired("apppurchases.view")]
@@ -137,7 +137,7 @@ public class AppFinancialsController(
     /// <summary>
     /// Retries settlement for a payout that previously failed.
     /// Transitions: Failed â†’ Processing â†’ Paid (or back to Failed on another error).
-    /// Requires "developerpayouts.process" permission (platform admin only) â€” the same
+    /// Requires "developerpayouts.process" permission (platform admin only) — the same
     /// permission as the initial process action, since this re-enters the identical
     /// concurrency-safe settlement path, just starting from Failed instead of Pending.
     /// </summary>

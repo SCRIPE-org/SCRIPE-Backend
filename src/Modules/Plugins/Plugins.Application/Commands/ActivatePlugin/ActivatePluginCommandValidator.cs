@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.ActivatePlugin;
 
 /// <summary>
-/// Validator for ActivatePluginCommandValidator.
+/// Validator for ActivatePluginCommand.
 /// </summary>
 public sealed class ActivatePluginCommandValidator : AbstractValidator<ActivatePluginCommand>
 {
@@ -11,5 +11,5 @@ public sealed class ActivatePluginCommandValidator : AbstractValidator<ActivateP
     {
             RuleFor(v => v.InstallationId).NotEmpty();
             RuleFor(v => v.TenantId).NotEmpty();
-        }
+    }
 }

@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for VerifyEmailCommandValidator.
+/// Validator for VerifyEmailCommand.
 /// </summary>
 public sealed class VerifyEmailCommandValidator : AbstractValidator<VerifyEmailCommand>
 {
@@ -11,5 +11,5 @@ public sealed class VerifyEmailCommandValidator : AbstractValidator<VerifyEmailC
     {
             RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
-        }
+    }
 }

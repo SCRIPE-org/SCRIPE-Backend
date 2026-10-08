@@ -31,7 +31,7 @@ namespace API.Controllers;
 /// - OWASP A07: Security Misconfiguration â†’ CSRF via middleware, CORS restricted
 /// - ASVS V4.1: Authorization checks on every endpoint
 /// - ASVS V13.1: API pagination limits enforced
-/// - PCI DSS Req 7.1: Least privilege â€” permission-gated access
+/// - PCI DSS Req 7.1: Least privilege — permission-gated access
 /// - PCI DSS Req 8.1: Individual accountability via JWT-based auth
 /// </summary>
 [ApiController]
@@ -76,7 +76,7 @@ public class StripeConnectController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // ASVS V13.1.3: Pagination guard â€” prevent resource exhaustion
+        // ASVS V13.1.3: Pagination guard — prevent resource exhaustion
         page = Math.Max(page, 1);
         pageSize = Math.Min(pageSize, 100);
 
@@ -125,7 +125,7 @@ public class StripeConnectController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        // OWASP A01: Don't leak internal IDs in Location header â€” use encrypted ID
+        // OWASP A01: Don't leak internal IDs in Location header — use encrypted ID
         return Created($"/api/v1/stripe-connect/accounts/{result.Value.AccountId}", result.Value);
     }
 
@@ -223,7 +223,7 @@ public class StripeConnectController : ControllerBase
 }
 
 // â”€â”€ Request DTOs â”€â”€
-// OWASP A03: Minimal surface â€” only accept required fields
+// OWASP A03: Minimal surface — only accept required fields
 
 /// <summary>
 /// Represents the CreateConnectRequest type.

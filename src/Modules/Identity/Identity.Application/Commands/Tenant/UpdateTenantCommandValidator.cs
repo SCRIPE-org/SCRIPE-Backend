@@ -4,18 +4,17 @@ using FluentValidation;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Defines utility methods and parameters for the Update Tenant Command Validator component within the identity, billing, or system layers.
+/// Validator for UpdateTenantCommand.
 /// </summary>
-public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantCommand>
+public sealed class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantCommand>
 {
-    public UpdateTenantCommandValidator(ILocalizer l)
+    public UpdateTenantCommandValidator()
     {
-        RuleFor(v => v.Name)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.tenantName"] }])
-            .MaximumLength(100)
-            .WithMessage(
-                l["validation.maxLength", new { field = l["fields.tenantName"], max = 100 }]
-            );
+            RuleFor(v => v.Id).NotEmpty();
+            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+            RuleFor(v => v.Address).MaximumLength(200).When(v => v.Address != null);
+            RuleFor(v => v.CountryCode).MaximumLength(200).When(v => v.CountryCode != null);
+            RuleFor(v => v.TimeZone).MaximumLength(200).When(v => v.TimeZone != null);
     }
 }

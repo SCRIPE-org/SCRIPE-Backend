@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 
 /// <summary>
-/// Validator for ProcessPaymobWebhookCommandValidator.
+/// Validator for ProcessPaymobWebhookCommand.
 /// </summary>
 public sealed class ProcessPaymobWebhookCommandValidator : AbstractValidator<ProcessPaymobWebhookCommand>
 {
@@ -11,5 +11,5 @@ public sealed class ProcessPaymobWebhookCommandValidator : AbstractValidator<Pro
     {
             RuleFor(v => v.Payload).NotEmpty().MaximumLength(200);
             RuleFor(v => v.HmacSignature).NotEmpty().MaximumLength(200);
-        }
+    }
 }

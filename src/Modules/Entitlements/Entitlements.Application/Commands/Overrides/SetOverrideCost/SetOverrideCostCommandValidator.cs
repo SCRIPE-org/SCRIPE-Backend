@@ -1,16 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.Overrides.SetOverrideCost;
 
 /// <summary>
-/// Validator for SetOverrideCostCommandValidator.
+/// Validator for SetOverrideCostCommand.
 /// </summary>
 public sealed class SetOverrideCostCommandValidator : AbstractValidator<SetOverrideCostCommand>
 {
     public SetOverrideCostCommandValidator()
     {
-            RuleFor(v => v.OverrideId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.AmountUsd).NotEmpty();
-            RuleFor(v => v.Reason).MaximumLength(200);
-        }
+            RuleFor(v => v.OverrideId).NotEmpty();
+            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+    }
 }

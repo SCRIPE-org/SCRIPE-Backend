@@ -92,8 +92,8 @@ public class CommissionInvoice : AuditableEntity<Guid>
     // â”€â”€ Concurrency â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
-    /// Optimistic concurrency token. Guards against racing writers â€” e.g. the enforcement
-    /// job marking an invoice Overdue at the same moment a retry or manual waive updates it â€”
+    /// Optimistic concurrency token. Guards against racing writers — e.g. the enforcement
+    /// job marking an invoice Overdue at the same moment a retry or manual waive updates it —
     /// stepping on each other's change. Mirrors CommissionChargeAttempt.ConcurrencyStamp.
     /// </summary>
     [ConcurrencyCheck]

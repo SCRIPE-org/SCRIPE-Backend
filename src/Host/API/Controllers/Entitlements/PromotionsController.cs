@@ -17,7 +17,7 @@ using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
-/// Promotions management â€” Stripe-style Coupon + Promo Code pattern.
+/// Promotions management — Stripe-style Coupon + Promo Code pattern.
 /// Endpoints nested under editions: /api/v1/editions/{editionId}/promotions
 /// </summary>
 [ApiController]

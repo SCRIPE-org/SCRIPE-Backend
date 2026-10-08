@@ -22,11 +22,11 @@ namespace API.Controllers;
 /// Provides analytics, trends, and reporting for Stripe Connect revenue sharing.
 ///
 /// SECURITY COMPLIANCE:
-/// - OWASP A01: [AdminOnly] + [PermissionRequired] â€” no unauthorized access
+/// - OWASP A01: [AdminOnly] + [PermissionRequired] — no unauthorized access
 /// - OWASP A04: Pagination limits, date range guards, top-N caps
 /// - ASVS V4.1: Authorization on every endpoint
 /// - ASVS V13.1: RESTful pagination enforcement
-/// - PCI DSS Req 7.1: Least privilege â€” commissions.view required
+/// - PCI DSS Req 7.1: Least privilege — commissions.view required
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -73,7 +73,7 @@ public class CommissionsController : ControllerBase
         page = Math.Max(page, 1);
         pageSize = Math.Min(pageSize, 100);
 
-        // OWASP A04: Prevent unbounded date range queries â€” max 1 year
+        // OWASP A04: Prevent unbounded date range queries — max 1 year
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
             return BadRequest(new { error = "Date range must not exceed 1 year." });
 
@@ -125,7 +125,7 @@ public class CommissionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // OWASP A04: Cap trend window â€” prevent unbounded resource consumption
+        // OWASP A04: Cap trend window — prevent unbounded resource consumption
         days = Math.Clamp(days, 1, 365);
 
         var result = await _mediator.Send(new GetCommissionTrendsQuery(days, tenantId), ct);
@@ -144,7 +144,7 @@ public class CommissionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // OWASP A04: Cap top-N â€” prevent full table scan
+        // OWASP A04: Cap top-N — prevent full table scan
         top = Math.Clamp(top, 1, 50);
 
         var result = await _mediator.Send(new GetTopTenantsQuery(top, fromDate), ct);
@@ -157,7 +157,7 @@ public class CommissionsController : ControllerBase
     /// Update the platform-wide global commission rate.
     /// This is the default rate applied to all tenants without a per-account override.
     /// Requires commissions.view permission (platform admin only).
-    /// Rate is stored in DB (ConnectPlatformSettings singleton) â€” takes effect immediately.
+    /// Rate is stored in DB (ConnectPlatformSettings singleton) — takes effect immediately.
     /// </summary>
     [HttpPut("global-rate")]
     [PermissionRequired("commissions.manage")]

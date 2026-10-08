@@ -1,20 +1,17 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace CustomFields.Application.OptionSets;
 
 /// <summary>
-/// Validator for UpdateOptionSetCommandValidator.
+/// Validator for UpdateOptionSetCommand.
 /// </summary>
 public sealed class UpdateOptionSetCommandValidator : AbstractValidator<UpdateOptionSetCommand>
 {
     public UpdateOptionSetCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Id).NotEmpty();
             RuleFor(v => v.LabelEn).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.LabelAr).MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(200);
-            RuleFor(v => v.null).NotNull();
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+            RuleFor(v => v.LabelAr).MaximumLength(200).When(v => v.LabelAr != null);
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+    }
 }

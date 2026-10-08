@@ -19,7 +19,7 @@ public class PluginExecutionLogConfiguration : IEntityTypeConfiguration<PluginEx
         builder.HasIndex(x => new { x.PluginInstallationId, x.ExecutedAt });
         builder.HasIndex(x => x.TenantId);
 
-        // Execution logs are append-only â€” no soft delete
+        // Execution logs are append-only — no soft delete
         builder.HasQueryFilter(x => true);
     }
 }

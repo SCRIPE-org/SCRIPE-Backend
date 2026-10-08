@@ -49,5 +49,4 @@ namespace API.Serialization;
 // User
 [JsonSerializable(typeof(UserResponse))]
 [JsonSerializable(typeof(UserListResponse))]
-[]
 public partial class AppJsonContext : JsonSerializerContext;

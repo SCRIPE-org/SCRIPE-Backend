@@ -25,7 +25,7 @@ public class PricingRuleConfiguration : IEntityTypeConfiguration<PricingRule>
         // A future Application handler evaluates candidates for an offering ordered by priority.
         builder.HasIndex(e => new { e.TenantId, e.OfferingId, e.Priority });
 
-        // No schema for ConditionJson exists yet â€” stored unbounded (matches DiscountRule.ConditionJson).
+        // No schema for ConditionJson exists yet — stored unbounded (matches DiscountRule.ConditionJson).
         builder.Property(e => e.ConditionJson).IsRequired();
 
         builder.Property(e => e.CalculationType).IsRequired();

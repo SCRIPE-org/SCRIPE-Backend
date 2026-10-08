@@ -1,23 +1,17 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for CreateSchedulableResourceCommandValidator.
+/// Validator for CreateSchedulableResourceCommand.
 /// </summary>
 public sealed class CreateSchedulableResourceCommandValidator : AbstractValidator<CreateSchedulableResourceCommand>
 {
     public CreateSchedulableResourceCommandValidator()
     {
-            RuleFor(v => v.FacilityResourceProfileId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.FacilityResourceProfileId).NotEmpty();
             RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(200);
-            RuleFor(v => v.ParentSchedulableResourceId).MaximumLength(200);
-            RuleFor(v => v.IsComposite).NotNull();
-            RuleFor(v => v.NamedUnitLabel).MaximumLength(200);
-            RuleFor(v => v.UnitCount).NotEmpty();
-            RuleFor(v => v.AllocationMode).NotNull();
-            RuleFor(v => v.MaxConcurrentUsage).NotEmpty();
-            RuleFor(v => v.null).NotNull();
-        }
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+            RuleFor(v => v.NamedUnitLabel).MaximumLength(200).When(v => v.NamedUnitLabel != null);
+    }
 }

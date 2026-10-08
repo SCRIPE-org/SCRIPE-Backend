@@ -31,7 +31,7 @@ public class DiscountRuleConfiguration : IEntityTypeConfiguration<DiscountRule>
         // Nullable: required only for AmountOff (see DiscountCalculationType's doc comment).
         builder.Property(e => e.CurrencyCode).HasMaxLength(3).IsFixedLength();
 
-        // No schema for ConditionJson exists yet â€” stored unbounded, nullable (a discount rule may
+        // No schema for ConditionJson exists yet — stored unbounded, nullable (a discount rule may
         // have no condition at all, unlike PricingRule.ConditionJson which is required).
         builder.Property(e => e.ConditionJson).IsRequired(false);
 

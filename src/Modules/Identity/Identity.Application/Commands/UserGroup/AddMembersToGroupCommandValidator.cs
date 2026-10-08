@@ -1,15 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.UserGroup;
 
 /// <summary>
-/// Validator for AddMembersToGroupCommandValidator.
+/// Validator for AddMembersToGroupCommand.
 /// </summary>
 public sealed class AddMembersToGroupCommandValidator : AbstractValidator<AddMembersToGroupCommand>
 {
     public AddMembersToGroupCommandValidator()
     {
-            RuleFor(v => v.GroupId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.AdminIds).NotNull();
-        }
+            RuleFor(v => v.GroupId).NotEmpty();
+            RuleFor(v => v.AdminIds).NotEmpty();
+    }
 }

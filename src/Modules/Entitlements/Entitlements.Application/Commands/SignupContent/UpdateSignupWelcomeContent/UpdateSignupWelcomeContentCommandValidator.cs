@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Commands.SignupContent.UpdateSignupWelcomeContent;
 
 /// <summary>
-/// Validator for UpdateSignupWelcomeContentCommandValidator.
+/// Validator for UpdateSignupWelcomeContentCommand.
 /// </summary>
 public sealed class UpdateSignupWelcomeContentCommandValidator : AbstractValidator<UpdateSignupWelcomeContentCommand>
 {
@@ -15,10 +15,7 @@ public sealed class UpdateSignupWelcomeContentCommandValidator : AbstractValidat
             RuleFor(v => v.SubcopyAr).NotEmpty().MaximumLength(200);
             RuleFor(v => v.CtaLabelEn).NotEmpty().MaximumLength(200);
             RuleFor(v => v.CtaLabelAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.TrustedByCount).NotEmpty();
             RuleFor(v => v.TrustedByLabelEn).NotEmpty().MaximumLength(200);
             RuleFor(v => v.TrustedByLabelAr).NotEmpty().MaximumLength(200);
-            // RowVersion is commonly required for updates
-            // RuleFor(v => v.RowVersion).NotEmpty();
-        }
+    }
 }

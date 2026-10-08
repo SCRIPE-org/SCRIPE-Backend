@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Validator for RemovePasskeyCommandValidator.
+/// Validator for RemovePasskeyCommand.
 /// </summary>
 public sealed class RemovePasskeyCommandValidator : AbstractValidator<RemovePasskeyCommand>
 {
     public RemovePasskeyCommandValidator()
     {
             RuleFor(v => v.PasskeyId).NotEmpty();
-        }
+    }
 }

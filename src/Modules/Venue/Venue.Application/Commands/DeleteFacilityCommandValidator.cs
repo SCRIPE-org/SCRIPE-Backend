@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteFacilityCommandValidator.
+/// Validator for DeleteFacilityCommand.
 /// </summary>
 public sealed class DeleteFacilityCommandValidator : AbstractValidator<DeleteFacilityCommand>
 {
     public DeleteFacilityCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Compliance.Application.Commands.Retention;
 
 /// <summary>
-/// Validator for DeleteRetentionPolicyCommandValidator.
+/// Validator for DeleteRetentionPolicyCommand.
 /// </summary>
 public sealed class DeleteRetentionPolicyCommandValidator : AbstractValidator<DeleteRetentionPolicyCommand>
 {
@@ -11,5 +11,5 @@ public sealed class DeleteRetentionPolicyCommandValidator : AbstractValidator<De
     {
             RuleFor(v => v.TenantId).NotEmpty();
             RuleFor(v => v.PolicyId).NotEmpty();
-        }
+    }
 }

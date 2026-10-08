@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for RegenerateBackupCodesCommandValidator.
+/// Validator for RegenerateBackupCodesCommand.
 /// </summary>
 public sealed class RegenerateBackupCodesCommandValidator : AbstractValidator<RegenerateBackupCodesCommand>
 {
@@ -11,5 +11,5 @@ public sealed class RegenerateBackupCodesCommandValidator : AbstractValidator<Re
     {
             RuleFor(v => v.AdminId).NotEmpty();
             RuleFor(v => v.TwoFactorCode).NotEmpty().MaximumLength(200);
-        }
+    }
 }

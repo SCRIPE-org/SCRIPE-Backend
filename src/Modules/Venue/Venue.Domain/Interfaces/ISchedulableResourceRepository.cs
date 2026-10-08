@@ -21,7 +21,7 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
 
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
 
-    /// <summary>Total non-deleted schedulable resources for the tenant â€” the Venue.MaxBookableResources quota boundary.</summary>
+    /// <summary>Total non-deleted schedulable resources for the tenant — the Venue.MaxBookableResources quota boundary.</summary>
     Task<int> CountForTenantAsync(CancellationToken ct = default);
 
     /// <summary>

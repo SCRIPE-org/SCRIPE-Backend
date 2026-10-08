@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Identity.Application.Queries.Theme;
 
 /// <summary>
-/// Validator for ToggleThemeFavoriteCommandValidator.
+/// Validator for ToggleThemeFavoriteCommand.
 /// </summary>
 public sealed class ToggleThemeFavoriteCommandValidator : AbstractValidator<ToggleThemeFavoriteCommand>
 {
     public ToggleThemeFavoriteCommandValidator()
     {
-        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
     }
 }

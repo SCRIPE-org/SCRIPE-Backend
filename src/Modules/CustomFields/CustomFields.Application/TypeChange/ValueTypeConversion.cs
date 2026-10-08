@@ -47,7 +47,7 @@ public sealed record RowConversionResult(bool Converted, string? Reason)
 }
 
 /// <summary>
-/// The conversion rules for Wave 6 row 6.2's field type-change job â€” which type changes are allowed,
+/// The conversion rules for Wave 6 row 6.2's field type-change job — which type changes are allowed,
 /// and what each one does to a single stored value.
 ///
 /// <para>
@@ -58,7 +58,7 @@ public sealed record RowConversionResult(bool Converted, string? Reason)
 ///
 /// <para>
 /// <b>The matrix is deliberately small, and everything not named is refused.</b> Seventeen value
-/// types make 272 ordered pairs, and the overwhelming majority have no defensible meaning â€” a Colour
+/// types make 272 ordered pairs, and the overwhelming majority have no defensible meaning — a Colour
 /// is not a Duration, a Phone is not a Rating. Enumerating the handful that do, and returning
 /// <see cref="ConversionKind.Impossible"/> for everything else, is the only shape that fails safe as
 /// new types are added: a new type is automatically unconvertible until somebody deliberately writes
@@ -147,7 +147,7 @@ public static class ValueTypeConversion
     /// Converts one row in place, or reports why it cannot.
     ///
     /// <para>
-    /// A failed row is left COMPLETELY UNTOUCHED â€” not cleared, not partially written. The caller
+    /// A failed row is left COMPLETELY UNTOUCHED — not cleared, not partially written. The caller
     /// reports it and moves on. Clearing a value the user typed because the target type could not hold
     /// it would be data loss dressed up as a migration, and it is exactly what the rollback exists to
     /// undo, so it must not be caused deliberately.
@@ -156,7 +156,7 @@ public static class ValueTypeConversion
     /// <para>
     /// <paramref name="selectedOptionIds"/> carries the MultiSelect children, which live in their own
     /// table and are therefore invisible to this row alone. No conversion currently on the allowlist
-    /// reads it, because the two that did â€” Select and MultiSelect in both directions â€” were withdrawn
+    /// reads it, because the two that did — Select and MultiSelect in both directions — were withdrawn
     /// for exactly that reason: a pure function over one row cannot create or delete a child. The
     /// parameter stays because it is the seam a repository-aware converter needs, and removing it would
     /// mean every caller had to change again when those conversions return.

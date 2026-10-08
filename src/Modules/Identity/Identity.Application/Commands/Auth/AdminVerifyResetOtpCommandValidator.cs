@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for AdminVerifyResetOtpCommandValidator.
+/// Validator for AdminVerifyResetOtpCommand.
 /// </summary>
 public sealed class AdminVerifyResetOtpCommandValidator : AbstractValidator<AdminVerifyResetOtpCommand>
 {
@@ -11,5 +11,5 @@ public sealed class AdminVerifyResetOtpCommandValidator : AbstractValidator<Admi
     {
             RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
-        }
+    }
 }

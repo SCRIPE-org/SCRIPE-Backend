@@ -1,18 +1,18 @@
-using Entitlements.Application.Commands.TenantPlans.PublishTenantPlan;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.TenantPlans.PublishTenantPlan;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.PublishTenantPlan;
 
 /// <summary>
-/// Defines utility methods and parameters for the Publish Tenant Plan Command Validator component within the identity, billing, or system layers.
+/// Validator for PublishTenantPlanCommand.
 /// </summary>
 public sealed class PublishTenantPlanCommandValidator : AbstractValidator<PublishTenantPlanCommand>
 {
-    public PublishTenantPlanCommandValidator(ILocalizer l)
+    public PublishTenantPlanCommandValidator()
     {
-        RuleFor(x => x.Id).NotEmpty();
-        RuleFor(x => x.TenantId).NotEmpty();
-        RuleFor(x => x.ChangeNotes).MaximumLength(2000).When(x => x.ChangeNotes != null);
+            RuleFor(v => v.Id).NotEmpty();
+            RuleFor(v => v.TenantId).NotEmpty();
+            RuleFor(v => v.ChangeNotes).MaximumLength(2000).When(v => v.ChangeNotes != null);
     }
 }

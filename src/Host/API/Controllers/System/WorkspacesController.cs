@@ -34,9 +34,6 @@ namespace API.Controllers;
 // menus.* permissions, exactly as the sibling MenusController does. They
 // previously carried [Authorize] alone, which let any authenticated end user
 // rename, re-colour, disable, reorder or soft-delete platform navigation.
-/// <summary>
-/// Represents the WorkspacesController type.
-/// </summary>
 public sealed class WorkspacesController : ControllerBase
 {
     private readonly ISender _mediator;

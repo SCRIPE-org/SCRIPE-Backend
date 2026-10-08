@@ -9,7 +9,7 @@ public enum WorkspaceType
 {
     /// <summary>Admin workspaces: Identity, Tenants, Settings, Analytics, Compliance.</summary>
     Admin = 0,
-    /// <summary>Module workspaces: CRM, HRMS, Finance, ERP â€” rendered as colored pills in the primary rail.</summary>
+    /// <summary>Module workspaces: CRM, HRMS, Finance, ERP — rendered as colored pills in the primary rail.</summary>
     Module = 1,
 }
 
@@ -87,7 +87,7 @@ public sealed record WorkspaceDefinition(
     /// Optional explicit permission required to access this workspace (Gate 4).
     /// If set, admins MUST have this permission to see the workspace.
     /// If null, visibility is auto-computed: workspace visible if admin has â‰¥ 1 permission
-    /// for any menu item inside it (Gate 5 â€” zero-config).
+    /// for any menu item inside it (Gate 5 — zero-config).
     /// Format: "workspaces.{key}.access" (e.g., "workspaces.crm.access").
     /// </summary>
     string? RequiredPermission = null

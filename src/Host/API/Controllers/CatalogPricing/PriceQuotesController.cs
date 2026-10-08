@@ -19,7 +19,6 @@ namespace API.Controllers;
 [BelongsToModule("CatalogPricing")]
 [Authorize]
 [AdminOnly]
-[]
 public sealed class PriceQuotesController(ISender mediator) : ControllerBase
 {
     [HttpPost("calculate")]

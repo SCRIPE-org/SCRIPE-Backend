@@ -242,7 +242,7 @@ public sealed record SubmitAppForReviewCommand(
 /// </summary>
 public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
-/// <summary>Admin rejects a submission with feedback â€” developer must fix and resubmit.</summary>
+/// <summary>Admin rejects a submission with feedback — developer must fix and resubmit.</summary>
 /// <summary>
 /// Represents the RejectSubmissionCommand type.
 /// </summary>

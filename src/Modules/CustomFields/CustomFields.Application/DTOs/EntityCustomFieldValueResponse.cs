@@ -53,7 +53,7 @@ public sealed record EntityCustomFieldValueResponse(
     bool IsRequired,
     string[]? Options,
     /// <summary>
-    /// Arabic option labels, positionally aligned with <c>Options</c> â€” entry N here labels entry N
+    /// Arabic option labels, positionally aligned with <c>Options</c> — entry N here labels entry N
     /// there. Null when the field has no Arabic translations at all; individual entries may be
     /// missing when only some options are translated, and those fall back to English.
     ///
@@ -82,7 +82,7 @@ public sealed record EntityCustomFieldValueResponse(
     /// </summary>
     IReadOnlyList<FieldVisibilityRuleDescriptor>? VisibilityRules = null,
     /// <summary>
-    /// For a reference field (EntityReference/UserReference), the entity type its picker should offer â€”
+    /// For a reference field (EntityReference/UserReference), the entity type its picker should offer —
     /// the key to put straight into <c>GET /api/v1/entity-lookup/{entityTypeKey}</c>. Null for every
     /// other value type, and null for an EntityReference field left unpinned, where the target
     /// genuinely is not knowable from the definition and the client must keep naming it per value.

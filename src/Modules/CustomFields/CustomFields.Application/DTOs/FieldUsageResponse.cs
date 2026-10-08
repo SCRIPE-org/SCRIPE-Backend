@@ -48,7 +48,7 @@
 /// <para>
 /// Deliberately not phrased as "is in use". A delete is a SOFT delete, but the retention job purges
 /// the values by database cascade once the window passes, so the honest statement is that the data
-/// is destroyed â€” just not today. This is the flag a client should gate its confirmation dialog on
+/// is destroyed — just not today. This is the flag a client should gate its confirmation dialog on
 /// rather than re-deriving the condition from the counts, so the dialog and the server's own refusal
 /// can never disagree.
 /// </para>

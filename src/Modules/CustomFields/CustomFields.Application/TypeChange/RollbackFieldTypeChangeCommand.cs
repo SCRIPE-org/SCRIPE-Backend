@@ -16,7 +16,7 @@ namespace CustomFields.Application.TypeChange;
 /// </summary>
 /// <param name="JobRunId">
 /// The handle returned by the change that is being undone. There is no way to list runs and no way to
-/// discover one â€” a caller either has the handle from the operation they performed, or they do not get
+/// discover one — a caller either has the handle from the operation they performed, or they do not get
 /// to roll anything back. That is the whole access model for the snapshot store.
 /// </param>
 /// <summary>

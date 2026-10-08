@@ -10,7 +10,7 @@ namespace Core.Application.Behaviors;
 /// Commands opt-in by implementing <see cref="IRequireFeature"/>.
 ///
 /// When the Entitlements module is not deployed, NoOpFeatureChecker returns true for all checks,
-/// so this behavior is effectively a no-op â€” zero overhead, zero behavior change.
+/// so this behavior is effectively a no-op — zero overhead, zero behavior change.
 ///
 /// Default pipeline order is configured through <see cref="ScripeMediatorOptions.DefaultPipelineOrder"/>.
 /// </summary>
@@ -88,7 +88,7 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         {
             var error = Error.Forbidden(_localizer["feature.notAvailable"]);
 
-            // Create failure result â€” same pattern as ValidationBehavior
+            // Create failure result — same pattern as ValidationBehavior
             if (typeof(TResponse) == typeof(Result))
             {
                 return (TResponse)(object)Result.Failure(error);

@@ -28,7 +28,6 @@ namespace API.Controllers.Plugins;
 [Route("api/v{version:apiVersion}/plugins")]
 [Authorize]
 [BelongsToModule("Plugins")]
-[]
 public class PluginCatalogController(
     ISender mediator,
     ICurrentUser currentUser,

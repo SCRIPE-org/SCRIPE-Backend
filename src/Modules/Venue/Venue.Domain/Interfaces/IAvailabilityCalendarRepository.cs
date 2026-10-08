@@ -13,7 +13,7 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
 {
     /// <summary>
     /// True when an Active calendar already covers any part of [effectiveFrom, effectiveTo) for
-    /// this resource. Used to keep "the base truth" for a resource unambiguous at any instant â€”
+    /// this resource. Used to keep "the base truth" for a resource unambiguous at any instant —
     /// two overlapping Active calendars would make layer 1 of the precedence chain ill-defined.
     /// </summary>
     Task<bool> HasOverlappingActiveCalendarAsync(
@@ -28,16 +28,16 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
 
     /// <summary>
     /// The Active calendar governing <paramref name="resourceId"/> at <paramref name="instantUtc"/>
-    /// â€” i.e. <c>EffectiveFrom &lt;= instantUtc &lt; EffectiveTo</c> (or <c>EffectiveTo</c> null,
+    /// — i.e. <c>EffectiveFrom &lt;= instantUtc &lt; EffectiveTo</c> (or <c>EffectiveTo</c> null,
     /// open-ended), or null when no such calendar exists (the resource has no open availability
-    /// at all â€” layer 1 of Architecture Map Â§7's precedence chain). Used by
+    /// at all — layer 1 of Architecture Map Â§7's precedence chain). Used by
     /// <c>IAvailabilityProjectionResolver</c> (Slice B) to find the base calendar for a booking
     /// request's start instant.
     /// </summary>
     Task<Entity?> GetActiveForResourceAsync(Guid resourceId, DateTime instantUtc, CancellationToken ct = default);
 
     /// <summary>
-    /// A single calendar by id with its <see cref="AvailabilityWindow"/> children eagerly loaded â€”
+    /// A single calendar by id with its <see cref="AvailabilityWindow"/> children eagerly loaded —
     /// the base <c>GetByIdAsync</c> does not include navigations, and no lazy-loading proxies are
     /// configured, so a GET-by-id read needs this dedicated method to return a calendar's actual
     /// weekly windows.
@@ -53,7 +53,7 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<int> TryAdvanceVersionAsync(Guid id, long expectedVersion, CancellationToken ct = default);
 
-    /// <summary>Paged availabilityCalendars, optionally scoped to one resource (the natural filter â€” a calendar always governs exactly one resource).</summary>
+    /// <summary>Paged availabilityCalendars, optionally scoped to one resource (the natural filter — a calendar always governs exactly one resource).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
 

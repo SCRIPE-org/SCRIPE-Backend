@@ -1,4 +1,4 @@
-﻿// FENCE: Future Catalog.CustomerPlan â€” do NOT add new features. Migrate when Catalog (Phase 7) is ready.
+﻿// FENCE: Future Catalog.CustomerPlan — do NOT add new features. Migrate when Catalog (Phase 7) is ready.
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 

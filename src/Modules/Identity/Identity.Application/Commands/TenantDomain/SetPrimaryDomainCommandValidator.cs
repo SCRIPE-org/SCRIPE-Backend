@@ -1,15 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.TenantDomain;
 
 /// <summary>
-/// Validator for SetPrimaryDomainCommandValidator.
+/// Validator for SetPrimaryDomainCommand.
 /// </summary>
 public sealed class SetPrimaryDomainCommandValidator : AbstractValidator<SetPrimaryDomainCommand>
 {
     public SetPrimaryDomainCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.DomainId).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.TenantId).NotEmpty();
+            RuleFor(v => v.DomainId).NotEmpty();
+    }
 }

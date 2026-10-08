@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Integrations.Application.Commands;
 
 /// <summary>
-/// Validator for CreateApiKeyCommandValidator.
+/// Validator for CreateApiKeyCommand.
 /// </summary>
 public sealed class CreateApiKeyCommandValidator : AbstractValidator<CreateApiKeyCommand>
 {
@@ -12,9 +12,7 @@ public sealed class CreateApiKeyCommandValidator : AbstractValidator<CreateApiKe
             RuleFor(v => v.TenantId).NotEmpty();
             RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Scopes).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-        }
+            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+            RuleFor(v => v.IpWhitelist).MaximumLength(200).When(v => v.IpWhitelist != null);
+    }
 }

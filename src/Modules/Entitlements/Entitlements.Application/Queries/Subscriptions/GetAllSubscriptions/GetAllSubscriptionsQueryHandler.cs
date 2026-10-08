@@ -9,7 +9,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 
-/// <summary>Handler for GetAllSubscriptionsQuery â€” returns all active subscriptions across all tenants.</summary>
+/// <summary>Handler for GetAllSubscriptionsQuery — returns all active subscriptions across all tenants.</summary>
 /// <summary>
 /// Represents the GetAllSubscriptionsQueryHandler type.
 /// </summary>

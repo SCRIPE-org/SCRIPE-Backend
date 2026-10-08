@@ -8,7 +8,7 @@ using CustomFields.Domain.Interfaces;
 namespace CustomFields.Application.VisibilityRules;
 
 /// <summary>
-/// Every configuration-time guard a <c>Context</c> visibility rule must pass â€” Wave 5 row 5.3.
+/// Every configuration-time guard a <c>Context</c> visibility rule must pass — Wave 5 row 5.3.
 ///
 /// ONE VALIDATOR, NOT TWO COPIES
 /// -----------------------------
@@ -20,7 +20,7 @@ namespace CustomFields.Application.VisibilityRules;
 /// WHY THESE ARE CONFIGURATION-TIME AND NOT EVALUATION-TIME
 /// ------------------------------------------------------
 /// Every one of them describes a configuration that cannot be made coherent later. Refusing at save
-/// time instead would produce a record nobody can save, or a rule that silently does nothing â€” both
+/// time instead would produce a record nobody can save, or a rule that silently does nothing — both
 /// worse than refusing the rule when it is written, when the administrator is present and can fix it.
 /// </summary>
 public interface IFieldVisibilityRuleValidator
@@ -32,7 +32,7 @@ public interface IFieldVisibilityRuleValidator
     /// <param name="target">The definition the rule governs.</param>
     /// <param name="expressionJson">The raw payload, parsed here so the failure reason is reported once.</param>
     /// <param name="excludeRuleId">
-    /// On update, the rule being edited â€” excluded from the "already a rule" checks so re-saving a rule
+    /// On update, the rule being edited — excluded from the "already a rule" checks so re-saving a rule
     /// does not conflict with itself.
     /// </param>
     Task<Error?> ValidateAsync(
@@ -101,7 +101,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         //
         // Parsed here, once, so the administrator gets the parser's actual reason. A malformed rule
         // that reached storage would HIDE its field (the evaluator's fail-closed policy), which is
-        // safe but mystifying â€” far better to refuse it while someone is looking.
+        // safe but mystifying — far better to refuse it while someone is looking.
         if (!FieldVisibilityExpression.TryParse(expressionJson, out var expression, out var reason))
         {
             return Error.Validation(
@@ -122,7 +122,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         // â”€â”€ R6: a required field cannot be hidden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // The save path demands a value for a required field, and a hidden field is one the client
-        // cannot supply â€” so the record would be permanently unsavable. Identical reasoning to Tier
+        // cannot supply — so the record would be permanently unsavable. Identical reasoning to Tier
         // 1's required-versus-restricted guard, and the mirror direction (making a rule target
         // required) is guarded on the definition-update path.
         if (target.IsRequired)
@@ -152,7 +152,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         //
         // LOAD-BEARING, not hygiene. The server holds values for restricted fields in memory on the
         // read path (values are loaded per owner with no definition predicate), so an evaluator CAN
-        // read them â€” which would make the dependent field's presence an oracle for a value the caller
+        // read them — which would make the dependent field's presence an oracle for a value the caller
         // must not see. Evaluating over the restriction-filtered set instead would make a
         // presentation outcome vary by caller, which is the confusion R1 exists to prevent. Both
         // branches are wrong, so the configuration is refused instead.

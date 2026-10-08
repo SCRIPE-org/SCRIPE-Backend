@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
 /// <summary>
-/// Validator for DeletePluginDataCommandValidator.
+/// Validator for DeletePluginDataCommand.
 /// </summary>
 public sealed class DeletePluginDataCommandValidator : AbstractValidator<DeletePluginDataCommand>
 {
@@ -14,5 +14,5 @@ public sealed class DeletePluginDataCommandValidator : AbstractValidator<DeleteP
             RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
             RuleFor(v => v.CallerInstallationId).NotEmpty();
-        }
+    }
 }

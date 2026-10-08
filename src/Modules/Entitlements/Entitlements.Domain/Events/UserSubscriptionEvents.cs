@@ -40,7 +40,7 @@ public record UserSubscriptionExpiredEvent(
 ) : DomainEvent;
 
 /// <summary>
-/// Raised when a subscription's ExpiresAt is extended â€” either manually via
+/// Raised when a subscription's ExpiresAt is extended — either manually via
 /// RenewUserSubscriptionCommand, or automatically by the reconciliation job (AutoRenew).
 /// </summary>
 public record UserSubscriptionRenewedEvent(

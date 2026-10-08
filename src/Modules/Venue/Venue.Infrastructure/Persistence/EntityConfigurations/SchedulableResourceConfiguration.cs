@@ -25,7 +25,7 @@ public class SchedulableResourceConfiguration : IEntityTypeConfiguration<Schedul
         builder.Property(e => e.Description).HasMaxLength(1000);
         builder.Property(e => e.NamedUnitLabel).HasMaxLength(100);
 
-        // Self-referencing composition FK. Restrict (not Cascade) â€” deleting a parent must
+        // Self-referencing composition FK. Restrict (not Cascade) — deleting a parent must
         // never silently cascade-delete its children; the delete handler enforces the
         // "cannot delete while it still has children" rule explicitly instead.
         builder.HasOne(e => e.ParentNavigation)

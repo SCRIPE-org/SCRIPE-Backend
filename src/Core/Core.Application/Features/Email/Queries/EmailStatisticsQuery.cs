@@ -9,7 +9,7 @@ namespace Core.Application.Features.Email.Queries;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Email statistics aggregation DTO â€” counts by status + time-based breakdowns.
+/// Email statistics aggregation DTO — counts by status + time-based breakdowns.
 /// </summary>
 public sealed record EmailStatisticsResponse(
     int TotalSent,

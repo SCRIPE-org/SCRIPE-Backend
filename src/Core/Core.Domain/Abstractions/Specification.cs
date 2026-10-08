@@ -20,7 +20,7 @@ public abstract class Specification<T> : ISpecification<T>
 
     /// <summary>
     /// Evaluates the specification against an in-memory entity instance.
-    /// Compiles the expression on each call â€” use sparingly outside of IQueryable.
+    /// Compiles the expression on each call — use sparingly outside of IQueryable.
     /// </summary>
     public bool IsSatisfiedBy(T entity) => ToExpression().Compile()(entity);
 
@@ -40,7 +40,7 @@ public abstract class Specification<T> : ISpecification<T>
     public Specification<T> Not() => new NotSpecification<T>(this);
 
     /// <summary>
-    /// Implicit conversion to Expression â€” allows specs to be passed directly to .Where().
+    /// Implicit conversion to Expression — allows specs to be passed directly to .Where().
     /// Usage: query.Where(new MySpec())
     /// </summary>
     public static implicit operator Expression<Func<T, bool>>(Specification<T> specification) =>

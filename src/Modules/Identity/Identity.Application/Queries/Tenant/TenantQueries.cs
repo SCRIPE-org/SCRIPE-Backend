@@ -77,7 +77,7 @@ public sealed record GetTenantPermissionsQuery(
 
 /// <summary>
 /// Get available permissions for a specific tenant grouped by Module â†’ Category.
-/// Backend-driven hierarchy â€” eliminates client-side useMemo+reduce grouping.
+/// Backend-driven hierarchy — eliminates client-side useMemo+reduce grouping.
 /// Used by RolePermissionsDialog when assigning permissions for a tenant's roles.
 /// </summary>
 public sealed record GetTenantPermissionsGroupedQuery(
@@ -132,7 +132,7 @@ public sealed record GetAvailablePermissionsForTenantCreationQuery(
 
 /// <summary>
 /// Resolve tenant branding by domain or code for pre-authentication display.
-/// Anonymous â€” no authentication required.
+/// Anonymous — no authentication required.
 /// </summary>
 public sealed record ResolveTenantByDomainQuery(
     string? DomainName = null,

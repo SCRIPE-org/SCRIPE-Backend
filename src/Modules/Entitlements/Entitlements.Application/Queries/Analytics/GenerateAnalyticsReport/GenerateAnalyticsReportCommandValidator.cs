@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
 
 /// <summary>
-/// Validator for GenerateAnalyticsReportCommandValidator.
+/// Validator for GenerateAnalyticsReportCommand.
 /// </summary>
 public sealed class GenerateAnalyticsReportCommandValidator : AbstractValidator<GenerateAnalyticsReportCommand>
 {
     public GenerateAnalyticsReportCommandValidator()
     {
             RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
-        }
+    }
 }

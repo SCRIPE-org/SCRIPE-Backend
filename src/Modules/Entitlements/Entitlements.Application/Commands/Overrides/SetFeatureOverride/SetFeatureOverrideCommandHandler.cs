@@ -11,7 +11,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 
-/// <summary>Handler for SetFeatureOverrideCommand â€” upserts a tenant feature override.</summary>
+/// <summary>Handler for SetFeatureOverrideCommand — upserts a tenant feature override.</summary>
 /// <summary>
 /// Represents the SetFeatureOverrideCommandHandler type.
 /// </summary>
@@ -85,7 +85,7 @@ public sealed class SetFeatureOverrideCommandHandler
 
         if (existing != null)
         {
-            // Get a TRACKED entity â€” must include deleted since the record may be soft-deleted
+            // Get a TRACKED entity — must include deleted since the record may be soft-deleted
             var tracked = await _overrideRepo.GetTrackedByIdAsync(
                 existing.Id, includeDeleted: true, ct
             );
@@ -115,7 +115,7 @@ public sealed class SetFeatureOverrideCommandHandler
             await _unitOfWork.SaveChangesAsync(ct);
             _featureCache.InvalidateTenant(tenantId);
 
-            // GAP-L6 FIX: Boolean feature overrides gate permissions â€” resync TenantPermissions
+            // GAP-L6 FIX: Boolean feature overrides gate permissions — resync TenantPermissions
             // so the permission pool immediately reflects the new feature state.
             if (feature.ValueType == FeatureValueType.Boolean)
                 await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);
@@ -142,7 +142,7 @@ public sealed class SetFeatureOverrideCommandHandler
 
         _featureCache.InvalidateTenant(tenantId);
 
-        // GAP-L6 FIX: Boolean feature overrides gate permissions â€” resync TenantPermissions
+        // GAP-L6 FIX: Boolean feature overrides gate permissions — resync TenantPermissions
         if (feature.ValueType == FeatureValueType.Boolean)
             await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);
 

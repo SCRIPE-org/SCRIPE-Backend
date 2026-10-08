@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteFieldVisibilityRuleCommandValidator.
+/// Validator for DeleteFieldVisibilityRuleCommand.
 /// </summary>
 public sealed class DeleteFieldVisibilityRuleCommandValidator : AbstractValidator<DeleteFieldVisibilityRuleCommand>
 {
     public DeleteFieldVisibilityRuleCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

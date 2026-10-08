@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Core.Application.Features.Notification.Commands;
 
 /// <summary>
-/// Validator for SendNotificationCommandValidator.
+/// Validator for SendNotificationCommand.
 /// </summary>
 public sealed class SendNotificationCommandValidator : AbstractValidator<SendNotificationCommand>
 {
@@ -11,10 +11,7 @@ public sealed class SendNotificationCommandValidator : AbstractValidator<SendNot
     {
             RuleFor(v => v.Title).NotEmpty().MaximumLength(200);
             RuleFor(v => v.Body).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Target).NotNull();
-            RuleFor(v => v.NotificationType.Info).NotNull();
-            RuleFor(v => v.NotificationCategory.General).NotNull();
-            RuleFor(v => v.null).NotNull();
-            RuleFor(v => v.null).NotNull();
-        }
+            RuleFor(v => v.ActionUrl).MaximumLength(200).When(v => v.ActionUrl != null);
+            RuleFor(v => v.MetadataJson).MaximumLength(200).When(v => v.MetadataJson != null);
+    }
 }

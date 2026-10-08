@@ -14,7 +14,7 @@ using API.Extensions;
 namespace API.Controllers;
 
 /// <summary>
-/// Public onboarding flow endpoints â€” anonymous, rate-limited.
+/// Public onboarding flow endpoints — anonymous, rate-limited.
 ///
 /// Flow:
 ///   1. GET /flow           â†’ Q1 (industry picker) or follow-up questions
@@ -43,7 +43,7 @@ public class OnboardingController : ControllerBase
     /// <summary>
     /// Returns the onboarding question flow.
     ///
-    /// Signup wizard (default): with no categoryId, returns the COMPLETE active graph â€”
+    /// Signup wizard (default): with no categoryId, returns the COMPLETE active graph —
     /// every vertical's questions (Q1 industry picker + all scale + all priority questions)
     /// with their options and visibility conditions in ONE payload, so the wizard evaluates
     /// all branching client-side with zero refetch.

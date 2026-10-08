@@ -92,7 +92,7 @@ public sealed class RemoveFeatureOverrideCommandHandler
         _featureCache.InvalidateTenant(tenantId);
 
         // GAP-L6 FIX: If this is a boolean feature, removing the override changes
-        // the effective feature state back to the edition default â€” resync permissions.
+        // the effective feature state back to the edition default — resync permissions.
         var feature = await _featureRepo.GetByIdAsync(featureId, ct);
         if (feature?.ValueType == FeatureValueType.Boolean)
             await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);

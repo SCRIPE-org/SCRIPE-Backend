@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.IdentityProvider;
 
 /// <summary>
-/// Validator for TestIdentityProviderConnectionCommandValidator.
+/// Validator for TestIdentityProviderConnectionCommand.
 /// </summary>
 public sealed class TestIdentityProviderConnectionCommandValidator : AbstractValidator<TestIdentityProviderConnectionCommand>
 {
     public TestIdentityProviderConnectionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }

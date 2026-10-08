@@ -1,9 +1,9 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Validator for RenamePasskeyCommandValidator.
+/// Validator for RenamePasskeyCommand.
 /// </summary>
 public sealed class RenamePasskeyCommandValidator : AbstractValidator<RenamePasskeyCommand>
 {
@@ -11,5 +11,5 @@ public sealed class RenamePasskeyCommandValidator : AbstractValidator<RenamePass
     {
             RuleFor(v => v.PasskeyId).NotEmpty();
             RuleFor(v => v.NewName).NotEmpty().MaximumLength(200);
-        }
+    }
 }

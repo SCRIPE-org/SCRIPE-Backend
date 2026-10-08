@@ -40,7 +40,7 @@ public sealed class GetDailyMetricsQueryHandler
         // queries elsewhere in the codebase, e.g. GetMyTransactionsQueryHandler).
         // AnalyticsDailyMetric is a daily rollup, so even the largest allowed range
         // returns on the order of ~366 rows for one event name, not an unbounded result
-        // set â€” but an unbounded "from 2020 to 2099" query is still needless DB load an
+        // set — but an unbounded "from 2020 to 2099" query is still needless DB load an
         // authenticated admin could otherwise trigger on demand.
         if ((request.ToDateUtc - request.FromDateUtc).TotalDays > 366)
         {

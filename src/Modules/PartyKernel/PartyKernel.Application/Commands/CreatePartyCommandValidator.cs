@@ -1,15 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace PartyKernel.Application.Commands;
 
 /// <summary>
-/// Validator for CreatePartyCommandValidator.
+/// Validator for CreatePartyCommand.
 /// </summary>
 public sealed class CreatePartyCommandValidator : AbstractValidator<CreatePartyCommand>
 {
     public CreatePartyCommandValidator()
     {
-            RuleFor(v => v.Type).NotNull();
             RuleFor(v => v.DisplayName).NotEmpty().MaximumLength(200);
-        }
+    }
 }

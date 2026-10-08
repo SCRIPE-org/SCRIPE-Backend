@@ -1,14 +1,14 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Hrms.Application.Commands;
 
 /// <summary>
-/// Validator for DeleteEmploymentRecordCommandValidator.
+/// Validator for DeleteEmploymentRecordCommand.
 /// </summary>
 public sealed class DeleteEmploymentRecordCommandValidator : AbstractValidator<DeleteEmploymentRecordCommand>
 {
     public DeleteEmploymentRecordCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
-        }
+            RuleFor(v => v.Id).NotEmpty();
+    }
 }
