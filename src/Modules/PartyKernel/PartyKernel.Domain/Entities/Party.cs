@@ -8,9 +8,9 @@ namespace PartyKernel.Domain.Entities;
 /// </summary>
 public class Party : AuditableEntity<Guid>, ITenantAwareEntity
 {
-    public Guid? TenantId { get; set; }
+    public Guid? TenantId { get; init; }
 
-    public PartyType Type { get; set; }
+    public PartyType Type { get; init; }
     public string DisplayName { get; set; } =
     null!;
     public Guid? LinkedAdminId { get; set; }
