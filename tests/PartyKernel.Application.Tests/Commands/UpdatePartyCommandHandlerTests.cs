@@ -37,14 +37,14 @@ public sealed class UpdatePartyCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Organization, "New Name", null, null);
+        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "New Name", null, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        existing.Type.Should().Be(PartyType.Organization);
+        existing.Type.Should().Be(PartyType.Person);
         existing.DisplayName.Should().Be("New Name");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -97,7 +97,7 @@ public sealed class UpdatePartyCommandHandlerTests
         _adminReader.GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Organization, "New Name", adminId, null);
+        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "New Name", adminId, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -122,7 +122,7 @@ public sealed class UpdatePartyCommandHandlerTests
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Organization, "New Name", foreignAdminId, null);
+        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "New Name", foreignAdminId, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -148,7 +148,7 @@ public sealed class UpdatePartyCommandHandlerTests
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Organization, "New Name", null, foreignUserId);
+        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "New Name", null, foreignUserId);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -172,7 +172,7 @@ public sealed class UpdatePartyCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Organization, "New Name", adminId, null);
+        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "New Name", adminId, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -183,4 +183,23 @@ public sealed class UpdatePartyCommandHandlerTests
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+    [Fact]
+    public async Task Handle_ShouldRejectPartyTypeChange_WithoutSaving()
+    {
+        var id = Guid.NewGuid();
+        var existing = new Entity { Id = id, Type = PartyType.Person, DisplayName = "Existing" };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var result = await _handler.Handle(
+            new UpdatePartyCommand("encrypted-id", PartyType.Organization, "Changed", null, null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        existing.Type.Should().Be(PartyType.Person);
+        existing.DisplayName.Should().Be("Existing");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
 }
