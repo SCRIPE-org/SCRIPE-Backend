@@ -67,6 +67,11 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
                 "Only a party of type Organization can have a PartyOrganization record.");
         }
 
+        if (request.PartyId != entity.PartyId)
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, "An Organization profile cannot be reassigned to another Party.");
+        }
+
         // Pre-empt the DB's real unique index on PartyId (PartyOrganizationConfiguration.cs)
         // with a clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         // Excludes this entity's own id so re-saving the same PartyId isn't a false conflict.
@@ -75,7 +80,6 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyOrganization"));
         }
 
-        entity.PartyId = request.PartyId;
         entity.LegalName = request.LegalName;
         entity.TaxId = request.TaxId;
 
