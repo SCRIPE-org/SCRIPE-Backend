@@ -15,7 +15,7 @@ public class QrLoginSessionConfiguration : IEntityTypeConfiguration<QrLoginSessi
 
         builder.Property(s => s.SessionToken).IsRequired().HasMaxLength(200);
         builder.Property(s => s.InitiatorIp).HasMaxLength(50);
-        builder.Property(s => s.InitiatorUserAgent).HasMaxLength(500);
+        builder.Property(s => s.InitiatorUserAgent).HasMaxLength(QrLoginSession.MaxInitiatorUserAgentLength);
         builder.Property(s => s.AccessToken).HasMaxLength(2000);
         builder.Property(s => s.RefreshTokenValue).HasMaxLength(500);
 
