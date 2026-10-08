@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class SchedulableResourceConfiguration : IEntityTypeConfiguration<SchedulableResource>
 {
     public void Configure(EntityTypeBuilder<SchedulableResource> builder)

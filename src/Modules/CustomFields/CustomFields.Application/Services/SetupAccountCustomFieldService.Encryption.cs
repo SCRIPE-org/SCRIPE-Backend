@@ -1,7 +1,10 @@
-using CustomFields.Domain.Interfaces;
+﻿using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Services;
 
+/// <summary>
+/// Represents the SetupAccountCustomFieldService type.
+/// </summary>
 public sealed partial class SetupAccountCustomFieldService
 {
     private readonly ITenantEncryptionKeyRepository? _tenantKeys;

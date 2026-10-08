@@ -69,8 +69,12 @@ public class ResourceRentalOfferingRepositoryTests
         var resourceId = Guid.NewGuid();
         var rental = new ResourceRentalOffering
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = Guid.NewGuid(), ResourceId = resourceId,
-            PriceBookId = Guid.NewGuid(), Version = 1,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OfferingId = Guid.NewGuid(),
+            ResourceId = resourceId,
+            PriceBookId = Guid.NewGuid(),
+            Version = 1,
         };
         await repo.AddAsync(rental);
         await context.SaveChangesAsync();

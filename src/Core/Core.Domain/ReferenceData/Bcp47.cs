@@ -1,4 +1,4 @@
-using System.Collections.Frozen;
+﻿using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 
@@ -21,6 +21,9 @@ namespace Core.Domain.ReferenceData;
 /// languages can this platform be translated into" want different answers, and the caller is the
 /// only one who knows which question is being asked.
 /// </param>
+/// <summary>
+/// Represents the Bcp47Language type.
+/// </summary>
 public sealed record Bcp47Language(
     string Subtag,
     string NameEn,

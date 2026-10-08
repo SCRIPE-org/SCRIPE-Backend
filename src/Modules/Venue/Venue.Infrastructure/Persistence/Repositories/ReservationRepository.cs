@@ -1,4 +1,4 @@
-using Core.Domain.Specifications;
+﻿using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
@@ -10,6 +10,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.Reservation;
 
 /// <summary>Reservation repository implementation.</summary>
+/// <summary>
+/// Represents the ReservationRepository type.
+/// </summary>
 public class ReservationRepository : Repository<Entity, Guid>, IReservationRepository
 {
     public ReservationRepository(VenueDbContext context)

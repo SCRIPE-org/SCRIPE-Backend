@@ -5,6 +5,9 @@
 namespace Venue.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the FixVenueIssues type.
+    /// </summary>
     public partial class FixVenueIssues : Migration
     {
         /// <inheritdoc />

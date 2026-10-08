@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Features.UpdateFeature;
+﻿using Entitlements.Application.Commands.Features.UpdateFeature;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -18,6 +18,9 @@ namespace Entitlements.Application.Commands.Features.UpdateFeature;
 /// already shipped on <c>UpdateAdminCommandHandler</c> and Wave 1's PartyKernel/Hrms commands;
 /// not a bug to fix here.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateFeatureCommand type.
+/// </summary>
 public sealed record UpdateFeatureCommand(
     string Id,
     string Name,

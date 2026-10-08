@@ -344,7 +344,10 @@ public sealed class CustomFieldsOwnershipRefusalTests
         var (handler, versions, _) = BuildGetOptionSetVersion(FakeCurrentUser.Authenticated());
         var version = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, OptionSetId = Guid.NewGuid(), VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            OptionSetId = Guid.NewGuid(),
+            VersionNumber = 1,
         };
         versions.GetByIdAsync(version.Id, Arg.Any<CancellationToken>()).Returns(version);
 
@@ -361,7 +364,10 @@ public sealed class CustomFieldsOwnershipRefusalTests
         var (handler, versions, items) = BuildGetOptionSetVersion(FakeCurrentUser.SuperAdmin());
         var version = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, OptionSetId = Guid.NewGuid(), VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            OptionSetId = Guid.NewGuid(),
+            VersionNumber = 1,
         };
         versions.GetByIdAsync(version.Id, Arg.Any<CancellationToken>()).Returns(version);
         items.GetByVersionIdAsync(version.Id, Arg.Any<CancellationToken>()).Returns(new List<OptionSetItem>());
@@ -392,8 +398,11 @@ public sealed class CustomFieldsOwnershipRefusalTests
         var (handler, _, versions, _) = BuildPublishOptionSetVersion(FakeCurrentUser.Authenticated());
         var version = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, OptionSetId = Guid.NewGuid(),
-            VersionNumber = 1, Status = FieldVersionStatus.Draft,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            OptionSetId = Guid.NewGuid(),
+            VersionNumber = 1,
+            Status = FieldVersionStatus.Draft,
         };
         versions.GetByIdAsync(version.Id, Arg.Any<CancellationToken>()).Returns(version);
 
@@ -421,8 +430,11 @@ public sealed class CustomFieldsOwnershipRefusalTests
         var set = new OptionSet { Id = Guid.NewGuid(), TenantId = null, StableKey = "s" };
         var version = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, OptionSetId = set.Id,
-            VersionNumber = 1, Status = FieldVersionStatus.Draft,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            OptionSetId = set.Id,
+            VersionNumber = 1,
+            Status = FieldVersionStatus.Draft,
         };
         versions.GetByIdAsync(version.Id, Arg.Any<CancellationToken>()).Returns(version);
         sets.GetByIdAsync(set.Id, Arg.Any<CancellationToken>()).Returns(set);
@@ -456,8 +468,11 @@ public sealed class CustomFieldsOwnershipRefusalTests
         var (handler, fieldVersions, _) = BuildUnbindOptionSet(FakeCurrentUser.Authenticated());
         var fieldVersion = new FieldVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, FieldDefinitionId = Guid.NewGuid(),
-            OptionSetVersionId = Guid.NewGuid(), Status = FieldVersionStatus.Draft,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            FieldDefinitionId = Guid.NewGuid(),
+            OptionSetVersionId = Guid.NewGuid(),
+            Status = FieldVersionStatus.Draft,
         };
         fieldVersions.GetByIdAsync(fieldVersion.Id, Arg.Any<CancellationToken>()).Returns(fieldVersion);
 
@@ -476,8 +491,11 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             // Draft, deliberately: Published routes through the open-draft-sibling lookup, which is
             // an unrelated conflict guard this test has no reason to also exercise.
-            Id = Guid.NewGuid(), TenantId = null, FieldDefinitionId = Guid.NewGuid(),
-            OptionSetVersionId = Guid.NewGuid(), Status = FieldVersionStatus.Draft,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            FieldDefinitionId = Guid.NewGuid(),
+            OptionSetVersionId = Guid.NewGuid(),
+            Status = FieldVersionStatus.Draft,
         };
         fieldVersions.GetByIdAsync(fieldVersion.Id, Arg.Any<CancellationToken>()).Returns(fieldVersion);
         fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
@@ -545,8 +563,11 @@ public sealed class CustomFieldsOwnershipRefusalTests
         var (handler, _, versions, _) = BuildUpdateOptionSetVersion(FakeCurrentUser.Authenticated());
         var version = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, OptionSetId = Guid.NewGuid(),
-            VersionNumber = 1, Status = FieldVersionStatus.Draft,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            OptionSetId = Guid.NewGuid(),
+            VersionNumber = 1,
+            Status = FieldVersionStatus.Draft,
         };
         versions.GetByIdAsync(version.Id, Arg.Any<CancellationToken>()).Returns(version);
 
@@ -573,8 +594,11 @@ public sealed class CustomFieldsOwnershipRefusalTests
         var set = new OptionSet { Id = Guid.NewGuid(), TenantId = null, StableKey = "s" };
         var version = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, OptionSetId = set.Id,
-            VersionNumber = 1, Status = FieldVersionStatus.Draft,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            OptionSetId = set.Id,
+            VersionNumber = 1,
+            Status = FieldVersionStatus.Draft,
         };
         versions.GetByIdAsync(version.Id, Arg.Any<CancellationToken>()).Returns(version);
         sets.GetByIdAsync(set.Id, Arg.Any<CancellationToken>()).Returns(set);

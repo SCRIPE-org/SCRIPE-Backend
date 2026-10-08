@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddPendingSignupSessionRecoveryIndexes type.
+    /// </summary>
     public partial class AddPendingSignupSessionRecoveryIndexes : Migration
     {
         /// <inheritdoc />

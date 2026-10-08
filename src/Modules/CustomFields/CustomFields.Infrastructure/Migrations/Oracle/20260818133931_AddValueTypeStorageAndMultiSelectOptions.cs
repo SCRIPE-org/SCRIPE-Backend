@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CustomFields.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddValueTypeStorageAndMultiSelectOptions type.
+    /// </summary>
     public partial class AddValueTypeStorageAndMultiSelectOptions : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using CatalogPricing.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +7,9 @@ namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 using Entity = CatalogPricing.Domain.Entities.CatalogItem;
 
 /// <summary>CatalogItem repository implementation.</summary>
+/// <summary>
+/// Represents the CatalogItemRepository type.
+/// </summary>
 public class CatalogItemRepository : Repository<Entity, Guid>, ICatalogItemRepository
 {
     public CatalogItemRepository(CatalogPricingDbContext context)

@@ -1,4 +1,4 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using CatalogPricing.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +7,9 @@ namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 using Entity = CatalogPricing.Domain.Entities.TaxCategory;
 
 /// <summary>TaxCategory repository implementation.</summary>
+/// <summary>
+/// Represents the TaxCategoryRepository type.
+/// </summary>
 public class TaxCategoryRepository : Repository<Entity, Guid>, ITaxCategoryRepository
 {
     public TaxCategoryRepository(CatalogPricingDbContext context)

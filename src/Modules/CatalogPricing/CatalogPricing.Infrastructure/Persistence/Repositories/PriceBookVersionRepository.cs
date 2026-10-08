@@ -1,4 +1,4 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +8,9 @@ namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 using Entity = CatalogPricing.Domain.Entities.PriceBookVersion;
 
 /// <summary>PriceBookVersion repository implementation.</summary>
+/// <summary>
+/// Represents the PriceBookVersionRepository type.
+/// </summary>
 public class PriceBookVersionRepository : Repository<Entity, Guid>, IPriceBookVersionRepository
 {
     public PriceBookVersionRepository(CatalogPricingDbContext context)

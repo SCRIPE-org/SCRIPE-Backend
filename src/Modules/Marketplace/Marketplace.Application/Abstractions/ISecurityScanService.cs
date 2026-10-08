@@ -1,4 +1,4 @@
-namespace Marketplace.Application.Abstractions;
+﻿namespace Marketplace.Application.Abstractions;
 
 /// <summary>
 /// Contract for scanning plugin manifest JSON payloads for security threats
@@ -22,6 +22,9 @@ public interface ISecurityScanService
 /// </summary>
 /// <param name="IsSafe">True if no violations were found.</param>
 /// <param name="Violations">List of violation descriptions if any threats were detected.</param>
+/// <summary>
+/// Represents the SecurityScanResult type.
+/// </summary>
 public record SecurityScanResult(bool IsSafe, string[] Violations)
 {
     /// <summary>A clean scan result with no violations.</summary>

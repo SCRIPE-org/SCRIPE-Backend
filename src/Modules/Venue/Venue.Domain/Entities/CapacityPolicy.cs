@@ -1,4 +1,4 @@
-namespace Venue.Domain.Entities;
+﻿namespace Venue.Domain.Entities;
 
 /// <summary>
 /// Owned value object: the capacity policy for a leaf (non-composite) <see cref="SchedulableResource"/>.
@@ -7,6 +7,9 @@ namespace Venue.Domain.Entities;
 /// conflict-engine concern, not modeled here.
 /// </summary>
 // ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
+/// <summary>
+/// Represents the CapacityPolicy type.
+/// </summary>
 public class CapacityPolicy
 {
     public ResourceAllocationMode AllocationMode { get; set; } = ResourceAllocationMode.SingleUnit;

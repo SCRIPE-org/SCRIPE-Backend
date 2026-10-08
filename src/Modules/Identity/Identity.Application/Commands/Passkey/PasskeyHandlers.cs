@@ -1,4 +1,4 @@
-// FILE-EXCEPTION: file length
+﻿// FILE-EXCEPTION: file length
 using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -16,9 +16,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Passkey;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Registration Handlers
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Begin passkey registration — generates a challenge and returns
@@ -245,9 +245,9 @@ public sealed class CompletePasskeyRegistrationHandler
         => credentialId.Length > 8 ? credentialId[..8] + "..." : credentialId;
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Authentication Handlers
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Begin passkey authentication — generates a challenge and returns
@@ -363,6 +363,9 @@ public sealed class BeginPasskeyAuthenticationHandler
 ///   (see VerifyAssertionAsync), not user verification, so it cannot stand in for a second
 ///   factor on its own — see the IsTwoFactorEnabled check below (SF-2).
 /// </remarks>
+/// <summary>
+/// Represents the VerifyPasskeyAuthenticationHandler type.
+/// </summary>
 public sealed class VerifyPasskeyAuthenticationHandler
     : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
 {
@@ -537,14 +540,14 @@ public sealed class VerifyPasskeyAuthenticationHandler
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-        // ═══════════════════════════════════════════════════════════════
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
         // SF-2: the assertion check above only verifies user PRESENCE (Fido2WebAuthnService.
         // VerifyAssertionAsync checks flag 0x01; it never inspects the user-verification flag
         // 0x04, and registration doesn't require UV either), so this ceremony does not
         // reliably prove AAL2+. Passkey login previously skipped the 2FA gate entirely on the
         // assumption that it did. Honor the account's own 2FA preference the same way
         // password and phone-OTP login do, instead of silently downgrading it.
-        // ═══════════════════════════════════════════════════════════════
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
         if (admin.IsTwoFactorEnabled)
         {
             // Persist the signature-counter/challenge-consumed updates already applied above
@@ -643,9 +646,9 @@ public sealed class VerifyPasskeyAuthenticationHandler
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Management Handlers
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// List all passkeys for the authenticated admin.

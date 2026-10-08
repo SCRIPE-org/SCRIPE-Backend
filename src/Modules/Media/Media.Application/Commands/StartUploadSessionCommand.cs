@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -23,6 +23,9 @@ namespace Media.Application.Commands;
 /// paired with <paramref name="OwnerEntityId"/> to bind the asset directly to an owning record.
 /// </param>
 /// <param name="OwnerEntityId">The encrypted entity identifier of the owning domain record.</param>
+/// <summary>
+/// Represents the StartUploadSessionCommand type.
+/// </summary>
 public record StartUploadSessionCommand(
     Guid TenantId,
     string Name,
@@ -44,6 +47,9 @@ public record StartUploadSessionCommand(
 /// Result returned upon successful creation and initialization of a chunked upload session.
 /// </summary>
 /// <param name="SessionId">The unique identifier assigned to the new upload session.</param>
+/// <summary>
+/// Represents the StartUploadSessionResult type.
+/// </summary>
 public record StartUploadSessionResult(Guid SessionId);
 
 /// <summary>
@@ -249,6 +255,9 @@ public sealed partial class StartUploadSessionCommandHandler(
 /// <param name="OwnerEntityId">
 /// The decrypted owner entity identifier previously validated at session initiation, or null for general library assets.
 /// </param>
+/// <summary>
+/// Represents the UploadSessionMetadata type.
+/// </summary>
 public record UploadSessionMetadata(
     Guid TenantId,
     string Name,

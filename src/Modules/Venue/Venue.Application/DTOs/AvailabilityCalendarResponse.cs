@@ -3,6 +3,9 @@
 namespace Venue.Application.DTOs;
 
 /// <summary>Response DTO for availabilityCalendar details (GET by ID), including its weekly windows.</summary>
+/// <summary>
+/// Represents the AvailabilityCalendarResponse type.
+/// </summary>
 public sealed record AvailabilityCalendarResponse(
     string Id,
     string ResourceId,

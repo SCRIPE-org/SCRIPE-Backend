@@ -1,10 +1,13 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.MessageTemplates.Queries;
 
+/// <summary>
+/// Represents the GetMessageTemplatesQueryHandler type.
+/// </summary>
 public sealed class GetMessageTemplatesQueryHandler
     : IRequestHandler<GetMessageTemplatesQuery, Result<PagedResult<MessageTemplateResponse>>>
 {

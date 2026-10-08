@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
+﻿using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -18,6 +18,9 @@ namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 /// unaffected by any restriction on "subscriptions". See
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 6.
 /// </remarks>
+/// <summary>
+/// Represents the SuspendSubscriptionCommand type.
+/// </summary>
 public sealed record SuspendSubscriptionCommand(
     string TenantId,
     string Reason,

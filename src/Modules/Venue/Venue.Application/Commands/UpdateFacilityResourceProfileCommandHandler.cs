@@ -10,6 +10,9 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Commands;
 
 /// <summary>Handler for UpdateFacilityResourceProfileCommand.</summary>
+/// <summary>
+/// Represents the UpdateFacilityResourceProfileCommandHandler type.
+/// </summary>
 public sealed class UpdateFacilityResourceProfileCommandHandler : IRequestHandler<UpdateFacilityResourceProfileCommand, Result>
 {
     private readonly IFacilityResourceProfileRepository _repository;

@@ -1,8 +1,11 @@
-
+﻿
 
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Full subscription dashboard analytics.</summary>
+/// <summary>
+/// Represents the SubscriptionDashboardResponse type.
+/// </summary>
 public sealed record SubscriptionDashboardResponse(
     /// <summary>Monthly Recurring Revenue in USD.</summary>
     decimal TotalMrrUsd,
@@ -29,6 +32,9 @@ public sealed record SubscriptionDashboardResponse(
 );
 
 /// <summary>Revenue for a single edition.</summary>
+/// <summary>
+/// Represents the RevenueByEditionDto type.
+/// </summary>
 public sealed record RevenueByEditionDto(
     string EditionName,
     decimal AmountUsd,
@@ -36,6 +42,9 @@ public sealed record RevenueByEditionDto(
 );
 
 /// <summary>Revenue in a single currency.</summary>
+/// <summary>
+/// Represents the RevenueByCurrencyDto type.
+/// </summary>
 public sealed record RevenueByCurrencyDto(
     string CurrencyCode,
     decimal TotalInCurrency,
@@ -44,7 +53,13 @@ public sealed record RevenueByCurrencyDto(
 );
 
 /// <summary>Monthly subscription growth data point.</summary>
+/// <summary>
+/// Represents the SubscriptionGrowthDto type.
+/// </summary>
 public sealed record SubscriptionGrowthDto(string Month, int New, int Canceled, int Net);
 
 /// <summary>Count per subscription status.</summary>
+/// <summary>
+/// Represents the SubscriptionStatusCountDto type.
+/// </summary>
 public sealed record SubscriptionStatusCountDto(string Status, int Count);

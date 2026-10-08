@@ -1,10 +1,13 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
 /// <summary>EF Core configuration for the PluginDefinition entity. Enforces unique Key index, bilingual name constraints, and manifest size limits.</summary>
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class PluginDefinitionConfiguration : IEntityTypeConfiguration<PluginDefinition>
 {
     public void Configure(EntityTypeBuilder<PluginDefinition> builder)

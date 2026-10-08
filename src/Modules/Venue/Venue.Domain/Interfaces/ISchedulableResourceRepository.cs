@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.SchedulableResource;
 
 /// <summary>SchedulableResource repository interface.</summary>
+/// <summary>
+/// Represents the ISchedulableResourceRepository type.
+/// </summary>
 public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
 {
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(

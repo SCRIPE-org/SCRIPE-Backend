@@ -1,8 +1,8 @@
-
+﻿
 
 namespace Entitlements.Application.DTOs;
 
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // PUBLIC (CLIENT-FACING) TENANT PLAN DTOs
 //
 // Isolated from admin DTOs by design:
@@ -15,7 +15,7 @@ namespace Entitlements.Application.DTOs;
 //   - Per-client-app plan filtering
 //   - Geo-targeted pricing
 //   - A/B test plan variations
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Public plan card shown on a tenant's pricing page.
@@ -44,6 +44,9 @@ public sealed record PublicTenantPlanResponse(
 );
 
 /// <summary>Feature value shown on the plan card (e.g., "10 GB storage").</summary>
+/// <summary>
+/// Represents the PublicPlanFeatureResponse type.
+/// </summary>
 public sealed record PublicPlanFeatureResponse(
     string Key,
     string Value,
@@ -52,6 +55,9 @@ public sealed record PublicPlanFeatureResponse(
 );
 
 /// <summary>Price point shown on the plan card (e.g., "$29/month").</summary>
+/// <summary>
+/// Represents the PublicPlanPriceResponse type.
+/// </summary>
 public sealed record PublicPlanPriceResponse(
     string Currency,
     string BillingCycle,
@@ -68,6 +74,9 @@ public sealed record PublicTenantInfoResponse(
 );
 
 /// <summary>Wrapper response for the public plans endpoint.</summary>
+/// <summary>
+/// Represents the PublicTenantPlansPageResponse type.
+/// </summary>
 public sealed record PublicTenantPlansPageResponse(
     PublicTenantInfoResponse Tenant,
     IReadOnlyList<PublicTenantPlanResponse> Plans

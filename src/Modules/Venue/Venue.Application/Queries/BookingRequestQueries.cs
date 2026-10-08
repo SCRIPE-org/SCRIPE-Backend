@@ -17,6 +17,9 @@ public sealed record GetBookingRequestsQuery(
 ) : IQuery<Result<PagedResult<BookingRequestListResponse>>>;
 
 /// <summary>Get bookingRequest by ID — cached for 10 minutes.</summary>
+/// <summary>
+/// Represents the GetBookingRequestByIdQuery type.
+/// </summary>
 public sealed record GetBookingRequestByIdQuery(string Id) : IQuery<Result<BookingRequestResponse>>, ICacheable
 {
     public string CacheKey => $"BookingRequests:{Id}";

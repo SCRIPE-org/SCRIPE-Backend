@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 
 namespace Core.Domain.Abstractions;
 
@@ -7,6 +7,9 @@ namespace Core.Domain.Abstractions;
 /// Specifications can be composed using And, Or, and Not combinators.
 /// </summary>
 /// <typeparam name="T">The entity type this specification applies to.</typeparam>
+/// <summary>
+/// Represents the ISpecification type.
+/// </summary>
 public interface ISpecification<T>
 {
     /// <summary>

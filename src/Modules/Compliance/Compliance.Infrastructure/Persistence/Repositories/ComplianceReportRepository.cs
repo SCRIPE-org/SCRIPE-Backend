@@ -1,4 +1,4 @@
-using Compliance.Domain.Entities;
+﻿using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
@@ -11,6 +11,9 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Provides queries for completed report lifecycle and background generation queues.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the ComplianceReportRepository type.
+/// </summary>
 public class ComplianceReportRepository(ComplianceDbContext context)
     : Repository<ComplianceReport, Guid>(context), IComplianceReportRepository
 {

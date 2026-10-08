@@ -1,10 +1,13 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.IdentityContext;
 
 namespace Identity.Application.Queries.IdentityContext;
 
+/// <summary>
+/// Represents the GetActorContextQueryHandler type.
+/// </summary>
 public sealed class GetActorContextQueryHandler
     : IRequestHandler<GetActorContextQuery, Result<ActorContextResponse>>
 {

@@ -1,4 +1,4 @@
-
+﻿
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +27,9 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <c>GET /api/v1/Invoices</c> return every tenant's invoices.
 /// </para>
 /// </remarks>
+/// <summary>
+/// Represents the InvoiceRepository type.
+/// </summary>
 public class InvoiceRepository : IInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;

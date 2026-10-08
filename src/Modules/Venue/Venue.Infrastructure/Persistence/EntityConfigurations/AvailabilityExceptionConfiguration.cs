@@ -4,6 +4,9 @@ using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class AvailabilityExceptionConfiguration : IEntityTypeConfiguration<AvailabilityException>
 {
     public void Configure(EntityTypeBuilder<AvailabilityException> builder)

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Abstractions;
 using Integrations.Application.DTOs;
@@ -8,8 +8,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Queries;
 
+/// <summary>
+/// Represents the GetApiKeyStatsQuery type.
+/// </summary>
 public record GetApiKeyStatsQuery(string KeyId, Guid TenantId) : IQuery<Result<ApiKeyStatsResponse>>;
 
+/// <summary>
+/// Represents the GetApiKeyStatsQueryHandler type.
+/// </summary>
 public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQuery, Result<ApiKeyStatsResponse>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;

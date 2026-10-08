@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
+﻿using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -6,6 +6,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 
 /// <summary>Create a new promotion for an edition.</summary>
+/// <summary>
+/// Represents the CreateEditionPromotionCommand type.
+/// </summary>
 public sealed record CreateEditionPromotionCommand(
     string EditionId,
     string Name,

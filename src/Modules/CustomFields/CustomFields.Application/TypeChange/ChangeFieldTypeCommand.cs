@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using CustomFields.Domain.Enums;
@@ -28,6 +28,9 @@ namespace CustomFields.Application.TypeChange;
 /// Required for a conversion <see cref="ValueTypeConversion.Classify"/> calls Lossy. Never accepted
 /// for an Impossible one — those are refused outright, with no flag that overrides them.
 /// </param>
+/// <summary>
+/// Represents the ChangeFieldTypeCommand type.
+/// </summary>
 public sealed record ChangeFieldTypeCommand(
     string FieldId,
     CustomFieldValueType TargetType,
@@ -46,6 +49,9 @@ public sealed record ChangeFieldTypeCommand(
 /// up a value row but they can open the person or the booking it belongs to.
 /// </param>
 /// <param name="Reason">Why this row cannot convert, in words an admin can act on.</param>
+/// <summary>
+/// Represents the ConversionRefusal type.
+/// </summary>
 public sealed record ConversionRefusal(Guid EntityFieldValueId, Guid OwnerEntityId, string Reason);
 
 /// <summary>
@@ -68,6 +74,9 @@ public sealed record ConversionRefusal(Guid EntityFieldValueId, Guid OwnerEntity
 /// False when the change was refused. Distinguished from <c>Converted == 0</c> because a field with no
 /// values at all converts successfully and legitimately writes nothing.
 /// </param>
+/// <summary>
+/// Represents the ChangeFieldTypeResult type.
+/// </summary>
 public sealed record ChangeFieldTypeResult(
     Guid JobRunId,
     ConversionKind Kind,

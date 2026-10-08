@@ -18,8 +18,13 @@ public class PriceEntryRepositoryTests
         var offeringId = Guid.NewGuid();
         var entry = new PriceEntry
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, PriceBookVersionId = versionId, OfferingId = offeringId,
-            Priority = 10, UnitPrice = 45.50m, CurrencyCode = "USD",
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            PriceBookVersionId = versionId,
+            OfferingId = offeringId,
+            Priority = 10,
+            UnitPrice = 45.50m,
+            CurrencyCode = "USD",
         };
 
         await repo.AddAsync(entry);

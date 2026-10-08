@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Compliance.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the MakeDsrAndComplianceReportTenantIdNullable type.
+    /// </summary>
     public partial class MakeDsrAndComplianceReportTenantIdNullable : Migration
     {
         /// <inheritdoc />

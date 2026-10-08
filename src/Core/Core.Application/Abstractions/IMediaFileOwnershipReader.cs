@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions;
+﻿namespace Core.Application.Abstractions;
 
 /// <summary>
 /// The two facts a consumer needs about a media file in order to decide whether a record may
@@ -28,6 +28,9 @@ namespace Core.Application.Abstractions;
 /// owner-pair check and is strictly weaker than it. Second, a port should expose what its consumer
 /// needs to decide, not the shape of the row behind it.
 /// </remarks>
+/// <summary>
+/// Represents the MediaFileDescriptor type.
+/// </summary>
 public sealed record MediaFileDescriptor(
     string? OwnerEntityTypeKey,
     Guid? OwnerEntityId,
@@ -45,6 +48,9 @@ public sealed record MediaFileDescriptor(
 /// and wired into the shared DI container, the same shape already used for
 /// <see cref="IMediaFileRegistrar"/> (port here, adapter in the owning module).
 /// </remarks>
+/// <summary>
+/// Represents the IMediaFileOwnershipReader type.
+/// </summary>
 public interface IMediaFileOwnershipReader
 {
     /// <summary>

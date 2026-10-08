@@ -10,6 +10,9 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetAvailabilityCalendarByIdQuery.</summary>
+/// <summary>
+/// Represents the GetAvailabilityCalendarByIdQueryHandler type.
+/// </summary>
 public sealed class GetAvailabilityCalendarByIdQueryHandler
     : IRequestHandler<GetAvailabilityCalendarByIdQuery, Result<AvailabilityCalendarResponse>>
 {

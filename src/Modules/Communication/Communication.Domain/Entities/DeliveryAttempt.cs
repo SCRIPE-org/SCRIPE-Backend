@@ -1,7 +1,10 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Communication.Domain.Entities;
 
+/// <summary>
+/// Represents the DeliveryAttempt type.
+/// </summary>
 public class DeliveryAttempt : AuditableEntity<Guid>
 {
     public Guid SentEmailLogId { get; set; }

@@ -1,4 +1,4 @@
-using Venue.Infrastructure.Persistence;
+﻿using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Entities;
@@ -11,6 +11,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.SchedulableResource;
 
 /// <summary>SchedulableResource repository implementation.</summary>
+/// <summary>
+/// Represents the SchedulableResourceRepository type.
+/// </summary>
 public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedulableResourceRepository
 {
     public SchedulableResourceRepository(VenueDbContext context)
@@ -47,7 +50,7 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
         return (items, totalCount);
     }
 
-        public async Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
     {
         return await (from sr in Context.Set<Entity>().AsNoTracking()
                       join frp in Context.Set<Venue.Domain.Entities.FacilityResourceProfile>().AsNoTracking() on sr.FacilityResourceProfileId equals frp.Id

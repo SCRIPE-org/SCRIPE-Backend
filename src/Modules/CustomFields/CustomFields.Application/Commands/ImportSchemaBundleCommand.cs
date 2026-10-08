@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using CustomFields.Application.DTOs;
@@ -27,6 +27,9 @@ public sealed record ImportSchemaBundleCommand(SchemaBundle Bundle)
 }
 
 /// <summary>What happened to one field group in the bundle.</summary>
+/// <summary>
+/// Represents the ImportedGroupOutcome type.
+/// </summary>
 public enum ImportedGroupOutcome
 {
     /// <summary>The group (and any of its fields the bundle described) was created.</summary>
@@ -56,6 +59,9 @@ public enum ImportedGroupOutcome
 /// How many of the bundle's definitions were created under this group. Zero for Skipped and Failed,
 /// and legitimately zero for a Created group that (like an exported empty group) carries no fields.
 /// </param>
+/// <summary>
+/// Represents the ImportedGroupResult type.
+/// </summary>
 public sealed record ImportedGroupResult(
     string EntityTypeKey,
     string StableKey,

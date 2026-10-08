@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddFieldDefinitionIsActive type.
+    /// </summary>
     public partial class AddFieldDefinitionIsActive : Migration
     {
         /// <inheritdoc />

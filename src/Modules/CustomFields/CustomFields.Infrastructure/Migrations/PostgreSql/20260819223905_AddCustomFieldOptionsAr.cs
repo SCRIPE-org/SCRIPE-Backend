@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldOptionsAr type.
+    /// </summary>
     public partial class AddCustomFieldOptionsAr : Migration
     {
         /// <inheritdoc />

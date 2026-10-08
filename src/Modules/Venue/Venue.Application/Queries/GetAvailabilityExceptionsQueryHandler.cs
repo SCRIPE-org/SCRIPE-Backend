@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
@@ -11,6 +11,9 @@ using Core.Application.Authorization;
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetAvailabilityExceptionsQuery.</summary>
+/// <summary>
+/// Represents the GetAvailabilityExceptionsQueryHandler type.
+/// </summary>
 public sealed class GetAvailabilityExceptionsQueryHandler
     : IRequestHandler<GetAvailabilityExceptionsQuery, Result<PagedResult<AvailabilityExceptionListResponse>>>
 {

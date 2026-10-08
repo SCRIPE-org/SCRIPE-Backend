@@ -1,4 +1,4 @@
-using AstraFlow.Mapper;
+﻿using AstraFlow.Mapper;
 using Venue.Application.DTOs;
 
 namespace Venue.Application.Mapping;
@@ -6,6 +6,9 @@ namespace Venue.Application.Mapping;
 using Entity = Venue.Domain.Entities.Facility;
 
 /// <summary>Explicit mapping rule for Facility entity DTOs.</summary>
+/// <summary>
+/// Represents the FacilityMappingRule type.
+/// </summary>
 public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
 {
     private static readonly ObjectMappingPair[] MappingPairs =

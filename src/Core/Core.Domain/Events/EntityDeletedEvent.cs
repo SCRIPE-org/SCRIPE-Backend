@@ -1,4 +1,4 @@
-namespace Core.Domain.Events;
+﻿namespace Core.Domain.Events;
 
 /// <summary>
 /// Wave 4. Raised by an owning module when one of its rows stops being reachable, so that other
@@ -78,6 +78,9 @@ namespace Core.Domain.Events;
 /// Subscribers should NOT branch on this to keep a reference alive — a row an admin cannot see is not
 /// a row a reference may resolve to.
 /// </param>
+/// <summary>
+/// Represents the EntityDeletedEvent type.
+/// </summary>
 public sealed record EntityDeletedEvent(
     string EntityTypeKey,
     Guid EntityId,

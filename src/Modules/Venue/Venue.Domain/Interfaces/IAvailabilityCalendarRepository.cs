@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.AvailabilityCalendar;
 
 /// <summary>AvailabilityCalendar repository interface.</summary>
+/// <summary>
+/// Represents the IAvailabilityCalendarRepository type.
+/// </summary>
 public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
 {
     /// <summary>
@@ -27,7 +30,7 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
     /// The Active calendar governing <paramref name="resourceId"/> at <paramref name="instantUtc"/>
     /// — i.e. <c>EffectiveFrom &lt;= instantUtc &lt; EffectiveTo</c> (or <c>EffectiveTo</c> null,
     /// open-ended), or null when no such calendar exists (the resource has no open availability
-    /// at all — layer 1 of Architecture Map §7's precedence chain). Used by
+    /// at all — layer 1 of Architecture Map Â§7's precedence chain). Used by
     /// <c>IAvailabilityProjectionResolver</c> (Slice B) to find the base calendar for a booking
     /// request's start instant.
     /// </summary>

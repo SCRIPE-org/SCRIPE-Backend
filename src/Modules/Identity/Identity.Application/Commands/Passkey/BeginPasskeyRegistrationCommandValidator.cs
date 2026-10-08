@@ -1,0 +1,14 @@
+using FluentValidation;
+
+namespace Identity.Application.Commands.Passkey;
+
+/// <summary>
+/// Validator for BeginPasskeyRegistrationCommand.
+/// </summary>
+public sealed class BeginPasskeyRegistrationCommandValidator : AbstractValidator<BeginPasskeyRegistrationCommand>
+{
+    public BeginPasskeyRegistrationCommandValidator()
+    {
+        RuleFor(v => v.DeviceName).MaximumLength(200).When(v => v.DeviceName != null);
+    }
+}

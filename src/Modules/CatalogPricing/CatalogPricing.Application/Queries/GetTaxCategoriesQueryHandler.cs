@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using CatalogPricing.Application.Commands;
 using CatalogPricing.Application.DTOs;
 using CatalogPricing.Domain.Entities;
@@ -9,6 +9,9 @@ using Core.Application.Localization;
 
 namespace CatalogPricing.Application.Queries;
 
+/// <summary>
+/// Represents the GetTaxCategoriesQueryHandler type.
+/// </summary>
 public sealed class GetTaxCategoriesQueryHandler(
     ITaxCategoryRepository taxes,
     ICurrentUser currentUser,

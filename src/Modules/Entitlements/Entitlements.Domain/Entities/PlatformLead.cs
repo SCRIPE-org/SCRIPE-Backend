@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 // FENCE: Future CRM/Leads
 namespace Entitlements.Domain.Entities;
@@ -6,7 +6,7 @@ namespace Entitlements.Domain.Entities;
 /// <summary>
 /// Represents a sales lead submitted via the public contact-sales form or created by an admin.
 ///
-/// Lifecycle: New → Contacted → Qualified → Converted | Closed
+/// Lifecycle: New â†’ Contacted â†’ Qualified â†’ Converted | Closed
 ///
 /// Deduplication: same email+company within 7 days returns the existing lead ID.
 /// Daily cap:     system-wide 1 000 leads/day (counted in the application layer).
@@ -21,7 +21,7 @@ namespace Entitlements.Domain.Entities;
 /// </summary>
 public class PlatformLead : AuditableEntity<Guid>
 {
-    // ── Contact Info ──
+    // â”€â”€ Contact Info â”€â”€
 
     /// <summary>Company or organisation name provided by the prospect.</summary>
     [Required]
@@ -53,7 +53,7 @@ public class PlatformLead : AuditableEntity<Guid>
     [MaxLength(4000)]
     public string? Message { get; set; }
 
-    // ── Lifecycle ──
+    // â”€â”€ Lifecycle â”€â”€
 
     /// <summary>Current CRM status of this lead.</summary>
     public LeadStatus Status { get; set; } = LeadStatus.New;
@@ -64,7 +64,7 @@ public class PlatformLead : AuditableEntity<Guid>
     /// <summary>UTC timestamp when the lead was first submitted.</summary>
     public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
 
-    // ── Conversion ──
+    // â”€â”€ Conversion â”€â”€
 
     /// <summary>UTC timestamp when the lead was converted to a tenant. Null = not converted.</summary>
     public DateTime? ConvertedAt { get; set; }
@@ -76,7 +76,7 @@ public class PlatformLead : AuditableEntity<Guid>
     [MaxLength(200)]
     public string? ConvertedToTenantId { get; set; }
 
-    // ── Assignment / Notes ──
+    // â”€â”€ Assignment / Notes â”€â”€
 
     /// <summary>
     /// ID of the admin who owns this lead.  Null = unassigned.
@@ -88,7 +88,7 @@ public class PlatformLead : AuditableEntity<Guid>
     [MaxLength(4000)]
     public new string? Notes { get; set; }
 
-    // ── Discovery Intelligence ──
+    // â”€â”€ Discovery Intelligence â”€â”€
     // Captured from the onboarding wizard discovery step (Q1/Q2/Q3).
     // Used by the sales team for lead qualification and scoring.
     // NEVER used for access control or pricing decisions — CRM data only.
@@ -124,6 +124,9 @@ public class PlatformLead : AuditableEntity<Guid>
 
 
 /// <summary>CRM lifecycle status of a platform lead.</summary>
+/// <summary>
+/// Represents the LeadStatus type.
+/// </summary>
 public enum LeadStatus
 {
     /// <summary>Freshly submitted, not yet reviewed.</summary>
@@ -143,6 +146,9 @@ public enum LeadStatus
 }
 
 /// <summary>How a platform lead was created.</summary>
+/// <summary>
+/// Represents the LeadSource type.
+/// </summary>
 public enum LeadSource
 {
     /// <summary>Submitted via the public self-service contact-sales form.</summary>

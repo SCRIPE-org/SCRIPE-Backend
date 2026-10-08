@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Promotions.GetEditionPromotions;
+﻿using Entitlements.Application.Queries.Promotions.GetEditionPromotions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -7,6 +7,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Promotions.GetEditionPromotions;
 
 /// <summary>Response DTO for edition promotions.</summary>
+/// <summary>
+/// Represents the EditionPromotionResponse type.
+/// </summary>
 public sealed record EditionPromotionResponse(
     string Id,
     string EditionId,

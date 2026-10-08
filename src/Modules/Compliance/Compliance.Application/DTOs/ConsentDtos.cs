@@ -1,4 +1,4 @@
-using Compliance.Domain.Enums;
+﻿using Compliance.Domain.Enums;
 
 namespace Compliance.Application.DTOs;
 
@@ -14,6 +14,9 @@ namespace Compliance.Application.DTOs;
 /// <param name="ReferenceUrl">External URL to the official regulation text.</param>
 /// <param name="IsActive">Whether the regulation profile is currently active.</param>
 /// <param name="Purposes">List of consent purposes defined under this regulation profile.</param>
+/// <summary>
+/// Represents the RegulationProfileResponse type.
+/// </summary>
 public record RegulationProfileResponse(
     string Id,
     string Code,
@@ -36,6 +39,9 @@ public record RegulationProfileResponse(
 /// <param name="LegalBasis">Applicable legal basis (e.g., Consent, LegitimateInterest, ContractualNecessity).</param>
 /// <param name="IsRequired">Whether consent for this purpose is mandatory to use the service.</param>
 /// <param name="SortOrder">Presentation order in consent capture forms.</param>
+/// <summary>
+/// Represents the ConsentPurposeResponse type.
+/// </summary>
 public record ConsentPurposeResponse(
     string Id,
     string Key,
@@ -56,6 +62,9 @@ public record ConsentPurposeResponse(
 /// <param name="IpAddress">Client IP address at the time of recording.</param>
 /// <param name="UserAgent">Client user agent string at the time of recording.</param>
 /// <param name="CollectionMethod">Channel or UI through which consent was gathered (e.g., settings, banner).</param>
+/// <summary>
+/// Represents the RecordConsentRequest type.
+/// </summary>
 public record RecordConsentRequest(
     string PurposeId,
     ConsentAction Action,
@@ -74,6 +83,9 @@ public record RecordConsentRequest(
 /// <param name="CurrentAction">Current active consent action (Granted or Withdrawn).</param>
 /// <param name="RequiresReConsent">Whether terms updated and re-consent is required.</param>
 /// <param name="LastUpdatedAt">Timestamp of the most recent consent action.</param>
+/// <summary>
+/// Represents the ConsentStatusResponse type.
+/// </summary>
 public record ConsentStatusResponse(
     string PurposeId,
     string PurposeKey,
@@ -90,6 +102,9 @@ public record ConsentStatusResponse(
 /// <param name="TotalSubjects">Total count of distinct data subjects tracked.</param>
 /// <param name="SubjectsRequiringReConsent">Count of data subjects needing re-consent.</param>
 /// <param name="GeneratedAt">Timestamp when the analytics snapshot was generated.</param>
+/// <summary>
+/// Represents the ConsentAnalyticsResponse type.
+/// </summary>
 public record ConsentAnalyticsResponse(
     Dictionary<string, double> OptInRates,
     int TotalSubjects,

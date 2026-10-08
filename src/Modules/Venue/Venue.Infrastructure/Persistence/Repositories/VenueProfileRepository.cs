@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
@@ -12,6 +12,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.VenueProfile;
 
 /// <summary>VenueProfile repository implementation.</summary>
+/// <summary>
+/// Represents the VenueProfileRepository type.
+/// </summary>
 public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRepository
 {
     public VenueProfileRepository(VenueDbContext context)

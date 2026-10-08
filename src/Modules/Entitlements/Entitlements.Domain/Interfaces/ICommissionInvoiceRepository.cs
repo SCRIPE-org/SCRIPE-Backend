@@ -1,4 +1,4 @@
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 
 namespace Entitlements.Domain.Interfaces;
 
@@ -41,6 +41,9 @@ public interface ICommissionInvoiceRepository
 }
 
 /// <summary>Summary stats for the platform commission dashboard.</summary>
+/// <summary>
+/// Represents the CommissionDashboardSummary type.
+/// </summary>
 public record CommissionDashboardSummary(
     decimal TotalUnbilledUsd,
     int PendingInvoiceCount,

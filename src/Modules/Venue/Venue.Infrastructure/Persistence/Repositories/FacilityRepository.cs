@@ -1,4 +1,4 @@
-using Core.Domain.Specifications;
+﻿using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
@@ -9,6 +9,9 @@ using Venue.Infrastructure.Persistence;
 namespace Venue.Infrastructure.Persistence.Repositories;
 
 /// <summary>Facility repository implementation.</summary>
+/// <summary>
+/// Represents the FacilityRepository type.
+/// </summary>
 public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepository
 {
     public FacilityRepository(VenueDbContext context)

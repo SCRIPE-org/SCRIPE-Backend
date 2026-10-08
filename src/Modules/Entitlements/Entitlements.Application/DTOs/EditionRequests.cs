@@ -1,9 +1,12 @@
-
+﻿
 using System.ComponentModel.DataAnnotations;
 
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Request DTO for creating an edition.</summary>
+/// <summary>
+/// Represents the CreateEditionRequest type.
+/// </summary>
 public sealed record CreateEditionRequest(
     [Required][MaxLength(200)] string Name,
     [MaxLength(300)] string? DisplayNameEn,
@@ -13,9 +16,9 @@ public sealed record CreateEditionRequest(
     [MaxLength(1000)] string? RecommendationLabels,
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
-    // ── Category ──
+    // â”€â”€ Category â”€â”€
     string? EditionCategoryId = null,
-    // ── Billing Controls ──
+    // â”€â”€ Billing Controls â”€â”€
     bool AllowMonthly = true,
     bool AllowYearly = true,
     bool AllowLifetime = true,
@@ -26,12 +29,15 @@ public sealed record CreateEditionRequest(
     int GracePeriodDays = 0,
     int MaxActiveSubscriptions = -1,
     int TierLevel = 0,
-    // ── Self-Service Controls ──
+    // â”€â”€ Self-Service Controls â”€â”€
     bool IsSelfServiceEnabled = true,
     bool IsContactSalesOnly = false
 );
 
 /// <summary>Request DTO for updating an edition.</summary>
+/// <summary>
+/// Represents the UpdateEditionRequest type.
+/// </summary>
 public sealed record UpdateEditionRequest(
     [Required][MaxLength(200)] string Name,
     [MaxLength(300)] string? DisplayNameEn,
@@ -41,9 +47,9 @@ public sealed record UpdateEditionRequest(
     [MaxLength(1000)] string? RecommendationLabels,
     string? FallbackEditionId,
     string? OverflowPolicy,
-    // ── Category ──
+    // â”€â”€ Category â”€â”€
     string? EditionCategoryId = null,
-    // ── Billing Controls ──
+    // â”€â”€ Billing Controls â”€â”€
     bool? AllowMonthly = null,
     bool? AllowYearly = null,
     bool? AllowLifetime = null,
@@ -54,13 +60,16 @@ public sealed record UpdateEditionRequest(
     int? GracePeriodDays = null,
     int? MaxActiveSubscriptions = null,
     int? TierLevel = null,
-    // ── Self-Service Controls ──
+    // â”€â”€ Self-Service Controls â”€â”€
     bool? IsSelfServiceEnabled = null,
     bool? IsContactSalesOnly = null
 )
 { public byte[]? RowVersion { get; set; } }
 
 /// <summary>Request DTO for setting a feature value on an edition.</summary>
+/// <summary>
+/// Represents the SetEditionFeatureRequest type.
+/// </summary>
 public sealed record SetEditionFeatureRequest(
     [Required] string FeatureId,
     [Required][MaxLength(500)] string Value,

@@ -9,82 +9,35 @@ using FluentValidation;
 namespace Compliance.Application.Validators;
 
 /// <summary>
-/// Defines utility methods and parameters for the Create Data Inventory Command Validator component within the identity, billing, or system layers.
+/// Validator for CreateDataInventoryCommand.
 /// </summary>
-public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataInventoryCommand>
+public sealed class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataInventoryCommand>
 {
-    private static readonly string[] ValidDataCategories =
-        ["Contact", "Profile", "Financial", "Security", "Organisation", "Content"];
-
-    private static readonly string[] ValidLegalBases =
-        ["Consent", "Contract", "LegalObligation", "VitalInterests", "PublicTask", "LegitimateInterests"];
-
     public CreateDataInventoryCommandValidator()
     {
-        RuleFor(x => x.ModuleName)
-            .NotEmpty().WithMessage("Module name is required.")
-            .MaximumLength(100).WithMessage("Module name must not exceed 100 characters.");
-
-        RuleFor(x => x.EntityName)
-            .NotEmpty().WithMessage("Entity name is required.")
-            .MaximumLength(100).WithMessage("Entity name must not exceed 100 characters.");
-
-        RuleFor(x => x.FieldName)
-            .NotEmpty().WithMessage("Field name is required.")
-            .MaximumLength(100).WithMessage("Field name must not exceed 100 characters.");
-
-        RuleFor(x => x.Category)
-            .NotEmpty().WithMessage("Data category is required.")
-            .Must(c => ValidDataCategories.Contains(c))
-            .WithMessage($"Data category must be one of: {string.Join(", ", ValidDataCategories)}.");
-
-        RuleFor(x => x.LegalBasis)
-            .NotEmpty().WithMessage("Legal basis is required.")
-            .Must(lb => ValidLegalBases.Contains(lb))
-            .WithMessage($"Legal basis must be one of: {string.Join(", ", ValidLegalBases)}.");
-
-        RuleFor(x => x.Description)
-            .MaximumLength(1000).When(x => x.Description is not null)
-            .WithMessage("Description must not exceed 1000 characters.");
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.ModuleName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.EntityName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.FieldName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Category).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+        RuleFor(v => v.LegalBasis).NotEmpty().MaximumLength(200);
     }
 }
 
 /// <summary>
-/// Defines utility methods and parameters for the Update Data Inventory Command Validator component within the identity, billing, or system layers.
+/// Validator for UpdateDataInventoryCommand.
 /// </summary>
-public class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataInventoryCommand>
+public sealed class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataInventoryCommand>
 {
-    private static readonly string[] ValidDataCategories =
-        ["Contact", "Profile", "Financial", "Security", "Organisation", "Content"];
-
-    private static readonly string[] ValidLegalBases =
-        ["Consent", "Contract", "LegalObligation", "VitalInterests", "PublicTask", "LegitimateInterests"];
-
     public UpdateDataInventoryCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty().WithMessage("Data inventory item ID is required.");
-
-        RuleFor(x => x.ModuleName)
-            .NotEmpty().WithMessage("Module name is required.")
-            .MaximumLength(100).WithMessage("Module name must not exceed 100 characters.");
-
-        RuleFor(x => x.EntityName)
-            .NotEmpty().WithMessage("Entity name is required.")
-            .MaximumLength(100).WithMessage("Entity name must not exceed 100 characters.");
-
-        RuleFor(x => x.FieldName)
-            .NotEmpty().WithMessage("Field name is required.")
-            .MaximumLength(100).WithMessage("Field name must not exceed 100 characters.");
-
-        RuleFor(x => x.Category)
-            .NotEmpty().WithMessage("Data category is required.")
-            .Must(c => ValidDataCategories.Contains(c))
-            .WithMessage($"Data category must be one of: {string.Join(", ", ValidDataCategories)}.");
-
-        RuleFor(x => x.LegalBasis)
-            .NotEmpty().WithMessage("Legal basis is required.")
-            .Must(lb => ValidLegalBases.Contains(lb))
-            .WithMessage($"Legal basis must be one of: {string.Join(", ", ValidLegalBases)}.");
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.ModuleName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.EntityName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.FieldName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Category).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+        RuleFor(v => v.LegalBasis).NotEmpty().MaximumLength(200);
     }
 }

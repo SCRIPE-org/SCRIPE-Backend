@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Finance.Application.DTOs;
@@ -6,6 +6,9 @@ using Finance.Domain.Entities;
 
 namespace Finance.Application.Commands;
 
+/// <summary>
+/// Represents the IssueCustomerInvoiceCommand type.
+/// </summary>
 public sealed record IssueCustomerInvoiceCommand(
     string CustomerPartyId,
     string PayerPartyId,
@@ -23,6 +26,9 @@ public sealed record IssueCustomerInvoiceCommand(
     public string[] CachePrefixesToInvalidate => ["FinanceInvoices:"];
 }
 
+/// <summary>
+/// Represents the RecordExternalPaymentCommand type.
+/// </summary>
 public sealed record RecordExternalPaymentCommand(
     string PayerPartyId,
     string? ReservationId,
@@ -39,6 +45,9 @@ public sealed record RecordExternalPaymentCommand(
     public string[] CachePrefixesToInvalidate => ["FinancePayments:", "FinanceInvoices:"];
 }
 
+/// <summary>
+/// Represents the AllocatePaymentCommand type.
+/// </summary>
 public sealed record AllocatePaymentCommand(
     string PaymentId,
     string InvoiceId,
@@ -49,6 +58,9 @@ public sealed record AllocatePaymentCommand(
     public string[] CachePrefixesToInvalidate => ["FinancePayments:", "FinanceInvoices:"];
 }
 
+/// <summary>
+/// Represents the IssuePaymentReceiptCommand type.
+/// </summary>
 public sealed record IssuePaymentReceiptCommand(
     string PaymentId,
     string IdempotencyKey,
@@ -58,6 +70,9 @@ public sealed record IssuePaymentReceiptCommand(
     public string[] CachePrefixesToInvalidate => ["FinancePayments:"];
 }
 
+/// <summary>
+/// Represents the RefundPaymentCommand type.
+/// </summary>
 public sealed record RefundPaymentCommand(
     string PaymentId,
     string InvoiceId,

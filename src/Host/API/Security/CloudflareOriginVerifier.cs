@@ -1,10 +1,13 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 
 namespace API.Security;
 
 /// <summary>The outcome of evaluating a request against Cloudflare origin verification.</summary>
+/// <summary>
+/// Represents the OriginVerificationDecision type.
+/// </summary>
 public enum OriginVerificationDecision
 {
     /// <summary>Request may proceed and CF/proxy headers may be trusted downstream.</summary>
@@ -67,7 +70,7 @@ public static class CloudflareOriginVerifier
         if (IsBypassPath(path))
             return OriginVerificationDecision.Bypassed;
 
-        // Fail-closed: enforcement on but no server secret configured ⇒ reject everything.
+        // Fail-closed: enforcement on but no server secret configured â‡’ reject everything.
         if (string.IsNullOrEmpty(expectedSecret))
             return OriginVerificationDecision.Rejected;
 

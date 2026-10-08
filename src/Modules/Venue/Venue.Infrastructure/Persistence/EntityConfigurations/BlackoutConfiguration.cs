@@ -4,6 +4,9 @@ using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class BlackoutConfiguration : IEntityTypeConfiguration<Blackout>
 {
     public void Configure(EntityTypeBuilder<Blackout> builder)

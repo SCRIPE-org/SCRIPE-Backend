@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 
 namespace Core.Application.Abstractions;
 
@@ -31,4 +31,7 @@ namespace Core.Application.Abstractions;
 /// </code>
 /// </summary>
 /// <typeparam name="TResponse">The type of each streamed item.</typeparam>
+/// <summary>
+/// Represents the IStreamQuery type.
+/// </summary>
 public interface IStreamQuery<out TResponse> : IStreamRequest<TResponse>;

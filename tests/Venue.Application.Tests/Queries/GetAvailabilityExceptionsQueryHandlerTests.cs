@@ -20,7 +20,7 @@ public sealed class GetAvailabilityExceptionsQueryHandlerTests
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
-        private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetAvailabilityExceptionsQueryHandler _handler;
 

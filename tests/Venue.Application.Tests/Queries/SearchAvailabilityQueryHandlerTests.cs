@@ -131,7 +131,9 @@ public sealed class SearchAvailabilityQueryHandlerTests
     {
         _resources.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>()).Returns(new SchedulableResource
         {
-            Id = _resourceId, Name = "Draft court", PublicationStatus = PublicationStatus.Draft,
+            Id = _resourceId,
+            Name = "Draft court",
+            PublicationStatus = PublicationStatus.Draft,
             Capacity = new CapacityPolicy { MaxConcurrentUsage = 3 },
         });
 
@@ -172,7 +174,8 @@ public sealed class SearchAvailabilityQueryHandlerTests
                 _resourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new AvailabilityCalendar
             {
-                ResourceId = _resourceId, TimeZoneId = "Africa/Cairo",
+                ResourceId = _resourceId,
+                TimeZoneId = "Africa/Cairo",
                 Status = AvailabilityCalendarStatus.Active,
             });
 
@@ -191,7 +194,8 @@ public sealed class SearchAvailabilityQueryHandlerTests
                 _resourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new AvailabilityCalendar
             {
-                ResourceId = _resourceId, TimeZoneId = "Africa/Cairo",
+                ResourceId = _resourceId,
+                TimeZoneId = "Africa/Cairo",
                 Status = AvailabilityCalendarStatus.Active,
             });
         Core.Domain.Primitives.TimeInterval? captured = null;
@@ -239,7 +243,8 @@ public sealed class SearchAvailabilityQueryHandlerTests
                 _resourceId, expectedUtc, Arg.Any<CancellationToken>())
             .Returns(new AvailabilityCalendar
             {
-                ResourceId = _resourceId, TimeZoneId = "America/New_York",
+                ResourceId = _resourceId,
+                TimeZoneId = "America/New_York",
                 Status = AvailabilityCalendarStatus.Active,
             });
 

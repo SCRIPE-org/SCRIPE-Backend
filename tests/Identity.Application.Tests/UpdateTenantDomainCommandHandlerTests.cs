@@ -55,7 +55,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             .Returns(domain);
 
         var result = await _handler.Handle(
-            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", "seif.com", 301),
+            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", new byte[] { 1 }, "seif.com", 301),
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
@@ -82,7 +82,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             .Returns(domain);
 
         var result = await _handler.Handle(
-            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", null, null),
+            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", new byte[] { 1 }, null, null),
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
@@ -106,7 +106,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             .Returns(domain);
 
         var result = await _handler.Handle(
-            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", "seif.com", 308),
+            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", new byte[] { 1 }, "seif.com", 308),
             CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();

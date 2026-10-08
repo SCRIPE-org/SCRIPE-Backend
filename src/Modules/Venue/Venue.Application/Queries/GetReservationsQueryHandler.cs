@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
@@ -11,6 +11,9 @@ using Core.Application.Authorization;
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetReservationsQuery.</summary>
+/// <summary>
+/// Represents the GetReservationsQueryHandler type.
+/// </summary>
 public sealed class GetReservationsQueryHandler
     : IRequestHandler<GetReservationsQuery, Result<PagedResult<ReservationListResponse>>>
 {

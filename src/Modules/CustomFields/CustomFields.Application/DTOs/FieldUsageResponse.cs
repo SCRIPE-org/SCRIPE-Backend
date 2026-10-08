@@ -1,4 +1,4 @@
-namespace CustomFields.Application.DTOs;
+﻿namespace CustomFields.Application.DTOs;
 
 /// <summary>
 /// What one custom-field definition is carrying, and what deleting it would cost
@@ -53,6 +53,9 @@ namespace CustomFields.Application.DTOs;
 /// can never disagree.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the FieldUsageResponse type.
+/// </summary>
 public sealed record FieldUsageResponse(
     int TotalValueCount,
     IReadOnlyList<FieldUsageByEntityTypeResponse> ByEntityType,
@@ -71,4 +74,7 @@ public sealed record FieldUsageResponse(
 /// </summary>
 /// <param name="EntityTypeKey">The owner entity type, e.g. "staff".</param>
 /// <param name="Count">Live value rows.</param>
+/// <summary>
+/// Represents the FieldUsageByEntityTypeResponse type.
+/// </summary>
 public sealed record FieldUsageByEntityTypeResponse(string EntityTypeKey, int Count);

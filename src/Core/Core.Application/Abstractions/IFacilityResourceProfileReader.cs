@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 
 namespace Core.Application.Abstractions;
 
@@ -11,6 +11,9 @@ namespace Core.Application.Abstractions;
 /// True only when the profile itself, its owning Facility, and its owning VenueProfile are all
 /// active — the rollup a caller needs without ever seeing Facility or VenueProfile directly.
 /// </param>
+/// <summary>
+/// Represents the FacilityResourceProfileSummary type.
+/// </summary>
 public sealed record FacilityResourceProfileSummary(
     Guid FacilityResourceProfileId,
     Guid TenantId,

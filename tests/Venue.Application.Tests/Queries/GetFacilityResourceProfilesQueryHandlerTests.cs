@@ -16,7 +16,7 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-        private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetFacilityResourceProfilesQueryHandler _handler;
 

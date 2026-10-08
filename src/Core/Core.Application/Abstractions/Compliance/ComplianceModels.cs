@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions.Compliance;
+﻿namespace Core.Application.Abstractions.Compliance;
 
 /// <summary>
 /// Identifies whether a data subject is an admin-level user or a tenant end-user.
@@ -53,6 +53,9 @@ public record AnonymizationResult(
 /// Why the category was declined, for the execution record. Required when <paramref name="Handled"/>
 /// is false so an operator reading a failed execution learns something actionable.
 /// </param>
+/// <summary>
+/// Represents the RetentionEnforcementOutcome type.
+/// </summary>
 public record RetentionEnforcementOutcome(
     int RecordsProcessed,
     bool Handled,

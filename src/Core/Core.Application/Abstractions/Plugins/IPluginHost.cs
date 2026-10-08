@@ -1,7 +1,10 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 
 namespace Core.Application.Abstractions.Plugins;
 
+/// <summary>
+/// Represents the IPluginHost type.
+/// </summary>
 public interface IPluginHost
 {
     Task<Result<Guid>> InstallAsync(Guid pluginDefId, Guid tenantId, Guid installedByUserId, CancellationToken ct);

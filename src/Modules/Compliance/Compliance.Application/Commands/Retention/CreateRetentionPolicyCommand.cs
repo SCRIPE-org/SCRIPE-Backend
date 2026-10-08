@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 
@@ -13,6 +13,9 @@ namespace Compliance.Application.Commands.Retention;
 /// Only reachable by a genuine platform-level caller, since the feature-check pipeline behavior
 /// rejects any other no-tenant caller before this handler runs. Otherwise the creating tenant.
 /// </param>
+/// <summary>
+/// Represents the CreateRetentionPolicyCommand type.
+/// </summary>
 public sealed record CreateRetentionPolicyCommand(
     Guid? TenantId,
     string Category,

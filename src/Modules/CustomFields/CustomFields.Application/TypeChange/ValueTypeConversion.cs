@@ -1,10 +1,13 @@
-using System.Globalization;
+﻿using System.Globalization;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.TypeChange;
 
 /// <summary>How a conversion between two value types behaves before any row is touched.</summary>
+/// <summary>
+/// Represents the ConversionKind type.
+/// </summary>
 public enum ConversionKind
 {
     /// <summary>
@@ -34,6 +37,9 @@ public enum ConversionKind
 /// <summary>What happened to one row.</summary>
 /// <param name="Converted">True when the target columns were written.</param>
 /// <param name="Reason">Null on success; otherwise why this row could not convert.</param>
+/// <summary>
+/// Represents the RowConversionResult type.
+/// </summary>
 public sealed record RowConversionResult(bool Converted, string? Reason)
 {
     public static readonly RowConversionResult Ok = new(true, null);
@@ -76,7 +82,7 @@ public static class ValueTypeConversion
 
         return (from, to) switch
         {
-            // ── Into free text. Every scalar has a canonical string form, and the two text columns
+            // â”€â”€ Into free text. Every scalar has a canonical string form, and the two text columns
             // differ only in width, so nothing is lost going into the unbounded one.
             (CustomFieldValueType.Text, CustomFieldValueType.LongText) => ConversionKind.Lossless,
             (CustomFieldValueType.Number, CustomFieldValueType.Text) => ConversionKind.Lossless,
@@ -88,11 +94,11 @@ public static class ValueTypeConversion
             // that do cannot be carried across without truncating. Truncation is not offered.
             (CustomFieldValueType.LongText, CustomFieldValueType.Text) => ConversionKind.Lossy,
 
-            // ── Out of free text. Parsing can fail per row, which is the definition of lossy here:
+            // â”€â”€ Out of free text. Parsing can fail per row, which is the definition of lossy here:
             // the rows that parse are converted and the rows that do not are reported, never cleared.
             (CustomFieldValueType.Text, CustomFieldValueType.Number) => ConversionKind.Lossy,
 
-            // ── Numeric family, one direction only. Both sit in ValueNumber as a decimal, so the
+            // â”€â”€ Numeric family, one direction only. Both sit in ValueNumber as a decimal, so the
             // column move is exact and the target applies no constraint the source did not.
             (CustomFieldValueType.Percent, CustomFieldValueType.Number) => ConversionKind.Lossless,
             (CustomFieldValueType.Rating, CustomFieldValueType.Number) => ConversionKind.Lossless,
@@ -261,5 +267,5 @@ public static class ValueTypeConversion
     /// The point of the message is which row failed and why, not to reproduce its contents.
     /// </summary>
     private static string Truncate(string text) =>
-        text.Length <= 40 ? text : text[..40] + "…";
+        text.Length <= 40 ? text : text[..40] + "â€¦";
 }

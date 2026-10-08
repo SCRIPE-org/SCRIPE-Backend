@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PartyKernel.Domain.Entities;
 
 namespace PartyKernel.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class PartyRelationshipConfiguration : IEntityTypeConfiguration<PartyRelationship>
 {
     public void Configure(EntityTypeBuilder<PartyRelationship> builder)

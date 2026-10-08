@@ -152,8 +152,12 @@ public class FieldVersionDiscardAndReadTests
     {
         _db.CustomFields.Add(new CustomField
         {
-            Id = _fieldId, TenantId = fieldTenant, EntityTypeKey = "party.person",
-            Key = "note", LabelEn = "Note", ValueType = CustomFieldValueType.Select,
+            Id = _fieldId,
+            TenantId = fieldTenant,
+            EntityTypeKey = "party.person",
+            Key = "note",
+            LabelEn = "Note",
+            ValueType = CustomFieldValueType.Select,
             // Scope contract is fail-closed since CorrectCustomFieldScopeSemantics: a
             // platform-owned fixture must say GLOBAL explicitly or the tenant-filtered
             // handler reads can no longer see it.
@@ -161,13 +165,19 @@ public class FieldVersionDiscardAndReadTests
         });
         _db.FieldDefinitions.Add(new FieldDefinition
         {
-            Id = _twinId, TenantId = fieldTenant, EntityTypeKey = "party.person",
-            StableKey = "note", LabelEn = "Note",
+            Id = _twinId,
+            TenantId = fieldTenant,
+            EntityTypeKey = "party.person",
+            StableKey = "note",
+            LabelEn = "Note",
         });
         var v1 = new FieldVersion
         {
-            Id = Guid.NewGuid(), TenantId = fieldTenant, FieldDefinitionId = _twinId,
-            VersionNumber = 1, ValueType = CustomFieldValueType.Select,
+            Id = Guid.NewGuid(),
+            TenantId = fieldTenant,
+            FieldDefinitionId = _twinId,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Select,
             Status = FieldVersionStatus.Published,
         };
         _db.FieldVersions.Add(v1);
@@ -179,7 +189,9 @@ public class FieldVersionDiscardAndReadTests
     {
         _db.FieldVisibilityRules.Add(new FieldVisibilityRule
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, FieldVersionId = versionId,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FieldVersionId = versionId,
             RuleType = FieldVisibilityRuleType.Permission,
             ExpressionJson = """{"op":"eq","field":"x","value":"1"}""",
             Priority = priority,
@@ -191,8 +203,12 @@ public class FieldVersionDiscardAndReadTests
     {
         _db.FieldOptions.Add(new FieldOption
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, FieldVersionId = versionId,
-            Key = key, LabelEn = key, Status = FieldOptionStatus.Active,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FieldVersionId = versionId,
+            Key = key,
+            LabelEn = key,
+            Status = FieldOptionStatus.Active,
         });
         _db.SaveChanges();
     }
@@ -459,8 +475,12 @@ public class FieldVersionDiscardAndReadTests
         // conflict because it is being asked to EXTEND a chain, which a reader is not.
         _db.CustomFields.Add(new CustomField
         {
-            Id = _fieldId, TenantId = TenantId, EntityTypeKey = "party.person",
-            Key = "orphan", LabelEn = "Orphan", ValueType = CustomFieldValueType.Text,
+            Id = _fieldId,
+            TenantId = TenantId,
+            EntityTypeKey = "party.person",
+            Key = "orphan",
+            LabelEn = "Orphan",
+            ValueType = CustomFieldValueType.Text,
         });
         _db.SaveChanges();
 

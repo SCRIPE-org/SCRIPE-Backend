@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Entitlements.Domain.Entities;
@@ -24,6 +24,9 @@ namespace Entitlements.Domain.Entities;
 /// customer invoices, receipts, refunds, balances, and taxes should live in a
 /// dedicated Finance module.
 /// </remarks>
+/// <summary>
+/// Represents the UserSubscription type.
+/// </summary>
 public class UserSubscription : AuditableEntity<Guid>
 {
     /// <summary>
@@ -74,7 +77,7 @@ public class UserSubscription : AuditableEntity<Guid>
     [MaxLength(1000)]
     public new string? Notes { get; set; }
 
-    // ── Version Pinning (Grandfathering) ──
+    // â”€â”€ Version Pinning (Grandfathering) â”€â”€
 
     /// <summary>
     /// The plan version number this subscription is pinned to.
@@ -83,7 +86,7 @@ public class UserSubscription : AuditableEntity<Guid>
     /// </summary>
     public int? TenantPlanVersionNumber { get; set; }
 
-    // ── Promotion Tracking ──
+    // â”€â”€ Promotion Tracking â”€â”€
 
     /// <summary>The promotion applied at subscription time. Null = no promo used.</summary>
     public Guid? PromotionId { get; set; }
@@ -100,7 +103,7 @@ public class UserSubscription : AuditableEntity<Guid>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? OriginalPrice { get; set; }
 
-    // ── Payment ──
+    // â”€â”€ Payment â”€â”€
 
     /// <summary>Payment method identifier (e.g. "stripe", "manual", "free").</summary>
     [MaxLength(50)]
@@ -110,7 +113,7 @@ public class UserSubscription : AuditableEntity<Guid>
     [MaxLength(255)]
     public string? ExternalPaymentId { get; set; }
 
-    // ── Grace Period ──
+    // â”€â”€ Grace Period â”€â”€
 
     /// <summary>When the grace period ends after expiry. Null if not in grace period.</summary>
     public DateTime? GracePeriodEndsAt { get; set; }
@@ -118,19 +121,19 @@ public class UserSubscription : AuditableEntity<Guid>
     /// <summary>When the subscription was suspended. Null if not suspended.</summary>
     public DateTime? SuspendedAt { get; set; }
 
-    // ── Self-Service ──
+    // â”€â”€ Self-Service â”€â”€
 
     /// <summary>Whether this subscription was created via self-service (true) or admin assignment (false).</summary>
     public bool IsSelfService { get; set; }
 
-    // ── Navigation ──
+    // â”€â”€ Navigation â”€â”€
     /// <summary>The tenant plan this subscription is for.</summary>
     public virtual TenantPlan TenantPlan { get; set; } = null!;
 
     /// <summary>The promotion used (nullable — may be deleted).</summary>
     public virtual TenantPlanPromotion? Promotion { get; set; }
 
-    // ── Computed helpers (not persisted) ── 
+    // â”€â”€ Computed helpers (not persisted) â”€â”€ 
 
     /// <summary>True if subscription status is Active, Trial, or Free.</summary>
     public new bool IsActive =>

@@ -1,9 +1,12 @@
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public sealed class PriceQuoteOverrideConfiguration : IEntityTypeConfiguration<PriceQuoteOverride>
 {
     public void Configure(EntityTypeBuilder<PriceQuoteOverride> builder)

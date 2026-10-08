@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Persistence.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddIdentityContextExtensions type.
+    /// </summary>
     public partial class AddIdentityContextExtensions : Migration
     {
         /// <inheritdoc />

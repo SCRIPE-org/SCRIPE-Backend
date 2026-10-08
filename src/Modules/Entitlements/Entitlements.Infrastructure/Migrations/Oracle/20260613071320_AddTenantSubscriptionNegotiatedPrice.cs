@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddTenantSubscriptionNegotiatedPrice type.
+    /// </summary>
     public partial class AddTenantSubscriptionNegotiatedPrice : Migration
     {
         /// <inheritdoc />

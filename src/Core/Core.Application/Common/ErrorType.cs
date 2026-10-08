@@ -1,5 +1,8 @@
-namespace Core.Application.Common;
+﻿namespace Core.Application.Common;
 
+/// <summary>
+/// Represents the ErrorType type.
+/// </summary>
 public enum ErrorType
 {
     Failure = 0,

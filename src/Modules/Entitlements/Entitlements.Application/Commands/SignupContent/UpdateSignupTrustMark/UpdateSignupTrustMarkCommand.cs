@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -7,6 +7,9 @@ namespace Entitlements.Application.Commands.SignupContent.UpdateSignupTrustMark;
 
 /// <summary>Updates an existing trust mark.</summary>
 /// <remarks>Candidates for FLS restriction: <see cref="LabelEn"/>, <see cref="LabelAr"/>.</remarks>
+/// <summary>
+/// Represents the UpdateSignupTrustMarkCommand type.
+/// </summary>
 public sealed record UpdateSignupTrustMarkCommand(
     string Id,
     string Kind,

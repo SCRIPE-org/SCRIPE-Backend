@@ -1,8 +1,11 @@
-using CustomFields.Domain.Enums;
+﻿using CustomFields.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.TypeChange;
 
+/// <summary>
+/// Represents the RollbackFieldTypeChangeCommandHandler type.
+/// </summary>
 public sealed partial class RollbackFieldTypeChangeCommandHandler
 {
     /// <summary>

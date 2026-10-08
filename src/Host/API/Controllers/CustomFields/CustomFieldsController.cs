@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -427,6 +427,9 @@ public class CustomFieldsController : ControllerBase
 /// Required when the conversion is classified as lossy. Has no effect on a conversion classified as
 /// impossible — those are refused outright, and there is deliberately no flag that overrides them.
 /// </param>
+/// <summary>
+/// Represents the ChangeFieldTypeRequest type.
+/// </summary>
 public sealed record ChangeFieldTypeRequest(
     CustomFieldValueType TargetType,
     bool ConfirmDataLoss = false);

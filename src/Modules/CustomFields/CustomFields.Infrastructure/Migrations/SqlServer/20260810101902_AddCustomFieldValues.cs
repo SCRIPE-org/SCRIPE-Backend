@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CustomFields.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldValues type.
+    /// </summary>
     public partial class AddCustomFieldValues : Migration
     {
         /// <inheritdoc />

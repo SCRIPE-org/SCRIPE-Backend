@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 
 namespace Core.Application.Abstractions.Plugins;
 
@@ -55,6 +55,9 @@ public interface IPluginDataStore
 }
 
 /// <summary>A single key-value entry in the plugin data store.</summary>
+/// <summary>
+/// Represents the PluginDataEntry type.
+/// </summary>
 public record PluginDataEntry(
     string Namespace,
     string Key,

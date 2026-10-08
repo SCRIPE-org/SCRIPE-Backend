@@ -47,7 +47,10 @@ public sealed class FieldVisibilityRuleLoaderTests
     private static FieldVersion Version(Guid id, Guid definitionId, int number, FieldVersionStatus status) =>
         new()
         {
-            Id = id, FieldDefinitionId = definitionId, VersionNumber = number, Status = status,
+            Id = id,
+            FieldDefinitionId = definitionId,
+            VersionNumber = number,
+            Status = status,
             ValueType = CustomFieldValueType.Text,
         };
 
@@ -57,7 +60,10 @@ public sealed class FieldVisibilityRuleLoaderTests
         FieldVisibilityRuleType type = FieldVisibilityRuleType.Context) =>
         new()
         {
-            Id = Guid.NewGuid(), FieldVersionId = versionId, RuleType = type, Priority = priority,
+            Id = Guid.NewGuid(),
+            FieldVersionId = versionId,
+            RuleType = type,
+            Priority = priority,
             ExpressionJson = """{"version":1,"visibleWhen":{"fieldKey":"status","operator":"isEmpty"}}""",
         };
 

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.OptionSets;
@@ -35,6 +35,9 @@ public sealed class CreateOptionSetRequest
 }
 
 /// <summary>Update a set's display metadata. StableKey and tenant scope are immutable.</summary>
+/// <summary>
+/// Represents the UpdateOptionSetRequest type.
+/// </summary>
 public sealed class UpdateOptionSetRequest
 {
     [Required]
@@ -52,6 +55,9 @@ public sealed class UpdateOptionSetRequest
 }
 
 /// <summary>One item in a submitted version item list.</summary>
+/// <summary>
+/// Represents the OptionSetItemRequest type.
+/// </summary>
 public sealed class OptionSetItemRequest
 {
     [Required]
@@ -77,6 +83,9 @@ public sealed class OptionSetItemRequest
 }
 
 /// <summary>A full item list, for creating a draft version or replacing a draft's contents.</summary>
+/// <summary>
+/// Represents the OptionSetVersionItemsRequest type.
+/// </summary>
 public sealed class OptionSetVersionItemsRequest
 {
     [Required]
@@ -84,6 +93,9 @@ public sealed class OptionSetVersionItemsRequest
 }
 
 /// <summary>Which published option-set version a field version should follow.</summary>
+/// <summary>
+/// Represents the BindOptionSetRequest type.
+/// </summary>
 public sealed class BindOptionSetRequest
 {
     [Required]

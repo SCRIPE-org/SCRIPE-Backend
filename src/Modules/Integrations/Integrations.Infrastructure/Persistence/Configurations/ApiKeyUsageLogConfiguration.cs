@@ -1,9 +1,12 @@
-using Integrations.Domain.Entities;
+﻿using Integrations.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Integrations.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class ApiKeyUsageLogConfiguration : IEntityTypeConfiguration<ApiKeyUsageLog>
 {
     public void Configure(EntityTypeBuilder<ApiKeyUsageLog> builder)

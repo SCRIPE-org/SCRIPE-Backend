@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -6,6 +6,9 @@ using AstraFlow.Mediator;
 namespace Plugins.Application.Commands.UpdatePluginSettings;
 
 /// <summary>Command to update the JSON settings configuration for a plugin installation.</summary>
+/// <summary>
+/// Represents the UpdatePluginSettingsCommand type.
+/// </summary>
 public sealed record UpdatePluginSettingsCommand(Guid InstallationId, Guid TenantId, string SettingsJson) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }

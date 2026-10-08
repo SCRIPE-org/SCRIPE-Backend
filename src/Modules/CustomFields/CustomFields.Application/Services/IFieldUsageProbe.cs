@@ -1,4 +1,4 @@
-using CustomFields.Domain.Entities;
+﻿using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Services;
@@ -36,6 +36,9 @@ namespace CustomFields.Application.Services;
 /// <see cref="IsPlatformWideScope"/> is true — a caller-scoped probe already knows the answer is
 /// "yours". A COUNT and never the ids: an impact decision needs the blast radius, not the names.
 /// </param>
+/// <summary>
+/// Represents the FieldUsageSnapshot type.
+/// </summary>
 public sealed record FieldUsageSnapshot(
     int TotalValueCount,
     IReadOnlyList<FieldUsageByEntityType> ByEntityType,

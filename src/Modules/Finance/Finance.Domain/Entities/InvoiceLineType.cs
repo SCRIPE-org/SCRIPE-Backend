@@ -1,5 +1,8 @@
-namespace Finance.Domain.Entities;
+﻿namespace Finance.Domain.Entities;
 
+/// <summary>
+/// Represents the InvoiceLineType type.
+/// </summary>
 public enum InvoiceLineType
 {
     Charge = 0,

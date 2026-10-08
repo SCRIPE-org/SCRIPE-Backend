@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using CustomFields.Domain.Entities;
 
 namespace CustomFields.Application.ValueTypes;
@@ -114,4 +114,7 @@ public interface IReferenceValidatingValueTypeHandler
 /// stated here rather than assumed.
 /// </param>
 /// <param name="EntityId">The owner record's own id, already decrypted.</param>
+/// <summary>
+/// Represents the ReferenceOwnerContext type.
+/// </summary>
 public sealed record ReferenceOwnerContext(string EntityTypeKey, Guid EntityId);

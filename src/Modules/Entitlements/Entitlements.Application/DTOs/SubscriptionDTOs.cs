@@ -1,8 +1,11 @@
-
+﻿
 
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Response DTO for subscription details.</summary>
+/// <summary>
+/// Represents the SubscriptionResponse type.
+/// </summary>
 public sealed record SubscriptionResponse(
     string Id,
     string TenantId,
@@ -22,27 +25,30 @@ public sealed record SubscriptionResponse(
     DateTime? DowngradedAt,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    // ── Pricing ──
+    // â”€â”€ Pricing â”€â”€
     string Currency,
     decimal BaseAmount,
     decimal AdjustmentAmount,
     decimal TotalAmount,
     decimal TotalAmountUsd,
     decimal ExchangeRateToUsd,
-    // ── Promotion ──
+    // â”€â”€ Promotion â”€â”€
     string? AppliedPromotionName,
     decimal PromotionDiscount,
-    // ── Refund ──
+    // â”€â”€ Refund â”€â”€
     string RefundType,
     decimal RefundAmount,
     DateTime? RefundedAt,
     string? RefundReason,
-    // ── Stripe ──
+    // â”€â”€ Stripe â”€â”€
     string? GatewayCustomerId,
     string? GatewaySubscriptionId
 );
 
 /// <summary>Response DTO for subscription list items.</summary>
+/// <summary>
+/// Represents the SubscriptionListResponse type.
+/// </summary>
 public sealed record SubscriptionListResponse(
     string Id,
     string TenantId,
@@ -59,22 +65,22 @@ public sealed record SubscriptionListResponse(
     string? DowngradedFromType,
     DateTime? DowngradedAt,
     DateTime CreatedAt,
-    // ── Pricing ──
+    // â”€â”€ Pricing â”€â”€
     string Currency,
     decimal BaseAmount,
     decimal AdjustmentAmount,
     decimal TotalAmount,
     decimal TotalAmountUsd,
     decimal ExchangeRateToUsd, // C4: was missing from list DTO
-                               // ── Promotion ──
+                               // â”€â”€ Promotion â”€â”€
     string? AppliedPromotionName,
     decimal PromotionDiscount,
-    // ── Refund ──
+    // â”€â”€ Refund â”€â”€
     string RefundType,
     decimal RefundAmount,
     DateTime? RefundedAt,
     string? RefundReason,
-    // ── Stripe ──
+    // â”€â”€ Stripe â”€â”€
     string? GatewayCustomerId,
     string? GatewaySubscriptionId
 );

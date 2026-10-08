@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Venue.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the InitialVenue type.
+    /// </summary>
     public partial class InitialVenue : Migration
     {
         /// <inheritdoc />

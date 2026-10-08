@@ -1,11 +1,11 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Passkey;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Registration Ceremony
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Begin passkey registration — generates a challenge and returns
@@ -26,9 +26,9 @@ public sealed record CompletePasskeyRegistrationCommand(
     string? Transports
 ) : ICommand<PasskeyRegistrationResult>;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Authentication Ceremony
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Begin passkey authentication — generates a challenge and returns
@@ -60,11 +60,14 @@ public sealed record VerifyPasskeyAuthenticationCommand(
     string? IpAddress
 ) : ICommand<TokenResponse>;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Passkey Management
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>List all passkeys for the authenticated admin</summary>
+/// <summary>
+/// Represents the ListPasskeysQuery type.
+/// </summary>
 public sealed record ListPasskeysQuery()
     : IQuery<List<PasskeyListResponse>>;
 
@@ -74,4 +77,7 @@ public sealed record ListPasskeysQuery()
 public sealed record RemovePasskeyCommand(Guid PasskeyId) : ICommand;
 
 /// <summary>Rename a passkey (update the friendly device name)</summary>
+/// <summary>
+/// Represents the RenamePasskeyCommand type.
+/// </summary>
 public sealed record RenamePasskeyCommand(Guid PasskeyId, string NewName) : ICommand;

@@ -1,4 +1,4 @@
-namespace Core.Application.Common;
+﻿namespace Core.Application.Common;
 
 /// <summary>
 /// Represents the result of an operation. Implements the Result Pattern for error handling.
@@ -34,6 +34,9 @@ public class Result
 /// Represents the result of an operation that returns a value
 /// </summary>
 /// <typeparam name="TValue">The type of the value</typeparam>
+/// <summary>
+/// Represents the Result type.
+/// </summary>
 public class Result<TValue> : Result
 {
     private readonly TValue? _value;

@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Communication.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddTenantIdToSentEmailLog type.
+    /// </summary>
     public partial class AddTenantIdToSentEmailLog : Migration
     {
         /// <inheritdoc />

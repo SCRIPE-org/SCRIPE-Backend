@@ -1,7 +1,10 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 
 namespace Finance.Domain.Entities;
 
+/// <summary>
+/// Represents the PaymentAllocation type.
+/// </summary>
 public class PaymentAllocation : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }

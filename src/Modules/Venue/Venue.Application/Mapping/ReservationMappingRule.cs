@@ -6,6 +6,9 @@ namespace Venue.Application.Mapping;
 using Entity = Venue.Domain.Entities.Reservation;
 
 /// <summary>Explicit mapping rule for Reservation entity DTOs.</summary>
+/// <summary>
+/// Represents the ReservationMappingRule type.
+/// </summary>
 public sealed class ReservationMappingRule : IDeclaredObjectMappingRule
 {
     private static readonly ObjectMappingPair[] MappingPairs =

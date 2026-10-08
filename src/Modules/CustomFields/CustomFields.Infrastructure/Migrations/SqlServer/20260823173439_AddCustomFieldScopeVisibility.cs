@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldScopeVisibility type.
+    /// </summary>
     public partial class AddCustomFieldScopeVisibility : Migration
     {
         /// <inheritdoc />

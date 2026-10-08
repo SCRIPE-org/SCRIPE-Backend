@@ -12,7 +12,6 @@ using Core.Application.Settings;
 
 namespace API.Filters;
 
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class RequireSignupRuntimeAttribute : ActionFilterAttribute
 {
     public override void OnActionExecuting(ActionExecutingContext context)

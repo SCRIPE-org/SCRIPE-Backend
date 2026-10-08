@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddLeadCommunicationLog type.
+    /// </summary>
     public partial class AddLeadCommunicationLog : Migration
     {
         /// <inheritdoc />

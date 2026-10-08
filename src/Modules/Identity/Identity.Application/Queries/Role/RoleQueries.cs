@@ -1,4 +1,4 @@
-using Core.Application.Caching;
+﻿using Core.Application.Caching;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
@@ -50,7 +50,7 @@ public sealed record GetRolePermissionsQuery(string RoleId)
 }
 
 /// <summary>
-/// Get available permissions for the current user's tenant, grouped by Module → Category.
+/// Get available permissions for the current user's tenant, grouped by Module â†’ Category.
 /// Super admin receives full catalog; tenant admin receives tenant's permission pool.
 /// Used by the Role Detail page — no client-side grouping needed.
 /// </summary>
@@ -58,6 +58,9 @@ public sealed record GetMyTenantAvailablePermissionsGroupedQuery(string? Search 
     : IQuery<Result<List<PermissionModuleGroup>>>;
 
 /// <summary>Get count of admins assigned to a role.</summary>
+/// <summary>
+/// Represents the GetRoleAdminCountQuery type.
+/// </summary>
 public sealed record GetRoleAdminCountQuery(string Id) : IQuery<Result<int>>;
 
 

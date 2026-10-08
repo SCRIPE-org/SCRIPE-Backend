@@ -5,6 +5,7 @@ using CatalogPricing.Application.Commands;
 using CatalogPricing.Application.DTOs;
 using CatalogPricing.Application.Queries;
 using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers.CatalogPricing;

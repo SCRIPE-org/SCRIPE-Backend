@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Entitlements.Domain.Entities;
 
@@ -18,6 +18,9 @@ public sealed record BulkUpdateLeadStatusCommand(
 ) : ICommand<BulkUpdateLeadStatusResult>;
 
 /// <summary>Summary returned after a bulk status update.</summary>
+/// <summary>
+/// Represents the BulkUpdateLeadStatusResult type.
+/// </summary>
 public sealed record BulkUpdateLeadStatusResult(
     int Updated,
     int NotFound,

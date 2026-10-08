@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Domain.Entities;
@@ -18,6 +18,9 @@ public sealed record GetEditionFeaturesForConversionQuery(
 ) : IQuery<Result<List<EditionFeatureForConversionGroup>>>;
 
 /// <summary>A group of related features (by Category).</summary>
+/// <summary>
+/// Represents the EditionFeatureForConversionGroup type.
+/// </summary>
 public sealed record EditionFeatureForConversionGroup(
     /// <summary>Category name, e.g. "Modules", "Quotas", "Security", "Configuration".</summary>
     string Category,
@@ -27,6 +30,9 @@ public sealed record EditionFeatureForConversionGroup(
 );
 
 /// <summary>A single configurable feature within the conversion wizard.</summary>
+/// <summary>
+/// Represents the EditionFeatureForConversionItem type.
+/// </summary>
 public sealed record EditionFeatureForConversionItem(
     /// <summary>Encrypted feature ID (used to create TenantFeatureOverride records).</summary>
     string FeatureId,
@@ -57,6 +63,9 @@ public sealed record EditionFeatureForConversionItem(
 );
 
 /// <summary>Handler for GetEditionFeaturesForConversionQuery.</summary>
+/// <summary>
+/// Represents the GetEditionFeaturesForConversionQueryHandler type.
+/// </summary>
 public sealed class GetEditionFeaturesForConversionQueryHandler
     : IRequestHandler<GetEditionFeaturesForConversionQuery, Result<List<EditionFeatureForConversionGroup>>>
 {

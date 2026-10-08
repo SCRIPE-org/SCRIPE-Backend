@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+﻿using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -9,6 +9,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 
 /// <summary>Change a tenant's base edition to a different one.</summary>
+/// <summary>
+/// Represents the ChangeEditionCommand type.
+/// </summary>
 public sealed record ChangeEditionCommand(
     string TenantId,
     string NewEditionId,

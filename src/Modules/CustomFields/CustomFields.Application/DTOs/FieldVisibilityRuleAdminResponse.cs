@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace CustomFields.Application.DTOs;
 
@@ -22,6 +22,9 @@ namespace CustomFields.Application.DTOs;
 /// HIDES its target field at runtime (the evaluator's fail-closed policy), so an administrator looking
 /// for "why is this field missing" needs to see it here.
 /// </param>
+/// <summary>
+/// Represents the FieldVisibilityRuleAdminResponse type.
+/// </summary>
 public sealed record FieldVisibilityRuleAdminResponse(
     string Id,
     string ExpressionJson,
@@ -32,6 +35,9 @@ public sealed record FieldVisibilityRuleAdminResponse(
 );
 
 /// <summary>Create-rule request body.</summary>
+/// <summary>
+/// Represents the CreateFieldVisibilityRuleRequest type.
+/// </summary>
 public sealed record CreateFieldVisibilityRuleRequest(
     [Required] string CustomFieldId,
     // No MaxLength: ExpressionJson is deliberately unbounded text in the schema, matching
@@ -43,6 +49,9 @@ public sealed record CreateFieldVisibilityRuleRequest(
 );
 
 /// <summary>Update-rule request body. The target field is immutable — see the command's doc comment.</summary>
+/// <summary>
+/// Represents the UpdateFieldVisibilityRuleRequest type.
+/// </summary>
 public sealed record UpdateFieldVisibilityRuleRequest(
     [Required] string ExpressionJson,
     int Priority = 0,

@@ -1,6 +1,9 @@
 ﻿namespace Venue.Application.DTOs;
 
 /// <summary>Read-only operator projection; source mutations stay with their existing workflows.</summary>
+/// <summary>
+/// Represents the VenueAttentionSignalResponse type.
+/// </summary>
 public sealed record VenueAttentionSignalResponse(
     string Kind,
     string Severity,
@@ -12,6 +15,9 @@ public sealed record VenueAttentionSignalResponse(
     DateTime? EndUtc,
     DateTime OccurredAtUtc);
 
+/// <summary>
+/// Represents the VenueAttentionPageResponse type.
+/// </summary>
 public sealed record VenueAttentionPageResponse(
     IReadOnlyList<VenueAttentionSignalResponse> Items,
     int TotalCount,

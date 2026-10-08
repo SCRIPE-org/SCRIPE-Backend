@@ -81,10 +81,16 @@ public sealed class MaterializeReservationReceivableHandlerTests
         invoices.GetByReservationIdForTenantAsync(tenantId, reservationId, Arg.Any<CancellationToken>())
             .Returns(new CustomerInvoice
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, ReservationId = reservationId,
-                PriceSnapshotId = snapshotId, PayerPartyId = Guid.NewGuid(),
-                SchedulableResourceId = Guid.NewGuid(), FacilityResourceProfileId = Guid.NewGuid(),
-                InvoiceNumber = "INV-1", CurrencyCode = "USD", CustomerPartyId = Guid.NewGuid(),
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ReservationId = reservationId,
+                PriceSnapshotId = snapshotId,
+                PayerPartyId = Guid.NewGuid(),
+                SchedulableResourceId = Guid.NewGuid(),
+                FacilityResourceProfileId = Guid.NewGuid(),
+                InvoiceNumber = "INV-1",
+                CurrencyCode = "USD",
+                CustomerPartyId = Guid.NewGuid(),
             });
         var existing = await invoices.GetByReservationIdForTenantAsync(tenantId, reservationId, CancellationToken.None);
         var @event = new ReservationCommercialSnapshotBoundEvent(

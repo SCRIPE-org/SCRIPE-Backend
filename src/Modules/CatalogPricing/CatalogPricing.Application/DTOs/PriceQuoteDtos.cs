@@ -1,7 +1,10 @@
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Application.DTOs;
 
+/// <summary>
+/// Represents the CalculatePriceQuoteRequest type.
+/// </summary>
 public sealed record CalculatePriceQuoteRequest(
     string OfferingId,
     string SchedulableResourceId,
@@ -13,18 +16,27 @@ public sealed record CalculatePriceQuoteRequest(
     DateTime ExpiresAtUtc,
     string IdempotencyKey);
 
+/// <summary>
+/// Represents the PriceQuoteLineResponse type.
+/// </summary>
 public sealed record PriceQuoteLineResponse(
     string Description,
     PriceQuoteLineType LineType,
     decimal Amount,
     int SortOrder);
 
+/// <summary>
+/// Represents the PriceQuoteTraceResponse type.
+/// </summary>
 public sealed record PriceQuoteTraceResponse(
     string Tier,
     bool Applied,
     string Reason,
     decimal? Amount);
 
+/// <summary>
+/// Represents the PriceQuoteResponse type.
+/// </summary>
 public sealed record PriceQuoteResponse(
     string Id,
     string QuoteNumber,
@@ -46,11 +58,17 @@ public sealed record PriceQuoteResponse(
     IReadOnlyList<PriceQuoteTraceResponse> Trace,
     bool WasIdempotentReplay);
 
+/// <summary>
+/// Represents the OverridePriceQuoteRequest type.
+/// </summary>
 public sealed record OverridePriceQuoteRequest(
     decimal AdjustmentAmount,
     string Reason,
     string IdempotencyKey);
 
+/// <summary>
+/// Represents the PriceQuoteOverrideResponse type.
+/// </summary>
 public sealed record PriceQuoteOverrideResponse(
     string Id,
     string PriceQuoteId,

@@ -8,6 +8,9 @@
 /// on Core.Application and stores only the already-validated primitives.
 /// </summary>
 // ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
+/// <summary>
+/// Represents the OperatingPolicy type.
+/// </summary>
 public class OperatingPolicy
 {
     /// <summary>Validated IANA timezone id business hours are expressed in (never "browser local").</summary>

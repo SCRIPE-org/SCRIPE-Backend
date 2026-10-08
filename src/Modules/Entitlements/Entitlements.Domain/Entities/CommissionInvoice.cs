@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Core.Domain.Enums;
 
@@ -10,15 +10,15 @@ namespace Entitlements.Domain.Entities;
 /// for commissions accumulated through non-Connect gateway payments (PayPal / Paymob).
 ///
 /// The platform auto-charges the tenant's Stripe payment method on file.
-/// If charge fails → retry up to MaxAutoChargeAttempts over RetryGraceDays.
-/// If all retries fail → mark Overdue → dispatch CommissionInvoiceOverdueEvent → suspend tenant.
+/// If charge fails â†’ retry up to MaxAutoChargeAttempts over RetryGraceDays.
+/// If all retries fail â†’ mark Overdue â†’ dispatch CommissionInvoiceOverdueEvent â†’ suspend tenant.
 ///
 /// Commission rate resolution (same for all gateways, single source of truth):
-///   TenantStripeAccount.CommissionRate → ConnectPlatformSettings.GlobalCommissionRate → 0.10m fallback.
+///   TenantStripeAccount.CommissionRate â†’ ConnectPlatformSettings.GlobalCommissionRate â†’ 0.10m fallback.
 /// </summary>
 public class CommissionInvoice : AuditableEntity<Guid>
 {
-    // ── Identity ──────────────────────────────────────────────────────────────────
+    // â”€â”€ Identity â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>The tenant this invoice is for.</summary>
     public Guid TenantId { get; set; }
@@ -30,7 +30,7 @@ public class CommissionInvoice : AuditableEntity<Guid>
     /// <summary>Auto-incrementing sequence for generating InvoiceNumber atomically.</summary>
     public int SequenceNumber { get; set; }
 
-    // ── Period ────────────────────────────────────────────────────────────────────
+    // â”€â”€ Period â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Start of the billing period covered by this invoice (inclusive).</summary>
     public DateTime PeriodStart { get; set; }
@@ -38,7 +38,7 @@ public class CommissionInvoice : AuditableEntity<Guid>
     /// <summary>End of the billing period covered by this invoice (inclusive).</summary>
     public DateTime PeriodEnd { get; set; }
 
-    // ── Amounts ───────────────────────────────────────────────────────────────────
+    // â”€â”€ Amounts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Sum of all CommissionLedgerEntry.CommissionAmount for this invoice.</summary>
     [Column(TypeName = "decimal(18,2)")]
@@ -47,7 +47,7 @@ public class CommissionInvoice : AuditableEntity<Guid>
     /// <summary>Currency of this invoice. Tenants are invoiced in their subscription currency.</summary>
     public Currency Currency { get; set; } = Currency.USD;
 
-    // ── Status & Dates ────────────────────────────────────────────────────────────
+    // â”€â”€ Status & Dates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Current lifecycle status.</summary>
     public CommissionInvoiceStatus Status { get; set; } = CommissionInvoiceStatus.Draft;
@@ -58,7 +58,7 @@ public class CommissionInvoice : AuditableEntity<Guid>
     /// <summary>When this invoice was successfully paid.</summary>
     public DateTime? PaidAt { get; set; }
 
-    // ── Auto-Charge Tracking ──────────────────────────────────────────────────────
+    // â”€â”€ Auto-Charge Tracking â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Which gateway was used to collect the commission.
@@ -84,12 +84,12 @@ public class CommissionInvoice : AuditableEntity<Guid>
     /// <summary>When the next auto-charge retry is scheduled.</summary>
     public DateTime? NextRetryAt { get; set; }
 
-    // ── Trigger ───────────────────────────────────────────────────────────────────
+    // â”€â”€ Trigger â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Why this invoice was generated: Monthly (scheduled) or Threshold (unbilled exceeded limit).</summary>
     public CommissionInvoiceTrigger Trigger { get; set; } = CommissionInvoiceTrigger.Monthly;
 
-    // ── Concurrency ───────────────────────────────────────────────────────────────
+    // â”€â”€ Concurrency â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Optimistic concurrency token. Guards against racing writers — e.g. the enforcement
@@ -99,19 +99,22 @@ public class CommissionInvoice : AuditableEntity<Guid>
     [ConcurrencyCheck]
     public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 
-    // ── Admin Metadata ────────────────────────────────────────────────────────────
+    // â”€â”€ Admin Metadata â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Admin-only notes (never exposed to tenant).</summary>
     [MaxLength(1000)]
     public new string? Notes { get; set; }
 
-    // ── Navigation ────────────────────────────────────────────────────────────────
+    // â”€â”€ Navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>All ledger entries included in this invoice.</summary>
     public virtual ICollection<CommissionLedgerEntry> LedgerEntries { get; set; } = new List<CommissionLedgerEntry>();
 }
 
 /// <summary>What triggered the generation of this commission invoice.</summary>
+/// <summary>
+/// Represents the CommissionInvoiceTrigger type.
+/// </summary>
 public enum CommissionInvoiceTrigger
 {
     /// <summary>Scheduled monthly rollup (1st of the month).</summary>

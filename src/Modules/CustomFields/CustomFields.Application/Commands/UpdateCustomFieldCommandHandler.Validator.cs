@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -11,6 +11,9 @@ using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Represents the UpdateCustomFieldCommandHandler type.
+/// </summary>
 public sealed partial class UpdateCustomFieldCommandHandler
 {
     private sealed record UpdateCustomFieldValidatedContext(

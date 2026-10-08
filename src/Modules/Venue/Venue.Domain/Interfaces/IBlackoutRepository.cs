@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.Blackout;
 
 /// <summary>Blackout repository interface.</summary>
+/// <summary>
+/// Represents the IBlackoutRepository type.
+/// </summary>
 public interface IBlackoutRepository : IRepository<Entity, Guid>
 {
     /// <summary>Blackouts for the resource whose [StartUtc, EndUtc) overlaps [startUtc, endUtc).</summary>

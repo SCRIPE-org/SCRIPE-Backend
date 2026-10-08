@@ -1,4 +1,4 @@
-namespace Entitlements.Domain.Interfaces;
+﻿namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
 /// Abstraction over the Stripe Checkout API for creating platform-level signup sessions.
@@ -34,4 +34,7 @@ public interface IStripeCheckoutService
 }
 
 /// <summary>Result returned by <see cref="IStripeCheckoutService.CreateCheckoutSessionAsync"/>.</summary>
+/// <summary>
+/// Represents the StripeCheckoutResult type.
+/// </summary>
 public record StripeCheckoutResult(string SessionId, string CheckoutUrl);

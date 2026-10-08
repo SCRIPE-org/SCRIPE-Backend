@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCurrencyValueTypeColumn type.
+    /// </summary>
     public partial class AddCurrencyValueTypeColumn : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-using Core.Domain.Specifications;
+﻿using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
@@ -10,6 +10,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.AvailabilityCalendar;
 
 /// <summary>AvailabilityCalendar repository implementation.</summary>
+/// <summary>
+/// Represents the AvailabilityCalendarRepository type.
+/// </summary>
 public class AvailabilityCalendarRepository
     : Repository<Entity, Guid>,
         IAvailabilityCalendarRepository

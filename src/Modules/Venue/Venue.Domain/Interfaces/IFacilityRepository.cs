@@ -1,9 +1,12 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
 
 /// <summary>Facility repository interface.</summary>
+/// <summary>
+/// Represents the IFacilityRepository type.
+/// </summary>
 public interface IFacilityRepository : IRepository<Facility, Guid>
 {
     Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(

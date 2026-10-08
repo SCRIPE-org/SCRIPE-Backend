@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
@@ -13,6 +13,9 @@ using Core.Application.Authorization;
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetBookingHoldsQuery.</summary>
+/// <summary>
+/// Represents the GetBookingHoldsQueryHandler type.
+/// </summary>
 public sealed class GetBookingHoldsQueryHandler
     : IRequestHandler<GetBookingHoldsQuery, Result<PagedResult<BookingHoldListResponse>>>
 {

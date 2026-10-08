@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Finance.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddFinanceInvoiceAdjustments type.
+    /// </summary>
     public partial class AddFinanceInvoiceAdjustments : Migration
     {
         /// <inheritdoc />

@@ -288,8 +288,8 @@ public sealed class CurrencyValueTypeHandlerTests
     [InlineData("JPY")]
     [InlineData("KWD")]
     [InlineData("ZZZ")]  // shape-valid but not a real ISO 4217 code -- accepted:
-                          // no authoritative full ISO list exists in this repo,
-                          // and R2 rules validation is shape-only.
+                         // no authoritative full ISO list exists in this repo,
+                         // and R2 rules validation is shape-only.
     public void Validate_Accepts_AnyThreeUppercaseLetterCode(string code)
     {
         var definition = new CustomField { ValueType = CustomFieldValueType.Currency };

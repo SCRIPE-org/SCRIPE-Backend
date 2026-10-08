@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
@@ -24,17 +24,17 @@ namespace API.Controllers;
 /// Admin API for managing the signup welcome screen content and trust signals.
 ///
 /// Endpoints:
-///   GET    /api/v1/signup/content                 → Full admin content payload
-///   PUT    /api/v1/signup/content/mode            → Set content mode (Seeded|Live)
-///   PUT    /api/v1/signup/content/welcome         → Upsert welcome copy
-///   POST   /api/v1/signup/content/trust-marks     → Create trust mark
-///   PUT    /api/v1/signup/content/trust-marks/{id} → Update trust mark
-///   DELETE /api/v1/signup/content/trust-marks/{id} → Soft-delete trust mark
-///   PUT    /api/v1/signup/content/trust-marks/reorder → Reorder trust marks
-///   POST   /api/v1/signup/content/logos           → Create customer logo
-///   PUT    /api/v1/signup/content/logos/{id}      → Update customer logo
-///   DELETE /api/v1/signup/content/logos/{id}      → Soft-delete customer logo
-///   PUT    /api/v1/signup/content/logos/reorder   → Reorder customer logos
+///   GET    /api/v1/signup/content                 â†’ Full admin content payload
+///   PUT    /api/v1/signup/content/mode            â†’ Set content mode (Seeded|Live)
+///   PUT    /api/v1/signup/content/welcome         â†’ Upsert welcome copy
+///   POST   /api/v1/signup/content/trust-marks     â†’ Create trust mark
+///   PUT    /api/v1/signup/content/trust-marks/{id} â†’ Update trust mark
+///   DELETE /api/v1/signup/content/trust-marks/{id} â†’ Soft-delete trust mark
+///   PUT    /api/v1/signup/content/trust-marks/reorder â†’ Reorder trust marks
+///   POST   /api/v1/signup/content/logos           â†’ Create customer logo
+///   PUT    /api/v1/signup/content/logos/{id}      â†’ Update customer logo
+///   DELETE /api/v1/signup/content/logos/{id}      â†’ Soft-delete customer logo
+///   PUT    /api/v1/signup/content/logos/reorder   â†’ Reorder customer logos
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -49,7 +49,7 @@ public class SignupContentController : ControllerBase
 
     public SignupContentController(ISender mediator) => _mediator = mediator;
 
-    // ── Read ───────────────────────────────────────────────────────────────────
+    // â”€â”€ Read â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Get the full admin signup content payload (mode + all content rows).</summary>
     [HttpGet]
@@ -60,7 +60,7 @@ public class SignupContentController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ── Mode ───────────────────────────────────────────────────────────────────
+    // â”€â”€ Mode â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Switch between Seeded (placeholder) and Live (real data) mode.</summary>
     [HttpPut("mode")]
@@ -73,7 +73,7 @@ public class SignupContentController : ControllerBase
         return result.IsSuccess ? Ok(new { success = true }) : this.ErrorResult(result.Error);
     }
 
-    // ── Welcome Content ────────────────────────────────────────────────────────
+    // â”€â”€ Welcome Content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Upsert the default welcome screen copy.</summary>
     [HttpPut("welcome")]
@@ -96,7 +96,7 @@ public class SignupContentController : ControllerBase
         return result.IsSuccess ? Ok(new { success = true }) : this.ErrorResult(result.Error);
     }
 
-    // ── Trust Marks ────────────────────────────────────────────────────────────
+    // â”€â”€ Trust Marks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Create a new trust mark.</summary>
     [HttpPost("trust-marks")]
@@ -168,7 +168,7 @@ public class SignupContentController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // ── Customer Logos ─────────────────────────────────────────────────────────
+    // â”€â”€ Customer Logos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Create a new customer logo.</summary>
     [HttpPost("logos")]
@@ -235,10 +235,16 @@ public class SignupContentController : ControllerBase
     }
 }
 
-// ── Request DTOs ──────────────────────────────────────────────────────────────
+// â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+/// <summary>
+/// Represents the SetModeRequest type.
+/// </summary>
 public sealed record SetModeRequest(string Mode);
 
+/// <summary>
+/// Represents the UpdateWelcomeRequest type.
+/// </summary>
 public sealed record UpdateWelcomeRequest(
     string HeadlineEn,
     string HeadlineAr,
@@ -251,6 +257,9 @@ public sealed record UpdateWelcomeRequest(
     string TrustedByLabelAr
 );
 
+/// <summary>
+/// Represents the CreateTrustMarkRequest type.
+/// </summary>
 public sealed record CreateTrustMarkRequest(
     string Key,
     string Kind,
@@ -261,6 +270,9 @@ public sealed record CreateTrustMarkRequest(
     bool IsRealData = false
 );
 
+/// <summary>
+/// Represents the UpdateTrustMarkRequest type.
+/// </summary>
 public sealed record UpdateTrustMarkRequest(
     string Kind,
     string LabelEn,
@@ -270,6 +282,9 @@ public sealed record UpdateTrustMarkRequest(
     bool IsRealData = false
 );
 
+/// <summary>
+/// Represents the CreateLogoRequest type.
+/// </summary>
 public sealed record CreateLogoRequest(
     string Key,
     string Name,
@@ -277,10 +292,16 @@ public sealed record CreateLogoRequest(
     bool IsRealData = false
 );
 
+/// <summary>
+/// Represents the UpdateLogoRequest type.
+/// </summary>
 public sealed record UpdateLogoRequest(
     string Name,
     string AssetUrl,
     bool IsRealData = false
 );
 
+/// <summary>
+/// Represents the ReorderRequest type.
+/// </summary>
 public sealed record ReorderRequest(IReadOnlyList<string> OrderedIds);

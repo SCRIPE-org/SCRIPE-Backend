@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Entitlements.Application.DTOs.Onboarding;
 
 namespace Entitlements.Application.Abstractions;
@@ -13,8 +13,8 @@ namespace Entitlements.Application.Abstractions;
 ///
 /// score(edition) = scaleFit + priorityCoverage
 ///   scaleFit         — how well the edition's tier matches the demand implied by the
-///                      chosen scale option's SignalWeight (bigger org → higher tier).
-///   priorityCoverage — sum over chosen priorities of (priority SignalWeight × whether the
+///                      chosen scale option's SignalWeight (bigger org â†’ higher tier).
+///   priorityCoverage — sum over chosen priorities of (priority SignalWeight Ã— whether the
 ///                      edition's features cover that priority); the top priority is weighted
 ///                      highest.
 ///
@@ -28,6 +28,9 @@ public interface IOnboardingRecommendationScorer
 }
 
 /// <summary>A single seeded answer option distilled to what scoring needs.</summary>
+/// <summary>
+/// Represents the ScoringOption type.
+/// </summary>
 public sealed record ScoringOption(
     string Value,
     string Label,
@@ -51,6 +54,9 @@ public sealed record OnboardingScoringInput(
 );
 
 /// <summary>The scorer's verdict before the handler localizes + shapes the response DTO.</summary>
+/// <summary>
+/// Represents the OnboardingRecommendationResult type.
+/// </summary>
 public sealed record OnboardingRecommendationResult(
     PublicEditionDto Edition,
     int Score,
@@ -60,6 +66,9 @@ public sealed record OnboardingRecommendationResult(
 );
 
 /// <summary>A reason code + the localization args that make it reference the user's own answers.</summary>
+/// <summary>
+/// Represents the ScoredReason type.
+/// </summary>
 public sealed record ScoredReason(
     string Key,
     object? Args = null

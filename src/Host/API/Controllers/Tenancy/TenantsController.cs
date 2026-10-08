@@ -95,7 +95,7 @@ public class TenantsController : ControllerBase
         [FromBody] UpdateTenantDomainRequest request)
     {
         var result = await _mediator.Send(new UpdateTenantDomainCommand(
-            id, domainId, request.RedirectTo, request.RedirectStatusCode));
+            id, domainId, request.RowVersion, request.RedirectTo, request.RedirectStatusCode));
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

@@ -1,10 +1,13 @@
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>EF Core persistence for durable commission charge attempts.</summary>
+/// <summary>
+/// Represents the CommissionChargeAttemptRepository type.
+/// </summary>
 public sealed class CommissionChargeAttemptRepository(EntitlementsDbContext db)
     : ICommissionChargeAttemptRepository
 {

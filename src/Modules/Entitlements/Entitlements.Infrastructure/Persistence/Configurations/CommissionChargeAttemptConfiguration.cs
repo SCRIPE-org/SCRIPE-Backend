@@ -1,10 +1,13 @@
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
 /// <summary>Configures commission charge attempts and database idempotency constraints.</summary>
+/// <summary>
+/// Represents the CommissionChargeAttemptConfiguration type.
+/// </summary>
 public sealed class CommissionChargeAttemptConfiguration
     : IEntityTypeConfiguration<CommissionChargeAttempt>
 {

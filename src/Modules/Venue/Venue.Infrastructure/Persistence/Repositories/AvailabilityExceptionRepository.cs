@@ -1,4 +1,4 @@
-using Core.Domain.Specifications;
+﻿using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Interfaces;
@@ -9,6 +9,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.AvailabilityException;
 
 /// <summary>AvailabilityException repository implementation.</summary>
+/// <summary>
+/// Represents the AvailabilityExceptionRepository type.
+/// </summary>
 public class AvailabilityExceptionRepository
     : Repository<Entity, Guid>,
         IAvailabilityExceptionRepository

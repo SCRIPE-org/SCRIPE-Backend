@@ -1,9 +1,12 @@
-using Identity.Domain.Entities;
+﻿using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public sealed class OperationalScopeGrantConfiguration : IEntityTypeConfiguration<OperationalScopeGrant>
 {
     public void Configure(EntityTypeBuilder<OperationalScopeGrant> builder)

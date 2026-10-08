@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
+﻿using Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -22,6 +22,9 @@ namespace Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPla
 /// (<c>null</c>). Candidates for documentation purposes: <see cref="DiscountValue"/>,
 /// <see cref="MinimumAmount"/>, <see cref="Description"/>.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateTenantPlanPromotionCommand type.
+/// </summary>
 public sealed record UpdateTenantPlanPromotionCommand(
     string Id,
     string TenantId,

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using CatalogPricing.Application.Abstractions;
 using CatalogPricing.Application.Authorization;
 using CatalogPricing.Application.DTOs;
@@ -14,6 +14,9 @@ namespace CatalogPricing.Application.Commands;
 
 /// <summary>Dedicated privileged price override path. The adjustment is gross and not
 /// automatically taxed: no jurisdictional policy is inferred at this layer.</summary>
+/// <summary>
+/// Represents the OverridePriceQuoteCommandHandler type.
+/// </summary>
 public sealed class OverridePriceQuoteCommandHandler(
     IPriceQuoteRepository quotes,
     IPriceQuoteLineRepository quoteLines,

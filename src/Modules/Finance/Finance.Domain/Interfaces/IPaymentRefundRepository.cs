@@ -1,8 +1,11 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Finance.Domain.Entities;
 
 namespace Finance.Domain.Interfaces;
 
+/// <summary>
+/// Represents the IPaymentRefundRepository type.
+/// </summary>
 public interface IPaymentRefundRepository : IRepository<PaymentRefund, Guid>
 {
     Task<PaymentRefund?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default);

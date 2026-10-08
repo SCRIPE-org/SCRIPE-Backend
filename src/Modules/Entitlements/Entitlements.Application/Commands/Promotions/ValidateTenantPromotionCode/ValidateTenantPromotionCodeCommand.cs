@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCode;
+﻿using Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCode;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCode;
 
 /// <summary>Validate a promotion code (rate-limited endpoint for end-users).</summary>
+/// <summary>
+/// Represents the ValidateTenantPromotionCodeCommand type.
+/// </summary>
 public sealed record ValidateTenantPromotionCodeCommand(
     string TenantId,
     string Code,

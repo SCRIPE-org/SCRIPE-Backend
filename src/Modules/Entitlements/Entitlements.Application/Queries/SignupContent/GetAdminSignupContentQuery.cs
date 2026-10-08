@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Entitlements.Application.Queries.SignupContent;
@@ -9,6 +9,9 @@ namespace Entitlements.Application.Queries.SignupContent;
 /// </summary>
 public sealed record GetAdminSignupContentQuery : IQuery<Result<AdminSignupContentDto>>;
 
+/// <summary>
+/// Represents the AdminSignupContentDto type.
+/// </summary>
 public sealed record AdminSignupContentDto(
     string ContentMode,
     AdminWelcomeContentDto WelcomeContent,

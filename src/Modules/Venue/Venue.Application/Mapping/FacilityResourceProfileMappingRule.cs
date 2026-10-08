@@ -6,6 +6,9 @@ namespace Venue.Application.Mapping;
 using Entity = Venue.Domain.Entities.FacilityResourceProfile;
 
 /// <summary>Explicit mapping rule for FacilityResourceProfile entity DTOs.</summary>
+/// <summary>
+/// Represents the FacilityResourceProfileMappingRule type.
+/// </summary>
 public sealed class FacilityResourceProfileMappingRule : IDeclaredObjectMappingRule
 {
     private static readonly ObjectMappingPair[] MappingPairs =

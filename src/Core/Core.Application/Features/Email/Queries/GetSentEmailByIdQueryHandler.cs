@@ -1,10 +1,13 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.Email.Queries;
 
+/// <summary>
+/// Represents the GetSentEmailByIdQueryHandler type.
+/// </summary>
 public sealed class GetSentEmailByIdQueryHandler
     : IRequestHandler<GetSentEmailByIdQuery, Result<SentEmailResponse>>
 {

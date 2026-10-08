@@ -1,10 +1,13 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the PaymentReceiptRepository type.
+/// </summary>
 public sealed class PaymentReceiptRepository(FinanceDbContext context)
     : Repository<PaymentReceipt, Guid>(context), IPaymentReceiptRepository
 {

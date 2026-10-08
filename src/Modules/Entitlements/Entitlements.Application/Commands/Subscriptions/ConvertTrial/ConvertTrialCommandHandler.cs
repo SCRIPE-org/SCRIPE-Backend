@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions;
+﻿using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.ConvertTrial;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -15,7 +15,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Subscriptions.ConvertTrial;
 
-/// <summary>Handler for ConvertTrialCommand ” converts trial to a real paid plan.</summary>
+/// <summary>Handler for ConvertTrialCommand â€ converts trial to a real paid plan.</summary>
+/// <summary>
+/// Represents the ConvertTrialCommandHandler type.
+/// </summary>
 public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -75,7 +78,7 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
-        // ── CALCULATE PRICING (trials had $0 pricing, now we need real pricing) ──
+        // â”€â”€ CALCULATE PRICING (trials had $0 pricing, now we need real pricing) â”€â”€
         var pricing = await _pricingService.CalculateAsync(
             subscription.EditionId,
             subscription.Currency,
@@ -96,7 +99,7 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
         tracked.EndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
         tracked.TrialEndsAt = null; // Clear trial marker
 
-        // ── Pricing fields ──
+        // â”€â”€ Pricing fields â”€â”€
         tracked.Currency = pricing.Currency;
         tracked.BaseAmount = pricing.BaseAmount;
         tracked.AdjustmentAmount = pricing.AdjustmentAmount;
@@ -104,7 +107,7 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
         tracked.TotalAmountUsd = pricing.TotalAmountUsd;
         tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
 
-        // ── PRESERVE existing promotion - subtract stored discount ──
+        // â”€â”€ PRESERVE existing promotion - subtract stored discount â”€â”€
         if (tracked.PromotionDiscount > 0)
         {
             tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);

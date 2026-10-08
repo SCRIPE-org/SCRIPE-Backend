@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Analytics.Domain.Entities;
 
 namespace Analytics.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class AnalyticsEventConfiguration : IEntityTypeConfiguration<AnalyticsEvent>
 {
     public void Configure(EntityTypeBuilder<AnalyticsEvent> builder)

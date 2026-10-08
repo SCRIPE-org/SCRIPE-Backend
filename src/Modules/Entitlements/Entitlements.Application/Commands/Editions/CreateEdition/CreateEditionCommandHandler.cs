@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Editions.CreateEdition;
+﻿using Entitlements.Application.Commands.Editions.CreateEdition;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -11,6 +11,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Editions.CreateEdition;
 
 /// <summary>Handler for CreateEditionCommand.</summary>
+/// <summary>
+/// Represents the CreateEditionCommandHandler type.
+/// </summary>
 public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionCommand, Result<string>>
 {
     private readonly IEditionRepository _editionRepo;
@@ -48,7 +51,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
 
     public async Task<Result<string>> Handle(CreateEditionCommand request, CancellationToken ct)
     {
-        // ── Retail Edition Gate ──
+        // â”€â”€ Retail Edition Gate â”€â”€
         // When a tenant admin (non-system) creates an edition, it's a "retail" edition.
         // Check if their subscription includes the Tenancy.RetailerEditions feature.
         if (_currentUser.ClaimTenantId.HasValue)
@@ -66,7 +69,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
                 );
             }
 
-            // ── MaxRetailEditions Quota ──
+            // â”€â”€ MaxRetailEditions Quota â”€â”€
             // Check if the tenant has reached the maximum number of retail editions allowed.
             var maxRetailEditions = await _featureChecker.GetLimitAsync(
                 _currentUser.ClaimTenantId.Value,
@@ -96,7 +99,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         if (await _editionRepo.NameExistsAsync(request.Name, null, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("edition"));
 
-        // ── Free Edition Invariants ────────────────────────────────────────────
+        // â”€â”€ Free Edition Invariants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // Resolve CategoryId from encrypted request before we apply rules.
         Guid? resolvedCategoryId = null;
         if (!string.IsNullOrEmpty(request.EditionCategoryId))
@@ -134,9 +137,9 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
             RecommendationLabels = request.RecommendationLabels,
             IsSystem = false,
             IsActive = true,
-            // Tenant admin creates retail edition → scope to their tenant
+            // Tenant admin creates retail edition â†’ scope to their tenant
             CreatedByTenantId = _currentUser.ClaimTenantId,
-            // ── Billing Controls ──
+            // â”€â”€ Billing Controls â”€â”€
             AllowMonthly = request.AllowMonthly,
             AllowYearly = request.AllowYearly,
             AllowLifetime = request.AllowLifetime,
@@ -147,16 +150,16 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
             GracePeriodDays = request.GracePeriodDays,
             MaxActiveSubscriptions = request.MaxActiveSubscriptions,
             TierLevel = request.TierLevel,
-            // ── Self-Service Controls ──
+            // â”€â”€ Self-Service Controls â”€â”€
             IsSelfServiceEnabled = request.IsSelfServiceEnabled,
             IsContactSalesOnly = request.IsContactSalesOnly,
-            // ── Category ── (reuse resolvedCategoryId computed above -- avoid decrypting twice)
+            // â”€â”€ Category â”€â”€ (reuse resolvedCategoryId computed above -- avoid decrypting twice)
             EditionCategoryId = resolvedCategoryId,
-            // ── Downgrade Policy ──
+            // â”€â”€ Downgrade Policy â”€â”€
             OverflowPolicy = request.OverflowPolicy != null && Enum.TryParse<OverflowPolicy>(request.OverflowPolicy, true, out var parsedPolicy)
                 ? parsedPolicy
                 : OverflowPolicy.Block,
-            // ── Stripe Connect commission override ──
+            // â”€â”€ Stripe Connect commission override â”€â”€
             ConnectCommissionRate = request.ConnectCommissionRate,
         };
 
@@ -206,7 +209,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
                 value = feature.DefaultValue;
             }
 
-            // Guard: Oracle treats "" as NULL → ensure non-null value for the DB column
+            // Guard: Oracle treats "" as NULL â†’ ensure non-null value for the DB column
             if (string.IsNullOrEmpty(value))
                 value = GetSafeDefault(feature.ValueType);
 
@@ -226,7 +229,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
 
         await _editionRepo.AddAsync(edition, ct);
 
-        // ── Iron Law Validation (Child â‰¤ Parent) ──
+        // â”€â”€ Iron Law Validation (Child Ã¢â€°Â¤ Parent) â”€â”€
         // For retail editions, validate that the features don't exceed the creator's own subscription.
         // We validate AFTER building the features but BEFORE saving, so we have full feature data.
         if (_currentUser.ClaimTenantId.HasValue)

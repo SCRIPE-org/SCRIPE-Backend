@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddStripeEventLogAttemptCount type.
+    /// </summary>
     public partial class AddStripeEventLogAttemptCount : Migration
     {
         /// <inheritdoc />

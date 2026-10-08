@@ -1,4 +1,4 @@
-using CustomFields.Domain.Enums;
+﻿using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.DTOs;
 
@@ -44,6 +44,9 @@ namespace CustomFields.Application.DTOs;
 /// </param>
 /// <param name="Groups">Groups referenced by the definitions, plus any empty groups in scope.</param>
 /// <param name="Definitions">The field definitions.</param>
+/// <summary>
+/// Represents the SchemaBundle type.
+/// </summary>
 public sealed record SchemaBundle(
     int FormatVersion,
     string? EntityTypeKey,

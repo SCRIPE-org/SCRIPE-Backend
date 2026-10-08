@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
+﻿using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 using Entitlements.Application.Commands.Promotions.DeleteEditionPromotion;
 using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 using Entitlements.Application.Commands.Promotions.ValidatePromoCode;
@@ -145,8 +145,11 @@ public class PromotionsController : ControllerBase
     }
 }
 
-// ── Request DTOs ──
+// â”€â”€ Request DTOs â”€â”€
 
+/// <summary>
+/// Represents the CreatePromotionRequest type.
+/// </summary>
 public sealed record CreatePromotionRequest(
     string Name,
     string? Description,
@@ -167,6 +170,9 @@ public sealed record CreatePromotionRequest(
     bool FirstTimeOnly
 );
 
+/// <summary>
+/// Represents the UpdatePromotionRequest type.
+/// </summary>
 public sealed record UpdatePromotionRequest(
     string? Name,
     string? Description,
@@ -175,4 +181,7 @@ public sealed record UpdatePromotionRequest(
     int? MaxRedemptions
 );
 
+/// <summary>
+/// Represents the ValidatePromoCodeRequest type.
+/// </summary>
 public sealed record ValidatePromoCodeRequest(string PromoCode);

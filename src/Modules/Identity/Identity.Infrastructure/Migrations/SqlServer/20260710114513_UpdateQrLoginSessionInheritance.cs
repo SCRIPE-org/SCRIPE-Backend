@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the UpdateQrLoginSessionInheritance type.
+    /// </summary>
     public partial class UpdateQrLoginSessionInheritance : Migration
     {
         /// <inheritdoc />

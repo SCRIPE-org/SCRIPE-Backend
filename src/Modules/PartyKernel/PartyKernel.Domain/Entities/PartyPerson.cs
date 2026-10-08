@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace PartyKernel.Domain.Entities;
@@ -11,6 +11,9 @@ namespace PartyKernel.Domain.Entities;
 /// <see cref="RaiseDeletedEvent"/>. <c>AggregateRoot</c> derives from <c>AuditableEntity</c>, so this
 /// is additive; it requires <c>builder.Ignore(e =&gt; e.DomainEvents)</c> in the EF configuration.
 /// </remarks>
+/// <summary>
+/// Represents the PartyPerson type.
+/// </summary>
 public class PartyPerson : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }

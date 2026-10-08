@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using CustomFields.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -119,6 +119,9 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext> : IDesignTimeDb
     }
 }
 
+/// <summary>
+/// Represents the SqlServerCustomFieldsDbContextFactory type.
+/// </summary>
 public class SqlServerCustomFieldsDbContextFactory : BaseCustomFieldsDbContextFactory
 <SqlServerCustomFieldsDbContext>
 {
@@ -132,6 +135,9 @@ public class SqlServerCustomFieldsDbContextFactory : BaseCustomFieldsDbContextFa
     }
 }
 
+/// <summary>
+/// Represents the OracleCustomFieldsDbContextFactory type.
+/// </summary>
 public class OracleCustomFieldsDbContextFactory : BaseCustomFieldsDbContextFactory
 <OracleCustomFieldsDbContext>
 {
@@ -148,6 +154,9 @@ public class OracleCustomFieldsDbContextFactory : BaseCustomFieldsDbContextFacto
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlCustomFieldsDbContextFactory type.
+/// </summary>
 public class PostgreSqlCustomFieldsDbContextFactory :
 BaseCustomFieldsDbContextFactory<PostgreSqlCustomFieldsDbContext>
 {

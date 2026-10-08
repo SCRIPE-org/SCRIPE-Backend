@@ -3,6 +3,9 @@
 namespace Venue.Application.DTOs;
 
 /// <summary>Request DTO for creating a venueProfile.</summary>
+/// <summary>
+/// Represents the CreateVenueProfileRequest type.
+/// </summary>
 public sealed record CreateVenueProfileRequest(
     [Required] string SiteId,
     [Required][MaxLength(50)] string Code,

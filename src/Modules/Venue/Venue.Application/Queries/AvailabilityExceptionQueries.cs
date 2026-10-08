@@ -19,6 +19,9 @@ public sealed record GetAvailabilityExceptionsQuery(
 }
 
 /// <summary>Get availabilityException by ID — cached for 10 minutes.</summary>
+/// <summary>
+/// Represents the GetAvailabilityExceptionByIdQuery type.
+/// </summary>
 public sealed record GetAvailabilityExceptionByIdQuery(string Id) : IQuery<Result<AvailabilityExceptionResponse>>, ICacheable, IRequireFeature
 {
     public string CacheKey => $"AvailabilityExceptions:{Id}";

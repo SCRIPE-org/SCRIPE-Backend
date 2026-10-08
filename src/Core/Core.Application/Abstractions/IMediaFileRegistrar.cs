@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions;
+﻿namespace Core.Application.Abstractions;
 
 /// <summary>
 /// Registers a file already written to storage via <see cref="IFileService"/> or
@@ -17,6 +17,9 @@ namespace Core.Application.Abstractions;
 /// <c>ITenantInfoResolver</c>/<c>ITenantAdminEmailResolver</c> (port here,
 /// adapter in the owning module).
 /// </remarks>
+/// <summary>
+/// Represents the IMediaFileRegistrar type.
+/// </summary>
 public interface IMediaFileRegistrar
 {
     /// <summary>
@@ -62,6 +65,9 @@ public interface IMediaFileRegistrar
 /// call site would flag it. A <see cref="MediaFileOwner"/> cannot be constructed half-populated.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the MediaFileRegistration type.
+/// </summary>
 public sealed record MediaFileRegistration(
     string Name,
     string FileName,
@@ -85,4 +91,7 @@ public sealed record MediaFileRegistration(
 /// </summary>
 /// <param name="EntityTypeKey">A key registered in <see cref="IEntityTypeRegistry"/>. An unregistered key is refused at retrieval, not at registration.</param>
 /// <param name="EntityId">The owning record's id.</param>
+/// <summary>
+/// Represents the MediaFileOwner type.
+/// </summary>
 public sealed record MediaFileOwner(string EntityTypeKey, Guid EntityId);

@@ -9,6 +9,9 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Commands;
 
 /// <summary>Handler for UpdateFacilityCommand.</summary>
+/// <summary>
+/// Represents the UpdateFacilityCommandHandler type.
+/// </summary>
 public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilityCommand, Result>
 {
     private readonly IFacilityRepository _repository;

@@ -3,6 +3,9 @@
 namespace Venue.Application.DTOs;
 
 /// <summary>Update facility request DTO. VenueProfileId is immutable and not included.</summary>
+/// <summary>
+/// Represents the UpdateFacilityRequest type.
+/// </summary>
 public sealed record UpdateFacilityRequest(
     [Required][MaxLength(50)] string Code,
     [Required][MaxLength(200)] string Name,

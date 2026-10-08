@@ -1,4 +1,4 @@
-using CustomFields.Domain.Enums;
+﻿using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.VisibilityRules;
 
@@ -21,6 +21,9 @@ namespace CustomFields.Application.VisibilityRules;
 /// parse as a Context expression and be reported as "could not be read", which is true but useless.
 /// Reporting the actual reason costs one field.
 /// </param>
+/// <summary>
+/// Represents the FieldVisibilityRuleInput type.
+/// </summary>
 public sealed record FieldVisibilityRuleInput(
     string TargetFieldKey,
     string ExpressionJson,
@@ -33,11 +36,17 @@ public sealed record FieldVisibilityRuleInput(
 /// <param name="RuleId">The rule that decided it.</param>
 /// <param name="Reason">Operator-facing explanation. Never contains a record VALUE — see the
 /// implementation's note on why.</param>
+/// <summary>
+/// Represents the FieldVisibilityDiagnostic type.
+/// </summary>
 public sealed record FieldVisibilityDiagnostic(string FieldKey, Guid RuleId, string Reason);
 
 /// <summary>The outcome of evaluating every rule for one record.</summary>
 /// <param name="HiddenFieldKeys">Keys to hide. Case-insensitive.</param>
 /// <param name="Diagnostics">One entry per rule that hid a field or failed to parse.</param>
+/// <summary>
+/// Represents the FieldVisibilityResult type.
+/// </summary>
 public sealed record FieldVisibilityResult(
     IReadOnlySet<string> HiddenFieldKeys,
     IReadOnlyList<FieldVisibilityDiagnostic> Diagnostics)
