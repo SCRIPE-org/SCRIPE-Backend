@@ -56,8 +56,10 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             }
         }
 
+        var partyId = Guid.NewGuid();
         var party = new Party
         {
+            Id = partyId,
             TenantId = tenantId,
             Type = PartyType.Person,
             DisplayName = request.FullName
@@ -65,7 +67,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         var person = new PartyPerson
         {
             TenantId = tenantId,
-            PartyId = party.Id,
+            PartyId = partyId,
             // The legacy schema requires both fields. Keep the complete entered name in the
             // existing 150-character name slot and leave FamilyName empty; never fabricate or split it.
             FirstName = request.FullName,
