@@ -67,6 +67,11 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
                 "Only a party of type Person can have a PartyPerson record.");
         }
 
+        if (request.PartyId != entity.PartyId)
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, "A Person profile cannot be reassigned to another Party.");
+        }
+
         // Pre-empt the DB's real unique index on PartyId (PartyPersonConfiguration.cs) with a
         // clean Conflict instead of an unhandled DbUpdateException at SaveChanges. Excludes
         // this entity's own id so re-saving the same PartyId isn't a false conflict.
@@ -75,7 +80,6 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyPerson"));
         }
 
-        entity.PartyId = request.PartyId;
         entity.FirstName = request.FirstName;
         entity.LastName = request.LastName;
         entity.DateOfBirth = request.DateOfBirth;
