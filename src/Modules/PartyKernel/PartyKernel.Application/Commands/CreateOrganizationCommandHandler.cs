@@ -55,8 +55,10 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
             }
         }
 
+        var partyId = Guid.NewGuid();
         var party = new Party
         {
+            Id = partyId,
             TenantId = tenantId,
             Type = PartyType.Organization,
             DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.LegalName : request.DisplayName
@@ -64,7 +66,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
         var organization = new PartyOrganization
         {
             TenantId = tenantId,
-            PartyId = party.Id,
+            PartyId = partyId,
             LegalName = request.LegalName
         };
 
