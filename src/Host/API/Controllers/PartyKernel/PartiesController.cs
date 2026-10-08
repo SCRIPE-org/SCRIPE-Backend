@@ -76,30 +76,6 @@ public class PartiesController : ControllerBase
     }
 
     /// <summary>
-    /// Create a Person and its Party identity atomically.
-    /// </summary>
-    [HttpPost("people")]
-    [PermissionRequired("parties.create")]
-    [PermissionRequired("party-people.create")]
-    public async Task<IActionResult> CreatePerson([FromBody] CreatePersonRequest request, CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(
-            new CreatePersonCommand(request.FullName, request.DateOfBirth, request.IsMinor), ct);
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return CreatedAtAction(nameof(GetProfile), new { id = result.Value }, new
-        {
-            id = result.Value,
-            type = "Person",
-            displayName = request.FullName,
-            fullName = request.FullName
-        });
-    }
-
-    /// <summary>
     /// Create an Organization and its Party identity atomically.
     /// </summary>
     [HttpPost("organizations")]
