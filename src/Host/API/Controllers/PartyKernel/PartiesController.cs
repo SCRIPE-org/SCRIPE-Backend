@@ -65,6 +65,66 @@ public class PartiesController : ControllerBase
     }
 
     /// <summary>
+    /// Get a tenant-scoped Party with its safe typed profile projection.
+    /// </summary>
+    [HttpGet("{id}/profile")]
+    [PermissionRequired("parties.view")]
+    public async Task<IActionResult> GetProfile(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetPartyProfileByIdQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Create a Person and its Party identity atomically.
+    /// </summary>
+    [HttpPost("people")]
+    [PermissionRequired("parties.create")]
+    [PermissionRequired("party-people.create")]
+    public async Task<IActionResult> CreatePerson([FromBody] CreatePersonRequest request, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new CreatePersonCommand(request.FullName, request.DateOfBirth, request.IsMinor), ct);
+        if (!result.IsSuccess)
+        {
+            return this.ErrorResult(result.Error);
+        }
+
+        return CreatedAtAction(nameof(GetProfile), new { id = result.Value }, new
+        {
+            id = result.Value,
+            type = "Person",
+            displayName = request.FullName,
+            fullName = request.FullName
+        });
+    }
+
+    /// <summary>
+    /// Create an Organization and its Party identity atomically.
+    /// </summary>
+    [HttpPost("organizations")]
+    [PermissionRequired("parties.create")]
+    [PermissionRequired("party-organizations.create")]
+    public async Task<IActionResult> CreateOrganization([FromBody] CreateOrganizationRequest request, CancellationToken ct = default)
+    {
+        var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.LegalName : request.DisplayName;
+        var result = await _mediator.Send(
+            new CreateOrganizationCommand(request.LegalName, displayName), ct);
+        if (!result.IsSuccess)
+        {
+            return this.ErrorResult(result.Error);
+        }
+
+        return CreatedAtAction(nameof(GetProfile), new { id = result.Value }, new
+        {
+            id = result.Value,
+            type = "Organization",
+            displayName,
+            legalName = request.LegalName
+        });
+    }
+
+    /// <summary>
     /// Create a new party
     /// </summary>
     [HttpPost]
