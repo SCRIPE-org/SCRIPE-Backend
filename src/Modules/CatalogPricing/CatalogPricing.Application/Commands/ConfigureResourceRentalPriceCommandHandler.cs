@@ -12,6 +12,9 @@ using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Commands;
 
+/// <summary>
+/// Represents the ConfigureResourceRentalPriceCommandHandler type.
+/// </summary>
 public sealed class ConfigureResourceRentalPriceCommandHandler(
     ICatalogItemRepository catalogItems,
     IOfferingRepository offerings,
@@ -102,8 +105,10 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
         if (currentRentals.Length == 1)
         {
             rental = currentRentals[0];
-            offering = await offerings.GetByIdAsync(rental.OfferingId, ct) ??
-                throw new InvalidOperationException($"Rental offering {rental.Id} has no CatalogPricing offering.");
+            var fetchedOffering = await offerings.GetByIdAsync(rental.OfferingId, ct);
+            if (fetchedOffering is null)
+                return Error.NotFound(ErrorCodes.NotFound, $"Rental offering {rental.Id} has no CatalogPricing offering.");
+            offering = fetchedOffering;
             if (offering.TenantId != tenantId.Value || offering.Status != OfferingStatus.Published)
                 return Error.Conflict(ErrorCodes.OperationConflict, localizer["pricing.configurationNotFound"]);
             if (offering.TaxCategoryId != taxCategoryId && !currentUser.HasPermission("catalog-pricing.apply-discount-tax.manage"))

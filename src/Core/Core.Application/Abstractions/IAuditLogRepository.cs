@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Domain.Entities;
 
 namespace Core.Application.Abstractions;
@@ -21,7 +21,7 @@ public interface IAuditLogRepository
     );
 
     /// <summary>
-    /// Streams all matching audit logs as an async enumerable — does NOT buffer
+    /// Streams all matching audit logs as an async enumerable â€” does NOT buffer
     /// results into a list. Use for large data sets (export, ETL, reporting pipelines).
     /// </summary>
     IAsyncEnumerable<AuditLog> StreamAsync(
@@ -91,7 +91,7 @@ public interface IAuditLogRepository
         CancellationToken ct = default
     );
 
-    // ── Archival (Gap 1.13) ──────────────────────────────────────────────
+    // â”€â”€ Archival (Gap 1.13) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Moves audit records older than the cutoff to the specified archival tier.
@@ -111,7 +111,7 @@ public interface IAuditLogRepository
         CancellationToken ct = default
     );
 
-    // ── Analytics (Gap 1.12) ─────────────────────────────────────────────
+    // â”€â”€ Analytics (Gap 1.12) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Gets hourly activity heatmap data for the specified period.
@@ -143,7 +143,7 @@ public interface IAuditLogRepository
         CancellationToken ct = default
     );
 
-    // ── Compliance (Gap 1.14) ────────────────────────────────────────────
+    // â”€â”€ Compliance (Gap 1.14) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Generates a compliance report for the specified report type and period.
@@ -225,7 +225,7 @@ public sealed record BlockedIPSummary(
 /// </summary>
 public sealed record EventTypeCount(string EventType, int Count);
 
-// ── Analytics DTOs (Gap 1.12) ────────────────────────────────────────
+// â”€â”€ Analytics DTOs (Gap 1.12) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Heatmap data point: activity count per hour-of-day and day-of-week.
@@ -245,9 +245,15 @@ public sealed record AuditAnalyticsSummary(
 );
 
 /// <summary>Module-level activity counts.</summary>
+/// <summary>
+/// Represents the ModuleActivitySummary type.
+/// </summary>
 public sealed record ModuleActivitySummary(string ModuleTag, int EventCount, double Percentage);
 
 /// <summary>Top active user ranking.</summary>
+/// <summary>
+/// Represents the TopUserActivity type.
+/// </summary>
 public sealed record TopUserActivity(
     Guid? UserId,
     string Username,
@@ -256,17 +262,17 @@ public sealed record TopUserActivity(
     DateTime LastActiveAt
 );
 
-// ── Compliance DTOs (Gap 1.14) ───────────────────────────────────────
+// â”€â”€ Compliance DTOs (Gap 1.14) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Compliance report types matching common regulatory frameworks.
 /// </summary>
 public enum ComplianceReportType
 {
-    /// <summary>SOC 2: User access review — who has access to what.</summary>
+    /// <summary>SOC 2: User access review â€” who has access to what.</summary>
     AccessReview = 0,
 
-    /// <summary>GDPR: PII access log — who accessed personal data.</summary>
+    /// <summary>GDPR: PII access log â€” who accessed personal data.</summary>
     PIIAccessLog = 1,
 
     /// <summary>SOC 2 / ISO 27001: Privilege escalation attempts.</summary>
@@ -294,6 +300,9 @@ public sealed record ComplianceReportData(
 );
 
 /// <summary>High-level report summary numbers.</summary>
+/// <summary>
+/// Represents the ComplianceReportSummary type.
+/// </summary>
 public sealed record ComplianceReportSummary(
     int TotalEntries,
     int HighRiskEntries,
@@ -303,6 +312,9 @@ public sealed record ComplianceReportSummary(
 );
 
 /// <summary>Individual compliance report line item.</summary>
+/// <summary>
+/// Represents the ComplianceReportEntry type.
+/// </summary>
 public sealed record ComplianceReportEntry(
     DateTime Timestamp,
     string EventType,

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -10,12 +10,15 @@ namespace Core.Application.Behaviors;
 /// Commands opt-in by implementing <see cref="IRequireFeature"/>.
 ///
 /// When the Entitlements module is not deployed, NoOpFeatureChecker returns true for all checks,
-/// so this behavior is effectively a no-op — zero overhead, zero behavior change.
+/// so this behavior is effectively a no-op â€” zero overhead, zero behavior change.
 ///
 /// Default pipeline order is configured through <see cref="ScripeMediatorOptions.DefaultPipelineOrder"/>.
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type (must be Result or Result&lt;T&gt;)</typeparam>
+/// <summary>
+/// Represents the FeatureCheckBehavior type.
+/// </summary>
 public sealed class FeatureCheckBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
@@ -85,7 +88,7 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         {
             var error = Error.Forbidden(_localizer["feature.notAvailable"]);
 
-            // Create failure result — same pattern as ValidationBehavior
+            // Create failure result â€” same pattern as ValidationBehavior
             if (typeof(TResponse) == typeof(Result))
             {
                 return (TResponse)(object)Result.Failure(error);

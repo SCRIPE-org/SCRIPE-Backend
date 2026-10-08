@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Media.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the MakeMediaFileTenantIdNullable type.
+    /// </summary>
     public partial class MakeMediaFileTenantIdNullable : Migration
     {
         /// <inheritdoc />

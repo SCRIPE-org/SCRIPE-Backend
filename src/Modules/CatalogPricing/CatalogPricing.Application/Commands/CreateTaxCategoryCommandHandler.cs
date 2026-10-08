@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using CatalogPricing.Application.Abstractions;
 using CatalogPricing.Application.DTOs;
 using CatalogPricing.Domain.Entities;
@@ -11,6 +11,9 @@ using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Commands;
 
+/// <summary>
+/// Represents the CreateTaxCategoryCommandHandler type.
+/// </summary>
 public sealed class CreateTaxCategoryCommandHandler(
     ITaxCategoryRepository taxes,
     ICatalogPricingUnitOfWork unitOfWork,

@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions;
+﻿using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -16,6 +16,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 
 /// <summary>Handler for CancelSubscriptionCommand - permanently cancels.</summary>
+/// <summary>
+/// Represents the CancelSubscriptionCommandHandler type.
+/// </summary>
 public sealed class CancelSubscriptionCommandHandler : IRequestHandler<CancelSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;

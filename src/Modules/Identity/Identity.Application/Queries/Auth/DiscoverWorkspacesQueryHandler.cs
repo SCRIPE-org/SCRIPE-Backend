@@ -1,13 +1,13 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Auth;
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Workspace Discovery — Query + Response
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+//  Workspace Discovery â€” Query + Response
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Given an email address, discover all tenants this admin belongs to.
@@ -16,12 +16,18 @@ namespace Identity.Application.Queries.Auth;
 public sealed record DiscoverWorkspacesQuery(string Email) : IQuery<Result<DiscoverWorkspacesResponse>>;
 
 /// <summary>Result of workspace discovery for a given email.</summary>
+/// <summary>
+/// Represents the DiscoverWorkspacesResponse type.
+/// </summary>
 public sealed record DiscoverWorkspacesResponse(
     IReadOnlyList<WorkspaceInfo> Workspaces,
     bool HasPlatformAccess
 );
 
 /// <summary>Summary of a single workspace (tenant) the user has admin access to.</summary>
+/// <summary>
+/// Represents the WorkspaceInfo type.
+/// </summary>
 public sealed record WorkspaceInfo(
     string TenantCode,     // Used to build login URL: /login?_tenant={TenantCode}
     string TenantName,
@@ -30,14 +36,14 @@ public sealed record WorkspaceInfo(
     bool IsActivated       // false = setup email pending
 );
 
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //  Handler
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Finds all admin workspaces for a given email.
 /// This endpoint is public (no auth) to support the pre-login discovery flow.
-/// Does NOT return passwords or sensitive data — only display information.
+/// Does NOT return passwords or sensitive data â€” only display information.
 /// </summary>
 public sealed class DiscoverWorkspacesQueryHandler
     : IRequestHandler<DiscoverWorkspacesQuery, Result<DiscoverWorkspacesResponse>>
@@ -62,7 +68,7 @@ public sealed class DiscoverWorkspacesQueryHandler
 
         if (admins.Count == 0)
         {
-            // Return empty result — do NOT reveal whether email exists (prevent enumeration)
+            // Return empty result â€” do NOT reveal whether email exists (prevent enumeration)
             return new DiscoverWorkspacesResponse([], false);
         }
 
@@ -71,7 +77,7 @@ public sealed class DiscoverWorkspacesQueryHandler
 
         foreach (var admin in admins)
         {
-            // Platform admin (system) — no TenantId, is super admin
+            // Platform admin (system) â€” no TenantId, is super admin
             if (admin.TenantId == null && admin.IsSuperAdmin)
             {
                 hasPlatformAccess = true;

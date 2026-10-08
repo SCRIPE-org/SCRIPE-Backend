@@ -1,4 +1,4 @@
-// FENCE: Future Catalog.CustomerPlan — do NOT add new features. Migrate when Catalog (Phase 7) is ready.
+﻿// FENCE: Future Catalog.CustomerPlan â€” do NOT add new features. Migrate when Catalog (Phase 7) is ready.
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -11,7 +11,7 @@ namespace Entitlements.Domain.Entities;
 ///   - Multi-currency pricing via TenantPlanPrice
 ///   - Immutable versioning via TenantPlanVersion
 ///   - Promotional codes via TenantPlanPromotion
-///   - Lifecycle states via PlanStatus (Draft → Published → Archived)
+///   - Lifecycle states via PlanStatus (Draft â†’ Published â†’ Archived)
 /// </summary>
 /// <remarks>
 /// Boundary note: this Entitlements entity supports tenant plan/subscription
@@ -19,9 +19,12 @@ namespace Entitlements.Domain.Entities;
 /// customer invoices, receipts, refunds, balances, and taxes should live in a
 /// dedicated Finance module.
 /// </remarks>
+/// <summary>
+/// Represents the TenantPlan type.
+/// </summary>
 public class TenantPlan : AuditableEntity<Guid>
 {
-    // ── Identity ──
+    // â”€â”€ Identity â”€â”€
 
     /// <summary>The tenant that owns and manages this plan.</summary>
     public Guid TenantId { get; set; }
@@ -47,7 +50,7 @@ public class TenantPlan : AuditableEntity<Guid>
     [MaxLength(200)]
     public string? Tagline { get; set; }
 
-    // ── Lifecycle ──
+    // â”€â”€ Lifecycle â”€â”€
 
     /// <summary>Plan lifecycle status: Draft, Published, or Archived.</summary>
     public PlanStatus Status { get; set; } = PlanStatus.Draft;
@@ -61,7 +64,7 @@ public class TenantPlan : AuditableEntity<Guid>
     /// <summary>Whether this plan is currently active.</summary>
     public new bool IsActive { get; set; } = true;
 
-    // ── Visual / Marketing ──
+    // â”€â”€ Visual / Marketing â”€â”€
 
     /// <summary>Sort order for display on pricing pages (ascending).</summary>
     public int SortOrder { get; set; }
@@ -78,7 +81,7 @@ public class TenantPlan : AuditableEntity<Guid>
     [MaxLength(50)]
     public string? IconName { get; set; }
 
-    // ── Capacity ──
+    // â”€â”€ Capacity â”€â”€
 
     /// <summary>
     /// Maximum concurrent active subscribers per plan. Null = unlimited.
@@ -92,7 +95,7 @@ public class TenantPlan : AuditableEntity<Guid>
     /// </summary>
     public int MaxUsers { get; set; } = -1;
 
-    // ── Billing Controls ──
+    // â”€â”€ Billing Controls â”€â”€
 
     /// <summary>Whether this plan supports monthly billing.</summary>
     public bool AllowMonthly { get; set; } = true;
@@ -112,7 +115,7 @@ public class TenantPlan : AuditableEntity<Guid>
     /// <summary>Whether this plan requires contacting sales (enterprise plan).</summary>
     public bool IsContactSalesOnly { get; set; }
 
-    // ── Trial Configuration ──
+    // â”€â”€ Trial Configuration â”€â”€
 
     /// <summary>Number of trial days before billing starts. 0 = no trial.</summary>
     public int TrialDays { get; set; }
@@ -123,7 +126,7 @@ public class TenantPlan : AuditableEntity<Guid>
     /// <summary>Discount percentage during trial (0-100). Only used when TrialIsFree = false.</summary>
     public int TrialDiscountPercent { get; set; } = 100;
 
-    // ── Lifecycle Controls ──
+    // â”€â”€ Lifecycle Controls â”€â”€
 
     /// <summary>Number of grace period days after expiry before suspension.</summary>
     public int GracePeriodDays { get; set; }
@@ -140,12 +143,12 @@ public class TenantPlan : AuditableEntity<Guid>
     /// <summary>Current published version number. Incremented on each publish.</summary>
     public int CurrentVersion { get; set; } = 1;
 
-    // ── Navigation ──
+    // â”€â”€ Navigation â”€â”€
 
     /// <summary>Feature assignments (pivot to TenantFeatureDefinition catalog).</summary>
     public virtual ICollection<TenantPlanFeature> Features { get; set; } = new List<TenantPlanFeature>();
 
-    /// <summary>Multi-currency × multi-cycle pricing matrix.</summary>
+    /// <summary>Multi-currency Ã— multi-cycle pricing matrix.</summary>
     public virtual ICollection<TenantPlanPrice> Prices { get; set; } = new List<TenantPlanPrice>();
 
     /// <summary>Immutable version snapshots for grandfathering.</summary>

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
@@ -21,6 +21,9 @@ using Venue.Infrastructure.Providers;
 
 namespace Venue.Infrastructure
 {
+    /// <summary>
+    /// Represents the DependencyInjection type.
+    /// </summary>
     public static class DependencyInjection
     {
         public static IServiceCollection AddVenueModule(
@@ -47,13 +50,13 @@ namespace Venue.Infrastructure
             services.AddScoped<IFacilityOperationsUnitOfWork>(sp => sp.GetRequiredService<VenueUnitOfWork>());
             services.AddScoped<IResourceSchedulingBookingUnitOfWork>(sp => sp.GetRequiredService<VenueUnitOfWork>());
 
-            // Repositories — Physical facilities & venues
+            // Repositories â€” Physical facilities & venues
             services.AddScoped<IVenueProfileRepository, VenueProfileRepository>();
             services.AddScoped<IFacilityRepository, FacilityRepository>();
             services.AddScoped<IFacilityResourceProfileRepository, FacilityResourceProfileRepository>();
             services.AddScoped<IFacilityResourceProfileReader, FacilityResourceProfileReader>();
 
-            // Repositories — Scheduling & resources
+            // Repositories â€” Scheduling & resources
             services.AddScoped<ISchedulableResourceRepository, SchedulableResourceRepository>();
             services.AddScoped<IAvailabilityCalendarRepository, AvailabilityCalendarRepository>();
             services.AddScoped<IAvailabilityWindowRepository, AvailabilityWindowRepository>();
@@ -62,7 +65,7 @@ namespace Venue.Infrastructure
             services.AddScoped<IMaintenanceBlockRepository, MaintenanceBlockRepository>();
             services.AddScoped<IVenueAttentionRepository, VenueAttentionRepository>();
 
-            // Repositories — Booking lifecycle
+            // Repositories â€” Booking lifecycle
             services.AddScoped<IReservationRepository, ReservationRepository>();
             services.AddScoped<IBookingRequestRepository, BookingRequestRepository>();
             services.AddScoped<IBookingHoldRepository, BookingHoldRepository>();

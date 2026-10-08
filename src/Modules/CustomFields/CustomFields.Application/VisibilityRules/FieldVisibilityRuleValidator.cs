@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
@@ -8,7 +8,7 @@ using CustomFields.Domain.Interfaces;
 namespace CustomFields.Application.VisibilityRules;
 
 /// <summary>
-/// Every configuration-time guard a <c>Context</c> visibility rule must pass — Wave 5 row 5.3.
+/// Every configuration-time guard a <c>Context</c> visibility rule must pass â€” Wave 5 row 5.3.
 ///
 /// ONE VALIDATOR, NOT TWO COPIES
 /// -----------------------------
@@ -20,7 +20,7 @@ namespace CustomFields.Application.VisibilityRules;
 /// WHY THESE ARE CONFIGURATION-TIME AND NOT EVALUATION-TIME
 /// ------------------------------------------------------
 /// Every one of them describes a configuration that cannot be made coherent later. Refusing at save
-/// time instead would produce a record nobody can save, or a rule that silently does nothing — both
+/// time instead would produce a record nobody can save, or a rule that silently does nothing â€” both
 /// worse than refusing the rule when it is written, when the administrator is present and can fix it.
 /// </summary>
 public interface IFieldVisibilityRuleValidator
@@ -32,7 +32,7 @@ public interface IFieldVisibilityRuleValidator
     /// <param name="target">The definition the rule governs.</param>
     /// <param name="expressionJson">The raw payload, parsed here so the failure reason is reported once.</param>
     /// <param name="excludeRuleId">
-    /// On update, the rule being edited — excluded from the "already a rule" checks so re-saving a rule
+    /// On update, the rule being edited â€” excluded from the "already a rule" checks so re-saving a rule
     /// does not conflict with itself.
     /// </param>
     Task<Error?> ValidateAsync(
@@ -44,6 +44,9 @@ public interface IFieldVisibilityRuleValidator
 }
 
 /// <inheritdoc />
+/// <summary>
+/// Represents the FieldVisibilityRuleValidator type.
+/// </summary>
 public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
 {
     /// <summary>
@@ -80,7 +83,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         Guid? excludeRuleId,
         CancellationToken ct = default)
     {
-        // ── R1: only Context rules exist here ───────────────────────────────────────────────────
+        // â”€â”€ R1: only Context rules exist here â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // Permission and Role ask "may THIS CALLER see this field", which is exactly the question
         // Tier 1's field-level security already answers on every surface with mutation-tested guards.
@@ -94,11 +97,11 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
                 _l["customFields.visibilityRules.onlyContextSupported"]);
         }
 
-        // ── The payload must be readable ────────────────────────────────────────────────────────
+        // â”€â”€ The payload must be readable â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // Parsed here, once, so the administrator gets the parser's actual reason. A malformed rule
         // that reached storage would HIDE its field (the evaluator's fail-closed policy), which is
-        // safe but mystifying — far better to refuse it while someone is looking.
+        // safe but mystifying â€” far better to refuse it while someone is looking.
         if (!FieldVisibilityExpression.TryParse(expressionJson, out var expression, out var reason))
         {
             return Error.Validation(
@@ -108,7 +111,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
 
         var operandKey = expression!.VisibleWhen.FieldKey;
 
-        // ── R8: no self-reference ───────────────────────────────────────────────────────────────
+        // â”€â”€ R8: no self-reference â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if (string.Equals(operandKey, target.Key, StringComparison.OrdinalIgnoreCase))
         {
             return Error.Validation(
@@ -116,10 +119,10 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
                 _l["customFields.visibilityRules.selfReference", new { key = target.Key }]);
         }
 
-        // ── R6: a required field cannot be hidden ───────────────────────────────────────────────
+        // â”€â”€ R6: a required field cannot be hidden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // The save path demands a value for a required field, and a hidden field is one the client
-        // cannot supply — so the record would be permanently unsavable. Identical reasoning to Tier
+        // cannot supply â€” so the record would be permanently unsavable. Identical reasoning to Tier
         // 1's required-versus-restricted guard, and the mirror direction (making a rule target
         // required) is guarded on the definition-update path.
         if (target.IsRequired)
@@ -131,7 +134,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
 
         var siblings = await _definitions.GetActiveByEntityTypeAsync(target.EntityTypeKey, ct);
 
-        // ── The operand must be a real, active field on the same entity type ────────────────────
+        // â”€â”€ The operand must be a real, active field on the same entity type â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // A typo here is not a validation error at evaluation time: an unresolvable operand reads as
         // ABSENT, which never satisfies a comparison, so the target would be hidden permanently for
@@ -145,11 +148,11 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
                 _l["customFields.visibilityRules.unknownOperand", new { key = operandKey }]);
         }
 
-        // ── R7: the operand must not be restricted for anyone ───────────────────────────────────
+        // â”€â”€ R7: the operand must not be restricted for anyone â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // LOAD-BEARING, not hygiene. The server holds values for restricted fields in memory on the
         // read path (values are loaded per owner with no definition predicate), so an evaluator CAN
-        // read them — which would make the dependent field's presence an oracle for a value the caller
+        // read them â€” which would make the dependent field's presence an oracle for a value the caller
         // must not see. Evaluating over the restriction-filtered set instead would make a
         // presentation outcome vary by caller, which is the confusion R1 exists to prevent. Both
         // branches are wrong, so the configuration is refused instead.
@@ -173,7 +176,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
             }
         }
 
-        // ── R3a: an operand may not itself be a rule target, and vice versa ─────────────────────
+        // â”€â”€ R3a: an operand may not itself be a rule target, and vice versa â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // THE GUARD THAT MAKES SINGLE-PASS EVALUATION CORRECT, and the one whose absence is invisible.
         // If an operand could be hidden it would be skipped on save, so its post-merge value would
@@ -209,7 +212,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
             }
         }
 
-        // ── R17: bound the rules per field ──────────────────────────────────────────────────────
+        // â”€â”€ R17: bound the rules per field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         var onThisField = existing.Count(
             r => string.Equals(r.TargetFieldKey, target.Key, StringComparison.OrdinalIgnoreCase)
                 && (excludeRuleId is not { } ex || r.RuleId != ex));

@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using Core.Domain.Abstractions.Specifications;
 
 namespace Core.Domain.Abstractions;
@@ -8,6 +8,9 @@ namespace Core.Domain.Abstractions;
 /// and an implicit conversion to Expression for seamless IQueryable integration.
 /// </summary>
 /// <typeparam name="T">The entity type this specification applies to.</typeparam>
+/// <summary>
+/// Represents the Specification type.
+/// </summary>
 public abstract class Specification<T> : ISpecification<T>
 {
     /// <summary>
@@ -17,7 +20,7 @@ public abstract class Specification<T> : ISpecification<T>
 
     /// <summary>
     /// Evaluates the specification against an in-memory entity instance.
-    /// Compiles the expression on each call — use sparingly outside of IQueryable.
+    /// Compiles the expression on each call â€” use sparingly outside of IQueryable.
     /// </summary>
     public bool IsSatisfiedBy(T entity) => ToExpression().Compile()(entity);
 
@@ -37,7 +40,7 @@ public abstract class Specification<T> : ISpecification<T>
     public Specification<T> Not() => new NotSpecification<T>(this);
 
     /// <summary>
-    /// Implicit conversion to Expression — allows specs to be passed directly to .Where().
+    /// Implicit conversion to Expression â€” allows specs to be passed directly to .Where().
     /// Usage: query.Where(new MySpec())
     /// </summary>
     public static implicit operator Expression<Func<T, bool>>(Specification<T> specification) =>

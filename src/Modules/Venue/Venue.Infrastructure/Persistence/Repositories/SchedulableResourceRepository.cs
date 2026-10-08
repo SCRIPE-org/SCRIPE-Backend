@@ -1,4 +1,4 @@
-using Venue.Infrastructure.Persistence;
+﻿using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Entities;
@@ -11,6 +11,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.SchedulableResource;
 
 /// <summary>SchedulableResource repository implementation.</summary>
+/// <summary>
+/// Represents the SchedulableResourceRepository type.
+/// </summary>
 public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedulableResourceRepository
 {
     public SchedulableResourceRepository(VenueDbContext context)

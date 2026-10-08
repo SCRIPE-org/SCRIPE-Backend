@@ -1,6 +1,9 @@
-namespace Entitlements.Domain.Entities;
+﻿namespace Entitlements.Domain.Entities;
 
 /// <summary>Type of subscription.</summary>
+/// <summary>
+/// Represents the SubscriptionType type.
+/// </summary>
 public enum SubscriptionType
 {
     /// <summary>Lifetime (one-time purchase).</summary>

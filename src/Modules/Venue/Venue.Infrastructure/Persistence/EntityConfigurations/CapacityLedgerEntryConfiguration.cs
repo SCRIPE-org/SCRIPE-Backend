@@ -4,6 +4,9 @@ using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class CapacityLedgerEntryConfiguration : IEntityTypeConfiguration<CapacityLedgerEntry>
 {
     public void Configure(EntityTypeBuilder<CapacityLedgerEntry> builder)

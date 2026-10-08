@@ -1,6 +1,9 @@
-namespace Entitlements.Domain.Entities;
+﻿namespace Entitlements.Domain.Entities;
 
 /// <summary>What happens when a limited-time subscription expires or is suspended.</summary>
+/// <summary>
+/// Represents the ExpiryBehavior type.
+/// </summary>
 public enum ExpiryBehavior
 {
     /// <summary>Downgrade to edition's FallbackEdition on expiry (if available, else suspend).</summary>

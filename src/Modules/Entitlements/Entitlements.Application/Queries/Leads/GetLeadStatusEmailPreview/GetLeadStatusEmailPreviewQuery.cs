@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Emails;
@@ -21,19 +21,22 @@ public sealed record GetLeadStatusEmailPreviewQuery(
 ) : IQuery<Result<LeadStatusEmailPreviewResponse>>;
 
 /// <summary>Preview response for a status-change email.</summary>
+/// <summary>
+/// Represents the LeadStatusEmailPreviewResponse type.
+/// </summary>
 public sealed record LeadStatusEmailPreviewResponse(
     /// <summary>Pre-filled subject line (admin can override).</summary>
     string Subject,
 
     /// <summary>
-    /// The full rendered document (DOCTYPE, head, inline stylesheet, hidden preheader) — for
+    /// The full rendered document (DOCTYPE, head, inline stylesheet, hidden preheader) â€” for
     /// rendering an actual preview (e.g. in an iframe). NOT safe to tag-strip for an editable
     /// draft; use <see cref="BodyFragmentHtml"/> for that.
     /// </summary>
     string BodyHtml,
 
     /// <summary>
-    /// The unwrapped message content only — no head/style/preheader. This is what an admin
+    /// The unwrapped message content only â€” no head/style/preheader. This is what an admin
     /// should see and edit in a plain-text/rich-text draft box; stripping tags from
     /// <see cref="BodyHtml"/> instead leaks the stylesheet and preheader as visible text.
     /// </summary>
@@ -53,6 +56,9 @@ public sealed record LeadStatusEmailPreviewResponse(
 );
 
 /// <summary>Handler for GetLeadStatusEmailPreviewQuery.</summary>
+/// <summary>
+/// Represents the GetLeadStatusEmailPreviewQueryHandler type.
+/// </summary>
 public sealed class GetLeadStatusEmailPreviewQueryHandler
     : IRequestHandler<GetLeadStatusEmailPreviewQuery, Result<LeadStatusEmailPreviewResponse>>
 {
@@ -83,8 +89,8 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
         if (lead is null)
             return Error.NotFound("lead_not_found", "Lead not found.");
 
-        // Same shared builder the real send uses, so the admin previews the actual email —
-        // Page()-wrapped shell, logo, and all — not an unstyled fragment of it.
+        // Same shared builder the real send uses, so the admin previews the actual email â€”
+        // Page()-wrapped shell, logo, and all â€” not an unstyled fragment of it.
         var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(string.Empty));
 
         // TODO: PlatformLead carries no language/locale field today, so rtl is hardcoded false
@@ -92,7 +98,7 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
         var (subject, bodyFragmentHtml, bodyHtml) = LeadStatusEmailTemplates.Build(lead, request.TargetStatus, logoUrl, rtl: false);
         var templateKey = $"lead-status-{request.TargetStatus.ToString().ToLowerInvariant()}";
 
-        // Strip HTML tags for plain-text fallback — from the fragment, never the full document,
+        // Strip HTML tags for plain-text fallback â€” from the fragment, never the full document,
         // or the inline stylesheet and hidden preheader leak into the plain-text draft as garbage.
         var bodyText = System.Text.RegularExpressions.Regex
             .Replace(bodyFragmentHtml, "<[^>]+>", " ")

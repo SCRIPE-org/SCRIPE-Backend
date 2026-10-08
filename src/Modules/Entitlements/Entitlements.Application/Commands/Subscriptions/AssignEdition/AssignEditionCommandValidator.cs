@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+﻿using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -7,6 +7,9 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.AssignEdition;
 
 /// <summary>Validates AssignEditionCommand inputs.</summary>
+/// <summary>
+/// Represents the AssignEditionCommandValidator type.
+/// </summary>
 public sealed class AssignEditionCommandValidator : AbstractValidator<AssignEditionCommand>
 {
     public AssignEditionCommandValidator(ILocalizer l)

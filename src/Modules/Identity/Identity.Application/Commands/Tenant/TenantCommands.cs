@@ -1,4 +1,4 @@
-using Core.Application.Caching;
+﻿using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 
@@ -7,8 +7,8 @@ namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
 /// Create a new tenant with auto-created roles, admin user, and edition subscription.
-/// Permissions are sourced exclusively from the assigned edition's features — no manual selection.
-/// Edition is REQUIRED even for free tiers — a tenant with no edition has no permissions.
+/// Permissions are sourced exclusively from the assigned edition's features â€” no manual selection.
+/// Edition is REQUIRED even for free tiers â€” a tenant with no edition has no permissions.
 /// </summary>
 public sealed record CreateTenantCommand(
     // Step 1: Tenant Info
@@ -17,19 +17,19 @@ public sealed record CreateTenantCommand(
     string? ParentTenantId,
     string? Description,
     string? Address,
-    // NOTE: AvailablePermissionIds removed — permissions flow from edition features via SubscriptionChangedEvent.
+    // NOTE: AvailablePermissionIds removed â€” permissions flow from edition features via SubscriptionChangedEvent.
 
     // Step 2: Admin Setup
-    string AdminEmail,               // Required — for account setup email
+    string AdminEmail,               // Required â€” for account setup email
     string? AdminUsername,           // null = auto-generate "{code}_admin", otherwise = "{code}_{input}"
 
-    // Step 3: Edition & Billing (EditionId is REQUIRED — even for free editions)
-    string EditionId,                // Encrypted edition ID — REQUIRED
+    // Step 3: Edition & Billing (EditionId is REQUIRED â€” even for free editions)
+    string EditionId,                // Encrypted edition ID â€” REQUIRED
     string? SubscriptionType,        // Monthly/Yearly/Lifetime/Trial (null = edition default)
     string? Currency,                // USD, EUR, etc. (null = USD)
     string? PromotionId,             // Encrypted promotion ID
     string? PromoCode,               // Promo code string
-    bool SkipPayment = false,        // Admin override — activates subscription without payment
+    bool SkipPayment = false,        // Admin override â€” activates subscription without payment
 
     // Step 4: Custom Negotiated Price (enterprise/contact-sales deals)
     decimal? NegotiatedAmount = null,   // Custom deal price; null = use standard edition price
@@ -55,9 +55,9 @@ public sealed record CreateTenantCommand(
 }
 
 /// <summary>
-/// Result of tenant creation — includes admin info and account setup URL.
+/// Result of tenant creation â€” includes admin info and account setup URL.
 /// SubscriptionId is always populated (edition is required).
-/// EditionAssignmentError is set if the Saga step 2 failed — admin can retry from subscription tab.
+/// EditionAssignmentError is set if the Saga step 2 failed â€” admin can retry from subscription tab.
 /// </summary>
 public sealed record CreateTenantResult(
     string TenantId,                 // Encrypted
@@ -93,6 +93,9 @@ public sealed record UpdateTenantCommand(
 /// </summary>
 /// <param name="Id">Encrypted tenant ID</param>
 /// <param name="CascadeChildren">If true, soft delete all descendant tenants, their admins, and roles</param>
+/// <summary>
+/// Represents the DeleteTenantCommand type.
+/// </summary>
 public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand, IWebhookEmitter, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Tenant:"];
@@ -105,6 +108,9 @@ public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false
 /// </summary>
 /// <param name="TenantId">Encrypted tenant ID</param>
 /// <param name="PermissionIds">List of encrypted permission IDs to assign</param>
+/// <summary>
+/// Represents the UpdateTenantPermissionsCommand type.
+/// </summary>
 public sealed record UpdateTenantPermissionsCommand(string TenantId, List<string> PermissionIds)
     : ICommand,
         IRequireFeature,

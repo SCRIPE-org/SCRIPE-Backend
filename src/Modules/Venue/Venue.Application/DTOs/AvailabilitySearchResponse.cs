@@ -2,6 +2,9 @@
 
 namespace Venue.Application.DTOs;
 
+/// <summary>
+/// Represents the AvailabilitySearchResponse type.
+/// </summary>
 public sealed record AvailabilitySearchResponse(
     string ResourceId,
     string ResourceName,

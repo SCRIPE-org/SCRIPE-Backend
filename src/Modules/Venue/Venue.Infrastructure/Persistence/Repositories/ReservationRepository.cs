@@ -1,4 +1,4 @@
-using Core.Domain.Specifications;
+﻿using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
@@ -10,6 +10,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.Reservation;
 
 /// <summary>Reservation repository implementation.</summary>
+/// <summary>
+/// Represents the ReservationRepository type.
+/// </summary>
 public class ReservationRepository : Repository<Entity, Guid>, IReservationRepository
 {
     public ReservationRepository(VenueDbContext context)
@@ -22,7 +25,7 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
 
     // VEN-11A.1: all three of D-01's capacity-holding states, not just Held. Spelled out as an
     // explicit disjunction rather than a negated-terminal test, because the excluded set includes
-    // Draft, Requested and PendingApproval — all non-terminal, none of which hold capacity. See
+    // Draft, Requested and PendingApproval â€” all non-terminal, none of which hold capacity. See
     // IReservationRepository for why an omission here is a double-allocation defect rather than a
     // missing row.
     public async Task<IReadOnlyList<Entity>> GetActiveAllocationsOverlappingAsync(
@@ -122,7 +125,7 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
     }
 
     // IgnoreQueryFilters: the hold-expiry background job runs with no ambient tenant, so the
-    // ordinary ambient-filtered accessors above would silently see nothing for a real tenant —
+    // ordinary ambient-filtered accessors above would silently see nothing for a real tenant â€”
     // R-04 / SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
     public async Task<int> TryExpireHeldReservationAsync(
         Guid tenantId,
@@ -142,7 +145,7 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
 
     // Ambient-filtered on purpose (contrast with TryExpireHeldReservationAsync above): this runs
     // inside a request-scoped command handler, so the tenant fence is the query filter's job, not
-    // an explicit predicate of ours. The `Status == from` term is the interlock — it is what makes
+    // an explicit predicate of ours. The `Status == from` term is the interlock â€” it is what makes
     // the transition a compare-and-swap rather than a blind overwrite (VEN-05).
     public async Task<int> TryTransitionStatusAsync(
         Guid reservationId,
@@ -152,10 +155,10 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
     )
     {
         // Precondition, not policy: this method writes SQL and so bypasses Reservation's own guard
-        // entirely — TryTransitionStatusAsync(id, Completed, Draft) would otherwise reverse a
+        // entirely â€” TryTransitionStatusAsync(id, Completed, Draft) would otherwise reverse a
         // terminal reservation without anything objecting. Callers are expected to have asked
         // Reservation.CanTransitionTo first; this only refuses to be the hole in that rule. The
-        // decision itself stays in the domain — asked, never restated here — so there is no second
+        // decision itself stays in the domain â€” asked, never restated here â€” so there is no second
         // copy of the matrix to drift.
         if (!ReservationLifecycle.IsAllowed(from, to))
         {
@@ -252,7 +255,7 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
         CancellationToken ct = default
     )
     {
-        // Clamp paging before Skip/Take — an unclamped page<=0 (negative OFFSET) or pageSize<=0
+        // Clamp paging before Skip/Take â€” an unclamped page<=0 (negative OFFSET) or pageSize<=0
         // (invalid Take) is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
         if (page < 1)
             page = 1;

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -13,7 +13,7 @@ namespace CustomFields.Application.FieldVersions;
 
 /// <summary>
 /// Mints a new <see cref="FieldVersion"/> in <see cref="FieldVersionStatus.Draft"/> by cloning the
-/// definition's currently Published version — its scalars, its options, and its visibility rules (P-10).
+/// definition's currently Published version â€” its scalars, its options, and its visibility rules (P-10).
 ///
 /// <para>
 /// Until this existed, versioning was declared in the schema and did not happen: exactly one place in
@@ -22,6 +22,9 @@ namespace CustomFields.Application.FieldVersions;
 /// </para>
 /// </summary>
 /// <param name="FieldId">The definition to mint a draft for.</param>
+/// <summary>
+/// Represents the CreateFieldVersionDraftCommand type.
+/// </summary>
 public sealed record CreateFieldVersionDraftCommand(string FieldId)
     : ICommand<FieldVersionDraftResult>, IInvalidatesCache, IRequireFeature
 {
@@ -46,6 +49,9 @@ public sealed record CreateFieldVersionDraftCommand(string FieldId)
 /// expected to exceed one, and a value of one where the source had several means the tenant filter got
 /// in the way.
 /// </param>
+/// <summary>
+/// Represents the FieldVersionDraftResult type.
+/// </summary>
 public sealed record FieldVersionDraftResult(
     Guid DraftVersionId,
     int VersionNumber,
@@ -58,8 +64,8 @@ public sealed record FieldVersionDraftResult(
 ///
 /// <para>
 /// <b>CARRY-FORWARD HAPPENS HERE, NOT AT PUBLISH, AND THAT IS THE WHOLE DESIGN.</b> A draft begins life
-/// as a complete copy, so by the time it is published there is nothing left to lose. The alternative —
-/// publish a thin version and copy children across at that moment — makes the copy a step somebody can
+/// as a complete copy, so by the time it is published there is nothing left to lose. The alternative â€”
+/// publish a thin version and copy children across at that moment â€” makes the copy a step somebody can
 /// omit, and omitting it is catastrophic in a specific and silent way:
 /// </para>
 ///
@@ -68,7 +74,7 @@ public sealed record FieldVersionDraftResult(
 /// enforcement resolves the CURRENTLY published version and queries rules by that id, with no fallback
 /// to the definition or to an earlier version. Zero rules loaded means zero rules evaluated, and zero
 /// rules evaluated means <b>nothing hidden</b>. So publishing a version with no rules attached does not
-/// fail — it silently turns every field an admin had configured to hide conditionally into one that is
+/// fail â€” it silently turns every field an admin had configured to hide conditionally into one that is
 /// unconditionally visible. Fields become visible that were deliberately hidden, with no error anywhere.
 /// </para>
 ///
@@ -195,7 +201,7 @@ public sealed class CreateFieldVersionDraftCommandHandler
 
         await _versions.AddAsync(draft, ct);
 
-        // ── Options. Already a cross-tenant read on this repository, so nothing special needed. ──
+        // â”€â”€ Options. Already a cross-tenant read on this repository, so nothing special needed. â”€â”€
         var sourceOptions = await _options.GetByVersionIdsAsync([source.Id], ct);
         foreach (var option in sourceOptions)
         {
@@ -215,7 +221,7 @@ public sealed class CreateFieldVersionDraftCommandHandler
             }, ct);
         }
 
-        // ── Visibility rules. CROSS-TENANT, and each clone keeps its SOURCE rule's tenant. ──
+        // â”€â”€ Visibility rules. CROSS-TENANT, and each clone keeps its SOURCE rule's tenant. â”€â”€
         var sourceRules = await _rules.GetByVersionIdsIgnoringTenantAsync([source.Id], ct);
         foreach (var rule in sourceRules)
         {

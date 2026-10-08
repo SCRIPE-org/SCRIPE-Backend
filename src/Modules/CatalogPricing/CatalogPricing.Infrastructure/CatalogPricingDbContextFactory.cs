@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using CatalogPricing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -119,6 +119,9 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext> : IDesignTime
     }
 }
 
+/// <summary>
+/// Represents the SqlServerCatalogPricingDbContextFactory type.
+/// </summary>
 public class SqlServerCatalogPricingDbContextFactory : BaseCatalogPricingDbContextFactory
 <SqlServerCatalogPricingDbContext>
 {
@@ -132,6 +135,9 @@ public class SqlServerCatalogPricingDbContextFactory : BaseCatalogPricingDbConte
     }
 }
 
+/// <summary>
+/// Represents the OracleCatalogPricingDbContextFactory type.
+/// </summary>
 public class OracleCatalogPricingDbContextFactory : BaseCatalogPricingDbContextFactory
 <OracleCatalogPricingDbContext>
 {
@@ -148,6 +154,9 @@ public class OracleCatalogPricingDbContextFactory : BaseCatalogPricingDbContextF
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlCatalogPricingDbContextFactory type.
+/// </summary>
 public class PostgreSqlCatalogPricingDbContextFactory :
 BaseCatalogPricingDbContextFactory<PostgreSqlCatalogPricingDbContext>
 {

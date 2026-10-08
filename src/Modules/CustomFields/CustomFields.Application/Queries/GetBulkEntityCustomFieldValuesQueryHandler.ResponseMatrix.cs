@@ -1,4 +1,4 @@
-using CustomFields.Application.DTOs;
+﻿using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Application.VisibilityRules;
@@ -6,6 +6,9 @@ using CustomFields.Domain.Entities;
 
 namespace CustomFields.Application.Queries;
 
+/// <summary>
+/// Represents the GetBulkEntityCustomFieldValuesQueryHandler type.
+/// </summary>
 public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
 {
     /// <summary>
@@ -124,7 +127,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
     /// <summary>
     /// Safely projects a custom field value into a client-facing scalar representation.
     /// Uses safe lookup to prevent an invalid persisted value type from breaking the entire batch.
-    /// Masks values as "••••••••" when sensitivity is Confidential or Restricted.
+    /// Masks values as "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" when sensitivity is Confidential or Restricted.
     /// </summary>
     /// <param name="definition">The parent field definition.</param>
     /// <param name="value">The legacy custom field value row, if present.</param>
@@ -139,7 +142,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         var scalar = handler.Project(value.ToReader());
         if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
         {
-            return "••••••••";
+            return "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢";
         }
 
         return scalar;
@@ -148,7 +151,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
     /// <summary>
     /// Safely projects an entity field value into a client-facing scalar representation.
     /// Uses safe lookup to prevent an invalid persisted value type from breaking the entire batch.
-    /// Masks values as "••••••••" when sensitivity is Confidential or Restricted.
+    /// Masks values as "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" when sensitivity is Confidential or Restricted.
     /// </summary>
     /// <param name="definition">The parent field definition.</param>
     /// <param name="value">The entity field value row, if present.</param>
@@ -163,7 +166,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         var scalar = handler.Project(value.ToReader());
         if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
         {
-            return "••••••••";
+            return "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢";
         }
 
         return scalar;

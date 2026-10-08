@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
@@ -7,6 +7,9 @@ using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.Services;
 
+/// <summary>
+/// Represents the SetupAccountCustomFieldService type.
+/// </summary>
 public sealed partial class SetupAccountCustomFieldService
 {
     public async Task<Result> SaveFieldsFromSetupAsync(

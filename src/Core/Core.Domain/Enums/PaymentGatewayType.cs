@@ -1,6 +1,9 @@
-namespace Core.Domain.Enums;
+﻿namespace Core.Domain.Enums;
 
 /// <summary>Supported payment gateway providers.</summary>
+/// <summary>
+/// Represents the PaymentGatewayType type.
+/// </summary>
 public enum PaymentGatewayType
 {
     /// <summary>Stripe payment gateway (direct / platform billing).</summary>
@@ -16,7 +19,7 @@ public enum PaymentGatewayType
     Manual = 3,
 
     /// <summary>
-    /// Stripe Connect marketplace payments (user → tenant via platform).
+    /// Stripe Connect marketplace payments (user â†’ tenant via platform).
     /// Commission is collected instantly via application_fee_amount.
     /// </summary>
     StripeConnect = 4,

@@ -1,8 +1,11 @@
-using System.Buffers.Binary;
+﻿using System.Buffers.Binary;
 using System.Text;
 
 namespace CustomFields.Infrastructure.Services;
 
+/// <summary>
+/// Represents the FieldEncryptionService type.
+/// </summary>
 public sealed partial class FieldEncryptionService
 {
     private const byte MagicByteV2 = 0x02;

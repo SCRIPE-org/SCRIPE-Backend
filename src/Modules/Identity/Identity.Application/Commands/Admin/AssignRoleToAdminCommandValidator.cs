@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -9,7 +9,11 @@ public sealed class AssignRoleToAdminCommandValidator : AbstractValidator<Assign
 {
     public AssignRoleToAdminCommandValidator()
     {
-        RuleFor(x => x.AdminId).NotEmpty();
-        RuleFor(x => x.RoleId).NotEmpty();
-    }
+            RuleFor(v => v.AdminId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.RoleId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.TenantId).MaximumLength(200);
+            RuleFor(v => v.Encrypted).NotNull();
+            RuleFor(v => v.false).NotNull();
+            RuleFor(v => v.null).NotNull();
+        }
 }

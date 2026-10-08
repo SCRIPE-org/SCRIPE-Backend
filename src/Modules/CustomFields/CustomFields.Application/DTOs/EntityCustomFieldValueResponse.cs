@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.DTOs;
@@ -25,6 +25,9 @@ namespace CustomFields.Application.DTOs;
 /// <param name="Value">The comparand, or null for the zero-arity operators.</param>
 /// <param name="Priority">Evaluation order, for determinism only. It does not select a winner:
 /// a field is visible only if EVERY rule on it is satisfied.</param>
+/// <summary>
+/// Represents the FieldVisibilityRuleDescriptor type.
+/// </summary>
 public sealed record FieldVisibilityRuleDescriptor(
     string OperandFieldKey,
     string Operator,
@@ -50,7 +53,7 @@ public sealed record EntityCustomFieldValueResponse(
     bool IsRequired,
     string[]? Options,
     /// <summary>
-    /// Arabic option labels, positionally aligned with <c>Options</c> — entry N here labels entry N
+    /// Arabic option labels, positionally aligned with <c>Options</c> â€” entry N here labels entry N
     /// there. Null when the field has no Arabic translations at all; individual entries may be
     /// missing when only some options are translated, and those fall back to English.
     ///
@@ -79,7 +82,7 @@ public sealed record EntityCustomFieldValueResponse(
     /// </summary>
     IReadOnlyList<FieldVisibilityRuleDescriptor>? VisibilityRules = null,
     /// <summary>
-    /// For a reference field (EntityReference/UserReference), the entity type its picker should offer —
+    /// For a reference field (EntityReference/UserReference), the entity type its picker should offer â€”
     /// the key to put straight into <c>GET /api/v1/entity-lookup/{entityTypeKey}</c>. Null for every
     /// other value type, and null for an EntityReference field left unpinned, where the target
     /// genuinely is not knowable from the definition and the client must keep naming it per value.

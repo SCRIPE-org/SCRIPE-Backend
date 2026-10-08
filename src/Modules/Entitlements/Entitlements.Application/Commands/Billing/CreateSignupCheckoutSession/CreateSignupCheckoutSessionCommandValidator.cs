@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 
 namespace Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 
@@ -10,27 +10,10 @@ public sealed class CreateSignupCheckoutSessionCommandValidator
 {
     public CreateSignupCheckoutSessionCommandValidator()
     {
-        RuleFor(x => x.EditionId)
-            .NotEmpty()
-            .MaximumLength(512);
-
-        RuleFor(x => x.BillingCycle)
-            .NotEmpty()
-            .Must(x => string.Equals(x, "Monthly", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(x, "Yearly", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(x, "Lifetime", StringComparison.OrdinalIgnoreCase))
-            .WithMessage("BillingCycle must be one of: Monthly, Yearly, Lifetime.");
-
-        RuleFor(x => x.Currency)
-            .NotEmpty()
-            .Length(3);
-
-        RuleFor(x => x.ContactEmail)
-            .NotEmpty()
-            .EmailAddress()
-            .MaximumLength(256);
-
-        RuleFor(x => x.CompanyName)
-            .MaximumLength(200);
-    }
+            RuleFor(v => v.EditionId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.BillingCycle).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.ContactEmail).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.CompanyName).MaximumLength(200);
+        }
 }

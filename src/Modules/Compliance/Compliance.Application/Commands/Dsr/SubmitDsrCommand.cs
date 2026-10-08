@@ -1,4 +1,4 @@
-using Compliance.Domain.Enums;
+﻿using Compliance.Domain.Enums;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Abstractions;
@@ -14,6 +14,9 @@ namespace Compliance.Application.Commands.Dsr;
 /// Only reachable by a genuine platform-level caller, since the feature-check pipeline behavior
 /// rejects any other no-tenant caller before this handler runs. Otherwise the submitting tenant.
 /// </param>
+/// <summary>
+/// Represents the SubmitDsrCommand type.
+/// </summary>
 public sealed record SubmitDsrCommand(
     Guid? TenantId,
     SubjectType SubjectType,

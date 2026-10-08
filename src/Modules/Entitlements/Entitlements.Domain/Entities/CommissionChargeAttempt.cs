@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using Core.Domain.Enums;
 
 // FENCE: Future Commission
@@ -66,6 +66,9 @@ public class CommissionChargeAttempt : AuditableEntity<Guid>
 }
 
 /// <summary>Durable lifecycle for commission gateway charge attempt.</summary>
+/// <summary>
+/// Represents the CommissionChargeAttemptStatus type.
+/// </summary>
 public enum CommissionChargeAttemptStatus
 {
     /// <summary>Local row committed; no provider object created.</summary>

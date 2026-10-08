@@ -1,4 +1,4 @@
-using Venue.Infrastructure.Persistence;
+﻿using Venue.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +8,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.MaintenanceBlock;
 
 /// <summary>MaintenanceBlock repository implementation.</summary>
+/// <summary>
+/// Represents the MaintenanceBlockRepository type.
+/// </summary>
 public class MaintenanceBlockRepository : Repository<Entity, Guid>, IMaintenanceBlockRepository
 {
     public MaintenanceBlockRepository(VenueDbContext context)

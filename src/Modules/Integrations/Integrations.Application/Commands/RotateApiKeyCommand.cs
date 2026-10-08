@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -9,11 +9,17 @@ using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
+/// <summary>
+/// Represents the RotateApiKeyCommand type.
+/// </summary>
 public record RotateApiKeyCommand(string KeyId, Guid TenantId) : ICommand<CreateApiKeyResult>, IRequireFeature
 {
     public string RequiredFeatureName => "Integrations.Enabled";
 }
 
+/// <summary>
+/// Represents the RotateApiKeyCommandHandler type.
+/// </summary>
 public sealed class RotateApiKeyCommandHandler : IRequestHandler<RotateApiKeyCommand, Result<CreateApiKeyResult>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
@@ -56,7 +62,7 @@ public sealed class RotateApiKeyCommandHandler : IRequestHandler<RotateApiKeyCom
         var hashedBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(plainTextKey));
         var newKeyHash = Convert.ToBase64String(hashedBytes);
 
-        // Update key — preserve all settings, reset usage tracking
+        // Update key â€” preserve all settings, reset usage tracking
         key.Prefix = newPrefix;
         key.KeyHash = newKeyHash;
         key.LastUsedAt = null;

@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+﻿using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -7,6 +7,9 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 
 /// <summary>Validates ChangeEditionCommand inputs.</summary>
+/// <summary>
+/// Represents the ChangeEditionCommandValidator type.
+/// </summary>
 public sealed class ChangeEditionCommandValidator : AbstractValidator<ChangeEditionCommand>
 {
     public ChangeEditionCommandValidator(ILocalizer l)

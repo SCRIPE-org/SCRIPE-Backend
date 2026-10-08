@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 
 namespace Core.Application.Abstractions;
 
@@ -18,10 +18,16 @@ public sealed record PriceSnapshotCaptureRequest(
     string IdempotencyKey,
     Guid? ActorId);
 
+/// <summary>
+/// Represents the PriceSnapshotCaptureResult type.
+/// </summary>
 public sealed record PriceSnapshotCaptureResult(Guid PriceSnapshotId, bool WasIdempotentReplay);
 
 /// <summary>Read-only, minimal commercial commitment fact used by Finance to issue a receivable.
 /// CatalogPricing remains the only owner of the snapshot and its lines.</summary>
+/// <summary>
+/// Represents the ConfirmedPriceSnapshotSummary type.
+/// </summary>
 public sealed record ConfirmedPriceSnapshotSummary(
     Guid PriceSnapshotId,
     Guid TenantId,
@@ -46,6 +52,9 @@ public enum CommercialSnapshotLineKind
 }
 
 /// <summary>One immutable line from a bound commercial snapshot.</summary>
+/// <summary>
+/// Represents the ConfirmedPriceSnapshotLine type.
+/// </summary>
 public sealed record ConfirmedPriceSnapshotLine(
     Guid PriceSnapshotLineId,
     string Description,
@@ -65,6 +74,9 @@ public sealed record ConfirmedPriceSnapshotDetail(
     decimal RoundingAdjustment,
     IReadOnlyList<ConfirmedPriceSnapshotLine> Lines);
 
+/// <summary>
+/// Represents the IPriceSnapshotCaptureService type.
+/// </summary>
 public interface IPriceSnapshotCaptureService
 {
     Task<Result<PriceSnapshotCaptureResult>> CapturePendingAsync(
@@ -79,6 +91,9 @@ public interface IPriceSnapshotCaptureService
         CancellationToken ct = default);
 }
 
+/// <summary>
+/// Represents the IPriceSnapshotFinanceReader type.
+/// </summary>
 public interface IPriceSnapshotFinanceReader
 {
     Task<Result<ConfirmedPriceSnapshotSummary>> GetConfirmedAsync(

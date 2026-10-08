@@ -1,5 +1,8 @@
-namespace Communication.Domain.Enums;
+﻿namespace Communication.Domain.Enums;
 
+/// <summary>
+/// Represents the TemplateCategory type.
+/// </summary>
 public enum TemplateCategory
 {
     Auth = 0,

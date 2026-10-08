@@ -1,8 +1,11 @@
-
+﻿
 
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Response DTO for edition details (includes full prices array).</summary>
+/// <summary>
+/// Represents the EditionResponse type.
+/// </summary>
 public sealed record EditionResponse(
     string Id,
     string Name,
@@ -18,16 +21,16 @@ public sealed record EditionResponse(
     string? FallbackEditionName,
     string OverflowPolicy,
     List<EditionFeatureDto> Features,
-    /// <summary>All prices for this edition (multi-currency × billing cycle).</summary>
+    /// <summary>All prices for this edition (multi-currency Ã— billing cycle).</summary>
     List<EditionPriceResponse> Prices,
     /// <summary>Convenience: USD monthly price (null = free or contact-sales).</summary>
     decimal? BaseMonthlyPriceUsd,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    // ── Category ──
+    // â”€â”€ Category â”€â”€
     string? EditionCategoryId,
     string? Category,
-    // ── Billing Controls ──
+    // â”€â”€ Billing Controls â”€â”€
     bool AllowMonthly,
     bool AllowYearly,
     bool AllowLifetime,
@@ -38,14 +41,17 @@ public sealed record EditionResponse(
     int GracePeriodDays,
     int MaxActiveSubscriptions,
     int TierLevel,
-    // ── Self-Service Controls ──
+    // â”€â”€ Self-Service Controls â”€â”€
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly,
-    /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
+    /// <summary>True when the edition has no billing cycles enabled â€” it is permanently free.</summary>
     bool IsFree
 );
 
 /// <summary>Response DTO for edition list items.</summary>
+/// <summary>
+/// Represents the EditionListResponse type.
+/// </summary>
 public sealed record EditionListResponse(
     string Id,
     string Name,
@@ -59,24 +65,27 @@ public sealed record EditionListResponse(
     int FeatureCount,
     DateTime CreatedAt,
     decimal? BaseMonthlyPriceUsd,
-    // ── Category ──
+    // â”€â”€ Category â”€â”€
     string? EditionCategoryId,
     string? Category,
-    // ── Billing Controls ──
+    // â”€â”€ Billing Controls â”€â”€
     bool AllowMonthly,
     bool AllowYearly,
     bool AllowLifetime,
     bool AllowTrial,
     int TierLevel,
     int MaxActiveSubscriptions,
-    // ── Self-Service Controls ──
+    // â”€â”€ Self-Service Controls â”€â”€
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly,
-    /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
+    /// <summary>True when the edition has no billing cycles enabled â€” it is permanently free.</summary>
     bool IsFree
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>
+/// <summary>
+/// Represents the EditionFeatureDto type.
+/// </summary>
 public sealed record EditionFeatureDto(
     string FeatureId,
     string FeatureName,

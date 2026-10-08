@@ -1,10 +1,10 @@
-namespace Core.Domain.Events;
+﻿namespace Core.Domain.Events;
 
 /// <summary>
 /// Wave 4. Raised by an owning module when one of its rows stops being reachable, so that other
 /// modules holding a cross-module pointer at that row can react. Today the only subscriber is
 /// CustomFields, which uses it to clear <c>EntityReference</c>/<c>UserReference</c> custom-field
-/// values — the write half of a lifecycle whose read half already exists.
+/// values â€” the write half of a lifecycle whose read half already exists.
 ///
 /// <para>
 /// WHY AN EVENT AND NOT A SWEEPER. The alternative considered was a periodic job walking the
@@ -13,7 +13,7 @@ namespace Core.Domain.Events;
 /// resolves. That cannot be made both safe and effective, and the reason is tenancy rather than the
 /// obvious latency window: every <c>IEntityExistenceChecker</c> resolves through its own module's
 /// repository, whose ambient filter is <c>TenantId == null || TenantId == CurrentTenantId</c>, and
-/// <c>CurrentTenantId</c> comes from <c>HttpContext</c> — which a background job does not have. So in
+/// <c>CurrentTenantId</c> comes from <c>HttpContext</c> â€” which a background job does not have. So in
 /// a job every tenant-scoped target reports "does not exist". A sweeper acting on that answer would
 /// clear every reference in every tenant; a sweeper failing closed on it would clear nothing. Making
 /// the sweeper work would mean giving fourteen modules a tenant-ignoring existence path, which is a
@@ -33,7 +33,7 @@ namespace Core.Domain.Events;
 /// <c>BaseDbContext.CaptureOutboxMessages</c> already sweeps every tracked
 /// <c>IHasDomainEvents</c> aggregate into <c>OutboxMessages</c> BEFORE <c>base.SaveChangesAsync</c>,
 /// so the event lands in the same transaction as the delete itself. Either both commit or neither
-/// does — there is no window in which a row is deleted but nothing was recorded to say so. A
+/// does â€” there is no window in which a row is deleted but nothing was recorded to say so. A
 /// publisher that called an event bus directly after <c>SaveChangesAsync</c> would have exactly that
 /// window.
 /// </para>
@@ -50,8 +50,8 @@ namespace Core.Domain.Events;
 /// direction rather than preference: <c>IIntegrationEvent</c> lives in Core.Application, which
 /// references Core.Domain and not the reverse, so a module's DOMAIN entity cannot raise one. The
 /// consequence, stated rather than discovered later: <c>OutboxProcessorJob</c> routes non-integration
-/// events through <c>IDomainEventPublisher</c>, which is in-process. In monolith mode — the mode this
-/// product ships — that reaches every module. In a split deployment where CustomFields runs as its own
+/// events through <c>IDomainEventPublisher</c>, which is in-process. In monolith mode â€” the mode this
+/// product ships â€” that reaches every module. In a split deployment where CustomFields runs as its own
 /// service, this event would need an <c>IIntegrationEvent</c> counterpart re-published at the
 /// application layer; the columns would keep their references until then, which the read side already
 /// renders honestly rather than as blank.
@@ -64,7 +64,7 @@ namespace Core.Domain.Events;
 /// </param>
 /// <param name="EntityId">The deleted row's own id.</param>
 /// <param name="TenantId">
-/// The deleted row's tenant, or null for a global row. INFORMATIONAL — carried for log correlation
+/// The deleted row's tenant, or null for a global row. INFORMATIONAL â€” carried for log correlation
 /// and for any future per-tenant policy, and deliberately NOT a filter on the clearing side. Ids here
 /// are Guids, so <paramref name="EntityId"/> already identifies exactly one row across every tenant;
 /// adding a tenant predicate to the clear could only ever fail to clear a reference that genuinely
@@ -75,9 +75,12 @@ namespace Core.Domain.Events;
 /// common case and because it explains an otherwise surprising consequence: every
 /// <c>IEntityLookupProvider</c> reads through its module's soft-delete-filtered repository, so a
 /// soft-deleted row is already unreachable to a reference and is therefore correctly treated as gone.
-/// Subscribers should NOT branch on this to keep a reference alive — a row an admin cannot see is not
+/// Subscribers should NOT branch on this to keep a reference alive â€” a row an admin cannot see is not
 /// a row a reference may resolve to.
 /// </param>
+/// <summary>
+/// Represents the EntityDeletedEvent type.
+/// </summary>
 public sealed record EntityDeletedEvent(
     string EntityTypeKey,
     Guid EntityId,

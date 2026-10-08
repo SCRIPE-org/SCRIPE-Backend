@@ -1,4 +1,4 @@
-using CustomFields.Application.Abstractions;
+﻿using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -7,6 +7,9 @@ using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Represents the UpdateCustomFieldCommandHandler type.
+/// </summary>
 public sealed partial class UpdateCustomFieldCommandHandler
 {
     /// <summary>

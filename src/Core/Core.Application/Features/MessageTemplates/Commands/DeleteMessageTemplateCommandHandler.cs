@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
@@ -8,6 +8,9 @@ using Scriban;
 namespace Core.Application.Features.MessageTemplates.Commands;
 
 
+/// <summary>
+/// Represents the DeleteMessageTemplateCommandHandler type.
+/// </summary>
 public sealed class DeleteMessageTemplateCommandHandler
     : IRequestHandler<DeleteMessageTemplateCommand, Result>
 {
@@ -40,7 +43,7 @@ public sealed class DeleteMessageTemplateCommandHandler
         if (template == null)
             return Error.NotFound("Template not found.");
 
-        // Ownership guard: see UpdateMessageTemplateCommandHandler — a tenant-scoped caller must
+        // Ownership guard: see UpdateMessageTemplateCommandHandler â€” a tenant-scoped caller must
         // never delete a shared global template or another tenant's override. The null-TenantId
         // branch requires IsSuperAdmin, same reasoning as that handler.
         if (_currentUser.TenantId.HasValue)

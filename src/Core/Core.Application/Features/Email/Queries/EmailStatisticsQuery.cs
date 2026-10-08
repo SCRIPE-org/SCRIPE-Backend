@@ -1,15 +1,15 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.Email.Queries;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // DTO
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Email statistics aggregation DTO — counts by status + time-based breakdowns.
+/// Email statistics aggregation DTO â€” counts by status + time-based breakdowns.
 /// </summary>
 public sealed record EmailStatisticsResponse(
     int TotalSent,
@@ -21,19 +21,22 @@ public sealed record EmailStatisticsResponse(
     int SentThisMonth
 );
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Query
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Get email sending statistics (totals by status + time-based counts).
 /// </summary>
 public sealed record GetEmailStatisticsQuery() : IQuery<Result<EmailStatisticsResponse>>;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Handler
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the GetEmailStatisticsQueryHandler type.
+/// </summary>
 public sealed class GetEmailStatisticsQueryHandler
     : IRequestHandler<GetEmailStatisticsQuery, Result<EmailStatisticsResponse>>
 {

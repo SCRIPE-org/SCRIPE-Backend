@@ -14,8 +14,9 @@ public sealed record AddTenantDomainCommand(
     string Domain,
     string? RedirectTo = null,
     int? RedirectStatusCode = null
-) : ICommand<TenantDomainResponse>, IWebhookEmitter
+) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
     public string WebhookEventType => "tenant_domain.added";
 }
 
@@ -25,10 +26,12 @@ public sealed record AddTenantDomainCommand(
 public sealed record UpdateTenantDomainCommand(
     string TenantId,
     string DomainId,
+    byte[] RowVersion,
     string? RedirectTo = null,
     int? RedirectStatusCode = null
-) : ICommand<TenantDomainResponse>, IWebhookEmitter
+) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
     public string WebhookEventType => "tenant_domain.updated";
 }
 
@@ -38,8 +41,9 @@ public sealed record UpdateTenantDomainCommand(
 public sealed record RemoveTenantDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand, IWebhookEmitter
+) : ICommand, IWebhookEmitter, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
     public string WebhookEventType => "tenant_domain.removed";
 }
 
@@ -49,7 +53,10 @@ public sealed record RemoveTenantDomainCommand(
 public sealed record SetPrimaryDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
+}
 
 /// <summary>
 /// Triggers DNS verification for a custom domain.
@@ -57,8 +64,9 @@ public sealed record SetPrimaryDomainCommand(
 public sealed record VerifyTenantDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand<TenantDomainResponse>, IWebhookEmitter
+) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
     public string WebhookEventType => "tenant_domain.verified";
 }
 

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -26,6 +26,9 @@ namespace Venue.Application.Commands;
 /// 5. Atomic Capacity Allocation: Executes compare-and-swap allocation within an isolated database transaction,
 ///    committing holds, ledger entries, and audit history simultaneously with compensatory release on failure.
 /// </remarks>
+/// <summary>
+/// Represents the CreateHoldCommandHandler type.
+/// </summary>
 public sealed partial class CreateHoldCommandHandler
     : IRequestHandler<CreateHoldCommand, Result<CreateHoldResult>>
 {
@@ -34,7 +37,7 @@ public sealed partial class CreateHoldCommandHandler
 
     // VEN-01B: the canonical shared constant, not a literal. Entitlements provisions the counter
     // row under this same value, so a mismatch is now a compile error rather than a silently
-    // unenforced quota — a missing row makes TryReserveSlotAsync grant unconditionally.
+    // unenforced quota â€” a missing row makes TryReserveSlotAsync grant unconditionally.
     private const string QuotaResourceType = QuotaResourceTypes.Reservation;
 
     /// <summary>
@@ -193,7 +196,7 @@ public sealed partial class CreateHoldCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
-        // T03 (from Requested) and T04 (walk-in fast path, from Draft) are the only valid sources —
+        // T03 (from Requested) and T04 (walk-in fast path, from Draft) are the only valid sources â€”
         // VEN-05: read that from the lifecycle matrix rather than restating it, so this stays in
         // agreement with D-01 by construction. Still only an early-out, not an interlock; the
         // transition itself is linearized by the CAS further down.

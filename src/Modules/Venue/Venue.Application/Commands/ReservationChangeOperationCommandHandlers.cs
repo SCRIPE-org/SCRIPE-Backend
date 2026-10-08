@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -18,6 +18,9 @@ namespace Venue.Application.Commands;
 
 /// <summary>T13 ordinary cancellation. CheckedIn cancellation is T17 and deliberately has no path
 /// through this handler.</summary>
+/// <summary>
+/// Represents the CancelReservationCommandHandler type.
+/// </summary>
 public sealed class CancelReservationCommandHandler : ReservationLifecycleActionCommandHandlerBase,
     IRequestHandler<CancelReservationCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -159,6 +162,9 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
 
 /// <summary>Shared T14/T15 protocol. Both operations remain Confirmed and are linearized by the
 /// expected-source allocation SQL update after the transfer coordinator has locked both sides.</summary>
+/// <summary>
+/// Represents the ConfirmedReservationChangeCommandHandlerBase type.
+/// </summary>
 public abstract class ConfirmedReservationChangeCommandHandlerBase
 {
     private readonly IReservationRepository _reservations;
@@ -400,6 +406,9 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     }
 }
 
+/// <summary>
+/// Represents the RescheduleReservationCommandHandler type.
+/// </summary>
 public sealed class RescheduleReservationCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<RescheduleReservationCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -418,6 +427,9 @@ public sealed class RescheduleReservationCommandHandler : ConfirmedReservationCh
             "T14", CapacityLedgerEntryReason.ReservationRescheduled, "Reschedule", true, false, request.PriceQuoteId, ct);
 }
 
+/// <summary>
+/// Represents the ChangeReservationResourceCommandHandler type.
+/// </summary>
 public sealed class ChangeReservationResourceCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<ChangeReservationResourceCommand, Result<ReservationLifecycleActionResult>>
 {

@@ -1,9 +1,12 @@
-using Core.Domain.Events;
+﻿using Core.Domain.Events;
 using Entitlements.Domain.Entities;
 
 namespace Entitlements.Domain.Events;
 
 /// <summary>Raised when a user is subscribed to a tenant plan (Tier 2).</summary>
+/// <summary>
+/// Represents the UserSubscriptionCreatedEvent type.
+/// </summary>
 public record UserSubscriptionCreatedEvent(
     Guid SubscriptionId,
     Guid UserId,
@@ -14,6 +17,9 @@ public record UserSubscriptionCreatedEvent(
 ) : DomainEvent;
 
 /// <summary>Raised when a user subscription is cancelled by an admin or the user.</summary>
+/// <summary>
+/// Represents the UserSubscriptionCancelledEvent type.
+/// </summary>
 public record UserSubscriptionCancelledEvent(
     Guid SubscriptionId,
     Guid UserId,
@@ -34,7 +40,7 @@ public record UserSubscriptionExpiredEvent(
 ) : DomainEvent;
 
 /// <summary>
-/// Raised when a subscription's ExpiresAt is extended — either manually via
+/// Raised when a subscription's ExpiresAt is extended â€” either manually via
 /// RenewUserSubscriptionCommand, or automatically by the reconciliation job (AutoRenew).
 /// </summary>
 public record UserSubscriptionRenewedEvent(
@@ -48,7 +54,7 @@ public record UserSubscriptionRenewedEvent(
 
 /// <summary>
 /// Raised by <see cref="UserSubscriptionReconciliationJob"/> when a trial period ends
-/// and the subscription transitions from Trial → Active status.
+/// and the subscription transitions from Trial â†’ Active status.
 /// </summary>
 public record UserSubscriptionTrialConvertedEvent(
     Guid SubscriptionId,

@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions.Seeding;
+﻿namespace Core.Application.Abstractions.Seeding;
 
 /// <summary>
 /// Immutable definition of a platform feature/entitlement flag, provided by an IModuleFeatureProvider.
@@ -14,6 +14,9 @@ namespace Core.Application.Abstractions.Seeding;
 /// <param name="Category">Optional UI grouping category.</param>
 /// <param name="SortOrder">Display order within category.</param>
 /// <param name="IsMarketingOnly">If true, this feature is for display purposes only (e.g. "24/7 Support") and is not enforced at runtime.</param>
+/// <summary>
+/// Represents the FeatureDefinition type.
+/// </summary>
 public sealed record FeatureDefinition(
     string Key,
     string NameEn,

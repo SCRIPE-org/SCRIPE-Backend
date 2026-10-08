@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
+﻿using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -7,6 +7,9 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 
 /// <summary>Validates RenewSubscriptionCommand inputs.</summary>
+/// <summary>
+/// Represents the RenewSubscriptionCommandValidator type.
+/// </summary>
 public sealed class RenewSubscriptionCommandValidator : AbstractValidator<RenewSubscriptionCommand>
 {
     public RenewSubscriptionCommandValidator(ILocalizer l)

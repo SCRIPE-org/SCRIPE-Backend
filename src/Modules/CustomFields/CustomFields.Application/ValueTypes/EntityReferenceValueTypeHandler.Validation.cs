@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
@@ -6,11 +6,14 @@ using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the EntityReferenceValueTypeHandler type.
+/// </summary>
 public partial class EntityReferenceValueTypeHandler
 {
     /// <summary>
     /// The SYNCHRONOUS half of the write gate: shape, registration, target-type policy, and id
-    /// decryption. The remaining check — may this caller actually read the target row — needs a
+    /// decryption. The remaining check â€” may this caller actually read the target row â€” needs a
     /// database read and therefore lives in <see cref="ValidateReferenceAsync"/>; see
     /// <see cref="IReferenceValidatingValueTypeHandler"/> for why it is a second method rather than
     /// this one blocking on an async call.
@@ -114,7 +117,7 @@ public partial class EntityReferenceValueTypeHandler
 
     /// <summary>
     /// THE AUTHORIZATION HALF OF THE WRITE GATE. Requires that the caller could read the target row
-    /// right now, through <see cref="IEntityReadAuthorizer.CanReadAsync"/> — which holds them to the
+    /// right now, through <see cref="IEntityReadAuthorizer.CanReadAsync"/> â€” which holds them to the
     /// TARGET entity type's own <c>{PermissionResource}.view</c> and resolves the row through the
     /// owning module's tenant-filtered context.
     ///
@@ -128,7 +131,7 @@ public partial class EntityReferenceValueTypeHandler
     /// <para>
     /// ONE FLAT REFUSAL HERE, unlike <see cref="Validate"/>'s four. This is the one place in the
     /// feature where the caller supplies an arbitrary id, so it is the one place that could be turned
-    /// into an existence oracle for other tenants' rows —
+    /// into an existence oracle for other tenants' rows â€”
     /// <see cref="IEntityReadAuthorizer.CanReadAsync"/> collapses its four denial reasons into a
     /// single false precisely so that cannot happen, and this method must not undo that by reporting
     /// which one it was. The distinguishable reporting on the read side is safe for the opposite
@@ -137,8 +140,8 @@ public partial class EntityReferenceValueTypeHandler
     ///
     /// <para>
     /// <paramref name="owner"/> is ignored here, and that is intentional for this type rather
-    /// than an omission: a general EntityReference is evaluated in the absolute — may this caller read
-    /// that target row — so the record doing the pointing does not change the authorization outcome.
+    /// than an omission: a general EntityReference is evaluated in the absolute â€” may this caller read
+    /// that target row â€” so the record doing the pointing does not change the authorization outcome.
     /// Media and file reference types are evaluated relative to the owner entity, which is why the parameter exists;
     /// see <see cref="IReferenceValidatingValueTypeHandler"/>.
     /// </para>
@@ -175,8 +178,8 @@ public partial class EntityReferenceValueTypeHandler
     }
 
     /// <summary>
-    /// Whether this reference type may point at the given entity type. Unrestricted here — any
-    /// registered type is a legal EntityReference target — and overridden by
+    /// Whether this reference type may point at the given entity type. Unrestricted here â€” any
+    /// registered type is a legal EntityReference target â€” and overridden by
     /// <see cref="UserReferenceValueTypeHandler"/> with a code-owned allowlist. Virtual rather than a
     /// switch on <see cref="Type"/> so that every other check in <see cref="Validate"/> exists exactly
     /// once for both handlers.

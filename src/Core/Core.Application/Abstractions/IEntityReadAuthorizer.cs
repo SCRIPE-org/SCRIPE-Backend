@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions;
+﻿namespace Core.Application.Abstractions;
 
 /// <summary>
 /// Answers one question: may the current caller read this specific row of this registered entity
@@ -7,7 +7,7 @@ namespace Core.Application.Abstractions;
 /// <para>
 /// The companion to <see cref="IEntityLookupRegistry"/>, which answers the same question for a
 /// whole page of rows. Both exist so that a module holding a REFERENCE to another module's record
-/// can enforce the referenced record's own read rules without reimplementing them — and without
+/// can enforce the referenced record's own read rules without reimplementing them â€” and without
 /// taking a dependency on the owning module.
 /// </para>
 ///
@@ -21,8 +21,8 @@ namespace Core.Application.Abstractions;
 /// </para>
 ///
 /// <para>
-/// This is exactly as strict as the target's own list endpoint — coarse permission plus the ambient
-/// tenant filter — and no stricter. It deliberately does not consult scope overrides
+/// This is exactly as strict as the target's own list endpoint â€” coarse permission plus the ambient
+/// tenant filter â€” and no stricter. It deliberately does not consult scope overrides
 /// (<c>hierarchy</c>, <c>all_tenants</c>, <c>ScopeGrant</c>), because no read path in this product
 /// honours them today; doing so here would make a referencing module MORE permissive than the
 /// module that owns the record.
@@ -44,7 +44,7 @@ public interface IEntityReadAuthorizer
     ///
     /// <para>
     /// A caller can never distinguish "does not exist", "exists in another tenant", and "exists but
-    /// you may not read it" — all three are a plain false. That is deliberate: a distinguishable
+    /// you may not read it" â€” all three are a plain false. That is deliberate: a distinguishable
     /// answer turns any reference-holding endpoint into an existence oracle for records in other
     /// tenants.
     /// </para>
@@ -55,7 +55,7 @@ public interface IEntityReadAuthorizer
     /// Why a <see cref="CanReadAsync"/> call would fail, for logging and diagnostics only.
     ///
     /// <para>
-    /// Never surface this to a caller — the whole point of the flat false above is that the reasons
+    /// Never surface this to a caller â€” the whole point of the flat false above is that the reasons
     /// are indistinguishable from outside. It exists because the difference between "this admin
     /// lacks a permission" and "this deployment has no checker for that entity type" is the
     /// difference between a provisioning fix and a composition bug, and an operator staring at a
@@ -66,9 +66,12 @@ public interface IEntityReadAuthorizer
 }
 
 /// <summary>Diagnostic outcome of an <see cref="IEntityReadAuthorizer"/> decision.</summary>
+/// <summary>
+/// Represents the EntityReadDenialReason type.
+/// </summary>
 public enum EntityReadDenialReason
 {
-    /// <summary>Not a denial — the caller may read the row.</summary>
+    /// <summary>Not a denial â€” the caller may read the row.</summary>
     Allowed = 0,
 
     /// <summary>The entity-type key is blank, or not registered in <see cref="IEntityTypeRegistry"/>.</summary>
@@ -78,7 +81,7 @@ public enum EntityReadDenialReason
     MissingPermission = 2,
 
     /// <summary>
-    /// The entity type is registered but no module in this deployment can resolve it — a
+    /// The entity type is registered but no module in this deployment can resolve it â€” a
     /// composition problem, not a caller problem. Distinct from
     /// <see cref="NotFoundOrForeignTenant"/> precisely so an operator can tell a split-deployment
     /// gap from a genuine miss.

@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Domain.Abstractions;
@@ -12,6 +12,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Communication.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Represents the MessageRetryJob type.
+/// </summary>
 public class MessageRetryJob : IAutoRegisteredJob
 {
     private readonly ISentEmailLogRepository _logRepository;
@@ -42,7 +45,7 @@ public class MessageRetryJob : IAutoRegisteredJob
     /// Template keys whose body carries a single-use credential (reset link, OTP, magic link,
     /// verification link). Re-sending one is unsafe: the token may already have been consumed or
     /// rotated, so the retry either delivers a dead link or re-circulates a live credential that
-    /// the original delivery failure was supposed to contain. These are never retried — a failed
+    /// the original delivery failure was supposed to contain. These are never retried â€” a failed
     /// token email must be re-triggered by the user asking for a fresh token.
     /// </summary>
     private static readonly HashSet<string> OneTimeTokenTemplateKeys = new(

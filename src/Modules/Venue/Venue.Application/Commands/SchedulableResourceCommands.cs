@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Venue.Application.DTOs;
@@ -10,7 +10,7 @@ namespace Venue.Application.Commands;
 /// Create a new schedulable resource against a FacilityOperations resource profile
 /// (cross-module id, validated fail-closed via <c>IFacilityResourceProfileReader</c>).
 /// A composite resource (<paramref name="IsComposite"/> true) has no capacity policy of its
-/// own — <paramref name="MaxConcurrentUsage"/>/<paramref name="AllocationMode"/> are ignored for
+/// own â€” <paramref name="MaxConcurrentUsage"/>/<paramref name="AllocationMode"/> are ignored for
 /// composite resources.
 /// </summary>
 public sealed record CreateSchedulableResourceCommand(
@@ -31,6 +31,9 @@ public sealed record CreateSchedulableResourceCommand(
 }
 
 /// <summary>Update an existing schedulable resource. FacilityResourceProfileId is immutable.</summary>
+/// <summary>
+/// Represents the UpdateSchedulableResourceCommand type.
+/// </summary>
 public sealed record UpdateSchedulableResourceCommand(
     string Id,
     string Name,
@@ -66,6 +69,9 @@ public sealed record UpdateSchedulableResourceCommand(
 }
 
 /// <summary>Delete a schedulable resource (soft delete). Blocked while it still has children.</summary>
+/// <summary>
+/// Represents the DeleteSchedulableResourceCommand type.
+/// </summary>
 public sealed record DeleteSchedulableResourceCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";
@@ -74,7 +80,7 @@ public sealed record DeleteSchedulableResourceCommand(string Id) : ICommand, IRe
 
 /// <summary>
 /// Publish a schedulable resource for operational scheduling. Fails with the full unmet
-/// checklist (every blocker, not just the first) when any Slice A prerequisite is unmet — see
+/// checklist (every blocker, not just the first) when any Slice A prerequisite is unmet â€” see
 /// <see cref="Queries.PublicationChecklistReport"/>. This is operational publication only;
 /// commercial-booking readiness depends on CatalogPricing (Slice C), not modeled here.
 /// </summary>

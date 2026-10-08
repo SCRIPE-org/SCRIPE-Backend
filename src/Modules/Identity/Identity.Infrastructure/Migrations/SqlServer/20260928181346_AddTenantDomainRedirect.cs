@@ -5,6 +5,9 @@
 namespace Identity.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddTenantDomainRedirect type.
+    /// </summary>
     public partial class AddTenantDomainRedirect : Migration
     {
         /// <inheritdoc />

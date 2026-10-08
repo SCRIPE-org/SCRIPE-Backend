@@ -12,6 +12,9 @@ namespace Venue.Application.Commands;
 using Entity = Venue.Domain.Entities.FacilityResourceProfile;
 
 /// <summary>Handler for CreateFacilityResourceProfileCommand.</summary>
+/// <summary>
+/// Represents the CreateFacilityResourceProfileCommandHandler type.
+/// </summary>
 public sealed class CreateFacilityResourceProfileCommandHandler
     : IRequestHandler<CreateFacilityResourceProfileCommand, Result<string>>
 {

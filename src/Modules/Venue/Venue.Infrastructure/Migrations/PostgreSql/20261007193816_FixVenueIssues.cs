@@ -7,6 +7,9 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Venue.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the FixVenueIssues type.
+    /// </summary>
     public partial class FixVenueIssues : Migration
     {
         /// <inheritdoc />

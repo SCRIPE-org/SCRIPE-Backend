@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Core.Application.Features.MessageTemplates.Commands;
@@ -9,6 +9,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Communication.Application.Commands.Templates;
 
+/// <summary>
+/// Represents the PublishMessageTemplateCommandHandler type.
+/// </summary>
 public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<PublishMessageTemplateCommand, Result>
 {
     private readonly IMessageTemplateRepository _templateRepository;
@@ -44,7 +47,7 @@ public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<Publi
             return Result.Failure(Error.NotFound("Template not found."));
         }
 
-        // Ownership guard: see UpdateMessageTemplateCommandHandler (Core.Application) — a
+        // Ownership guard: see UpdateMessageTemplateCommandHandler (Core.Application) â€” a
         // tenant-scoped caller must never publish a new version of a shared global template or
         // another tenant's override.
         if (_currentUser.TenantId.HasValue)

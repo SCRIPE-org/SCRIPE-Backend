@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Communication.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddTenantIdToSentEmailLog type.
+    /// </summary>
     public partial class AddTenantIdToSentEmailLog : Migration
     {
         /// <inheritdoc />

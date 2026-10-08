@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 
 namespace Entitlements.Application.Commands.Leads.SendLeadEmail;
 
@@ -10,15 +10,6 @@ public sealed class SendLeadEmailCommandValidator : AbstractValidator<SendLeadEm
 {
     public SendLeadEmailCommandValidator()
     {
-        RuleFor(x => x.LeadId)
-            .NotEmpty().WithMessage("Lead ID is required.");
-
-        RuleFor(x => x.Subject)
-            .NotEmpty().WithMessage("Subject is required.")
-            .MaximumLength(500).WithMessage("Subject must not exceed 500 characters.");
-
-        RuleFor(x => x.BodyHtml)
-            .NotEmpty().WithMessage("Email body is required.")
-            .MinimumLength(10).WithMessage("Email body must be at least 10 characters.");
-    }
+            RuleFor(v => v.API).NotNull();
+        }
 }

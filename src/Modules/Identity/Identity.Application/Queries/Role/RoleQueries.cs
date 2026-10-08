@@ -1,4 +1,4 @@
-using Core.Application.Caching;
+﻿using Core.Application.Caching;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
@@ -7,7 +7,7 @@ using Identity.Application.DTOs.Role;
 namespace Identity.Application.Queries.Role;
 
 /// <summary>
-/// Get all roles with optional filtering (paginated — NOT cached)
+/// Get all roles with optional filtering (paginated â€” NOT cached)
 /// </summary>
 public sealed record GetRolesQuery(
     int Page = 1,
@@ -18,7 +18,7 @@ public sealed record GetRolesQuery(
 ) : IQuery<Result<PagedResult<RoleListItemResponse>>>;
 
 /// <summary>
-/// Get roles belonging to the current user's tenant (paginated — NOT cached)
+/// Get roles belonging to the current user's tenant (paginated â€” NOT cached)
 /// </summary>
 public sealed record GetMyTenantRolesQuery(int Page = 1, int PageSize = 20, string? Search = null)
     : IQuery<Result<PagedResult<RoleListItemResponse>>>;
@@ -30,7 +30,7 @@ public sealed record GetMyTenantAvailablePermissionsQuery(string? Category = nul
     : IQuery<Result<List<PermissionResponse>>>;
 
 /// <summary>
-/// Get role by ID — cached for 10 minutes
+/// Get role by ID â€” cached for 10 minutes
 /// </summary>
 public sealed record GetRoleByIdQuery(string Id) : IQuery<Result<RoleResponse>>, ICacheable
 {
@@ -39,7 +39,7 @@ public sealed record GetRoleByIdQuery(string Id) : IQuery<Result<RoleResponse>>,
 }
 
 /// <summary>
-/// Get role's permissions — cached for 10 minutes
+/// Get role's permissions â€” cached for 10 minutes
 /// </summary>
 public sealed record GetRolePermissionsQuery(string RoleId)
     : IQuery<Result<List<RolePermissionResponse>>>,
@@ -50,14 +50,17 @@ public sealed record GetRolePermissionsQuery(string RoleId)
 }
 
 /// <summary>
-/// Get available permissions for the current user's tenant, grouped by Module → Category.
+/// Get available permissions for the current user's tenant, grouped by Module â†’ Category.
 /// Super admin receives full catalog; tenant admin receives tenant's permission pool.
-/// Used by the Role Detail page — no client-side grouping needed.
+/// Used by the Role Detail page â€” no client-side grouping needed.
 /// </summary>
 public sealed record GetMyTenantAvailablePermissionsGroupedQuery(string? Search = null)
     : IQuery<Result<List<PermissionModuleGroup>>>;
 
 /// <summary>Get count of admins assigned to a role.</summary>
+/// <summary>
+/// Represents the GetRoleAdminCountQuery type.
+/// </summary>
 public sealed record GetRoleAdminCountQuery(string Id) : IQuery<Result<int>>;
 
 

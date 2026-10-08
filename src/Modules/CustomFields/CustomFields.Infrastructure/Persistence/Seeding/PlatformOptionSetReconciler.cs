@@ -1,4 +1,4 @@
-using CustomFields.Domain.Entities;
+﻿using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Infrastructure.Persistence.Seeding;
@@ -15,6 +15,9 @@ namespace CustomFields.Infrastructure.Persistence.Seeding;
 /// Rows whose code the standard has withdrawn. Deactivated, never deleted and never soft-deleted.
 /// </param>
 /// <param name="Untouched">Rows already identical to the vendored revision.</param>
+/// <summary>
+/// Represents the PlatformOptionSetItemPlan type.
+/// </summary>
 public sealed record PlatformOptionSetItemPlan(
     IReadOnlyList<OptionSetItem> ToInsert,
     IReadOnlyList<OptionSetItem> ToUpdate,
@@ -51,7 +54,7 @@ public sealed record PlatformOptionSetItemPlan(
 /// refuses edits. That rule protects the meaning of stored values, and it has to, because a
 /// tenant-authored list's keys are arbitrary and its labels carry the meaning. A vendored standard
 /// inverts that: the key carries the meaning and the label is presentation. So "Turkey" becoming
-/// "Türkiye" is a correction to how a value renders, not a change to what it means, and it must
+/// "TÃ¼rkiye" is a correction to how a value renders, not a change to what it means, and it must
 /// reach every field already bound -- which minting a new version would specifically prevent, since
 /// publishing moves nothing that is already bound. A withdrawn code is the one case that does
 /// change what is offered, and that is handled by deactivation, which is non-destructive by

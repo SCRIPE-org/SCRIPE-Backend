@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class PriceQuoteConfiguration : IEntityTypeConfiguration<PriceQuote>
 {
     public void Configure(EntityTypeBuilder<PriceQuote> builder)
@@ -13,7 +16,7 @@ public class PriceQuoteConfiguration : IEntityTypeConfiguration<PriceQuote>
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.QuoteNumber).IsRequired().HasMaxLength(50);
-        // Architecture Map §13.1 / Test-Security-Migration Matrix §5.4: PriceQuote unique
+        // Architecture Map Â§13.1 / Test-Security-Migration Matrix Â§5.4: PriceQuote unique
         // (TenantId, QuoteNumber).
         builder.HasIndex(e => new { e.TenantId, e.QuoteNumber }).IsUnique();
         builder.Property(e => e.CalculationIdempotencyKey).HasMaxLength(120);
@@ -25,11 +28,11 @@ public class PriceQuoteConfiguration : IEntityTypeConfiguration<PriceQuote>
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Cross-module RSB id — indexed, never FK'd.
+        // Cross-module RSB id â€” indexed, never FK'd.
         builder.Property(e => e.SchedulableResourceId);
         builder.HasIndex(e => new { e.TenantId, e.SchedulableResourceId });
 
-        // Cross-module id (PartyKernel PartyId) — indexed, never FK'd (AGENTS.md §6.1).
+        // Cross-module id (PartyKernel PartyId) â€” indexed, never FK'd (AGENTS.md Â§6.1).
         builder.Property(e => e.PartyId).IsRequired();
         builder.HasIndex(e => new { e.TenantId, e.PartyId });
 
@@ -49,7 +52,7 @@ public class PriceQuoteConfiguration : IEntityTypeConfiguration<PriceQuote>
         builder.Property(e => e.Status).IsRequired();
 
         builder.Property(e => e.ExpiresAtUtc).IsRequired();
-        // Architecture Map §13.1: PriceQuote index (ExpiresAtUtc, Status) — the quote-expiry sweep.
+        // Architecture Map Â§13.1: PriceQuote index (ExpiresAtUtc, Status) â€” the quote-expiry sweep.
         builder.HasIndex(e => new { e.ExpiresAtUtc, e.Status });
     }
 }

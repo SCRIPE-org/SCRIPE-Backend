@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
@@ -6,6 +6,9 @@ using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the TextValueTypeHandler type.
+/// </summary>
 public sealed partial class TextValueTypeHandler
 {
     /// <summary>

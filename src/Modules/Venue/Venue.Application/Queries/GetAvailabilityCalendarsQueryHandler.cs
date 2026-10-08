@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
@@ -11,6 +11,9 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetAvailabilityCalendarsQuery.</summary>
+/// <summary>
+/// Represents the GetAvailabilityCalendarsQueryHandler type.
+/// </summary>
 public sealed class GetAvailabilityCalendarsQueryHandler
     : IRequestHandler<GetAvailabilityCalendarsQuery, Result<PagedResult<AvailabilityCalendarListResponse>>>
 {

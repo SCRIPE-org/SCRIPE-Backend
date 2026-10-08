@@ -5,6 +5,9 @@
 namespace Identity.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the RenameTenantDomainsToSingular type.
+    /// </summary>
     public partial class RenameTenantDomainsToSingular : Migration
     {
         /// <inheritdoc />

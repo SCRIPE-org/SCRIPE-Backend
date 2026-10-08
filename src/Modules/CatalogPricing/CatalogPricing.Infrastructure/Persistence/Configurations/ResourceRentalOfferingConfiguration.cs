@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class ResourceRentalOfferingConfiguration : IEntityTypeConfiguration<ResourceRentalOffering>
 {
     public void Configure(EntityTypeBuilder<ResourceRentalOffering> builder)
@@ -28,8 +31,8 @@ public class ResourceRentalOfferingConfiguration : IEntityTypeConfiguration<Reso
         builder.HasIndex(e => new { e.TenantId, e.PriceBookId });
         builder.Property(e => e.Version).IsConcurrencyToken().HasDefaultValue(1L);
 
-        // Cross-module id (ResourceSchedulingBooking.SchedulableResource) — indexed, never FK'd
-        // (AGENTS.md §6.1: no cross-module EF navigation/FK).
+        // Cross-module id (ResourceSchedulingBooking.SchedulableResource) â€” indexed, never FK'd
+        // (AGENTS.md Â§6.1: no cross-module EF navigation/FK).
         builder.Property(e => e.ResourceId).IsRequired();
         builder.HasIndex(e => e.ResourceId);
 

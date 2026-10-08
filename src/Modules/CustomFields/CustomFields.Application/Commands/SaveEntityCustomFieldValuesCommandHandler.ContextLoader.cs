@@ -1,4 +1,4 @@
-using CustomFields.Application.Abstractions;
+﻿using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
@@ -8,6 +8,9 @@ using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Represents the SaveEntityCustomFieldValuesCommandHandler type.
+/// </summary>
 public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 {
     /// <summary>

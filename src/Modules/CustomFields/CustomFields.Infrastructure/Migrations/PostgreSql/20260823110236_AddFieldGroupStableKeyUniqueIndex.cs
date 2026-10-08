@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddFieldGroupStableKeyUniqueIndex type.
+    /// </summary>
     public partial class AddFieldGroupStableKeyUniqueIndex : Migration
     {
         /// <inheritdoc />

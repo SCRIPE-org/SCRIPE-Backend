@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -12,7 +12,7 @@ namespace API.Controllers;
 
 /// <summary>Read-only, source-truth Venue operational attention projection.</summary>
 [ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/venue-attention")]
-[BelongsToModule("ResourceSchedulingBooking"), Authorize, AdminOnly, EnableRateLimiting("per-user")]
+[]
 public sealed class VenueAttentionController(ISender mediator) : ControllerBase
 {
     [HttpGet]

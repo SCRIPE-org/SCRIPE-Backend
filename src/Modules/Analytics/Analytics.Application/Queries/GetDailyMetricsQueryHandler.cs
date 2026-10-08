@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Analytics.Application.DTOs;
@@ -7,6 +7,9 @@ using Analytics.Domain.Interfaces;
 namespace Analytics.Application.Queries;
 
 /// <summary>Handler for <see cref="GetDailyMetricsQuery"/>.</summary>
+/// <summary>
+/// Represents the GetDailyMetricsQueryHandler type.
+/// </summary>
 public sealed class GetDailyMetricsQueryHandler
     : IRequestHandler<GetDailyMetricsQuery, Result<IReadOnlyList<AnalyticsDailyMetricResponse>>>
 {
@@ -37,7 +40,7 @@ public sealed class GetDailyMetricsQueryHandler
         // queries elsewhere in the codebase, e.g. GetMyTransactionsQueryHandler).
         // AnalyticsDailyMetric is a daily rollup, so even the largest allowed range
         // returns on the order of ~366 rows for one event name, not an unbounded result
-        // set — but an unbounded "from 2020 to 2099" query is still needless DB load an
+        // set â€” but an unbounded "from 2020 to 2099" query is still needless DB load an
         // authenticated admin could otherwise trigger on demand.
         if ((request.ToDateUtc - request.FromDateUtc).TotalDays > 366)
         {

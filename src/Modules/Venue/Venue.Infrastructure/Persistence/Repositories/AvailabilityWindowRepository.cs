@@ -8,6 +8,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.AvailabilityWindow;
 
 /// <summary>AvailabilityWindow repository implementation.</summary>
+/// <summary>
+/// Represents the AvailabilityWindowRepository type.
+/// </summary>
 public class AvailabilityWindowRepository : Repository<Entity, Guid>, IAvailabilityWindowRepository
 {
     public AvailabilityWindowRepository(VenueDbContext context)

@@ -1,10 +1,13 @@
-
+﻿
 using System.Reflection;
 using Core.Infrastructure.Architecture;
 using Microsoft.OpenApi;
 
 namespace API.Extensions;
 
+/// <summary>
+/// Represents the SwaggerExtensions type.
+/// </summary>
 public static class SwaggerExtensions
 {
     /// <summary>
@@ -39,12 +42,12 @@ public static class SwaggerExtensions
                     .OrderBy(n => n)
                     .ToList();
 
-                // "All" doc — shows every endpoint
+                // "All" doc â€” shows every endpoint
                 c.SwaggerDoc(
                     "All",
                     new OpenApiInfo
                     {
-                        Title = $"{brandName} API — All Modules",
+                        Title = $"{brandName} API â€” All Modules",
                         Version = "v1",
                         Description = "Complete API surface across all modules",
                     }
@@ -57,7 +60,7 @@ public static class SwaggerExtensions
                         moduleName,
                         new OpenApiInfo
                         {
-                            Title = $"{brandName} API — {moduleName}",
+                            Title = $"{brandName} API â€” {moduleName}",
                             Version = "v1",
                             Description = $"API endpoints belonging to the {moduleName} module",
                         }
@@ -99,7 +102,7 @@ public static class SwaggerExtensions
             }
             else
             {
-                // Single doc — current behavior
+                // Single doc â€” current behavior
                 c.SwaggerDoc(
                     "v1",
                     new OpenApiInfo
@@ -117,7 +120,7 @@ public static class SwaggerExtensions
                 );
             }
 
-            // JWT Bearer auth — always present
+            // JWT Bearer auth â€” always present
             c.AddSecurityDefinition(
                 "Bearer",
                 new OpenApiSecurityScheme

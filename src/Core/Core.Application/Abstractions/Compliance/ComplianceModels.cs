@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions.Compliance;
+﻿namespace Core.Application.Abstractions.Compliance;
 
 /// <summary>
 /// Identifies whether a data subject is an admin-level user or a tenant end-user.
@@ -32,8 +32,8 @@ public record AnonymizationResult(
 ///
 /// <para>
 /// <b>Replaces a bare <c>int</c>, and the distinction it adds is the entire point.</b> A count of
-/// zero used to mean two different things — "I handle this category and nothing was old enough" and
-/// "I have no idea what this category is" — and the caller could not tell them apart. So a policy
+/// zero used to mean two different things â€” "I handle this category and nothing was old enough" and
+/// "I have no idea what this category is" â€” and the caller could not tell them apart. So a policy
 /// naming a category that NO module implements recorded a successful execution having done nothing,
 /// indefinitely, with no signal anywhere.
 /// </para>
@@ -46,13 +46,16 @@ public record AnonymizationResult(
 /// </summary>
 /// <param name="RecordsProcessed">Rows actually anonymized or deleted. Zero is a legitimate answer.</param>
 /// <param name="Handled">
-/// Whether this module recognises the category at all. False means "not mine", not "failed" — a
+/// Whether this module recognises the category at all. False means "not mine", not "failed" â€” a
 /// module is expected to decline categories it holds no data for.
 /// </param>
 /// <param name="NotHandledReason">
 /// Why the category was declined, for the execution record. Required when <paramref name="Handled"/>
 /// is false so an operator reading a failed execution learns something actionable.
 /// </param>
+/// <summary>
+/// Represents the RetentionEnforcementOutcome type.
+/// </summary>
 public record RetentionEnforcementOutcome(
     int RecordsProcessed,
     bool Handled,

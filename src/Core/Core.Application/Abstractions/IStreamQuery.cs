@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 
 namespace Core.Application.Abstractions;
 
@@ -9,7 +9,7 @@ namespace Core.Application.Abstractions;
 ///
 /// <para>
 /// Use for high-volume read operations where results should be streamed
-/// to the caller rather than collected into a list first — e.g. audit log
+/// to the caller rather than collected into a list first â€” e.g. audit log
 /// exports, bulk entity streaming for ETL pipelines, real-time dashboard feeds.
 /// </para>
 ///
@@ -31,4 +31,7 @@ namespace Core.Application.Abstractions;
 /// </code>
 /// </summary>
 /// <typeparam name="TResponse">The type of each streamed item.</typeparam>
+/// <summary>
+/// Represents the IStreamQuery type.
+/// </summary>
 public interface IStreamQuery<out TResponse> : IStreamRequest<TResponse>;

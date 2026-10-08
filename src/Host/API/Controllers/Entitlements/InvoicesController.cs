@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
+﻿using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Application.Queries.Billing.GetInvoiceById;
 using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Entitlements.Application.Queries.Billing.GetInvoices;
@@ -19,7 +19,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Invoice and payment transaction management — part of the Entitlements module.
+/// Invoice and payment transaction management â€” part of the Entitlements module.
 /// Provides read-only access to billing history for admins and super admins.
 /// </summary>
 [ApiController]
@@ -134,4 +134,7 @@ public class InvoicesController : ControllerBase
 }
 
 /// <summary>Optional request body for send-email endpoint.</summary>
+/// <summary>
+/// Represents the SendInvoiceEmailRequest type.
+/// </summary>
 public record SendInvoiceEmailRequest(string? OverrideEmail = null);

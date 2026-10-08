@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddParentLeadId type.
+    /// </summary>
     public partial class AddParentLeadId : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-namespace Identity.Application.DTOs.User;
+﻿namespace Identity.Application.DTOs.User;
 
 /// <summary>
 /// Response DTO for user details (GET)
@@ -13,6 +13,9 @@ namespace Identity.Application.DTOs.User;
 ///   "isActive": true
 /// }
 /// </example>
+/// <summary>
+/// Represents the UserResponse type.
+/// </summary>
 public sealed record UserResponse(
     string Id,
     string Username,

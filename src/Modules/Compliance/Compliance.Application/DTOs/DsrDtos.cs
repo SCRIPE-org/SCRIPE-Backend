@@ -1,4 +1,4 @@
-using Compliance.Domain.Enums;
+﻿using Compliance.Domain.Enums;
 
 namespace Compliance.Application.DTOs;
 
@@ -11,6 +11,9 @@ namespace Compliance.Application.DTOs;
 /// <param name="SubjectId">Optional unique identifier of the data subject.</param>
 /// <param name="SubjectEmail">Email address of the data subject.</param>
 /// <param name="SubjectType">Type of data subject (e.g., Customer, Staff, Athlete).</param>
+/// <summary>
+/// Represents the SubmitDsrRequest type.
+/// </summary>
 public record SubmitDsrRequest(
     DsrRequestType RequestType,
     string RegulationCode,
@@ -25,6 +28,9 @@ public record SubmitDsrRequest(
 /// </summary>
 /// <param name="IsApproved">True if the request is approved for processing; false if rejected.</param>
 /// <param name="Resolution">Explanation of the resolution or reasons for rejection.</param>
+/// <summary>
+/// Represents the ReviewDsrRequest type.
+/// </summary>
 public record ReviewDsrRequest(
     bool IsApproved,
     string? Resolution
@@ -44,6 +50,9 @@ public record ReviewDsrRequest(
 /// <param name="SlaPercent">Service Level Agreement elapsed percentage.</param>
 /// <param name="CreatedAt">Date and time when the request was initiated.</param>
 /// <param name="TenantName">Resolved tenant name, or null for platform-level requests.</param>
+/// <summary>
+/// Represents the DsrListResponse type.
+/// </summary>
 public record DsrListResponse(
     string Id,
     string SubjectEmail,
@@ -80,6 +89,9 @@ public record DsrListResponse(
 /// <param name="RequesterNotes">Notes submitted with the request.</param>
 /// <param name="StatusHistory">Audit trail of status transitions.</param>
 /// <param name="ModuleExecutions">Per-module execution outcomes for distributed data processing.</param>
+/// <summary>
+/// Represents the DsrDetailResponse type.
+/// </summary>
 public record DsrDetailResponse(
     string Id,
     string SubjectEmail,
@@ -110,6 +122,9 @@ public record DsrDetailResponse(
 /// <param name="ChangedByAdminId">Encrypted ID of the admin who transitioned the state.</param>
 /// <param name="Notes">Optional notes regarding the transition.</param>
 /// <param name="OccurredAt">Timestamp of the transition.</param>
+/// <summary>
+/// Represents the DsrStatusHistoryResponse type.
+/// </summary>
 public record DsrStatusHistoryResponse(
     DsrStatus FromStatus,
     DsrStatus ToStatus,
@@ -127,6 +142,9 @@ public record DsrStatusHistoryResponse(
 /// <param name="ErrorMessage">Error message if module execution failed.</param>
 /// <param name="RetryCount">Number of retry attempts executed.</param>
 /// <param name="CompletedAt">Timestamp of completion.</param>
+/// <summary>
+/// Represents the DsrModuleExecutionResponse type.
+/// </summary>
 public record DsrModuleExecutionResponse(
     string ModuleName,
     bool IsCompleted,

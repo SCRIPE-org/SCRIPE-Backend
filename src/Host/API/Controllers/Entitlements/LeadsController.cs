@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -31,15 +31,15 @@ namespace API.Controllers;
 /// Admin API for managing platform sales leads.
 ///
 /// Endpoints:
-///   GET    /api/v1/leads                        → Paginated list with filter/search
-///   GET    /api/v1/leads/{id}                   → Full lead detail
-///   GET    /api/v1/leads/{id}/activity          → Ordered activity timeline
-///   POST   /api/v1/leads                        → Admin-created lead (Source=Admin)
-///   POST   /api/v1/leads/bulk-status            → Bulk update status on multiple leads
-///   PUT    /api/v1/leads/{id}/status            → Transition CRM status
-///   PUT    /api/v1/leads/{id}/assign            → Assign lead to an admin
-///   POST   /api/v1/leads/{id}/convert-to-tenant → Convert lead into live tenant
-///   DELETE /api/v1/leads/{id}                   → Soft-delete a lead
+///   GET    /api/v1/leads                        â†’ Paginated list with filter/search
+///   GET    /api/v1/leads/{id}                   â†’ Full lead detail
+///   GET    /api/v1/leads/{id}/activity          â†’ Ordered activity timeline
+///   POST   /api/v1/leads                        â†’ Admin-created lead (Source=Admin)
+///   POST   /api/v1/leads/bulk-status            â†’ Bulk update status on multiple leads
+///   PUT    /api/v1/leads/{id}/status            â†’ Transition CRM status
+///   PUT    /api/v1/leads/{id}/assign            â†’ Assign lead to an admin
+///   POST   /api/v1/leads/{id}/convert-to-tenant â†’ Convert lead into live tenant
+///   DELETE /api/v1/leads/{id}                   â†’ Soft-delete a lead
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -58,7 +58,7 @@ public class LeadsController : ControllerBase
         _idEncryption = idEncryption;
     }
 
-    // ── Admin Create Lead ─────────────────────────────────────────────────────
+    // â”€â”€ Admin Create Lead â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Create a new sales lead from the admin CRM panel.
@@ -91,7 +91,7 @@ public class LeadsController : ControllerBase
         return Created($"api/v1/leads/{result.Value}", new { id = result.Value });
     }
 
-    // ── List ──────────────────────────────────────────────────────────────────
+    // â”€â”€ List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Get a paginated, filterable list of platform sales leads.
@@ -124,7 +124,7 @@ public class LeadsController : ControllerBase
         return Ok(result.Value);
     }
 
-    // ── Detail ────────────────────────────────────────────────────────────────
+    // â”€â”€ Detail â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Get the full detail of a single lead.</summary>
     [HttpGet("{id}")]
@@ -142,13 +142,13 @@ public class LeadsController : ControllerBase
         return Ok(result.Value);
     }
 
-    // ── Status Transition ─────────────────────────────────────────────────────
+    // â”€â”€ Status Transition â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Transition a lead's CRM status.
     ///
     /// Valid transitions:
-    ///   New → Contacted → Qualified → Converted | Closed
+    ///   New â†’ Contacted â†’ Qualified â†’ Converted | Closed
     /// </summary>
     [HttpPut("{id}/status")]
     [AdminOnly]
@@ -167,7 +167,7 @@ public class LeadsController : ControllerBase
         if (!Enum.TryParse<LeadStatus>(body.Status, ignoreCase: true, out var newStatus))
             return BadRequest(new { error = "invalid_status", message = $"Status '{body.Status}' is not valid." });
 
-        // We need the raw Guid — inject IIdEncryptionService in the controller or resolve in handler.
+        // We need the raw Guid â€” inject IIdEncryptionService in the controller or resolve in handler.
         // Here we simply pass an encrypted ID and handle it in the handler's overload.
         // Use UpdateLeadStatusByEncryptedIdCommand pattern to keep clean arch.
         var result = await _mediator.Send(
@@ -185,7 +185,7 @@ public class LeadsController : ControllerBase
         return Ok(new { success = true });
     }
 
-    // ── Assign Lead ───────────────────────────────────────────────────────────
+    // â”€â”€ Assign Lead â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Assign a lead to a specific admin (or unassign by passing null adminId).
@@ -208,7 +208,7 @@ public class LeadsController : ControllerBase
         return Ok(new { success = true });
     }
 
-    // ── Convert to Tenant ─────────────────────────────────────────────────────
+    // â”€â”€ Convert to Tenant â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Convert a qualified lead into a live tenant + admin user.
@@ -244,7 +244,7 @@ public class LeadsController : ControllerBase
         return Ok(result.Value);
     }
 
-    // ── Add Note ─────────────────────────────────────────────────────────────
+    // â”€â”€ Add Note â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Add a standalone internal note to a lead's activity timeline
@@ -266,7 +266,7 @@ public class LeadsController : ControllerBase
         return Ok(new { success = true });
     }
 
-    // ── Send Email ────────────────────────────────────────────────────────────
+    // â”€â”€ Send Email â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Send a branded email to a lead from the admin panel.</summary>
     [HttpPost("{id}/send-email")]
@@ -289,7 +289,7 @@ public class LeadsController : ControllerBase
         return Ok(new { logId = _idEncryption.Encrypt(result.Value) });
     }
 
-    // ── Communication Logs ────────────────────────────────────────────────────
+    // â”€â”€ Communication Logs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Get the email communication log for a lead (newest first).</summary>
     [HttpGet("{id}/communications")]
@@ -308,7 +308,7 @@ public class LeadsController : ControllerBase
             : this.ErrorResult(result.Error);
     }
 
-    // ── Soft Delete ───────────────────────────────────────────────────────────
+    // â”€â”€ Soft Delete â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Soft-delete a lead (moves to recycle bin / hidden from list).</summary>
     [HttpDelete("{id}")]
@@ -329,7 +329,7 @@ public class LeadsController : ControllerBase
         return Ok(new { success = true });
     }
 
-    // ── Bulk Status Update ──────────────────────────────────────────────────────────────────────────────
+    // â”€â”€ Bulk Status Update â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Bulk-update the CRM status of multiple leads in one request.
@@ -359,7 +359,7 @@ public class LeadsController : ControllerBase
         return Ok(result.Value);
     }
 
-    // ── Activity Timeline ─────────────────────────────────────────────────────
+    // â”€â”€ Activity Timeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Get the ordered activity timeline for a lead (oldest first).
@@ -378,7 +378,7 @@ public class LeadsController : ControllerBase
         return Ok(result.Value);
     }
 
-    // ── Conversion Wizard: Edition Catalog ────────────────────────────────────
+    // â”€â”€ Conversion Wizard: Edition Catalog â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Returns all active system editions available for lead-to-tenant conversion.
@@ -394,7 +394,7 @@ public class LeadsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ── Conversion Wizard: Edition Features ───────────────────────────────────
+    // â”€â”€ Conversion Wizard: Edition Features â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Returns all configurable features for a specific edition.
@@ -412,10 +412,10 @@ public class LeadsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ── Close Lead ────────────────────────────────────────────────────────────
+    // â”€â”€ Close Lead â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
-    /// Close a lead (CRM action — marks as Closed, preserves audit history).
+    /// Close a lead (CRM action â€” marks as Closed, preserves audit history).
     /// This is the preferred action over DELETE. Closed leads are hidden from
     /// the default list view but remain in the database for audit purposes.
     /// </summary>
@@ -437,7 +437,7 @@ public class LeadsController : ControllerBase
         return Ok(new { success = true });
     }
 
-    // ── Status Email Preview ──────────────────────────────────────────────────
+    // â”€â”€ Status Email Preview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Returns the default branded HTML email template for a given target status transition.
@@ -460,6 +460,9 @@ public class LeadsController : ControllerBase
 }
 
 /// <summary>Request body for PUT /leads/{id}/status.</summary>
+/// <summary>
+/// Represents the UpdateLeadStatusRequest type.
+/// </summary>
 public sealed record UpdateLeadStatusRequest(
     // One of: New, Contacted, Qualified, Converted, Closed
     string Status,
@@ -470,12 +473,18 @@ public sealed record UpdateLeadStatusRequest(
 );
 
 /// <summary>Request body for POST /leads/{id}/close.</summary>
+/// <summary>
+/// Represents the CloseLeadRequest type.
+/// </summary>
 public sealed record CloseLeadRequest(
     // Optional reason for closing the lead. Stored in activity log.
     string? Reason = null
 );
 
 /// <summary>Request body for POST /leads/{id}/convert-to-tenant.</summary>
+/// <summary>
+/// Represents the ConvertLeadToTenantRequest type.
+/// </summary>
 public sealed record ConvertLeadToTenantRequest(
     // Encrypted edition ID to assign. Null = resolve from lead's EditionKey.
     string? EditionId = null,
@@ -496,6 +505,9 @@ public sealed record ConvertLeadToTenantRequest(
 );
 
 /// <summary>Request body for POST /leads (admin-created lead).</summary>
+/// <summary>
+/// Represents the CreateLeadRequest type.
+/// </summary>
 public sealed record CreateLeadRequest(
     string CompanyName,
     string ContactName,
@@ -510,9 +522,15 @@ public sealed record CreateLeadRequest(
 );
 
 /// <summary>Request body for POST /leads/{id}/notes.</summary>
+/// <summary>
+/// Represents the AddLeadNoteRequest type.
+/// </summary>
 public sealed record AddLeadNoteRequest(string Note);
 
 /// <summary>Request body for POST /leads/{id}/send-email.</summary>
+/// <summary>
+/// Represents the SendLeadEmailRequest type.
+/// </summary>
 public sealed record SendLeadEmailRequest(
     [Required][MaxLength(500)] string Subject,
     [Required][MinLength(10)] string BodyHtml,
@@ -520,6 +538,9 @@ public sealed record SendLeadEmailRequest(
 );
 
 /// <summary>Request body for PUT /leads/{id}/assign.</summary>
+/// <summary>
+/// Represents the AssignLeadRequest type.
+/// </summary>
 public sealed record AssignLeadRequest(
     // Encrypted admin ID. Null = unassign.
     string? AdminId = null,
@@ -527,6 +548,9 @@ public sealed record AssignLeadRequest(
 );
 
 /// <summary>Request body for POST /leads/bulk-status.</summary>
+/// <summary>
+/// Represents the BulkLeadsStatusRequest type.
+/// </summary>
 public sealed record BulkLeadsStatusRequest(
     // List of encrypted lead IDs (max 100).
     IReadOnlyList<string> LeadIds,

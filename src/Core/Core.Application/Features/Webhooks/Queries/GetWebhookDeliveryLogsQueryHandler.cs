@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
@@ -9,10 +9,13 @@ using Core.Domain.Abstractions;
 namespace Core.Application.Features.Webhooks.Queries;
 
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  DELIVERY LOGS (enhanced with EventDeliveryId, Status fields)
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the GetWebhookDeliveryLogsQueryHandler type.
+/// </summary>
 public sealed class GetWebhookDeliveryLogsQueryHandler
     : IRequestHandler<GetWebhookDeliveryLogsQuery, Result<WebhookDeliveryLogListResponse>>
 {

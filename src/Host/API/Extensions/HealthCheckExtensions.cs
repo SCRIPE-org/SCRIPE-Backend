@@ -1,4 +1,4 @@
-
+﻿
 using System.Text.Json;
 using API.Health;
 using Core.Infrastructure.Architecture;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 
 namespace API.Extensions;
 
+/// <summary>
+/// Represents the HealthCheckExtensions type.
+/// </summary>
 public static class HealthCheckExtensions
 {
     public static IServiceCollection AddHealthCheckConfiguration(this IServiceCollection services)
@@ -15,32 +18,32 @@ public static class HealthCheckExtensions
         services
             .AddHealthChecks()
 
-            // ── Database (primary dependency) ──
+            // â”€â”€ Database (primary dependency) â”€â”€
             .AddCheck<DatabaseHealthCheck>("database",
                 HealthStatus.Unhealthy,
                 tags: ["db", "ready", "startup", "deep"])
 
-            // ── Redis (conditional — only relevant when Redis is configured) ──
+            // â”€â”€ Redis (conditional â€” only relevant when Redis is configured) â”€â”€
             .AddCheck<RedisHealthCheck>("redis",
                 HealthStatus.Degraded,
                 tags: ["cache", "ready", "deep"])
 
-            // ── SMTP (email sending) ──
+            // â”€â”€ SMTP (email sending) â”€â”€
             .AddCheck<SmtpHealthCheck>("smtp",
                 HealthStatus.Degraded,
                 tags: ["smtp", "deep"])
 
-            // ── Blob Storage (file uploads) ──
+            // â”€â”€ Blob Storage (file uploads) â”€â”€
             .AddCheck<StorageHealthCheck>("storage",
                 HealthStatus.Degraded,
                 tags: ["storage", "deep"])
 
-            // ── Startup (DB migrated + seed data present) ──
+            // â”€â”€ Startup (DB migrated + seed data present) â”€â”€
             .AddCheck<StartupHealthCheck>("startup",
                 HealthStatus.Unhealthy,
                 tags: ["startup"])
 
-            // ── Module Health (monolith: in-process / microservice: HTTP) ──
+            // â”€â”€ Module Health (monolith: in-process / microservice: HTTP) â”€â”€
             .AddCheck<ModuleHealthCheck>("modules",
                 HealthStatus.Degraded,
                 tags: ["modules", "ready", "deep"])
@@ -50,7 +53,7 @@ public static class HealthCheckExtensions
                 HealthStatus.Degraded,
                 tags: ["payments", "stripe", "ready", "deep"])
 
-            // ── AstraFlow (handler/mapping registration integrity at startup) ──
+            // â”€â”€ AstraFlow (handler/mapping registration integrity at startup) â”€â”€
             .AddCheck<AstraFlowHealthCheck>("astraflow",
                 HealthStatus.Degraded,
                 tags: ["astraflow", "ready", "deep"]);
@@ -60,53 +63,53 @@ public static class HealthCheckExtensions
 
     public static WebApplication MapHealthCheckEndpoints(this WebApplication app)
     {
-        // ─────────────────────────────────────────────────────────────────
-        // /health/live — Kubernetes LIVENESS probe
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // /health/live â€” Kubernetes LIVENESS probe
         // Always returns 200 if the process is alive. No dependency checks.
         // If this fails, K8s kills and restarts the pod.
-        // ─────────────────────────────────────────────────────────────────
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks("/health/live", new HealthCheckOptions
         {
-            Predicate = _ => false, // No checks — just 200 if process runs
+            Predicate = _ => false, // No checks â€” just 200 if process runs
         });
 
-        // ─────────────────────────────────────────────────────────────────
-        // /health/startup — Kubernetes STARTUP probe
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // /health/startup â€” Kubernetes STARTUP probe
         // Verifies DB is migrated and seed data exists.
         // K8s uses this to know when the pod is ready to receive traffic.
-        // ─────────────────────────────────────────────────────────────────
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks("/health/startup", new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains("startup"),
             ResponseWriter = WriteJsonResponse,
         });
 
-        // ─────────────────────────────────────────────────────────────────
-        // /health/ready — Kubernetes READINESS probe
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // /health/ready â€” Kubernetes READINESS probe
         // Checks critical runtime dependencies: DB + Redis + Modules.
         // If this fails, K8s removes the pod from load balancer endpoints.
-        // ─────────────────────────────────────────────────────────────────
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks("/health/ready", new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains("ready"),
             ResponseWriter = WriteJsonResponse,
         });
 
-        // ─────────────────────────────────────────────────────────────────
-        // /health — Detailed health (requires authentication)
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // /health â€” Detailed health (requires authentication)
         // Shows all health checks with details. For admin dashboards.
-        // ─────────────────────────────────────────────────────────────────
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks("/health", new HealthCheckOptions
         {
             Predicate = _ => true,
             ResponseWriter = WriteDetailedJsonResponse,
         }).RequireAuthorization();
 
-        // ─────────────────────────────────────────────────────────────────
-        // /health/deep — Full deep health check (requires authentication)
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // /health/deep â€” Full deep health check (requires authentication)
         // Includes ALL checks: DB, Redis, SMTP, Storage, Modules.
         // Use for monitoring dashboards and incident investigation.
-        // ─────────────────────────────────────────────────────────────────
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks("/health/deep", new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains("deep"),

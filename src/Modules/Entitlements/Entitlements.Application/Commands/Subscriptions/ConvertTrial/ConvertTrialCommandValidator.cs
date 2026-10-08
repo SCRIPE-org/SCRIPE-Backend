@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.ConvertTrial;
+﻿using Entitlements.Application.Commands.Subscriptions.ConvertTrial;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -7,6 +7,9 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.ConvertTrial;
 
 /// <summary>Validates ConvertTrialCommand inputs.</summary>
+/// <summary>
+/// Represents the ConvertTrialCommandValidator type.
+/// </summary>
 public sealed class ConvertTrialCommandValidator : AbstractValidator<ConvertTrialCommand>
 {
     public ConvertTrialCommandValidator(ILocalizer l)

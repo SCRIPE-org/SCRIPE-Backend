@@ -1,10 +1,13 @@
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
 /// <summary>Configures commission charge attempts and database idempotency constraints.</summary>
+/// <summary>
+/// Represents the CommissionChargeAttemptConfiguration type.
+/// </summary>
 public sealed class CommissionChargeAttemptConfiguration
     : IEntityTypeConfiguration<CommissionChargeAttempt>
 {
@@ -14,7 +17,7 @@ public sealed class CommissionChargeAttemptConfiguration
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Gateway).HasConversion<string>().HasMaxLength(40);
         builder.Property(x => x.IdempotencyKey).IsRequired().HasMaxLength(200);
-        // Matches CommissionInvoice.TotalCommission's (18,4) precision — a charge attempt
+        // Matches CommissionInvoice.TotalCommission's (18,4) precision â€” a charge attempt
         // against an invoice must not silently truncate the 4th decimal place.
         builder.Property(x => x.Amount).HasPrecision(18, 4);
         builder.Property(x => x.Currency).HasConversion<string>().HasMaxLength(10);

@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<FacilityResourceProfile>
 {
     public void Configure(EntityTypeBuilder<FacilityResourceProfile> builder)
@@ -31,7 +34,7 @@ public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<Fac
         builder.OwnsOne(e => e.OperatingPolicy, op =>
         {
             // Table-split 1:1 owned type: force its shadow FK/PK to alias the owner's own "Id"
-            // column rather than a distinct "FacilityResourceProfileId" column � otherwise EF
+            // column rather than a distinct "FacilityResourceProfileId" column — otherwise EF
             // treats them as two different primary keys on the same table.
             op.WithOwner().HasForeignKey("Id");
             op.HasKey("Id");

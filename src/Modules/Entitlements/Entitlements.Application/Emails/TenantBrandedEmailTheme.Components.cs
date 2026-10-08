@@ -1,5 +1,8 @@
-namespace Entitlements.Application.Emails;
+﻿namespace Entitlements.Application.Emails;
 
+/// <summary>
+/// Represents the TenantBrandedEmailTheme type.
+/// </summary>
 public static partial class TenantBrandedEmailTheme
 {
     /// <summary>

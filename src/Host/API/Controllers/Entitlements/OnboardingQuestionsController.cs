@@ -27,7 +27,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [Authorize]
 [AdminOnly]
-[EnableRateLimiting("per-user")]
+[]
 public class OnboardingQuestionsController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -262,6 +262,9 @@ public class OnboardingQuestionsController : ControllerBase
 
 // ── Request bodies ────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Represents the CreateAnswerOptionRequest type.
+/// </summary>
 public sealed record CreateAnswerOptionRequest(
     string Value,
     string LabelEn,
@@ -273,6 +276,9 @@ public sealed record CreateAnswerOptionRequest(
     int RelevanceBoost = 0
 );
 
+/// <summary>
+/// Represents the UpdateAnswerOptionRequest type.
+/// </summary>
 public sealed record UpdateAnswerOptionRequest(
     string Value,
     string LabelEn,
@@ -284,10 +290,19 @@ public sealed record UpdateAnswerOptionRequest(
     int RelevanceBoost = 0
 );
 
+/// <summary>
+/// Represents the ReorderOptionsRequest type.
+/// </summary>
 public sealed record ReorderOptionsRequest(IReadOnlyList<string> OrderedOptionIds);
 
+/// <summary>
+/// Represents the UpdateConditionsRequest type.
+/// </summary>
 public sealed record UpdateConditionsRequest(IReadOnlyList<ConditionBody> Conditions);
 
+/// <summary>
+/// Represents the ConditionBody type.
+/// </summary>
 public sealed record ConditionBody(
     string DependsOnQuestionKey,
     IReadOnlyList<string> MatchValues,

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -10,9 +10,9 @@ using Microsoft.Extensions.Options;
 
 namespace Core.Application.Features.Email.Commands;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Command
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Send bulk emails to multiple recipients with a shared subject/body.
@@ -33,10 +33,13 @@ public sealed record SendBulkEmailCommand(
     public string RequiredFeatureName => "Communication.BulkEmails.Enabled";
 }
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Handler
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the SendBulkEmailCommandHandler type.
+/// </summary>
 public sealed class SendBulkEmailCommandHandler
     : IRequestHandler<SendBulkEmailCommand, Result<List<string>>>
 {
@@ -102,7 +105,7 @@ public sealed class SendBulkEmailCommandHandler
 
         // Quota check: this path enforced no daily cap at all, so a caller could queue 500 rows
         // per request indefinitely. Charged against Communication.ManualEmails.MaxPerDay because
-        // no BulkEmails.MaxPerDay definition exists in the feature catalog — GetLimitAsync returns
+        // no BulkEmails.MaxPerDay definition exists in the feature catalog â€” GetLimitAsync returns
         // -1 (unlimited) for an unknown name, so gating on a bulk-specific key would silently
         // enforce nothing. Both paths write SentEmailLog rows and share one daily send budget.
         var maxEmailsPerDay = await _featureChecker.GetLimitAsync(
@@ -117,7 +120,7 @@ public sealed class SendBulkEmailCommandHandler
                 x => x.TenantId == tenantId.Value && x.CreatedAt >= startOfDay && !x.IsDeleted,
                 cancellationToken
             );
-            // The whole batch is charged up front — testing only the running total would let a
+            // The whole batch is charged up front â€” testing only the running total would let a
             // single 500-recipient request overshoot any smaller cap in one call.
             if (sentTodayCount + recipients.Count > maxEmailsPerDay)
             {

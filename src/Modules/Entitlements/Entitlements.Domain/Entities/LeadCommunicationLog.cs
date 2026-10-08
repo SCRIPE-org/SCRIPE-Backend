@@ -1,4 +1,4 @@
-using Core.Domain.Enums;
+﻿using Core.Domain.Enums;
 
 // FENCE: Future CRM/Leads
 namespace Entitlements.Domain.Entities;
@@ -10,18 +10,18 @@ namespace Entitlements.Domain.Entities;
 /// for full audit replay and deliverability tracking.
 ///
 /// Append-only: rows are NEVER updated or deleted. Status transitions
-/// (Pending → Sent | Failed) are recorded as new columns only.
+/// (Pending â†’ Sent | Failed) are recorded as new columns only.
 /// </summary>
 public class LeadCommunicationLog : AuditableEntity<Guid>
 {
-    // ── Parent Lead ──
+    // â”€â”€ Parent Lead â”€â”€
 
     /// <summary>FK to <see cref="PlatformLead"/>.</summary>
     public Guid LeadId { get; set; }
 
     public virtual PlatformLead Lead { get; set; } = default!;
 
-    // ── Email Content ──
+    // â”€â”€ Email Content â”€â”€
 
     public string Subject { get; set; } = string.Empty;
 
@@ -31,33 +31,36 @@ public class LeadCommunicationLog : AuditableEntity<Guid>
     /// <summary>Plain text version stripped from BodyHtml.</summary>
     public string BodyText { get; set; } = string.Empty;
 
-    // ── Sender ──
+    // â”€â”€ Sender â”€â”€
 
     public Guid SentByAdminId { get; set; }
     public string SentByAdminName { get; set; } = string.Empty;
 
-    // ── Recipient ──
+    // â”€â”€ Recipient â”€â”€
 
     public string RecipientEmail { get; set; } = string.Empty;
     public string RecipientName { get; set; } = string.Empty;
 
-    // ── Delivery ──
+    // â”€â”€ Delivery â”€â”€
 
     public DateTime SentAt { get; set; }
     public CommunicationLogStatus Status { get; set; } = CommunicationLogStatus.Pending;
     public string? ErrorMessage { get; set; }
 
-    // ── Template ──
+    // â”€â”€ Template â”€â”€
 
     /// <summary>null = freeform compose. Non-null = template key e.g. "initial-contact".</summary>
     public string? TemplateKey { get; set; }
 
-    // ── Sender Role ──
+    // â”€â”€ Sender Role â”€â”€
 
     public EmailSenderRole SenderRole { get; set; } = EmailSenderRole.Sales;
 }
 
 /// <summary>Delivery status of a lead communication log entry.</summary>
+/// <summary>
+/// Represents the CommunicationLogStatus type.
+/// </summary>
 public enum CommunicationLogStatus
 {
     Pending = 0,

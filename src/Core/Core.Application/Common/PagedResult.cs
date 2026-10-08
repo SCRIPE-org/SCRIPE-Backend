@@ -1,9 +1,12 @@
-namespace Core.Application.Common;
+﻿namespace Core.Application.Common;
 
 /// <summary>
 /// Paginated result wrapper for list responses
 /// </summary>
 /// <typeparam name="T">The type of items in the result</typeparam>
+/// <summary>
+/// Represents the PagedResult type.
+/// </summary>
 public sealed class PagedResult<T>
 {
     public IReadOnlyList<T> Items { get; }

@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -19,7 +19,7 @@ namespace API.Controllers;
 ///
 /// <para>
 /// WHY THESE ROUTES EXIST AT ALL. <see cref="CreateFieldVersionDraftCommand"/> and
-/// <see cref="PublishFieldVersionCommand"/> were written, tested, and then never routed — a search for
+/// <see cref="PublishFieldVersionCommand"/> were written, tested, and then never routed â€” a search for
 /// either name reached only their own files and two test files. Versioning therefore worked in code
 /// and was unreachable from the product. Nothing about the handlers changed here; this controller is
 /// the missing wire.
@@ -30,8 +30,8 @@ namespace API.Controllers;
 /// <c>FieldVisibilityRulesController</c> established: a literal sub-segment under
 /// <c>custom-fields</c> with the owning field arriving as a parameter after it. Hanging
 /// <c>{id}/versions/...</c> off <c>CustomFieldsController</c> would route just as well, but the flat
-/// form is the module's precedent and it keeps the version lifecycle — Super-Admin-only and
-/// cross-tenant — visibly separate from the definition CRUD any tenant admin performs.
+/// form is the module's precedent and it keeps the version lifecycle â€” Super-Admin-only and
+/// cross-tenant â€” visibly separate from the definition CRUD any tenant admin performs.
 /// </para>
 ///
 /// <para>
@@ -41,15 +41,15 @@ namespace API.Controllers;
 /// platform-owned field carries every tenant's rules forward, and a publish that REFUSES when the
 /// outgoing version has rules and the draft has none. That refusal is the one worth naming twice: rule
 /// enforcement resolves the currently published version and loads rules by its id with no fallback, so
-/// publishing a rule-less version does not fail — it silently makes every conditionally hidden field
+/// publishing a rule-less version does not fail â€” it silently makes every conditionally hidden field
 /// unconditionally visible. These endpoints add no parameter that can relax any of it: no force flag,
 /// no rule-check override, and no way to name a version other than the one draft the handler finds for
 /// itself.
 /// </para>
 ///
 /// <para>
-/// IDS ARE ENCRYPTED IN BOTH DIRECTIONS. Inbound, the field id is decrypted with <c>TryDecrypt</c> —
-/// never <c>Decrypt</c> — so a stale bookmark or a tampered path segment is a clean 400 instead of an
+/// IDS ARE ENCRYPTED IN BOTH DIRECTIONS. Inbound, the field id is decrypted with <c>TryDecrypt</c> â€”
+/// never <c>Decrypt</c> â€” so a stale bookmark or a tampered path segment is a clean 400 instead of an
 /// exception surfacing as a 500. The handlers <c>TryDecrypt</c> again and refuse independently; the
 /// check here is a status-code refinement at the boundary, not the guard. Outbound, every version id is
 /// <see cref="IIdEncryptionService.Encrypt"/>ed, which is the entire reason the two response records at
@@ -84,7 +84,7 @@ public class FieldVersionsController : ControllerBase
     }
 
     /// <summary>
-    /// Mint a Draft version of one custom field by cloning its currently Published version — scalars,
+    /// Mint a Draft version of one custom field by cloning its currently Published version â€” scalars,
     /// options and visibility rules.
     /// </summary>
     /// <remarks>
@@ -135,7 +135,7 @@ public class FieldVersionsController : ControllerBase
     /// </para>
     /// <para>
     /// Refuses with 409 when the outgoing version carries visibility rules and the draft carries none.
-    /// There is no override — an admin who genuinely wants a field with no rules deletes the rules from
+    /// There is no override â€” an admin who genuinely wants a field with no rules deletes the rules from
     /// the published version explicitly, which is a narrower and louder action than a publish.
     /// </para>
     /// <para>
@@ -170,8 +170,8 @@ public class FieldVersionsController : ControllerBase
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Closes the dead end the other two routes created between them. A draft cannot be edited —
-    /// nothing writes to a non-published version — and only one may exist per field, so before this
+    /// Closes the dead end the other two routes created between them. A draft cannot be edited â€”
+    /// nothing writes to a non-published version â€” and only one may exist per field, so before this
     /// route the first draft an admin created blocked every future draft of that field permanently,
     /// while the create route's own refusal told them to "publish or discard it first".
     /// </para>
@@ -216,7 +216,7 @@ public class FieldVersionsController : ControllerBase
     /// <remarks>
     /// <para>
     /// The read the lifecycle was missing. Both write routes above refuse on conditions a caller could
-    /// not previously observe — "a draft already exists", "there is no draft to publish" — and this is
+    /// not previously observe â€” "a draft already exists", "there is no draft to publish" â€” and this is
     /// how a client learns which of them will happen. <c>hasDraft</c> and <c>publishedVersionNumber</c>
     /// are computed with the same predicates the two handlers use, so they cannot disagree with what a
     /// subsequent call decides.
@@ -233,7 +233,7 @@ public class FieldVersionsController : ControllerBase
     /// </para>
     /// <para>
     /// Answers 200 with an empty list for a field that has no definition twin. That is an empty chain,
-    /// not a missing resource — the create route refuses the same condition with a 409 because it is
+    /// not a missing resource â€” the create route refuses the same condition with a 409 because it is
     /// being asked to extend a chain, which a read is not.
     /// </para>
     /// </remarks>
@@ -276,8 +276,8 @@ public class FieldVersionsController : ControllerBase
     }
 
     /// <summary>
-    /// 400 carrying the standard error body. <c>this.ErrorResult</c> cannot produce a 400 — its
-    /// <see cref="ErrorType.Validation"/> maps to 422 — and a malformed id is not a validation failure
+    /// 400 carrying the standard error body. <c>this.ErrorResult</c> cannot produce a 400 â€” its
+    /// <see cref="ErrorType.Validation"/> maps to 422 â€” and a malformed id is not a validation failure
     /// on a submitted field, it is an unusable request line.
     /// </summary>
     private IActionResult InvalidIdResult() =>
@@ -322,6 +322,9 @@ public class FieldVersionsController : ControllerBase
 /// source had rules means the new version will hide nothing.
 /// </param>
 /// <param name="TenantsWithRules">How many distinct tenants authored the copied rules.</param>
+/// <summary>
+/// Represents the FieldVersionDraftResponse type.
+/// </summary>
 public sealed record FieldVersionDraftResponse(
     string DraftVersionId,
     int VersionNumber,
@@ -339,8 +342,11 @@ public sealed record FieldVersionDraftResponse(
 /// Encrypted id of the version it superseded, or null when there was none.
 /// </param>
 /// <param name="RulesOnPublishedVersion">
-/// How many visibility rules the newly published version carries — whether enforcement survived.
+/// How many visibility rules the newly published version carries â€” whether enforcement survived.
 /// </param>
+/// <summary>
+/// Represents the PublishFieldVersionResponse type.
+/// </summary>
 public sealed record PublishFieldVersionResponse(
     string PublishedVersionId,
     int VersionNumber,
@@ -353,16 +359,19 @@ public sealed record PublishFieldVersionResponse(
 /// </summary>
 /// <param name="DiscardedVersionId">Encrypted id of the version now Archived.</param>
 /// <param name="VersionNumber">
-/// The number it held. Reported because it is NOT freed for reuse — the next draft mints a higher one,
+/// The number it held. Reported because it is NOT freed for reuse â€” the next draft mints a higher one,
 /// so this is the number that will be missing from the chain.
 /// </param>
 /// <param name="OptionsRetained">
 /// Options left attached to the archived version. Retained, not deleted, and never enforced.
 /// </param>
 /// <param name="RulesRetained">
-/// Visibility rules left attached, counted across all tenants — a platform-owned field's draft holds
+/// Visibility rules left attached, counted across all tenants â€” a platform-owned field's draft holds
 /// rules authored by tenants other than the caller, and this is what was abandoned with it.
 /// </param>
+/// <summary>
+/// Represents the DiscardFieldVersionDraftResponse type.
+/// </summary>
 public sealed record DiscardFieldVersionDraftResponse(
     string DiscardedVersionId,
     int VersionNumber,

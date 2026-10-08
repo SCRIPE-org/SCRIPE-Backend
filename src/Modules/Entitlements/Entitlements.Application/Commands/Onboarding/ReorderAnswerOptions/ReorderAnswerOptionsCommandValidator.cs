@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 
@@ -9,10 +9,7 @@ public sealed class ReorderAnswerOptionsCommandValidator : AbstractValidator<Reo
 {
     public ReorderAnswerOptionsCommandValidator()
     {
-        RuleFor(x => x.QuestionId).NotEmpty();
-        RuleFor(x => x.OrderedOptionIds)
-            .NotEmpty()
-            .Must(ids => ids.Distinct(StringComparer.Ordinal).Count() == ids.Count)
-            .WithMessage("Option order cannot contain duplicate IDs.");
-    }
+            RuleFor(v => v.QuestionId).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.OrderedOptionIds).NotNull();
+        }
 }

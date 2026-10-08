@@ -1,4 +1,4 @@
-
+﻿
 using Core.Application.Abstractions.Payment;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
@@ -93,7 +93,7 @@ public class PaymentGatewaySettingsController : ControllerBase
 
     /// <summary>
     /// Test live connection to a specific payment gateway.
-    /// Calls the actual gateway API using the configured credentials —
+    /// Calls the actual gateway API using the configured credentials â€”
     /// returns a real success/failure based on credential validity.
     /// </summary>
     [HttpPost("{gateway}/test-connection")]
@@ -114,7 +114,7 @@ public class PaymentGatewaySettingsController : ControllerBase
 
         try
         {
-            // Resolve the gateway and call VerifyConnectionAsync — this makes a real API call.
+            // Resolve the gateway and call VerifyConnectionAsync â€” this makes a real API call.
             var gatewayImpl = _resolver.Resolve(gatewayType);
             var isConnected = await gatewayImpl.VerifyConnectionAsync(ct);
 
@@ -213,7 +213,7 @@ public class PaymentGatewaySettingsController : ControllerBase
         });
     }
 
-    // ── Private Helpers ──────────────────────────────────────────────
+    // â”€â”€ Private Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private static string[] GetFeaturesForGateway(PaymentGatewayType gateway) => gateway switch
     {
@@ -240,11 +240,17 @@ public class PaymentGatewaySettingsController : ControllerBase
     };
 }
 
+/// <summary>
+/// Represents the ToggleGatewayRequest type.
+/// </summary>
 public class ToggleGatewayRequest
 {
     public bool Enabled { get; set; }
 }
 
+/// <summary>
+/// Represents the GatewayStatusDto type.
+/// </summary>
 public class GatewayStatusDto
 {
     public string Gateway { get; set; } = string.Empty;

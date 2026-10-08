@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Core.Application.Helpers;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -7,6 +7,9 @@ using Stripe;
 namespace Entitlements.Infrastructure.Payment;
 
 /// <summary>Normalized Stripe outcome for durable commission charging.</summary>
+/// <summary>
+/// Represents the CommissionStripeChargeOutcome type.
+/// </summary>
 public enum CommissionStripeChargeOutcome
 {
     /// <summary>Stripe confirmed payment success.</summary>
@@ -20,12 +23,18 @@ public enum CommissionStripeChargeOutcome
 }
 
 /// <summary>Sanitized result returned by the Stripe commission client.</summary>
+/// <summary>
+/// Represents the CommissionStripeChargeResult type.
+/// </summary>
 public sealed record CommissionStripeChargeResult(
     CommissionStripeChargeOutcome Outcome,
     string? PaymentIntentId,
     string? FailureReason);
 
 /// <summary>Stripe operations required by durable commission charging.</summary>
+/// <summary>
+/// Represents the ICommissionStripeChargeClient type.
+/// </summary>
 public interface ICommissionStripeChargeClient
 {
     /// <summary>Creates or safely replays one idempotent off-session charge.</summary>

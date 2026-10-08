@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace CustomFields.Domain.Entities;
@@ -11,7 +11,7 @@ namespace CustomFields.Domain.Entities;
 /// <b>This table is write-and-consume, never read by a user.</b> There is no query handler, no
 /// controller, and no endpoint of any kind, and that is a deliberate constraint rather than an
 /// unfinished edge. It holds the plaintext prior contents of arbitrary custom fields across
-/// potentially every tenant — a medical note, a national id, a safeguarding record. A read API over
+/// potentially every tenant â€” a medical note, a national id, a safeguarding record. A read API over
 /// that would be a data-exfiltration surface with no legitimate consumer, since the only thing that
 /// ever needs these rows is the rollback that runs inside the same job. Rollback consumes them
 /// in-process. Nothing renders them.
@@ -21,7 +21,7 @@ namespace CustomFields.Domain.Entities;
 /// <b>It deliberately does NOT derive from <c>AuditableEntity</c>, and that is a security boundary
 /// rather than a style choice.</b> <c>AuditableEntity</c> implements <c>IAuditable</c>;
 /// <c>AuditableEntityInterceptor</c> selects <c>Entries&lt;IAuditable&gt;()</c> and, on insert,
-/// serializes EVERY <c>CurrentValues</c> property into <c>AuditLog.NewValues</c> — which would include
+/// serializes EVERY <c>CurrentValues</c> property into <c>AuditLog.NewValues</c> â€” which would include
 /// <see cref="PriorStateJson"/> verbatim. That audit row lands in the Identity database, is retained
 /// far longer than this table's window, is readable by anyone holding <c>audit.view</c>, and is
 /// reached by no anonymizer. One inheritance edge would therefore have copied the plaintext prior
@@ -29,7 +29,7 @@ namespace CustomFields.Domain.Entities;
 /// SuperAdmin-only access, the never-rendered rule and the absence of a read endpoint all at once.
 ///
 /// <c>Entity&lt;Guid&gt;</c> keeps <c>ISoftDeletable</c>, which the purge job needs, and drops
-/// <c>IAuditable</c>, which is the leak. The cost is that this table carries no CreatedAt/CreatedBy —
+/// <c>IAuditable</c>, which is the leak. The cost is that this table carries no CreatedAt/CreatedBy â€”
 /// acceptable, because <see cref="CapturedAtUtc"/> and <see cref="JobRunId"/> already record when a row
 /// was written and by which run, and no further audit question can be asked of a row nobody may read.
 /// </para>
@@ -43,6 +43,9 @@ namespace CustomFields.Domain.Entities;
 /// </summary>
 // NOT AuditableEntity. See the class remarks for why this single inheritance edge would have
 // defeated every constraint this table exists to enforce.
+/// <summary>
+/// Represents the FieldValueSnapshot type.
+/// </summary>
 public class FieldValueSnapshot : Entity<Guid>, ITenantAwareEntity
 {
     /// <summary>
@@ -51,7 +54,7 @@ public class FieldValueSnapshot : Entity<Guid>, ITenantAwareEntity
     /// <para>
     /// <b>The ambient tenant filter does NOT protect the rollback read, and must not be relied on
     /// for it.</b> A migration job runs with no tenant context, so <c>CurrentTenantId</c> is null and
-    /// the ambient filter would admit only null-tenant rows — a rollback reading through the filter
+    /// the ambient filter would admit only null-tenant rows â€” a rollback reading through the filter
     /// would silently restore nothing for every real tenant. The rollback therefore reads with
     /// <c>IgnoreQueryFilters</c> on purpose, exactly as the DSR provider does and for the same
     /// reason. What makes that safe here is not the filter: it is that no caller-facing path can
@@ -77,12 +80,12 @@ public class FieldValueSnapshot : Entity<Guid>, ITenantAwareEntity
     public Guid FieldDefinitionId { get; set; }
 
     /// <summary>
-    /// The whole prior row, serialized — every value column plus the ids of any
+    /// The whole prior row, serialized â€” every value column plus the ids of any
     /// <c>EntityFieldValueOption</c> children.
     ///
     /// <para>
     /// <b>Why JSON rather than mirrored columns.</b> <see cref="EntityFieldValue"/> already carries
-    /// nine value columns, and <c>ValueColumns</c>'s own documentation forecasts more with each wave —
+    /// nine value columns, and <c>ValueColumns</c>'s own documentation forecasts more with each wave â€”
     /// a media reference for File/Image, a target pair for EntityReference. A mirrored snapshot table
     /// would have to be migrated on all three providers every time one is added, and the failure mode
     /// of forgetting is silent: the rollback restores everything except the new column. JSON absorbs a

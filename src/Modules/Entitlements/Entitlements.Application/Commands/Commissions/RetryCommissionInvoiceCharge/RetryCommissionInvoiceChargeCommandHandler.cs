@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Application.Abstractions;
@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
 
 /// <summary>Schedules a safe commission retry without resetting durable attempt history.</summary>
+/// <summary>
+/// Represents the RetryCommissionInvoiceChargeCommandHandler type.
+/// </summary>
 public sealed class RetryCommissionInvoiceChargeCommandHandler(
     ICommissionInvoiceRepository invoices,
     ICommissionChargeAttemptRepository attempts,
@@ -30,7 +33,7 @@ public sealed class RetryCommissionInvoiceChargeCommandHandler(
         var invoiceId = decryptedInvoiceId.Value;
 
         // GetForSystemChargeAsync is a system/job-only fetch (IgnoreQueryFilters, no tenant
-        // predicate) reused here from an ordinary HTTP endpoint — without this check, any
+        // predicate) reused here from an ordinary HTTP endpoint â€” without this check, any
         // admin holding commissions.manage could force-retry ANY tenant's commission invoice
         // by id. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-3.
         var invoice = await invoices.GetForSystemChargeAsync(invoiceId, cancellationToken);

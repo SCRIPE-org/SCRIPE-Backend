@@ -1,6 +1,9 @@
-namespace Marketplace.Domain.Services;
+﻿namespace Marketplace.Domain.Services;
 
 /// <summary>Pure gross/commission/net split math, kept dependency-free for direct unit testing.</summary>
+/// <summary>
+/// Represents the CommissionMath type.
+/// </summary>
 public static class CommissionMath
 {
     /// <summary>

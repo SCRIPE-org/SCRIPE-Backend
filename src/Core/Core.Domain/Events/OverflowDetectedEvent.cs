@@ -1,4 +1,4 @@
-namespace Core.Domain.Events;
+﻿namespace Core.Domain.Events;
 
 /// <summary>
 /// Published after a subscription downgrade (trial expiry or suspension) when
@@ -21,6 +21,9 @@ public sealed record OverflowDetectedEvent(
 ) : DomainEvent;
 
 /// <summary>A single resource that exceeds its edition limit after downgrade.</summary>
+/// <summary>
+/// Represents the OverflowItem type.
+/// </summary>
 public sealed record OverflowItem(
     /// <summary>Feature code, e.g. "Identity.Admins.MaxPerTenant".</summary>
     string FeatureCode,

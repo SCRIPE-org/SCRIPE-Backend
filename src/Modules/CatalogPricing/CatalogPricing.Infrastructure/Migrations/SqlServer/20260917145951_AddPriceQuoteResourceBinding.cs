@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CatalogPricing.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddPriceQuoteResourceBinding type.
+    /// </summary>
     public partial class AddPriceQuoteResourceBinding : Migration
     {
         /// <inheritdoc />

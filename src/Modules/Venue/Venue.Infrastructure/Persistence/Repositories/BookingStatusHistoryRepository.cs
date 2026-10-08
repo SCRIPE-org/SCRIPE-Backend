@@ -8,6 +8,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.BookingStatusHistory;
 
 /// <summary>BookingStatusHistory repository implementation. Append-only.</summary>
+/// <summary>
+/// Represents the BookingStatusHistoryRepository type.
+/// </summary>
 public class BookingStatusHistoryRepository : Repository<Entity, Guid>, IBookingStatusHistoryRepository
 {
     public BookingStatusHistoryRepository(VenueDbContext context)

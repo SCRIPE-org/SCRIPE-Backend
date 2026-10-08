@@ -19,6 +19,9 @@ public sealed record GetAvailabilityCalendarsQuery(
 }
 
 /// <summary>Get availabilityCalendar by ID (including its weekly windows) — cached for 10 minutes.</summary>
+/// <summary>
+/// Represents the GetAvailabilityCalendarByIdQuery type.
+/// </summary>
 public sealed record GetAvailabilityCalendarByIdQuery(string Id) : IQuery<Result<AvailabilityCalendarResponse>>, ICacheable, IRequireFeature
 {
     public string CacheKey => $"AvailabilityCalendars:{Id}";

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -9,6 +9,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.IdentityContext;
 
+/// <summary>
+/// Represents the RevokeDeviceCommandHandler type.
+/// </summary>
 public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCommand, Result>
 {
     private readonly IDeviceRegistrationRepository _devices;

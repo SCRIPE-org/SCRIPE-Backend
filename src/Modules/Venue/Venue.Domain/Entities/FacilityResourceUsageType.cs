@@ -6,6 +6,9 @@
 /// lifecycle outside its parent profile.
 /// </summary>
 // ARCH-EXEMPT: Owned collection value object without independent identity (NOT AuditableEntity)
+/// <summary>
+/// Represents the FacilityResourceUsageType type.
+/// </summary>
 public class FacilityResourceUsageType
 {
     /// <summary>Stable short code, e.g. "football-5aside".</summary>

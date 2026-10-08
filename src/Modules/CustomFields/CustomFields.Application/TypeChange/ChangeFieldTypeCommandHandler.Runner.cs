@@ -1,13 +1,16 @@
-using CustomFields.Domain.Entities;
+﻿using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.TypeChange;
 
+/// <summary>
+/// Represents the ChangeFieldTypeCommandHandler type.
+/// </summary>
 public sealed partial class ChangeFieldTypeCommandHandler
 {
     /// <summary>
-    /// Walks every value and collects what would fail. Reads only — the entities it loads are tracked
+    /// Walks every value and collects what would fail. Reads only â€” the entities it loads are tracked
     /// but never mutated, and no save happens on this path.
     /// </summary>
     private async Task<List<ConversionRefusal>> DryRunAsync(

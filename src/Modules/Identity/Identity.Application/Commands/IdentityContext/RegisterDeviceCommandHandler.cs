@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
@@ -7,6 +7,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.IdentityContext;
 
+/// <summary>
+/// Represents the RegisterDeviceCommandHandler type.
+/// </summary>
 public sealed class RegisterDeviceCommandHandler
     : IRequestHandler<RegisterDeviceCommand, Result<string>>
 {

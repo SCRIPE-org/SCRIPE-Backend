@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions;
+﻿using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -15,7 +15,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 
-/// <summary>Handler for RenewSubscriptionCommand ” extends subscription period.</summary>
+/// <summary>Handler for RenewSubscriptionCommand â€ extends subscription period.</summary>
+/// <summary>
+/// Represents the RenewSubscriptionCommandHandler type.
+/// </summary>
 public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -88,7 +91,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
             }
         }
 
-        // ── B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) ──
+        // â”€â”€ B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) â”€â”€
         // This preserves a complete revenue audit trail per billing cycle.
 
         // Get the tracked old entity to mark it Expired
@@ -100,7 +103,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         oldTracked.Status = SubscriptionStatus.Expired;
         oldTracked.IsActive = false;
 
-        // ── RECALCULATE PRICING at current edition rates ──
+        // â”€â”€ RECALCULATE PRICING at current edition rates â”€â”€
         var pricing = await _pricingService.CalculateAsync(
             subscription.EditionId,
             subscription.Currency,
@@ -122,7 +125,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
             && DateTime.UtcNow > carryPromoExpiresAt.Value
         )
         {
-            // Promo has expired ” do NOT carry forward
+            // Promo has expired â€ do NOT carry forward
             carryPromoDiscount = 0;
             carryPromoExpiresAt = null;
         }
@@ -141,7 +144,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
             );
         }
 
-        // Calculate new end date ” extend from current EndDate (or now if expired)
+        // Calculate new end date â€ extend from current EndDate (or now if expired)
         var newEndDate = SubscriptionDateHelper.CalculateRenewalEndDate(
             request.NewType,
             subscription.EndDate

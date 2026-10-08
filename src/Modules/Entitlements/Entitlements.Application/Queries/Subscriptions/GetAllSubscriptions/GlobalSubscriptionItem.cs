@@ -1,11 +1,14 @@
-using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
+﻿using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 
-/// <summary>DTO for global subscription list items — includes TenantId (string) for frontend resolution.</summary>
+/// <summary>DTO for global subscription list items â€” includes TenantId (string) for frontend resolution.</summary>
+/// <summary>
+/// Represents the GlobalSubscriptionItem type.
+/// </summary>
 public sealed record GlobalSubscriptionItem(
     string Id,
     string TenantId,
@@ -25,10 +28,10 @@ public sealed record GlobalSubscriptionItem(
     decimal ExchangeRateToUsd,
     decimal BaseAmount,
     decimal AdjustmentAmount,
-    // ── Promotion ──
+    // â”€â”€ Promotion â”€â”€
     string? AppliedPromotionName,
     decimal PromotionDiscount,
-    // ── Refund ──
+    // â”€â”€ Refund â”€â”€
     string? RefundType,
     decimal? RefundAmount,
     DateTime? RefundedAt,

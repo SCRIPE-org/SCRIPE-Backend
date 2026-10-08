@@ -10,6 +10,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Commands;
 
+/// <summary>
+/// Represents the ReplaceAvailabilityCalendarCommandHandler type.
+/// </summary>
 public sealed class ReplaceAvailabilityCalendarCommandHandler
     : IRequestHandler<ReplaceAvailabilityCalendarCommand, Result>
 {

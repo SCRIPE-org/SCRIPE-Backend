@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CustomFields.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldValues type.
+    /// </summary>
     public partial class AddCustomFieldValues : Migration
     {
         /// <inheritdoc />

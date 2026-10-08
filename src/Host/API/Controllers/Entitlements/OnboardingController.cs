@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 using Entitlements.Application.DTOs.Onboarding;
@@ -14,12 +14,12 @@ using API.Extensions;
 namespace API.Controllers;
 
 /// <summary>
-/// Public onboarding flow endpoints — anonymous, rate-limited.
+/// Public onboarding flow endpoints â€” anonymous, rate-limited.
 ///
 /// Flow:
-///   1. GET /flow           → Q1 (industry picker) or follow-up questions
-///   2. GET /recommendation → Deterministic rule-driven plan recommendation
-///   3. POST /answer        → Persist answer for resume + analytics
+///   1. GET /flow           â†’ Q1 (industry picker) or follow-up questions
+///   2. GET /recommendation â†’ Deterministic rule-driven plan recommendation
+///   3. POST /answer        â†’ Persist answer for resume + analytics
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -36,14 +36,14 @@ public class OnboardingController : ControllerBase
         _mediator = mediator;
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ONBOARDING FLOW
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// Returns the onboarding question flow.
     ///
-    /// Signup wizard (default): with no categoryId, returns the COMPLETE active graph —
+    /// Signup wizard (default): with no categoryId, returns the COMPLETE active graph â€”
     /// every vertical's questions (Q1 industry picker + all scale + all priority questions)
     /// with their options and visibility conditions in ONE payload, so the wizard evaluates
     /// all branching client-side with zero refetch.
@@ -69,9 +69,9 @@ public class OnboardingController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // WELCOME + TRUST CONTENT
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// Returns the localized welcome + trust content for the signup welcome screen:
@@ -103,9 +103,9 @@ public class OnboardingController : ControllerBase
             : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // RECOMMENDATION ENGINE
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// Runs the deterministic rule-driven scoring engine and returns the recommended edition.
@@ -146,9 +146,9 @@ public class OnboardingController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ANSWER PERSISTENCE
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// Persists a single onboarding answer for session resume and analytics.
@@ -167,9 +167,9 @@ public class OnboardingController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // HELPERS
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     private string GetLang()
     {
@@ -179,6 +179,9 @@ public class OnboardingController : ControllerBase
 }
 
 /// <summary>Request body for POST /onboarding/answer.</summary>
+/// <summary>
+/// Represents the SubmitAnswerRequest type.
+/// </summary>
 public sealed record SubmitAnswerRequest(
     string SessionRef,
     string QuestionKey,

@@ -5,6 +5,9 @@
 namespace Integrations.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the ExpandApiKeyScopesUnbounded type.
+    /// </summary>
     public partial class ExpandApiKeyScopesUnbounded : Migration
     {
         /// <inheritdoc />

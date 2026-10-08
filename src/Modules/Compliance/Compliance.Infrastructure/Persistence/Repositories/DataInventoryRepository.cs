@@ -1,4 +1,4 @@
-using Compliance.Domain.Entities;
+﻿using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
 using Core.Domain.Abstractions;
@@ -12,6 +12,9 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Maps entity fields across modules to data categories, retention rules, and legal bases.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the DataInventoryRepository type.
+/// </summary>
 public class DataInventoryRepository(ComplianceDbContext context)
     : Repository<DataInventoryItem, Guid>(context), IDataInventoryRepository
 {

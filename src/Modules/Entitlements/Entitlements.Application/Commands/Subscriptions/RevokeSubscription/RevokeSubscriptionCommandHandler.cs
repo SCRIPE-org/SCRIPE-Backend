@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
+﻿using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -14,7 +14,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 
-/// <summary>Handler for RevokeSubscriptionCommand ” cancels a subscription by ID.</summary>
+/// <summary>Handler for RevokeSubscriptionCommand â€ cancels a subscription by ID.</summary>
+/// <summary>
+/// Represents the RevokeSubscriptionCommandHandler type.
+/// </summary>
 public sealed class RevokeSubscriptionCommandHandler : IRequestHandler<RevokeSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -81,7 +84,7 @@ public sealed class RevokeSubscriptionCommandHandler : IRequestHandler<RevokeSub
         subscription.RefundReason = "Admin revocation";
         subscription.RefundAmount = subscription.TotalAmount;
 
-        // ── Soft-delete all tenant overrides AND their cost adjustments ──
+        // â”€â”€ Soft-delete all tenant overrides AND their cost adjustments â”€â”€
         await _overrideRepo.SoftDeleteByTenantAsync(subscription.TenantId, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);

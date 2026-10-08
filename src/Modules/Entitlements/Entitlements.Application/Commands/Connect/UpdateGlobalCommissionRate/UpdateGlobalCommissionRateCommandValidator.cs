@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
+﻿using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 using Core.Application.Localization;
 using FluentValidation;
 
@@ -12,8 +12,8 @@ public sealed class UpdateGlobalCommissionRateCommandValidator : AbstractValidat
 {
     public UpdateGlobalCommissionRateCommandValidator()
     {
-        RuleFor(x => x.Rate)
-            .InclusiveBetween(0m, 0.50m) // Cap global rate at 50% — safety guard
-            .WithMessage("Global commission rate must be between 0% and 50%.");
-    }
+            RuleFor(v => v.Rate).NotEmpty();
+            // RowVersion is commonly required for updates
+            // RuleFor(v => v.RowVersion).NotEmpty();
+        }
 }

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
@@ -6,7 +6,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Leads;
 
-/// <summary>Handler for GetLeadsQuery — paginated list for the admin panel.</summary>
+/// <summary>Handler for GetLeadsQuery â€” paginated list for the admin panel.</summary>
+/// <summary>
+/// Represents the GetLeadsQueryHandler type.
+/// </summary>
 public sealed class GetLeadsQueryHandler
     : IRequestHandler<GetLeadsQuery, Result<PagedResult<PlatformLeadListResponse>>>
 {
@@ -48,7 +51,10 @@ public sealed class GetLeadsQueryHandler
     }
 }
 
-/// <summary>Handler for GetLeadByIdQuery — full detail for the admin detail panel.</summary>
+/// <summary>Handler for GetLeadByIdQuery â€” full detail for the admin detail panel.</summary>
+/// <summary>
+/// Represents the GetLeadByIdQueryHandler type.
+/// </summary>
 public sealed class GetLeadByIdQueryHandler
     : IRequestHandler<GetLeadByIdQuery, Result<PlatformLeadResponse>>
 {

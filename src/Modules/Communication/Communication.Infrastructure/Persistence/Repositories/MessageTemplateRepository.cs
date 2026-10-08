@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Specifications;
 using Core.Domain.Enums;
@@ -7,6 +7,9 @@ using Communication.Infrastructure.Persistence;
 
 namespace Communication.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the MessageTemplateRepository type.
+/// </summary>
 public sealed class MessageTemplateRepository : IMessageTemplateRepository
 {
     private readonly CommunicationDbContext _db;

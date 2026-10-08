@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
+﻿using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 using Entitlements.Application.Commands.Overrides.SetOverrideCost;
 using Entitlements.Application.Commands.Pricing.ChangeCurrency;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
@@ -34,7 +34,7 @@ using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
-/// Subscription management endpoints — full lifecycle: assign, change, renew, convert, suspend, resume, cancel.
+/// Subscription management endpoints â€” full lifecycle: assign, change, renew, convert, suspend, resume, cancel.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -54,10 +54,10 @@ public class SubscriptionsController : ControllerBase
         _localizer = localizer;
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ASSIGN
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Assign an edition to a tenant (creates a base subscription).</summary>
     [HttpPost("tenants/{tenantId}/subscription")]
@@ -91,9 +91,9 @@ public class SubscriptionsController : ControllerBase
         return Created($"/api/v1/subscriptions/{result.Value}", new { id = result.Value });
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // CHANGE PLAN
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Change a tenant's base edition to a different one.</summary>
     [HttpPut("tenants/{tenantId}/subscription")]
@@ -125,9 +125,9 @@ public class SubscriptionsController : ControllerBase
         return NoContent();
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // RENEW
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Renew (extend) the current subscription period.</summary>
     [HttpPost("tenants/{tenantId}/subscription/renew")]
@@ -149,9 +149,9 @@ public class SubscriptionsController : ControllerBase
             : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // CONVERT TRIAL
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Convert a trial subscription into a real (paid) plan.</summary>
     [HttpPost("tenants/{tenantId}/subscription/convert")]
@@ -173,9 +173,9 @@ public class SubscriptionsController : ControllerBase
             : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // SUSPEND / RESUME / CANCEL
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Suspend a subscription (admin action for rules violation).</summary>
     [HttpPost("tenants/{tenantId}/subscription/suspend")]
@@ -249,9 +249,9 @@ public class SubscriptionsController : ControllerBase
             : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // RESYNC PERMISSIONS
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Re-sync tenant permissions from their current edition (data backfill for older tenants).</summary>
     [HttpPost("tenants/{tenantId}/subscription/resync")]
@@ -269,9 +269,9 @@ public class SubscriptionsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // REVOKE (Legacy)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Revoke (cancel) a subscription by its ID.</summary>
     [HttpDelete("subscriptions/{id}")]
@@ -288,11 +288,11 @@ public class SubscriptionsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // DOWNGRADE IMPACT
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-    /// <summary>Preview the impact of changing to a different edition — shows which resources would overflow.</summary>
+    /// <summary>Preview the impact of changing to a different edition â€” shows which resources would overflow.</summary>
     [HttpGet("tenants/{tenantId}/subscription/downgrade-impact")]
     [PermissionRequired("editions.view")]
     [ProducesResponseType(typeof(DowngradeImpactReport), StatusCodes.Status200OK)]
@@ -309,9 +309,9 @@ public class SubscriptionsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // QUERIES
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Get all subscriptions for a tenant (including history).</summary>
     [HttpGet("tenants/{tenantId}/subscriptions")]
@@ -391,9 +391,9 @@ public class SubscriptionsController : ControllerBase
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // PRICING OPERATIONS
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Change the billing currency for a tenant's active subscription. Recalculates all pricing.</summary>
     [HttpPost("tenants/{tenantId}/subscription/change-currency")]
@@ -467,7 +467,13 @@ public class SubscriptionsController : ControllerBase
 }
 
 /// <summary>Request body for changing billing currency.</summary>
+/// <summary>
+/// Represents the ChangeCurrencyRequest type.
+/// </summary>
 public sealed record ChangeCurrencyRequest(Currency Currency);
 
 /// <summary>Request body for setting override cost adjustment.</summary>
+/// <summary>
+/// Represents the SetOverrideCostRequest type.
+/// </summary>
 public sealed record SetOverrideCostRequest(decimal AmountUsd, string? Reason);

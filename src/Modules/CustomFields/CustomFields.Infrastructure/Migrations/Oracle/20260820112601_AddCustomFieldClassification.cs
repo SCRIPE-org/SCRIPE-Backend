@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldClassification type.
+    /// </summary>
     public partial class AddCustomFieldClassification : Migration
     {
         /// <inheritdoc />

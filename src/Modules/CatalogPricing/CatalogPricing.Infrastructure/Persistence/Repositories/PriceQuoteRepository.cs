@@ -1,4 +1,4 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +8,9 @@ namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 using Entity = CatalogPricing.Domain.Entities.PriceQuote;
 
 /// <summary>PriceQuote repository implementation.</summary>
+/// <summary>
+/// Represents the PriceQuoteRepository type.
+/// </summary>
 public class PriceQuoteRepository : Repository<Entity, Guid>, IPriceQuoteRepository
 {
     public PriceQuoteRepository(CatalogPricingDbContext context)

@@ -1,10 +1,13 @@
-using System.Globalization;
+﻿using System.Globalization;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.TypeChange;
 
 /// <summary>How a conversion between two value types behaves before any row is touched.</summary>
+/// <summary>
+/// Represents the ConversionKind type.
+/// </summary>
 public enum ConversionKind
 {
     /// <summary>
@@ -34,6 +37,9 @@ public enum ConversionKind
 /// <summary>What happened to one row.</summary>
 /// <param name="Converted">True when the target columns were written.</param>
 /// <param name="Reason">Null on success; otherwise why this row could not convert.</param>
+/// <summary>
+/// Represents the RowConversionResult type.
+/// </summary>
 public sealed record RowConversionResult(bool Converted, string? Reason)
 {
     public static readonly RowConversionResult Ok = new(true, null);
@@ -41,7 +47,7 @@ public sealed record RowConversionResult(bool Converted, string? Reason)
 }
 
 /// <summary>
-/// The conversion rules for Wave 6 row 6.2's field type-change job — which type changes are allowed,
+/// The conversion rules for Wave 6 row 6.2's field type-change job â€” which type changes are allowed,
 /// and what each one does to a single stored value.
 ///
 /// <para>
@@ -52,7 +58,7 @@ public sealed record RowConversionResult(bool Converted, string? Reason)
 ///
 /// <para>
 /// <b>The matrix is deliberately small, and everything not named is refused.</b> Seventeen value
-/// types make 272 ordered pairs, and the overwhelming majority have no defensible meaning — a Colour
+/// types make 272 ordered pairs, and the overwhelming majority have no defensible meaning â€” a Colour
 /// is not a Duration, a Phone is not a Rating. Enumerating the handful that do, and returning
 /// <see cref="ConversionKind.Impossible"/> for everything else, is the only shape that fails safe as
 /// new types are added: a new type is automatically unconvertible until somebody deliberately writes
@@ -76,7 +82,7 @@ public static class ValueTypeConversion
 
         return (from, to) switch
         {
-            // ── Into free text. Every scalar has a canonical string form, and the two text columns
+            // â”€â”€ Into free text. Every scalar has a canonical string form, and the two text columns
             // differ only in width, so nothing is lost going into the unbounded one.
             (CustomFieldValueType.Text, CustomFieldValueType.LongText) => ConversionKind.Lossless,
             (CustomFieldValueType.Number, CustomFieldValueType.Text) => ConversionKind.Lossless,
@@ -88,11 +94,11 @@ public static class ValueTypeConversion
             // that do cannot be carried across without truncating. Truncation is not offered.
             (CustomFieldValueType.LongText, CustomFieldValueType.Text) => ConversionKind.Lossy,
 
-            // ── Out of free text. Parsing can fail per row, which is the definition of lossy here:
+            // â”€â”€ Out of free text. Parsing can fail per row, which is the definition of lossy here:
             // the rows that parse are converted and the rows that do not are reported, never cleared.
             (CustomFieldValueType.Text, CustomFieldValueType.Number) => ConversionKind.Lossy,
 
-            // ── Numeric family, one direction only. Both sit in ValueNumber as a decimal, so the
+            // â”€â”€ Numeric family, one direction only. Both sit in ValueNumber as a decimal, so the
             // column move is exact and the target applies no constraint the source did not.
             (CustomFieldValueType.Percent, CustomFieldValueType.Number) => ConversionKind.Lossless,
             (CustomFieldValueType.Rating, CustomFieldValueType.Number) => ConversionKind.Lossless,
@@ -141,7 +147,7 @@ public static class ValueTypeConversion
     /// Converts one row in place, or reports why it cannot.
     ///
     /// <para>
-    /// A failed row is left COMPLETELY UNTOUCHED — not cleared, not partially written. The caller
+    /// A failed row is left COMPLETELY UNTOUCHED â€” not cleared, not partially written. The caller
     /// reports it and moves on. Clearing a value the user typed because the target type could not hold
     /// it would be data loss dressed up as a migration, and it is exactly what the rollback exists to
     /// undo, so it must not be caused deliberately.
@@ -150,7 +156,7 @@ public static class ValueTypeConversion
     /// <para>
     /// <paramref name="selectedOptionIds"/> carries the MultiSelect children, which live in their own
     /// table and are therefore invisible to this row alone. No conversion currently on the allowlist
-    /// reads it, because the two that did — Select and MultiSelect in both directions — were withdrawn
+    /// reads it, because the two that did â€” Select and MultiSelect in both directions â€” were withdrawn
     /// for exactly that reason: a pure function over one row cannot create or delete a child. The
     /// parameter stays because it is the seam a repository-aware converter needs, and removing it would
     /// mean every caller had to change again when those conversions return.
@@ -261,5 +267,5 @@ public static class ValueTypeConversion
     /// The point of the message is which row failed and why, not to reproduce its contents.
     /// </summary>
     private static string Truncate(string text) =>
-        text.Length <= 40 ? text : text[..40] + "…";
+        text.Length <= 40 ? text : text[..40] + "â€¦";
 }

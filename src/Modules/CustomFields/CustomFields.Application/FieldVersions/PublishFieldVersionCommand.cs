@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -16,6 +16,9 @@ namespace CustomFields.Application.FieldVersions;
 /// and nothing previously upheld.
 /// </summary>
 /// <param name="FieldId">The definition whose draft is being published.</param>
+/// <summary>
+/// Represents the PublishFieldVersionCommand type.
+/// </summary>
 public sealed record PublishFieldVersionCommand(string FieldId)
     : ICommand<PublishFieldVersionResult>, IInvalidatesCache, IRequireFeature
 {
@@ -39,6 +42,9 @@ public sealed record PublishFieldVersionCommand(string FieldId)
 /// conditionally hidden field visible, and this is the value that tells them so.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the PublishFieldVersionResult type.
+/// </summary>
 public sealed record PublishFieldVersionResult(
     Guid PublishedVersionId,
     int VersionNumber,
@@ -46,8 +52,8 @@ public sealed record PublishFieldVersionResult(
     int RulesOnPublishedVersion);
 
 /// <summary>
-/// Publishes the draft. Follows the shape of <c>PublishTenantPlanCommandHandler</c> in Entitlements —
-/// demote the incumbent, promote the new one, one save — with one addition that module does not need.
+/// Publishes the draft. Follows the shape of <c>PublishTenantPlanCommandHandler</c> in Entitlements â€”
+/// demote the incumbent, promote the new one, one save â€” with one addition that module does not need.
 ///
 /// <para>
 /// <b>It refuses to publish a draft that would lose visibility-rule enforcement.</b> If the outgoing
@@ -151,7 +157,7 @@ public sealed class PublishFieldVersionCommandHandler
             .OrderByDescending(v => v.VersionNumber)
             .FirstOrDefault();
 
-        // ── The rule-enforcement backstop. Cross-tenant on BOTH sides, or the comparison is a lie. ──
+        // â”€â”€ The rule-enforcement backstop. Cross-tenant on BOTH sides, or the comparison is a lie. â”€â”€
         var draftRules = await _rules.GetByVersionIdsIgnoringTenantAsync([draft.Id], ct);
 
         if (incumbent is not null)

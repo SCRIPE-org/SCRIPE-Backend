@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -19,14 +19,14 @@ namespace CustomFields.Application.FieldVersions;
 /// discard it first." There was no discard. So the first draft an admin created was permanent: it could
 /// not be edited (nothing writes to a non-published version), and it blocked every future draft of that
 /// field forever. The refusal named a remedy that did not exist, which is the worst shape a dead end
-/// can take — it reads as an instruction.
+/// can take â€” it reads as an instruction.
 /// </para>
 ///
 /// <para>
 /// DISCARD IS A STATUS TRANSITION, NOT A DELETE, and that is the whole design. Setting the draft to
-/// <see cref="FieldVersionStatus.Archived"/> unblocks both of the places that look for a draft — the
+/// <see cref="FieldVersionStatus.Archived"/> unblocks both of the places that look for a draft â€” the
 /// one-draft check above and <see cref="PublishFieldVersionCommandHandler"/>'s
-/// <c>FirstOrDefault(v =&gt; v.Status == Draft)</c> — without either handler needing to change, because
+/// <c>FirstOrDefault(v =&gt; v.Status == Draft)</c> â€” without either handler needing to change, because
 /// both match on Draft specifically.
 /// </para>
 ///
@@ -34,7 +34,7 @@ namespace CustomFields.Application.FieldVersions;
 /// A SOFT DELETE IS THE OBVIOUS FIRST INSTINCT AND IT BREAKS THE NEXT DRAFT. Not for the reason the
 /// name suggests: <c>Repository.AsNoTrackingIgnoreFilters()</c>, which
 /// <c>IFieldVersionRepository.GetByDefinitionIdsAsync</c> reads through, is
-/// <c>DbSet.IgnoreQueryFilters().Where(e =&gt; !e.IsDeleted)</c> — it drops the TENANT filter and then
+/// <c>DbSet.IgnoreQueryFilters().Where(e =&gt; !e.IsDeleted)</c> â€” it drops the TENANT filter and then
 /// re-applies the soft-delete predicate by hand. So a soft-deleted draft is correctly hidden from the
 /// one-draft check and from the publish handler's draft lookup, and both of those would behave.
 /// </para>
@@ -42,7 +42,7 @@ namespace CustomFields.Application.FieldVersions;
 /// <para>
 /// What breaks is the version number. <see cref="CreateFieldVersionDraftCommandHandler"/> computes
 /// <c>existing.Max(v =&gt; v.VersionNumber) + 1</c> over that same filtered read, so a soft-deleted v2
-/// is invisible to the calculation — while the unique index on
+/// is invisible to the calculation â€” while the unique index on
 /// <c>(FieldDefinitionId, VersionNumber)</c> still contains it, because that index carries no
 /// <c>IsDeleted</c> filter. The next draft would therefore claim 2 again and fail the index on save. A
 /// discard that makes the following create throw is not a discard.
@@ -63,8 +63,8 @@ namespace CustomFields.Application.FieldVersions;
 ///
 /// <para>
 /// ARCHIVED RATHER THAN A NEW <c>Discarded</c> MEMBER. <see cref="FieldStatusTransitions"/> permits any
-/// forward move (<c>to &gt;= from</c>), so Draft → Archived is already legal, and the enum documents
-/// Archived as "fully retired, hidden from every picker, historical-read only" — which is exactly an
+/// forward move (<c>to &gt;= from</c>), so Draft â†’ Archived is already legal, and the enum documents
+/// Archived as "fully retired, hidden from every picker, historical-read only" â€” which is exactly an
 /// abandoned draft. Adding a member would shift the numeric domain the column already stores and add a
 /// second name for one state.
 /// </para>
@@ -91,8 +91,8 @@ public sealed record DiscardFieldVersionDraftCommand(string FieldId)
 }
 
 /// <summary>
-/// What was discarded. <paramref name="VersionNumber"/> is reported because it is NOT reused — the next
-/// draft mints a higher number — and a caller that assumed otherwise should be able to see that.
+/// What was discarded. <paramref name="VersionNumber"/> is reported because it is NOT reused â€” the next
+/// draft mints a higher number â€” and a caller that assumed otherwise should be able to see that.
 /// </summary>
 public sealed record DiscardFieldVersionDraftResult(
     Guid DiscardedVersionId,
@@ -100,6 +100,9 @@ public sealed record DiscardFieldVersionDraftResult(
     int OptionsRetained,
     int RulesRetained);
 
+/// <summary>
+/// Represents the DiscardFieldVersionDraftCommandHandler type.
+/// </summary>
 public sealed class DiscardFieldVersionDraftCommandHandler
     : IRequestHandler<DiscardFieldVersionDraftCommand, Result<DiscardFieldVersionDraftResult>>
 {

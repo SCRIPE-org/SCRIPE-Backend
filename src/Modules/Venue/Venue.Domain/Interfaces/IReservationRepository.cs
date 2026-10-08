@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+ï»¿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,14 +6,23 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.Reservation;
 
 /// <summary>A bounded operations-calendar row composed entirely from RSB-owned persistence.</summary>
+/// <summary>
+/// Represents the OperationsCalendarAllocation type.
+/// </summary>
 public sealed record OperationsCalendarAllocation(Entity Reservation, DateTime? HoldExpiresAtUtc);
 
 /// <summary>Bounded result; truncation is explicit so an operations UI never mistakes a partial day for truth.</summary>
+/// <summary>
+/// Represents the OperationsCalendarAllocationPage type.
+/// </summary>
 public sealed record OperationsCalendarAllocationPage(
     IReadOnlyList<OperationsCalendarAllocation> Items,
     bool IsTruncated);
 
 /// <summary>Reservation repository interface.</summary>
+/// <summary>
+/// Represents the IReservationRepository type.
+/// </summary>
 public interface IReservationRepository : IRepository<Entity, Guid>
 {
     /// <summary>True when <paramref name="reservationNumber"/> is already used by a non-deleted reservation for the tenant (ambient query filter scopes this).</summary>
@@ -21,12 +30,12 @@ public interface IReservationRepository : IRepository<Entity, Guid>
 
     /// <summary>
     /// Reservations currently holding capacity against <paramref name="resourceId"/> whose
-    /// <c>[RequestedStartUtc, RequestedEndUtc)</c> overlaps <c>[startUtc, endUtc)</c> — the
+    /// <c>[RequestedStartUtc, RequestedEndUtc)</c> overlaps <c>[startUtc, endUtc)</c> â€” the
     /// "active allocations" input to <c>ConflictEvaluator.Evaluate</c>.
     ///
     /// The capacity-holding states are exactly the three Decision Register D-01 names:
     /// <see cref="ReservationStatus.Held"/>, <see cref="ReservationStatus.Confirmed"/> and
-    /// <see cref="ReservationStatus.CheckedIn"/> (VEN-11A.1 — previously only the first).
+    /// <see cref="ReservationStatus.CheckedIn"/> (VEN-11A.1 â€” previously only the first).
     ///
     /// This predicate is where the capacity limit is enforced, and the only place: the evaluation it
     /// feeds is the decision, while <c>ResourceCapacityBucket</c> is an atomic counter with a
@@ -37,7 +46,7 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     ///
     /// The three states are listed explicitly rather than expressed as "not terminal": the states
     /// that must NOT appear include <see cref="ReservationStatus.Draft"/> and
-    /// <see cref="ReservationStatus.Requested"/> — both non-terminal — and admitting those would let
+    /// <see cref="ReservationStatus.Requested"/> â€” both non-terminal â€” and admitting those would let
     /// a customer exhaust a resource merely by opening booking forms.
     /// <see cref="ReservationStatus.PendingApproval"/> is excluded for the same reason it is not in
     /// D-01's list: an override awaiting a decision has not been granted the resource.
@@ -69,7 +78,7 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     /// T08's Reservation-level CAS transition, driven by the hold-expiry job:
     /// <c>UPDATE ... SET Status = Expired WHERE Id=@reservationId AND TenantId=@tenantId AND
     /// Status = Held</c>. Bypasses the ambient tenant filter (R-04). Returns 0 when the reservation
-    /// is no longer <see cref="ReservationStatus.Held"/> — today that is unreachable (no other
+    /// is no longer <see cref="ReservationStatus.Held"/> â€” today that is unreachable (no other
     /// command transitions away from <see cref="ReservationStatus.Held"/> yet) since the caller
     /// only reaches this after winning the owning <see cref="Entities.BookingHold"/>'s own CAS
     /// (D-24: the hold's status transition is the true linearization point), but the guard is kept
@@ -79,7 +88,7 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     Task<int> TryExpireHeldReservationAsync(Guid tenantId, Guid reservationId, CancellationToken ct = default);
 
     /// <summary>
-    /// VEN-05: the guarded forward lifecycle transition —
+    /// VEN-05: the guarded forward lifecycle transition â€”
     /// <c>UPDATE ... SET Status = @to WHERE Id = @reservationId AND Status = @from</c>, returning
     /// rows affected. Zero means the reservation was no longer in <paramref name="from"/> when the
     /// write landed, i.e. a concurrent command moved it first; the caller must treat that as a lost
@@ -91,9 +100,9 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     /// against one reservation. The status predicate in the WHERE clause is what makes exactly one
     /// of them win.
     ///
-    /// Unlike <see cref="TryExpireHeldReservationAsync"/> — which serves a background job that runs
+    /// Unlike <see cref="TryExpireHeldReservationAsync"/> â€” which serves a background job that runs
     /// with no ambient tenant and therefore must bypass the query filter and re-assert TenantId
-    /// itself — this method is called from ordinary request-scoped command handlers, so it runs
+    /// itself â€” this method is called from ordinary request-scoped command handlers, so it runs
     /// through the ambient tenant filter and takes no tenantId parameter. The tenant fence stays
     /// where the architecture puts it.
     /// </summary>
@@ -141,7 +150,7 @@ public interface IReservationRepository : IRepository<Entity, Guid>
         Guid targetPriceSnapshotId,
         CancellationToken ct = default);
 
-    /// <summary>Paged reservations, optionally scoped to one resource (the natural filter — a reservation always books exactly one resource).</summary>
+    /// <summary>Paged reservations, optionally scoped to one resource (the natural filter â€” a reservation always books exactly one resource).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
 }

@@ -1,4 +1,4 @@
-
+﻿
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
@@ -15,11 +15,11 @@ namespace API.Controllers;
 /// Passwordless magic-link authentication endpoints.
 ///
 /// Flow:
-///   1. POST /request  → Generate token, send email (always 200, enumeration-safe).
-///   2. User clicks link in email → browser hits /verify with the raw token.
-///   3. POST /verify   → Validate hash, issue JWT (same shape as password login).
+///   1. POST /request  â†’ Generate token, send email (always 200, enumeration-safe).
+///   2. User clicks link in email â†’ browser hits /verify with the raw token.
+///   3. POST /verify   â†’ Validate hash, issue JWT (same shape as password login).
 ///
-/// Rate limits align with security-policy.md §3:
+/// Rate limits align with security-policy.md Â§3:
 ///   Request: 3 / 15 min per email (same as password-reset).
 ///   Verify:  5 / 15 min (brute-force protection, but tokens expire in 10 min anyway).
 /// </summary>
@@ -49,7 +49,7 @@ public class MagicLinkController : ControllerBase
             new RequestMagicLinkLoginCommand(body.Email, body.TenantId),
             ct);
 
-        // Always 200 — never reveal whether the account exists
+        // Always 200 â€” never reveal whether the account exists
         return Ok(new { sent = true });
     }
 
@@ -77,7 +77,7 @@ public class MagicLinkController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        // Return the full auth response — CookieAuthMiddleware intercepts the body,
+        // Return the full auth response â€” CookieAuthMiddleware intercepts the body,
         // moves refreshToken into the httpOnly scr_refresh_token cookie, and strips it
         // from the response body. Same pattern as AdminAuthController.Login.
         var response = result.Value;
@@ -96,5 +96,11 @@ public class MagicLinkController : ControllerBase
     }
 }
 
+/// <summary>
+/// Represents the MagicLinkRequestBody type.
+/// </summary>
 public sealed record MagicLinkRequestBody(string Email, string? TenantId = null);
+/// <summary>
+/// Represents the MagicLinkVerifyBody type.
+/// </summary>
 public sealed record MagicLinkVerifyBody(string Token, string? TenantId = null, string? DeviceInfo = null);

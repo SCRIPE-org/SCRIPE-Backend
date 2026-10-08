@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldValidator type.
+    /// </summary>
     public partial class AddCustomFieldValidator : Migration
     {
         /// <inheritdoc />

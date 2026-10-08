@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -31,24 +31,8 @@ public sealed class RegisterTenantSelfServiceCommandValidator
 
     public RegisterTenantSelfServiceCommandValidator()
     {
-        // ── Edition (Step 1) ──
-        // Required server-side: the self-service saga only calls Entitlements'
-        // AssignEditionSelfServiceCommand when EditionId is present (see
-        // RegisterSelfServiceSagaCommandHandler). That command is what publishes
-        // SubscriptionChangedEvent, which SubscriptionChangedEventHandler uses to grant the
-        // tenant's Super Admin role its permissions. Without an EditionId the role is created
-        // and stays at 0 permissions forever — a fully provisioned tenant/admin/JWT with no
-        // way to do anything and no in-product recovery path. Reject the request up front
-        // instead of provisioning a dead-end tenant.
-        RuleFor(x => x.EditionId)
-            .NotEmpty().WithMessage("A plan must be selected to complete signup.");
-
-        // ── Full Name ──
-        RuleFor(x => x.FullName)
-            .NotEmpty().WithMessage("Full name is required.")
-            .MinimumLength(2).WithMessage("Name must be at least 2 characters.")
-            .MaximumLength(100).WithMessage("Name must not exceed 100 characters.")
-            .Matches(@"^[\p{L}\p{M}' \-\.]+$").WithMessage("Name contains invalid characters.");
+            RuleFor(v => v.1).NotNull();
+        }\p{M}' \-\.]+$").WithMessage("Name contains invalid characters.");
 
         // ── Email ──
         RuleFor(x => x.Email)

@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Domain.Interfaces;
@@ -6,13 +6,16 @@ namespace CatalogPricing.Domain.Interfaces;
 using Entity = Entities.PriceBookVersion;
 
 /// <summary>PriceBookVersion repository interface.</summary>
+/// <summary>
+/// Represents the IPriceBookVersionRepository type.
+/// </summary>
 public interface IPriceBookVersionRepository : IRepository<Entity, Guid>
 {
     /// <summary>All versions of a given price book, newest <see cref="Entity.VersionNumber"/> first.</summary>
     Task<IReadOnlyList<Entity>> GetByPriceBookIdAsync(Guid priceBookId, CancellationToken ct = default);
 
     /// <summary>The highest <see cref="Entity.VersionNumber"/> already assigned under
-    /// <paramref name="priceBookId"/>, or 0 when none exist — used to assign the next version
+    /// <paramref name="priceBookId"/>, or 0 when none exist â€” used to assign the next version
     /// number.</summary>
     Task<int> GetMaxVersionNumberAsync(Guid priceBookId, CancellationToken ct = default);
 

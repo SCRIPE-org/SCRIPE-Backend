@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Integrations.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
 {
     public void Configure(EntityTypeBuilder<ApiKey> builder)
@@ -12,7 +15,7 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
 
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Prefix).HasMaxLength(10).IsRequired();
-        builder.Property(x => x.Scopes).IsRequired();
+        builder.Property(x => x.Scopes).HasMaxLength(4000).IsRequired();
 
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.LastUsedFromIp).HasMaxLength(50);

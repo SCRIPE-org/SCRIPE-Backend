@@ -1,9 +1,9 @@
-using CustomFields.Domain.Enums;
+﻿using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.DTOs;
 
 /// <summary>
-/// A portable custom-field schema — Wave 6 row 6.5.
+/// A portable custom-field schema â€” Wave 6 row 6.5.
 ///
 /// EVERY IDENTIFIER HERE IS A NATURAL KEY. NO GUIDS, NO ENCRYPTED IDS.
 /// -------------------------------------------------------------------
@@ -12,8 +12,8 @@ namespace CustomFields.Application.DTOs;
 /// per call, so the same id encrypts differently every time). A bundle carrying either would import
 /// as a pile of unrelated new rows.
 ///
-/// So: a definition is identified by <c>(entityTypeKey, key)</c> — the unique triple
-/// <c>FieldDefinitionConfiguration</c> already enforces, minus the tenant — and a group by
+/// So: a definition is identified by <c>(entityTypeKey, key)</c> â€” the unique triple
+/// <c>FieldDefinitionConfiguration</c> already enforces, minus the tenant â€” and a group by
 /// <c>(entityTypeKey, stableKey)</c>, which is why <c>FieldGroup.StableKey</c> had to be added before
 /// this row could exist at all.
 ///
@@ -29,7 +29,7 @@ namespace CustomFields.Application.DTOs;
 /// WHAT IS DELIBERATELY ABSENT
 /// ---------------------------
 /// No values, no ids, no timestamps, no actor names, no tenant identifiers. A schema bundle describes
-/// SHAPE. Including a tenant id would make the file tenant-specific — the opposite of portable — and
+/// SHAPE. Including a tenant id would make the file tenant-specific â€” the opposite of portable â€” and
 /// including timestamps would make two exports of the same schema differ, which defeats diffing.
 /// </summary>
 /// <param name="FormatVersion">
@@ -44,6 +44,9 @@ namespace CustomFields.Application.DTOs;
 /// </param>
 /// <param name="Groups">Groups referenced by the definitions, plus any empty groups in scope.</param>
 /// <param name="Definitions">The field definitions.</param>
+/// <summary>
+/// Represents the SchemaBundle type.
+/// </summary>
 public sealed record SchemaBundle(
     int FormatVersion,
     string? EntityTypeKey,
@@ -94,7 +97,7 @@ public sealed record SchemaDefinition(
     FieldSensitivity Sensitivity,
     bool IsExportable,
     /// <summary>
-    /// The group's <c>StableKey</c>, or null when ungrouped. A KEY, not an id — see
+    /// The group's <c>StableKey</c>, or null when ungrouped. A KEY, not an id â€” see
     /// <see cref="SchemaBundle"/>. An importer that meets an unknown group key may either create the
     /// group from this bundle's <c>Groups</c> list or leave the definition ungrouped, which is always
     /// legal (<c>FieldDefinition.FieldGroupId</c> is nullable with <c>OnDelete(SetNull)</c>).
@@ -106,7 +109,7 @@ public sealed record SchemaDefinition(
     bool IsGlobal,
     /// <summary>
     /// Which entity type a reference field is pinned to, or null when unpinned. A registry KEY, and
-    /// therefore already portable in the sense this bundle requires — an entity-type key is stable
+    /// therefore already portable in the sense this bundle requires â€” an entity-type key is stable
     /// across environments by construction (that is what the registry is for), unlike the group id this
     /// record resolves to a StableKey.
     ///
@@ -114,14 +117,14 @@ public sealed record SchemaDefinition(
     /// Carried because omitting it would reproduce the exact failure this bundle's own doc comment
     /// warns about: a constraint that lives on <c>CustomField</c> and nowhere else would be silently
     /// dropped on export and come back UNPINNED on import, widening a deliberate "this field holds an
-    /// Employee" to "this field holds anything" — and the loss would only surface later, on the first
+    /// Employee" to "this field holds anything" â€” and the loss would only surface later, on the first
     /// value that should have been refused and was not.
     /// </para>
     ///
     /// <para>
     /// Trailing optional parameter, so <see cref="SchemaBundle.CurrentFormatVersion"/> does NOT move: a
     /// v1 reader that does not know this property ignores it, and a v1 bundle read by this code gets
-    /// null, which means unpinned — the same behaviour it had before the property existed. That is
+    /// null, which means unpinned â€” the same behaviour it had before the property existed. That is
     /// additive, not incompatible, which is the bar <c>FormatVersion</c>'s own doc comment sets.
     /// </para>
     /// </summary>

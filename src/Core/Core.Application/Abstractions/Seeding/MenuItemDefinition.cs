@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions.Seeding;
+﻿namespace Core.Application.Abstractions.Seeding;
 
 /// <summary>
 /// Immutable definition of a menu item, provided by an IModuleMenuProvider.
@@ -9,7 +9,7 @@ namespace Core.Application.Abstractions.Seeding;
 /// </summary>
 /// <param name="Slug">
 /// Stable, globally unique natural key (kebab-case, e.g. "crm-contacts", "admin-roles").
-/// This is the identity used for upsert — never change a Slug once deployed.
+/// This is the identity used for upsert â€” never change a Slug once deployed.
 /// </param>
 /// <param name="NameEn">English display name.</param>
 /// <param name="NameAr">Arabic display name.</param>
@@ -21,6 +21,9 @@ namespace Core.Application.Abstractions.Seeding;
 /// <param name="RequiresPlatformContext">True if item is only shown in platform admin context.</param>
 /// <param name="RequiresTenantContext">True if item is only shown when a tenant is selected.</param>
 /// <param name="Children">Nested child menu items (recursive).</param>
+/// <summary>
+/// Represents the MenuItemDefinition type.
+/// </summary>
 public sealed record MenuItemDefinition(
     string Slug,
     string NameEn,

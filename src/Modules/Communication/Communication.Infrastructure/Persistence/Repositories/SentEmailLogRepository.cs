@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Specifications;
 using Core.Domain.Enums;
@@ -7,6 +7,9 @@ using Communication.Infrastructure.Persistence;
 
 namespace Communication.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the SentEmailLogRepository type.
+/// </summary>
 public sealed class SentEmailLogRepository : ISentEmailLogRepository
 {
     private readonly CommunicationDbContext _db;
@@ -30,7 +33,7 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         // GetSentEmailsQueryHandler, where rows carry recipient addresses and full HTML bodies.
         // Bypassing it would expose every tenant's email to any admin with emails.view.
         // Background callers that legitimately need a cross-tenant sweep must not reuse this
-        // method — they need their own filter-bypassing query (see GetPendingEmailsDueAsync).
+        // method â€” they need their own filter-bypassing query (see GetPendingEmailsDueAsync).
         var query = _db.SentEmailLogs.AsNoTracking().Where(new NotDeletedSpec<SentEmailLog>());
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -89,8 +92,8 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
     )
     {
         // IgnoreQueryFilters: the sole caller (EmailJobProcessor) runs in a background DI scope
-        // with no HttpContext, so ICurrentUser.TenantId — and therefore BaseDbContext's tenant
-        // global filter — always resolves to null. Without bypassing the filter this returns only
+        // with no HttpContext, so ICurrentUser.TenantId â€” and therefore BaseDbContext's tenant
+        // global filter â€” always resolves to null. Without bypassing the filter this returns only
         // rows where TenantId IS NULL, leaving every tenant-queued email Pending forever.
         // Draining the scheduled-send queue is a system-level sweep across all tenants by design;
         // each row carries its own TenantId and must be sent from its own values, never ambient ones.

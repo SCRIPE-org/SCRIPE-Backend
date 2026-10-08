@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Integrations.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the Initial type.
+    /// </summary>
     public partial class Initial : Migration
     {
         /// <inheritdoc />

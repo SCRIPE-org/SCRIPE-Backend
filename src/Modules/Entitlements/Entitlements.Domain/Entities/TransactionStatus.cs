@@ -1,6 +1,9 @@
-namespace Entitlements.Domain.Entities;
+﻿namespace Entitlements.Domain.Entities;
 
 /// <summary>Status of a payment transaction attempt.</summary>
+/// <summary>
+/// Represents the TransactionStatus type.
+/// </summary>
 public enum TransactionStatus
 {
     /// <summary>Transaction initiated, awaiting gateway response.</summary>

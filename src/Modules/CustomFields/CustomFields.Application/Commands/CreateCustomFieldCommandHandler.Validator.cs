@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -19,6 +19,9 @@ namespace CustomFields.Application.Commands;
 /// <param name="OptionSetItems">The materialized option set items if bound.</param>
 /// <param name="ReferenceTargetEntityTypeKey">The validated target entity type key for reference fields.</param>
 /// <param name="ResolvedFieldGroupId">The resolved field group identifier if assigned.</param>
+/// <summary>
+/// Represents the CreateCustomFieldValidatedContext type.
+/// </summary>
 public sealed record CreateCustomFieldValidatedContext(
     Guid? ResolvedTenantId,
     bool IsGloballyAvailable,

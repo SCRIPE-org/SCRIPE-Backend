@@ -1,7 +1,10 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 
 namespace Finance.Domain.Entities;
 
+/// <summary>
+/// Represents the CustomerInvoiceLine type.
+/// </summary>
 public class CustomerInvoiceLine : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }

@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
+﻿using Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
 
 /// <summary>Create a new promotion for a tenant's plans.</summary>
+/// <summary>
+/// Represents the CreateTenantPlanPromotionCommand type.
+/// </summary>
 public sealed record CreateTenantPlanPromotionCommand(
     string TenantId,
     string? TenantPlanId,

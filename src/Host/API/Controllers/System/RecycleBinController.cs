@@ -1,4 +1,4 @@
-
+﻿
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
@@ -84,4 +84,7 @@ public class RecycleBinController : ControllerBase
     }
 }
 
+/// <summary>
+/// Represents the BulkRestoreItemRequest type.
+/// </summary>
 public record BulkRestoreItemRequest(string EntityType, string Id, bool RestoreAdmins = false);

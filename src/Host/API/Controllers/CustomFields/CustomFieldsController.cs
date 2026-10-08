@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -244,7 +244,7 @@ public class CustomFieldsController : ControllerBase
     /// </para>
     ///
     /// <para>
-    /// Returns 200 for a refusal as well as for a success — the response carries <c>applied</c>, and a
+    /// Returns 200 for a refusal as well as for a success â€” the response carries <c>applied</c>, and a
     /// refusal is a reported outcome the caller acts on, not a request error. A conversion classified
     /// as lossy needs <c>confirmDataLoss</c>; one classified as impossible is refused outright and no
     /// flag overrides it.
@@ -252,7 +252,7 @@ public class CustomFieldsController : ControllerBase
     ///
     /// <para>
     /// SuperAdmin only, re-checked in the handler. The response carries a <c>jobRunId</c> which is the
-    /// ONLY way to roll the change back — there is no way to list or discover runs, so a caller either
+    /// ONLY way to roll the change back â€” there is no way to list or discover runs, so a caller either
     /// keeps the handle from the operation they performed or cannot undo it.
     /// </para>
     /// </summary>
@@ -284,7 +284,7 @@ public class CustomFieldsController : ControllerBase
     ///
     /// <para>
     /// 404 when no restorable snapshots exist, and deliberately indistinguishable from an expired
-    /// retention window — telling a caller which it was would confirm that a given run id once existed.
+    /// retention window â€” telling a caller which it was would confirm that a given run id once existed.
     /// </para>
     /// </summary>
     [HttpPost("change-type/{jobRunId:guid}/rollback")]
@@ -385,7 +385,7 @@ public class CustomFieldsController : ControllerBase
     /// the definition, its versions, its options and its visibility rules (Wave 6 row 6.6).
     ///
     /// <para>
-    /// A soft-deleted field still answers here — "who deleted this?" is the question this endpoint
+    /// A soft-deleted field still answers here â€” "who deleted this?" is the question this endpoint
     /// most exists for, so unlike every other route on this controller a deleted definition is not a
     /// 404.
     /// </para>
@@ -399,7 +399,7 @@ public class CustomFieldsController : ControllerBase
     /// <para>
     /// Returns 403 for a platform-owned field unless the caller is a platform Super Admin, and 500
     /// with <c>SYSTEM_MODULE_DEPENDENCY_UNAVAILABLE</c> when this service is deployed without the
-    /// module that hosts the audit store — in which case no history was captured either.
+    /// module that hosts the audit store â€” in which case no history was captured either.
     /// </para>
     /// </summary>
     [HttpGet("{id}/history")]
@@ -425,8 +425,11 @@ public class CustomFieldsController : ControllerBase
 /// <param name="TargetType">The value type to change the field to.</param>
 /// <param name="ConfirmDataLoss">
 /// Required when the conversion is classified as lossy. Has no effect on a conversion classified as
-/// impossible — those are refused outright, and there is deliberately no flag that overrides them.
+/// impossible â€” those are refused outright, and there is deliberately no flag that overrides them.
 /// </param>
+/// <summary>
+/// Represents the ChangeFieldTypeRequest type.
+/// </summary>
 public sealed record ChangeFieldTypeRequest(
     CustomFieldValueType TargetType,
     bool ConfirmDataLoss = false);

@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.SchedulableResource;
 
 /// <summary>SchedulableResource repository interface.</summary>
+/// <summary>
+/// Represents the ISchedulableResourceRepository type.
+/// </summary>
 public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
 {
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
@@ -18,7 +21,7 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
 
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
 
-    /// <summary>Total non-deleted schedulable resources for the tenant — the Venue.MaxBookableResources quota boundary.</summary>
+    /// <summary>Total non-deleted schedulable resources for the tenant â€” the Venue.MaxBookableResources quota boundary.</summary>
     Task<int> CountForTenantAsync(CancellationToken ct = default);
 
     /// <summary>

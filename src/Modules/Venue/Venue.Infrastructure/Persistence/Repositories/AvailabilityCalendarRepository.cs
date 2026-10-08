@@ -1,4 +1,4 @@
-using Core.Domain.Specifications;
+﻿using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
@@ -10,6 +10,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.AvailabilityCalendar;
 
 /// <summary>AvailabilityCalendar repository implementation.</summary>
+/// <summary>
+/// Represents the AvailabilityCalendarRepository type.
+/// </summary>
 public class AvailabilityCalendarRepository
     : Repository<Entity, Guid>,
         IAvailabilityCalendarRepository
@@ -110,7 +113,7 @@ public class AvailabilityCalendarRepository
         CancellationToken ct = default
     )
     {
-        // Clamp paging before Skip/Take — an unclamped page<=0 (negative OFFSET) or pageSize<=0
+        // Clamp paging before Skip/Take â€” an unclamped page<=0 (negative OFFSET) or pageSize<=0
         // (invalid Take) is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
         if (page < 1)
             page = 1;

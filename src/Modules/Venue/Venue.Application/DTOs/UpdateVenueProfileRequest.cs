@@ -3,6 +3,9 @@
 namespace Venue.Application.DTOs;
 
 /// <summary>Request DTO for updating a venueProfile.</summary>
+/// <summary>
+/// Represents the UpdateVenueProfileRequest type.
+/// </summary>
 public sealed record UpdateVenueProfileRequest(
     [Required][MaxLength(50)] string Code,
     [Required][MaxLength(200)] string Name,

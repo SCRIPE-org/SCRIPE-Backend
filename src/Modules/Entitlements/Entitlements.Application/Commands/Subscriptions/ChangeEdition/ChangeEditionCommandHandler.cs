@@ -18,6 +18,9 @@ namespace Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 
 // CHANGE EDITION HANDLER
 /// <summary>Handler for ChangeEditionCommand â€ swaps the base edition.</summary>
+/// <summary>
+/// Represents the ChangeEditionCommandHandler type.
+/// </summary>
 public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;

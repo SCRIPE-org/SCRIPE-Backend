@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+﻿using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -7,6 +7,9 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 
 /// <summary>Validates CancelSubscriptionCommand inputs.</summary>
+/// <summary>
+/// Represents the CancelSubscriptionCommandValidator type.
+/// </summary>
 public sealed class CancelSubscriptionCommandValidator : AbstractValidator<CancelSubscriptionCommand>
 {
     public CancelSubscriptionCommandValidator(ILocalizer l)

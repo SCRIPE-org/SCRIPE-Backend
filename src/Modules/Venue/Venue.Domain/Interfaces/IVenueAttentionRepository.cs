@@ -3,6 +3,9 @@
 namespace Venue.Domain.Interfaces;
 
 /// <summary>Truthful, read-only categories computed from RSB-owned operational facts.</summary>
+/// <summary>
+/// Represents the VenueAttentionSignalKind type.
+/// </summary>
 public enum VenueAttentionSignalKind
 {
     PublishedResourceWithoutUsableBaseCalendar = 1,
@@ -11,6 +14,9 @@ public enum VenueAttentionSignalKind
 }
 
 /// <summary>Operational urgency only; this is not the delivery-audit P0–P3 classification.</summary>
+/// <summary>
+/// Represents the VenueAttentionSeverity type.
+/// </summary>
 public enum VenueAttentionSeverity
 {
     Warning = 1,
@@ -18,6 +24,9 @@ public enum VenueAttentionSeverity
 }
 
 /// <summary>Opaque application mapping is applied later; this repository returns only RSB facts.</summary>
+/// <summary>
+/// Represents the VenueAttentionSignalProjection type.
+/// </summary>
 public sealed record VenueAttentionSignalProjection(
     VenueAttentionSignalKind Kind,
     VenueAttentionSeverity Severity,
@@ -29,6 +38,9 @@ public sealed record VenueAttentionSignalProjection(
     DateTime? EndUtc,
     DateTime OccurredAtUtc);
 
+/// <summary>
+/// Represents the VenueAttentionSignalPage type.
+/// </summary>
 public sealed record VenueAttentionSignalPage(
     IReadOnlyList<VenueAttentionSignalProjection> Items,
     int TotalCount);

@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -119,6 +119,9 @@ public abstract class BaseFinanceDbContextFactory<TContext> : IDesignTimeDbConte
     }
 }
 
+/// <summary>
+/// Represents the SqlServerFinanceDbContextFactory type.
+/// </summary>
 public class SqlServerFinanceDbContextFactory : BaseFinanceDbContextFactory
 <SqlServerFinanceDbContext>
 {
@@ -132,6 +135,9 @@ public class SqlServerFinanceDbContextFactory : BaseFinanceDbContextFactory
     }
 }
 
+/// <summary>
+/// Represents the OracleFinanceDbContextFactory type.
+/// </summary>
 public class OracleFinanceDbContextFactory : BaseFinanceDbContextFactory
 <OracleFinanceDbContext>
 {
@@ -148,6 +154,9 @@ public class OracleFinanceDbContextFactory : BaseFinanceDbContextFactory
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlFinanceDbContextFactory type.
+/// </summary>
 public class PostgreSqlFinanceDbContextFactory :
 BaseFinanceDbContextFactory<PostgreSqlFinanceDbContext>
 {

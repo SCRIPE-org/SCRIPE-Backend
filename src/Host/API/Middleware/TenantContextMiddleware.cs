@@ -1,4 +1,4 @@
-
+﻿
 using System.Net;
 using Core.Application.Abstractions;
 
@@ -14,9 +14,9 @@ namespace API.Middleware;
 /// genuinely different questions:
 /// </para>
 /// <list type="number">
-///   <item><description><b>May this user drill down at all?</b> — the
+///   <item><description><b>May this user drill down at all?</b> â€” the
 ///   <c>tenants.drill_down</c> permission.</description></item>
-///   <item><description><b>May this user drill down <i>into that</i> tenant?</b> —
+///   <item><description><b>May this user drill down <i>into that</i> tenant?</b> â€”
 ///   the target must be the caller's own tenant or a descendant of it.</description></item>
 /// </list>
 /// <para>
@@ -24,13 +24,16 @@ namespace API.Middleware;
 /// feeds <c>TenantId</c>, which feeds the global EF query filter, passing an
 /// arbitrary tenant id here granted full read <i>and write</i> access to that
 /// tenant. The permission's own description says "switch context to a CHILD
-/// tenant" — this now enforces it.
+/// tenant" â€” this now enforces it.
 /// </para>
 /// <para>
 /// Failures return 403 and are logged as security events: an out-of-hierarchy
 /// drill-down attempt is not a mistake a normal client makes.
 /// </para>
 /// </remarks>
+/// <summary>
+/// Represents the TenantContextMiddleware type.
+/// </summary>
 public class TenantContextMiddleware
 {
     private readonly RequestDelegate _next;
@@ -59,7 +62,7 @@ public class TenantContextMiddleware
             return;
         }
 
-        // ── 1. May this user drill down at all? ──
+        // â”€â”€ 1. May this user drill down at all? â”€â”€
         if (!currentUser.HasPermission(DrillDownPermission))
         {
             _logger.LogWarning(
@@ -75,7 +78,7 @@ public class TenantContextMiddleware
             return;
         }
 
-        // ── 2. May this user drill down INTO THIS tenant? ──
+        // â”€â”€ 2. May this user drill down INTO THIS tenant? â”€â”€
         // A platform admin whose own ClaimTenantId is null has no hierarchy to be
         // constrained by; the system-protected admin is the deliberate break-glass
         // account. Everyone else must stay inside their own subtree.

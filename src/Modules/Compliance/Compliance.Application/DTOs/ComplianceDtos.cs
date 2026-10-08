@@ -1,6 +1,6 @@
-namespace Compliance.Application.DTOs;
+﻿namespace Compliance.Application.DTOs;
 
-// ── Compliance Dashboard ──────────────────────────────────────────────────────
+// â”€â”€ Compliance Dashboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Aggregated operational metrics for the compliance executive dashboard.
@@ -13,6 +13,9 @@ namespace Compliance.Application.DTOs;
 /// <param name="SubjectsRequiringReConsent">Count of data subjects requiring updated consent acceptance.</param>
 /// <param name="RegulationCoverage">Breakdown of regulatory framework coverage across tenants.</param>
 /// <param name="RecentDsrs">Recent Data Subject Requests requiring attention.</param>
+/// <summary>
+/// Represents the ComplianceDashboardResponse type.
+/// </summary>
 public record ComplianceDashboardResponse(
     int OpenDsrCount,
     int PendingDsrCount,
@@ -31,6 +34,9 @@ public record ComplianceDashboardResponse(
 /// <param name="Name">Display name of the regulation.</param>
 /// <param name="IsActive">Whether the regulation profile is currently active in the platform.</param>
 /// <param name="TenantsUsingCount">Number of tenants currently governed by this regulation.</param>
+/// <summary>
+/// Represents the RegulationCoverageResponse type.
+/// </summary>
 public record RegulationCoverageResponse(
     string Code,
     string Name,
@@ -44,13 +50,16 @@ public record RegulationCoverageResponse(
 /// <param name="DownloadUrl">Temporary signed URL to download the exported archive.</param>
 /// <param name="ExpiresAt">Expiration timestamp of the download URL.</param>
 /// <param name="Message">Status or informational message regarding the export generation.</param>
+/// <summary>
+/// Represents the ComplianceDashboardExportResponse type.
+/// </summary>
 public record ComplianceDashboardExportResponse(
     string? DownloadUrl,
     DateTime ExpiresAt,
     string Message
 );
 
-// ── Data Inventory ────────────────────────────────────────────────────────────
+// â”€â”€ Data Inventory â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Article 30 Record of Processing Activities (ROPA) data inventory field entry.
@@ -66,6 +75,9 @@ public record ComplianceDashboardExportResponse(
 /// <param name="IsIncludedInExport">Whether this field is included in GDPR Article 15/20 data exports.</param>
 /// <param name="LegalBasis">Applicable legal processing basis under data privacy regulations.</param>
 /// <param name="IsGlobal">Whether this field represents global platform data or tenant-isolated data.</param>
+/// <summary>
+/// Represents the DataInventoryItemResponse type.
+/// </summary>
 public record DataInventoryItemResponse(
     string Id,
     string ModuleName,
@@ -79,7 +91,7 @@ public record DataInventoryItemResponse(
     bool IsGlobal
 );
 
-// ── Compliance Reports ────────────────────────────────────────────────────────
+// â”€â”€ Compliance Reports â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Metadata and status for an audit-ready compliance or regulatory assessment report.
@@ -95,6 +107,9 @@ public record DataInventoryItemResponse(
 /// <param name="IsReady">Whether document compilation is complete and ready for download.</param>
 /// <param name="GeneratedAt">Timestamp when the report file was compiled.</param>
 /// <param name="TenantName">Resolved tenant name, or null for platform-wide reports.</param>
+/// <summary>
+/// Represents the ComplianceReportResponse type.
+/// </summary>
 public record ComplianceReportResponse(
     string Id,
     string ReportType,
@@ -116,6 +131,9 @@ public record ComplianceReportResponse(
 /// <param name="RegulationCode">Optional regulation code to scope the audit.</param>
 /// <param name="PeriodStart">Optional start date for the audit observation window.</param>
 /// <param name="PeriodEnd">Optional end date for the audit observation window.</param>
+/// <summary>
+/// Represents the GenerateReportRequest type.
+/// </summary>
 public record GenerateReportRequest(
     string ReportType,
     string? RegulationCode,
@@ -129,6 +147,9 @@ public record GenerateReportRequest(
 /// <param name="Content">Raw byte array content of the report file.</param>
 /// <param name="ContentType">MIME content type (e.g., application/pdf, text/csv).</param>
 /// <param name="FileName">Sanitized download file name.</param>
+/// <summary>
+/// Represents the ReportFileDownload type.
+/// </summary>
 public record ReportFileDownload(
     byte[] Content,
     string ContentType,

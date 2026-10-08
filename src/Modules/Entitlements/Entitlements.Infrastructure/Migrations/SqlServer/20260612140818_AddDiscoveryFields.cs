@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddDiscoveryFields type.
+    /// </summary>
     public partial class AddDiscoveryFields : Migration
     {
         /// <inheritdoc />

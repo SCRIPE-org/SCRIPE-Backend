@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
+﻿using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
 using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Entitlements.Application.Commands.Editions.CreateEdition;
@@ -29,7 +29,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Edition management endpoints — manage subscription plans with feature toggles.
+/// Edition management endpoints â€” manage subscription plans with feature toggles.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -210,7 +210,7 @@ public class EditionsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // ── Edition Versioning Endpoints ──
+    // â”€â”€ Edition Versioning Endpoints â”€â”€
 
     /// <summary>Get all versions for an edition.</summary>
     [HttpGet("{editionId}/versions")]
@@ -306,7 +306,7 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // Map JSON display label overrides → value tuple dict
+        // Map JSON display label overrides â†’ value tuple dict
         Dictionary<string, (string? En, string? Ar)>? labelOverrides = null;
         if (request.DisplayLabelOverrides != null && request.DisplayLabelOverrides.Count > 0)
         {
@@ -344,7 +344,7 @@ public class EditionsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // ── Edition Pricing Endpoints ──
+    // â”€â”€ Edition Pricing Endpoints â”€â”€
 
     /// <summary>Get all prices for an edition (all currencies and billing cycles).</summary>
     [HttpGet("{editionId}/prices")]
@@ -431,6 +431,9 @@ public class EditionsController : ControllerBase
 }
 
 /// <summary>Request body for setting a feature value with optional display label overrides and highlight config.</summary>
+/// <summary>
+/// Represents the SetEditionFeatureValueRequest type.
+/// </summary>
 public sealed record SetEditionFeatureValueRequest(
     string Value,
     string? DisplayLabelEn = null,
@@ -440,6 +443,9 @@ public sealed record SetEditionFeatureValueRequest(
 );
 
 /// <summary>Request body for creating a version.</summary>
+/// <summary>
+/// Represents the CreateEditionVersionRequest type.
+/// </summary>
 public sealed record CreateEditionVersionRequest(
     string? ChangeNotes,
     Dictionary<string, string>? FeatureValues = null,
@@ -447,6 +453,9 @@ public sealed record CreateEditionVersionRequest(
 );
 
 /// <summary>Request body for publishing a version.</summary>
+/// <summary>
+/// Represents the PublishEditionVersionRequest type.
+/// </summary>
 public sealed record PublishEditionVersionRequest(
     string RolloutStrategy,
     DateTime? ScheduledAt,
@@ -454,6 +463,9 @@ public sealed record PublishEditionVersionRequest(
 );
 
 /// <summary>Request body for direct-apply features.</summary>
+/// <summary>
+/// Represents the DirectApplyFeaturesRequest type.
+/// </summary>
 public sealed record DirectApplyFeaturesRequest(
     Dictionary<string, string> FeatureValues,
     Dictionary<string, DisplayLabelOverrideItem>? DisplayLabelOverrides = null,
@@ -461,7 +473,13 @@ public sealed record DirectApplyFeaturesRequest(
 );
 
 /// <summary>Display label override for a single feature (used in DirectApply request).</summary>
+/// <summary>
+/// Represents the DisplayLabelOverrideItem type.
+/// </summary>
 public sealed record DisplayLabelOverrideItem(string? En = null, string? Ar = null);
 
 /// <summary>Highlight override for a single feature (used in DirectApply request).</summary>
+/// <summary>
+/// Represents the HighlightOverrideItem type.
+/// </summary>
 public sealed record HighlightOverrideItem(bool IsHighlight, int HighlightOrder = 0);

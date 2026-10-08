@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 
 namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
@@ -25,6 +25,9 @@ namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 /// instant any field is restricted for "appfinancials", regardless of whether that field is
 /// <see cref="Rate"/> itself.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateMarketplaceCommissionRateCommand type.
+/// </summary>
 public sealed record UpdateMarketplaceCommissionRateCommand(decimal Rate)
     : ICommand,
         IBlanketRestrictedWrite,

@@ -1,9 +1,12 @@
-using CustomFields.Domain.Entities;
+﻿using CustomFields.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CustomFields.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public sealed class FieldVersionConfiguration : IEntityTypeConfiguration<FieldVersion>
 {
     public void Configure(EntityTypeBuilder<FieldVersion> builder)

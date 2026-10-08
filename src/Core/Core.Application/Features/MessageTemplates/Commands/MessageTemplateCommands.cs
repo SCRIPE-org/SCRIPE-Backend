@@ -1,13 +1,16 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Abstractions;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Command Records
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the CreateMessageTemplateCommand type.
+/// </summary>
 public record CreateMessageTemplateCommand(
     string Key,
     string Channel,
@@ -25,6 +28,9 @@ public record CreateMessageTemplateCommand(
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
 }
 
+/// <summary>
+/// Represents the UpdateMessageTemplateCommand type.
+/// </summary>
 public record UpdateMessageTemplateCommand(
     string Id,
     string? Subject,
@@ -53,21 +59,33 @@ public record UpdateMessageTemplateCommand(
     public string RestrictableResource => "messagetemplates";
 }
 
+/// <summary>
+/// Represents the DeleteMessageTemplateCommand type.
+/// </summary>
 public record DeleteMessageTemplateCommand(string Id) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
 }
 
+/// <summary>
+/// Represents the CloneMessageTemplateCommand type.
+/// </summary>
 public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix) : ICommand<string>, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
 }
 
+/// <summary>
+/// Represents the PublishMessageTemplateCommand type.
+/// </summary>
 public record PublishMessageTemplateCommand(string Id) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
 }
 
+/// <summary>
+/// Represents the ArchiveMessageTemplateCommand type.
+/// </summary>
 public record ArchiveMessageTemplateCommand(string Id) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
@@ -75,7 +93,7 @@ public record ArchiveMessageTemplateCommand(string Id) : ICommand, IRequireFeatu
 
 /// <summary>
 /// Resets one template's DesignVariables JSON to the current platform default. Never touches
-/// Subject/Body — those may be genuinely customized and must survive. Global templates already
+/// Subject/Body â€” those may be genuinely customized and must survive. Global templates already
 /// self-heal to the platform default on every deploy (MessageTemplateSeeder), so this exists for
 /// the templates that don't: tenant-scoped clones, whose DesignVariables were copied at
 /// clone-time and never revisited by anything since.

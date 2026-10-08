@@ -1,10 +1,10 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 
 namespace Core.Application.Abstractions;
 
 /// <summary>
 /// SCRIPE semantic marker for read operations (queries that only read state).
-/// Wraps <see cref="IRequest{TResponse}"/> directly with the response type —
+/// Wraps <see cref="IRequest{TResponse}"/> directly with the response type â€”
 /// queries return their result directly (not wrapped in Result) since reads
 /// do not mutate state and failures surface as empty collections or null.
 ///
@@ -22,4 +22,7 @@ namespace Core.Application.Abstractions;
 /// </para>
 /// </summary>
 /// <typeparam name="TResponse">The query response type.</typeparam>
+/// <summary>
+/// Represents the IQuery type.
+/// </summary>
 public interface IQuery<out TResponse> : IRequest<TResponse>;

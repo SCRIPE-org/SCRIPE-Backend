@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
+﻿using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -12,6 +12,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 
 /// <summary>Handler for RemoveFeatureOverrideCommand.</summary>
+/// <summary>
+/// Represents the RemoveFeatureOverrideCommandHandler type.
+/// </summary>
 public sealed class RemoveFeatureOverrideCommandHandler
     : IRequestHandler<RemoveFeatureOverrideCommand, Result>
 {
@@ -89,7 +92,7 @@ public sealed class RemoveFeatureOverrideCommandHandler
         _featureCache.InvalidateTenant(tenantId);
 
         // GAP-L6 FIX: If this is a boolean feature, removing the override changes
-        // the effective feature state back to the edition default — resync permissions.
+        // the effective feature state back to the edition default â€” resync permissions.
         var feature = await _featureRepo.GetByIdAsync(featureId, ct);
         if (feature?.ValueType == FeatureValueType.Boolean)
             await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);

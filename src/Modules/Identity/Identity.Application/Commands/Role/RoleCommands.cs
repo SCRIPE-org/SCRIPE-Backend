@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -6,7 +6,7 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Role;
 
 /// <summary>
-/// Update role command — invalidates role cache
+/// Update role command â€” invalidates role cache
 /// </summary>
 public sealed record UpdateRoleCommand(
     string Id,
@@ -24,10 +24,13 @@ public sealed record UpdateRoleCommand(
 }
 
 /// <summary>
-/// Delete role command — invalidates role cache
+/// Delete role command â€” invalidates role cache
 /// </summary>
 /// <param name="Id">Encrypted role ID to delete</param>
 /// <param name="FallbackRoleId">Optional encrypted role ID to transfer admins to before deletion</param>
+/// <summary>
+/// Represents the DeleteRoleCommand type.
+/// </summary>
 public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
     : ICommand,
         IInvalidatesCache,
@@ -38,7 +41,7 @@ public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
 }
 
 /// <summary>
-/// Remove permission from role command — invalidates role cache
+/// Remove permission from role command â€” invalidates role cache
 /// </summary>
 public sealed record RemovePermissionFromRoleCommand(string RoleId, string PermissionId)
     : ICommand,

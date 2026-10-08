@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.EditionVersions.GetEditionVersions;
+﻿using Entitlements.Application.Queries.EditionVersions.GetEditionVersions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -9,6 +9,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.EditionVersions.GetEditionVersions;
 
 /// <summary>Handler for GetEditionVersionsQuery.</summary>
+/// <summary>
+/// Represents the GetEditionVersionsQueryHandler type.
+/// </summary>
 public sealed class GetEditionVersionsQueryHandler
     : IRequestHandler<GetEditionVersionsQuery, Result<List<EditionVersionListResponse>>>
 {

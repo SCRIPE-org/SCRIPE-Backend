@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -14,7 +14,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// OIDC Client endpoints for SSO login.
-/// Public endpoints — no authentication required.
+/// Public endpoints â€” no authentication required.
 /// Used by both Admin and User login pages to initiate and handle SSO login.
 /// </summary>
 [ApiController]
@@ -68,7 +68,7 @@ public class OidcClientController : ControllerBase
     }
 
     /// <summary>
-    /// Initiate SSO login — generates the authorization URL.
+    /// Initiate SSO login â€” generates the authorization URL.
     /// The frontend should redirect the user to the returned URL.
     /// </summary>
     [HttpPost("challenge")]
@@ -93,7 +93,7 @@ public class OidcClientController : ControllerBase
     }
 
     /// <summary>
-    /// Handle SSO callback — exchanges the auth code for user information,
+    /// Handle SSO callback â€” exchanges the auth code for user information,
     /// finds or links the admin/user, and generates a JWT session.
     /// </summary>
     [HttpPost("callback")]
@@ -199,12 +199,21 @@ public class OidcClientController : ControllerBase
     }
 }
 
-// ─── Request DTOs ────────────────────────────────────────
+// â”€â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+/// <summary>
+/// Represents the OidcWorkspaceSelectionRequest type.
+/// </summary>
 public record OidcWorkspaceSelectionRequest(string Token, string TenantId);
 
+/// <summary>
+/// Represents the OidcChallengeRequest type.
+/// </summary>
 public record OidcChallengeRequest(string ProviderId, string? RedirectUri);
 
+/// <summary>
+/// Represents the OidcCallbackRequest type.
+/// </summary>
 public record OidcCallbackRequest(
     string ProviderId,
     string Code,

@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Integrations.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the ModelSync type.
+    /// </summary>
     public partial class ModelSync : Migration
     {
         /// <inheritdoc />

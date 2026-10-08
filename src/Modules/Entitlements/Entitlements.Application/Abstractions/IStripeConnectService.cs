@@ -1,4 +1,4 @@
-
+﻿
 
 namespace Entitlements.Application.Abstractions;
 
@@ -45,6 +45,9 @@ public interface IStripeConnectService
 }
 
 /// <summary>Result of creating a Connect account via Stripe API.</summary>
+/// <summary>
+/// Represents the ConnectAccountCreationResult type.
+/// </summary>
 public record ConnectAccountCreationResult(
     string StripeAccountId,
     string? DefaultCurrency,
@@ -52,6 +55,9 @@ public record ConnectAccountCreationResult(
 );
 
 /// <summary>Parsed webhook event from Stripe Connect.</summary>
+/// <summary>
+/// Represents the ConnectWebhookEvent type.
+/// </summary>
 public record ConnectWebhookEvent(
     string EventId,
     string EventType,
@@ -62,6 +68,9 @@ public record ConnectWebhookEvent(
 );
 
 /// <summary>Data from account.updated webhook.</summary>
+/// <summary>
+/// Represents the ConnectAccountUpdate type.
+/// </summary>
 public record ConnectAccountUpdate(
     string StripeAccountId,
     bool ChargesEnabled,
@@ -72,12 +81,18 @@ public record ConnectAccountUpdate(
 );
 
 /// <summary>Data from payout.paid webhook.</summary>
+/// <summary>
+/// Represents the ConnectPayoutEvent type.
+/// </summary>
 public record ConnectPayoutEvent(
     string ConnectedAccountId,
     decimal AmountInCents
 );
 
-/// <summary>Data from payment_intent.succeeded on a Connected Account — used for commission recording.</summary>
+/// <summary>Data from payment_intent.succeeded on a Connected Account â€” used for commission recording.</summary>
+/// <summary>
+/// Represents the ConnectPaymentIntentEvent type.
+/// </summary>
 public record ConnectPaymentIntentEvent(
     string ConnectedAccountId,
     string PaymentIntentId,

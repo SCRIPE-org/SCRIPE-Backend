@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Editions.SetEditionFeature;
+﻿using Entitlements.Application.Commands.Editions.SetEditionFeature;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -11,6 +11,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Editions.SetEditionFeature;
 
 /// <summary>Handler for SetEditionFeatureCommand.</summary>
+/// <summary>
+/// Represents the SetEditionFeatureCommandHandler type.
+/// </summary>
 public sealed class SetEditionFeatureCommandHandler : IRequestHandler<SetEditionFeatureCommand, Result>
 {
     private readonly IEditionRepository _editionRepo;

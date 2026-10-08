@@ -1,4 +1,4 @@
-
+﻿
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
@@ -84,8 +84,8 @@ public class AdminAuthController : ControllerBase
 
     /// <summary>
     /// Discover all tenants/workspaces associated with an email address.
-    /// Public endpoint — used to power the workspace picker on the login page.
-    /// Returns only display info (tenant name, code) — never passwords or tokens.
+    /// Public endpoint â€” used to power the workspace picker on the login page.
+    /// Returns only display info (tenant name, code) â€” never passwords or tokens.
     /// </summary>
     [HttpPost("discover-workspaces")]
     [AllowAnonymous]
@@ -97,7 +97,7 @@ public class AdminAuthController : ControllerBase
     {
         var query = new DiscoverWorkspacesQuery(request.Email);
         var result = await _mediator.Send(query);
-        // Always return 200 — never reveal whether the email exists
+        // Always return 200 â€” never reveal whether the email exists
         return Ok(result.IsSuccess ? result.Value : new DiscoverWorkspacesResponse([], false));
     }
 
@@ -517,7 +517,7 @@ public class AdminAuthController : ControllerBase
 
     /// <summary>
     /// Request password reset for an Admin account via email OTP.
-    /// Targets the Admins table — separate from /auth/user/request-password-reset.
+    /// Targets the Admins table â€” separate from /auth/user/request-password-reset.
     /// </summary>
     [HttpPost("request-password-reset")]
     [AllowAnonymous]
@@ -559,7 +559,7 @@ public class AdminAuthController : ControllerBase
     /// <summary>
     /// Verify OTP code during admin password reset (step 2 of 3).
     /// Returns the workspaces associated with the email so the user can pick which one to reset.
-    /// Does NOT consume the OTP — the final reset step does that.
+    /// Does NOT consume the OTP â€” the final reset step does that.
     /// </summary>
     [HttpPost("verify-reset-otp")]
     [AllowAnonymous]
@@ -578,7 +578,7 @@ public class AdminAuthController : ControllerBase
 
     /// <summary>
     /// Reset Admin password using OTP code.
-    /// Targets the Admins table — separate from /auth/user/reset-password.
+    /// Targets the Admins table â€” separate from /auth/user/reset-password.
     /// </summary>
     [HttpPost("reset-password")]
     [AllowAnonymous]
@@ -609,8 +609,11 @@ public class AdminAuthController : ControllerBase
     #endregion
 }
 
-// ─── External Linking DTOs ───────────────────────────────
+// â”€â”€â”€ External Linking DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+/// <summary>
+/// Represents the LinkExternalAccountRequest type.
+/// </summary>
 public record LinkExternalAccountRequest(
     Guid IdentityProviderId,
     string ProviderName,
@@ -619,12 +622,18 @@ public record LinkExternalAccountRequest(
     string? DisplayName
 );
 
-// ─── Admin Password Reset DTOs ────────────────────────────
+// â”€â”€â”€ Admin Password Reset DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Request to send a password reset OTP email or magic link to an admin.</summary>
+/// <summary>
+/// Represents the AdminPasswordResetRequest type.
+/// </summary>
 public record AdminPasswordResetRequest(string Email, string? TenantId = null, string? Method = "otp");
 
 /// <summary>Request to verify OTP code during admin password reset.</summary>
+/// <summary>
+/// Represents the AdminVerifyResetOtpRequest type.
+/// </summary>
 public record AdminVerifyResetOtpRequest(string Email, string Code);
 
 /// <summary>
@@ -633,7 +642,10 @@ public record AdminVerifyResetOtpRequest(string Email, string Code);
 /// </summary>
 public record AdminResetPasswordRequest(string Email, string? Code, string NewPassword, string[]? TenantIds = null, string? Otp = null);
 
-// ─── Workspace Discovery DTOs ─────────────────────────────
+// â”€â”€â”€ Workspace Discovery DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Request to discover workspaces for a given email address.</summary>
+/// <summary>
+/// Represents the DiscoverWorkspacesRequest type.
+/// </summary>
 public record DiscoverWorkspacesRequest(string Email);

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -12,7 +12,7 @@ namespace CustomFields.Application.FieldVersions;
 ///
 /// <para>
 /// WHY THIS EXISTS. The version lifecycle was write-only. An admin could mint a draft and publish it,
-/// but nothing could report that a draft existed, what number it held, or what it carried — so the
+/// but nothing could report that a draft existed, what number it held, or what it carried â€” so the
 /// refusal "a draft already exists for this field" named a resource the product could not show.
 /// <c>FieldVersionsController</c>'s own comment records the consequence: it returns 200 rather than 201
 /// for a created draft precisely because "no GET route for a field version exists anywhere in this
@@ -21,7 +21,7 @@ namespace CustomFields.Application.FieldVersions;
 ///
 /// <para>
 /// EVERY STATUS, INCLUDING ARCHIVED. A caller needs the Deprecated versions to interpret historical
-/// values captured under them, and the Archived ones because that is what a discarded draft becomes —
+/// values captured under them, and the Archived ones because that is what a discarded draft becomes â€”
 /// filtering them out would make a discard look like the draft had never been created, and make the
 /// gap in version numbers unexplainable.
 /// </para>
@@ -29,7 +29,7 @@ namespace CustomFields.Application.FieldVersions;
 /// <para>
 /// SOFT-DELETED ROWS ARE NOT RETURNED, and that is the repository's doing rather than this handler's.
 /// <c>GetByDefinitionIdsAsync</c> reads through <c>AsNoTrackingIgnoreFilters()</c>, which despite its
-/// name is <c>DbSet.IgnoreQueryFilters().Where(e =&gt; !e.IsDeleted)</c> — it drops the tenant filter
+/// name is <c>DbSet.IgnoreQueryFilters().Where(e =&gt; !e.IsDeleted)</c> â€” it drops the tenant filter
 /// and re-applies the soft-delete predicate. So the chain can have a hole in its numbering that this
 /// endpoint cannot explain. In practice a discarded draft is Archived rather than deleted precisely so
 /// that it stays visible here, and nothing in this module soft-deletes a version, so the case is
@@ -39,7 +39,7 @@ namespace CustomFields.Application.FieldVersions;
 ///
 /// <para>
 /// WHAT A ROW MAY NOT CARRY. Not <c>ConfigJson</c>. It is a per-type configuration blob, unbounded, and
-/// this is a list endpoint — returning it would make the payload grow with the number of versions for
+/// this is a list endpoint â€” returning it would make the payload grow with the number of versions for
 /// no purpose a chain view has. Not <c>CorrelationId</c> or <c>ConcurrencyStamp</c> either: both are
 /// internal machinery, and the stamp is the token an optimistic-concurrency write compares, so putting
 /// it on a read a tenant admin can reach would hand out the means to win a race deliberately.
@@ -55,7 +55,7 @@ public sealed record GetFieldVersionsQuery(string FieldId) : IQuery<Result<Field
 /// <param name="Status">Draft, Published, Deprecated or Archived.</param>
 /// <param name="OptionCount">
 /// How many options this version owns. Present so a caller can compare a draft against the version it
-/// was cloned from — a draft that carried fewer forward is the failure the clone design exists to
+/// was cloned from â€” a draft that carried fewer forward is the failure the clone design exists to
 /// prevent.
 /// </param>
 /// <param name="RuleCount">
@@ -75,6 +75,9 @@ public sealed record GetFieldVersionsQuery(string FieldId) : IQuery<Result<Field
 /// that already has the option-set list loaded (it carries each set's own published version id) to
 /// resolve a display name locally, without a second round trip.
 /// </param>
+/// <summary>
+/// Represents the FieldVersionSummary type.
+/// </summary>
 public sealed record FieldVersionSummary(
     string Id,
     int VersionNumber,
@@ -88,7 +91,7 @@ public sealed record FieldVersionSummary(
     string? BoundOptionSetVersionId);
 
 /// <summary>
-/// The chain plus the two facts a caller would otherwise have to derive by scanning it — which is the
+/// The chain plus the two facts a caller would otherwise have to derive by scanning it â€” which is the
 /// scan the create and publish handlers each perform, so answering it here keeps the client's model of
 /// "can I create a draft" and "can I publish" aligned with the handlers' own.
 /// </summary>
@@ -98,6 +101,9 @@ public sealed record FieldVersionsResponse(
     bool HasDraft,
     int? PublishedVersionNumber);
 
+/// <summary>
+/// Represents the GetFieldVersionsQueryHandler type.
+/// </summary>
 public sealed class GetFieldVersionsQueryHandler
     : IRequestHandler<GetFieldVersionsQuery, Result<FieldVersionsResponse>>
 {

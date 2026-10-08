@@ -1,10 +1,13 @@
-using CustomFields.Application.Abstractions;
+﻿using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Represents the SaveEntityCustomFieldValuesCommandHandler type.
+/// </summary>
 public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 {
     /// <summary>

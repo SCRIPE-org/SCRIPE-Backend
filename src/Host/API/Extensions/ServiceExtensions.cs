@@ -1,4 +1,4 @@
-
+﻿
 using System.Text.Json.Serialization;
 using API.Serialization;
 using Asp.Versioning;
@@ -7,6 +7,9 @@ using Serilog.Sinks.Grafana.Loki;
 
 namespace API.Extensions;
 
+/// <summary>
+/// Represents the ServiceExtensions type.
+/// </summary>
 public static class ServiceExtensions
 {
     public static IServiceCollection AddInfrastructureServices(
@@ -24,7 +27,7 @@ public static class ServiceExtensions
                 .Enrich.WithEnvironmentName()
                 .Enrich.WithProperty("Application", "SCRIPE");
 
-            // Loki sink — opt-in via configuration
+            // Loki sink â€” opt-in via configuration
             var lokiUrl = context.Configuration["Loki:Url"];
             if (!string.IsNullOrEmpty(lokiUrl))
             {
@@ -40,7 +43,7 @@ public static class ServiceExtensions
             }
         });
 
-        // Add basic API services — serialize enums as strings (e.g. "User" not 0),
+        // Add basic API services â€” serialize enums as strings (e.g. "User" not 0),
         // and ALL response properties as camelCase (the frontend TypeScript contracts are camelCase
         // throughout; without this, types NOT registered in AppJsonContext, such as
         // FieldVersionsResponse/FieldVersionSummary, serialized as PascalCase and the frontend
@@ -59,7 +62,7 @@ public static class ServiceExtensions
             })
             .AddJsonOptions(options =>
             {
-                // Global camelCase — matches all frontend TypeScript response types. AppJsonContext's
+                // Global camelCase â€” matches all frontend TypeScript response types. AppJsonContext's
                 // own CamelCase attribute only covers the explicitly-listed hot-path DTOs; this
                 // policy is the fallback for every other response type the source generator does not
                 // own.

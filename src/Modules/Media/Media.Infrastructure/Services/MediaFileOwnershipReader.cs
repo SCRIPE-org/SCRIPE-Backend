@@ -1,11 +1,11 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Media.Domain.Entities;
 
 namespace Media.Infrastructure.Services;
 
 /// <summary>
-/// Media module's adapter for the cross-module <see cref="IMediaFileOwnershipReader"/> port — the
+/// Media module's adapter for the cross-module <see cref="IMediaFileOwnershipReader"/> port â€” the
 /// owning-module implementation, wired into DI alongside the rest of the Media module (see
 /// <see cref="DependencyInjection.AddMediaModule"/>), the same way
 /// <see cref="MediaFileRegistrar"/> is.
@@ -31,11 +31,14 @@ namespace Media.Infrastructure.Services;
 /// Note that the ambient filter admits tenant-GLOBAL files (<c>MediaFile.TenantId</c> is nullable
 /// and the filter is <c>TenantId == null || TenantId == CurrentTenantId</c>), so a non-null return
 /// from here is NOT by itself proof that the file belongs to the caller's tenant. That is not a
-/// gap in this adapter — it is why the port returns the owner pair and why its consumer fences on
+/// gap in this adapter â€” it is why the port returns the owner pair and why its consumer fences on
 /// that pair rather than on visibility: a tenant-global file carries a null owner pair and so can
 /// never match any record.
 /// </para>
 /// </remarks>
+/// <summary>
+/// Represents the MediaFileOwnershipReader type.
+/// </summary>
 public sealed class MediaFileOwnershipReader(IRepository<MediaFile, Guid> mediaFiles)
     : IMediaFileOwnershipReader
 {

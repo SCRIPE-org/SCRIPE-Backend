@@ -1,9 +1,12 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
 
 /// <summary>Facility repository interface.</summary>
+/// <summary>
+/// Represents the IFacilityRepository type.
+/// </summary>
 public interface IFacilityRepository : IRepository<Facility, Guid>
 {
     Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(
@@ -12,7 +15,7 @@ public interface IFacilityRepository : IRepository<Facility, Guid>
     /// <summary>Code is unique within its owning venue, not tenant-wide.</summary>
     Task<bool> CodeExistsAsync(Guid venueProfileId, string code, Guid? excludeId = null, CancellationToken ct = default);
 
-    /// <summary>Total non-deleted facilities for the tenant — the Venue.MaxFacilities quota boundary.</summary>
+    /// <summary>Total non-deleted facilities for the tenant â€” the Venue.MaxFacilities quota boundary.</summary>
     Task<int> CountForTenantAsync(CancellationToken ct = default);
 
     /// <summary>Used to block deletion of a facility that still owns non-deleted resource profiles.</summary>

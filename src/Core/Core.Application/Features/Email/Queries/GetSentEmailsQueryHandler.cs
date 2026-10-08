@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
@@ -6,6 +6,9 @@ using Core.Domain.Entities;
 
 namespace Core.Application.Features.Email.Queries;
 
+/// <summary>
+/// Represents the GetSentEmailsQueryHandler type.
+/// </summary>
 public sealed class GetSentEmailsQueryHandler
     : IRequestHandler<GetSentEmailsQuery, Result<PagedResult<SentEmailResponse>>>
 {

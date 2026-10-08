@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -10,6 +10,9 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// A must not be able to remove installation B's webhook subscriptions, even within
 /// the same tenant.
 /// </param>
+/// <summary>
+/// Represents the UnsubscribePluginWebhookCommand type.
+/// </summary>
 public sealed record UnsubscribePluginWebhookCommand(
     Guid SubscriptionId,
     Guid TenantId,

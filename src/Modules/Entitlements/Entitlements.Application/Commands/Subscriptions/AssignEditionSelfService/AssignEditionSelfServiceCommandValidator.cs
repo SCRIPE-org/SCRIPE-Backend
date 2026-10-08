@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
+﻿using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -7,6 +7,9 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 
 /// <summary>Validates AssignEditionSelfServiceCommand inputs.</summary>
+/// <summary>
+/// Represents the AssignEditionSelfServiceCommandValidator type.
+/// </summary>
 public sealed class AssignEditionSelfServiceCommandValidator
     : AbstractValidator<AssignEditionSelfServiceCommand>
 {

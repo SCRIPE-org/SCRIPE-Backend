@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 
@@ -17,6 +17,9 @@ namespace CustomFields.Application.OptionSets;
 /// <param name="PreservedLocalOptions">
 /// Hand-authored rows left completely alone. Reported so an admin can be told what survived.
 /// </param>
+/// <summary>
+/// Represents the OptionSetBindingResult type.
+/// </summary>
 public sealed record OptionSetBindingResult(
     int Inserted,
     int Updated,

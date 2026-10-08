@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
@@ -8,6 +8,9 @@ using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.Queries;
 
+/// <summary>
+/// Represents the GetEntityCustomFieldValuesQueryHandler type.
+/// </summary>
 public sealed partial class GetEntityCustomFieldValuesQueryHandler
 {
     /// <summary>
@@ -109,7 +112,7 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         if (!isHidden && definition.Sensitivity >= FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
         {
             isMasked = true;
-            displayValue = "••••••••";
+            displayValue = "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢";
         }
 
         return new EntityCustomFieldValueResponse(

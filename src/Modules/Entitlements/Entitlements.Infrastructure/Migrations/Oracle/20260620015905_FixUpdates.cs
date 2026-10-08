@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Entitlements.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the FixUpdates type.
+    /// </summary>
     public partial class FixUpdates : Migration
     {
         /// <inheritdoc />

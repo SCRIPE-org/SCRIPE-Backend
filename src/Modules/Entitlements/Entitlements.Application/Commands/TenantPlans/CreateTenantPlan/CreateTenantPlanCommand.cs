@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
+﻿using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 
 /// <summary>Create a new tenant plan with optional features and pricing.</summary>
+/// <summary>
+/// Represents the CreateTenantPlanCommand type.
+/// </summary>
 public sealed record CreateTenantPlanCommand(
     string TenantId,
     string Name,

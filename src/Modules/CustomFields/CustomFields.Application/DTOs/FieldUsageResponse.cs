@@ -1,4 +1,4 @@
-namespace CustomFields.Application.DTOs;
+﻿namespace CustomFields.Application.DTOs;
 
 /// <summary>
 /// What one custom-field definition is carrying, and what deleting it would cost
@@ -48,11 +48,14 @@ namespace CustomFields.Application.DTOs;
 /// <para>
 /// Deliberately not phrased as "is in use". A delete is a SOFT delete, but the retention job purges
 /// the values by database cascade once the window passes, so the honest statement is that the data
-/// is destroyed — just not today. This is the flag a client should gate its confirmation dialog on
+/// is destroyed â€” just not today. This is the flag a client should gate its confirmation dialog on
 /// rather than re-deriving the condition from the counts, so the dialog and the server's own refusal
 /// can never disagree.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the FieldUsageResponse type.
+/// </summary>
 public sealed record FieldUsageResponse(
     int TotalValueCount,
     IReadOnlyList<FieldUsageByEntityTypeResponse> ByEntityType,
@@ -71,4 +74,7 @@ public sealed record FieldUsageResponse(
 /// </summary>
 /// <param name="EntityTypeKey">The owner entity type, e.g. "staff".</param>
 /// <param name="Count">Live value rows.</param>
+/// <summary>
+/// Represents the FieldUsageByEntityTypeResponse type.
+/// </summary>
 public sealed record FieldUsageByEntityTypeResponse(string EntityTypeKey, int Count);

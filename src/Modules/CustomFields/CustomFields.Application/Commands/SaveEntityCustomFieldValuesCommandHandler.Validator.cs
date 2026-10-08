@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -8,6 +8,9 @@ using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Represents the SaveEntityCustomFieldValuesCommandHandler type.
+/// </summary>
 public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 {
     /// <summary>

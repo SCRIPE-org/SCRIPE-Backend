@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Analytics.Domain.Entities;
 
 namespace Analytics.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class AnalyticsEventConfiguration : IEntityTypeConfiguration<AnalyticsEvent>
 {
     public void Configure(EntityTypeBuilder<AnalyticsEvent> builder)
@@ -43,9 +46,9 @@ public class AnalyticsEventConfiguration : IEntityTypeConfiguration<AnalyticsEve
         // by AnalyticsRecorder's check-then-insert (which is TOCTOU-vulnerable to two
         // truly concurrent RecordAsync calls racing on the same key). Both TenantId and
         // IdempotencyKey are nullable columns, so EF Core automatically generates the
-        // correct per-provider filtered form — "WHERE [TenantId] IS NOT NULL AND
+        // correct per-provider filtered form â€” "WHERE [TenantId] IS NOT NULL AND
         // [IdempotencyKey] IS NOT NULL" on SqlServer/Oracle, no filter needed on
-        // PostgreSql (NULLs are already distinct there) — exactly the same mechanism
+        // PostgreSql (NULLs are already distinct there) â€” exactly the same mechanism
         // already relied on for AnalyticsDailyMetricConfiguration's bucket uniqueness.
         // Events recorded without an idempotency key (the common case) are unaffected;
         // a repeated key for the same tenant now fails fast at the DB instead of only

@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions.Seeding;
+﻿namespace Core.Application.Abstractions.Seeding;
 
 /// <summary>
 /// Classifies a workspace as a platform admin control plane or an enterprise module workspace.
@@ -9,7 +9,7 @@ public enum WorkspaceType
 {
     /// <summary>Admin workspaces: Identity, Tenants, Settings, Analytics, Compliance.</summary>
     Admin = 0,
-    /// <summary>Module workspaces: CRM, HRMS, Finance, ERP — rendered as colored pills in the primary rail.</summary>
+    /// <summary>Module workspaces: CRM, HRMS, Finance, ERP â€” rendered as colored pills in the primary rail.</summary>
     Module = 1,
 }
 
@@ -37,11 +37,11 @@ public enum WorkspaceContextScope
 /// by Key so registering "admin" from both Identity and Compliance is safe.
 ///
 /// Color is expressed as OKLCH components for perceptually uniform theming.
-/// The frontend maps (Hue, Chroma) → CSS custom properties per workspace.
+/// The frontend maps (Hue, Chroma) â†’ CSS custom properties per workspace.
 /// </summary>
 /// <param name="Key">Stable lowercase identifier (e.g. "admin", "crm", "hrms"). Never change once deployed.</param>
 /// <param name="NameEn">English workspace title (e.g. "Admin Console").</param>
-/// <param name="NameAr">Arabic workspace title (e.g. "لوحة التحكم").</param>
+/// <param name="NameAr">Arabic workspace title (e.g. "Ù„ÙˆØ­Ø© Ø§Ù„ØªØ­ÙƒÙ…").</param>
 /// <param name="Icon">Lucide icon name for the primary rail button (e.g. "Shield", "Users").</param>
 /// <param name="SortOrder">Display order in the primary rail (lower = higher).</param>
 /// <param name="ColorHue">OKLCH hue angle 0-360. Admin=270(violet), CRM=280, HRMS=160(emerald), ERP=240(sapphire).</param>
@@ -49,6 +49,9 @@ public enum WorkspaceContextScope
 /// <param name="Type">Workspace classification: Admin (system/tenant admin pages) or Module (CRM, HRMS, Finance, etc.).
 /// Module workspaces render as colored pills in the primary rail and trigger layout mode switch on selection.
 /// Defaults to Admin for backward compatibility.</param>
+/// <summary>
+/// Represents the WorkspaceDefinition type.
+/// </summary>
 public sealed record WorkspaceDefinition(
     string Key,
     string NameEn,
@@ -83,8 +86,8 @@ public sealed record WorkspaceDefinition(
     /// <summary>
     /// Optional explicit permission required to access this workspace (Gate 4).
     /// If set, admins MUST have this permission to see the workspace.
-    /// If null, visibility is auto-computed: workspace visible if admin has ≥ 1 permission
-    /// for any menu item inside it (Gate 5 — zero-config).
+    /// If null, visibility is auto-computed: workspace visible if admin has â‰¥ 1 permission
+    /// for any menu item inside it (Gate 5 â€” zero-config).
     /// Format: "workspaces.{key}.access" (e.g., "workspaces.crm.access").
     /// </summary>
     string? RequiredPermission = null

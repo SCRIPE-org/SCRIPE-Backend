@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -22,6 +22,9 @@ public record DeleteApiKeyCommand(string KeyId, Guid TenantId) : ICommand, IRequ
     public string[] CachePrefixesToInvalidate => ["ApiKey:"];
 }
 
+/// <summary>
+/// Represents the DeleteApiKeyCommandHandler type.
+/// </summary>
 public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCommand, Result>
 {
     private readonly IRepository<ApiKey, Guid> _apiKeyRepository;

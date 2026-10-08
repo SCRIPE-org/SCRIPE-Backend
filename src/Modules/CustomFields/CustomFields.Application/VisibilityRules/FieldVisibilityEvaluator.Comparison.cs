@@ -1,8 +1,11 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 
 namespace CustomFields.Application.VisibilityRules;
 
+/// <summary>
+/// Represents the FieldVisibilityEvaluator type.
+/// </summary>
 public sealed partial class FieldVisibilityEvaluator
 {
     /// <summary>

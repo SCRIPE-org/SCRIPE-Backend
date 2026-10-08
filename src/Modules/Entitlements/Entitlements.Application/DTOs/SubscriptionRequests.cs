@@ -1,4 +1,4 @@
-
+﻿
 using System.ComponentModel.DataAnnotations;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -6,6 +6,9 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Request body for assigning an edition to a tenant.</summary>
+/// <summary>
+/// Represents the AssignEditionRequest type.
+/// </summary>
 public sealed record AssignEditionRequest
 {
     [Required]
@@ -32,12 +35,15 @@ public sealed record AssignEditionRequest
     /// <summary>
     /// When true, skips the payment-gated flow and activates the subscription immediately.
     /// Use for admin-assisted billing, demos, or manual payment reconciliation.
-    /// Default: false — paid editions require checkout completion.
+    /// Default: false â€” paid editions require checkout completion.
     /// </summary>
     public bool SkipPayment { get; init; } = false;
 }
 
 /// <summary>Request body for changing a tenant's edition.</summary>
+/// <summary>
+/// Represents the ChangeEditionRequest type.
+/// </summary>
 public sealed record ChangeEditionRequest
 {
     /// <summary>Encrypted Edition ID to switch to.</summary>
@@ -62,12 +68,15 @@ public sealed record ChangeEditionRequest
     /// <summary>
     /// When true, skips the payment-gated flow and activates the subscription immediately.
     /// Use for admin-assisted billing, demos, or manual payment reconciliation.
-    /// Default: false — paid editions require checkout completion.
+    /// Default: false â€” paid editions require checkout completion.
     /// </summary>
     public bool SkipPayment { get; init; } = false;
 }
 
 /// <summary>Request body for renewing a subscription.</summary>
+/// <summary>
+/// Represents the RenewSubscriptionRequest type.
+/// </summary>
 public sealed record RenewSubscriptionRequest
 {
     /// <summary>New billing cycle type (Monthly, Yearly, or Lifetime to remove end date).</summary>
@@ -75,6 +84,9 @@ public sealed record RenewSubscriptionRequest
 }
 
 /// <summary>Request body for converting a trial to a real plan.</summary>
+/// <summary>
+/// Represents the ConvertTrialRequest type.
+/// </summary>
 public sealed record ConvertTrialRequest
 {
     /// <summary>Target billing cycle type (Monthly, Yearly, or Lifetime). Cannot be Trial.</summary>
@@ -83,6 +95,9 @@ public sealed record ConvertTrialRequest
 }
 
 /// <summary>Request body for suspending a subscription.</summary>
+/// <summary>
+/// Represents the SuspendSubscriptionRequest type.
+/// </summary>
 public sealed record SuspendSubscriptionRequest
 {
     /// <summary>Reason for suspension (e.g. "Payment fraud", "Terms violation").</summary>
@@ -101,6 +116,9 @@ public sealed record SuspendSubscriptionRequest
 }
 
 /// <summary>Request body for canceling a subscription.</summary>
+/// <summary>
+/// Represents the CancelSubscriptionRequest type.
+/// </summary>
 public sealed record CancelSubscriptionRequest
 {
     /// <summary>Optional reason for cancellation.</summary>
@@ -117,6 +135,9 @@ public sealed record CancelSubscriptionRequest
 }
 
 /// <summary>Request body for resuming/restoring a subscription.</summary>
+/// <summary>
+/// Represents the ResumeSubscriptionRequest type.
+/// </summary>
 public sealed record ResumeSubscriptionRequest
 {
     /// <summary>Optional billing cycle override when restoring from downgrade (Monthly, Yearly, Lifetime).</summary>

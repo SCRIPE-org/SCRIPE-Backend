@@ -12,6 +12,9 @@ namespace Venue.Application.Services;
 /// acquired as one globally ordered set, which prevents A->B and B->A moves taking locks in an
 /// opposing order. The surrounding RSB transaction rolls every applied delta back if the later
 /// guarded reservation mutation loses its race.</summary>
+/// <summary>
+/// Represents the CapacityTransferCoordinator type.
+/// </summary>
 public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
 {
     private const int MaxAttempts = 3;

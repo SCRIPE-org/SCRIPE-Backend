@@ -43,8 +43,7 @@ public class PlatformHealthController : ControllerBase
     {
         var result = await _mediator.Send(new GetPlatformHealthQuery(), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return Ok(result);
     }
 }
+

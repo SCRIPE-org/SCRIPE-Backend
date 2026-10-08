@@ -1,8 +1,11 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using Communication.Domain.Enums;
 
 namespace Communication.Domain.Entities;
 
+/// <summary>
+/// Represents the SentSmsLog type.
+/// </summary>
 public class SentSmsLog : AuditableEntity<Guid>
 {
     public Guid TenantId { get; set; }

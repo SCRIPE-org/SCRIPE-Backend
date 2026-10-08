@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 
@@ -6,6 +6,9 @@ namespace CatalogPricing.Application.Authorization;
 
 /// <summary>Enforces Identity's operational-data-scope decision using Facility-owned hierarchy
 /// coordinates. CatalogPricing never reads Facility or RSB persistence directly.</summary>
+/// <summary>
+/// Represents the CatalogPricingOperationalScopeGuard type.
+/// </summary>
 public sealed class CatalogPricingOperationalScopeGuard(
     ICurrentUser currentUser,
     IFacilityResourceProfileReader profiles,

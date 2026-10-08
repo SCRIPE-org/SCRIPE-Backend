@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class PricingRuleConfiguration : IEntityTypeConfiguration<PricingRule>
 {
     public void Configure(EntityTypeBuilder<PricingRule> builder)
@@ -22,7 +25,7 @@ public class PricingRuleConfiguration : IEntityTypeConfiguration<PricingRule>
         // A future Application handler evaluates candidates for an offering ordered by priority.
         builder.HasIndex(e => new { e.TenantId, e.OfferingId, e.Priority });
 
-        // No schema for ConditionJson exists yet — stored unbounded (matches DiscountRule.ConditionJson).
+        // No schema for ConditionJson exists yet â€” stored unbounded (matches DiscountRule.ConditionJson).
         builder.Property(e => e.ConditionJson).IsRequired();
 
         builder.Property(e => e.CalculationType).IsRequired();

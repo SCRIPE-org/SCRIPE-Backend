@@ -1,9 +1,12 @@
-using CustomFields.Domain.Entities;
+﻿using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace CustomFields.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Represents the TenantKeyRewrapJob type.
+/// </summary>
 public partial class TenantKeyRewrapJob
 {
     /// <summary>

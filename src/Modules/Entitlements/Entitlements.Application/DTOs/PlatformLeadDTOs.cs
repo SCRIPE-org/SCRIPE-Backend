@@ -1,8 +1,11 @@
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Full lead detail for the admin detail panel.</summary>
+/// <summary>
+/// Represents the PlatformLeadResponse type.
+/// </summary>
 public sealed record PlatformLeadResponse(
     string Id,
     string CompanyName,
@@ -19,13 +22,16 @@ public sealed record PlatformLeadResponse(
     string? ConvertedToTenantId,
     Guid? AssignedToAdminId,
     string? Notes,
-    // ── Discovery Intelligence ──────────────────────────────────────────────
+    // â”€â”€ Discovery Intelligence â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     string? BusinessType,
     string? TeamSize,
     string? PrimaryPriority
 );
 
 /// <summary>Lightweight list item for the admin lead table.</summary>
+/// <summary>
+/// Represents the PlatformLeadListResponse type.
+/// </summary>
 public sealed record PlatformLeadListResponse(
     string Id,
     string CompanyName,
@@ -36,7 +42,7 @@ public sealed record PlatformLeadListResponse(
     string Status,
     string Source,
     DateTime RequestedAt,
-    // ── Discovery Intelligence (for table tags) ─────────────────────────────
+    // â”€â”€ Discovery Intelligence (for table tags) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     string? BusinessType,
     string? TeamSize,
     string? PrimaryPriority

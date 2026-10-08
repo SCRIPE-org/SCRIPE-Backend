@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -50,7 +50,7 @@ public record ValidateSessionQuery(string SessionId) : IQuery<string?>;
 /// exception: <c>BaseDbContext</c>'s tenant filter treats null as visible to
 /// every caller, including a fully anonymous one. This is used on purpose for
 /// tenant branding logos/favicons (already public by design on the
-/// unauthenticated login page) and system-wide default branding assets — see
+/// unauthenticated login page) and system-wide default branding assets â€” see
 /// <c>IMediaFileRegistrar</c>. Every other file keeps a concrete owning
 /// <c>TenantId</c> and stays tenant-isolated as described above.
 ///
@@ -69,6 +69,9 @@ public record ValidateSessionQuery(string SessionId) : IQuery<string?>;
 /// it ownerless, which would be a perverse outcome for a column added to tighten access.
 /// </para>
 /// </remarks>
+/// <summary>
+/// Represents the CanAccessFileQuery type.
+/// </summary>
 public record CanAccessFileQuery(string FilePath) : IQuery<bool>;
 
 /// <summary>
@@ -106,15 +109,15 @@ public sealed class DownloadQueryHandler :
 
         // Normalise separators so a Windows-style path and a URL-style path
         // resolve to the same stored value. MediaFilePathNormalizer is the
-        // single source of truth for this shape — anything that writes
+        // single source of truth for this shape â€” anything that writes
         // StoragePath/PublicUrl (e.g. IMediaFileRegistrar) must use the exact
         // same transform, since only this side of the comparison is normalized.
         var needle = MediaFilePathNormalizer.Normalize(request.FilePath);
 
         // FindAsync, not AnyAsync: the owner columns are needed to finish the decision, so the rows
         // themselves have to come back. It reads through the same tenant-filtered DbSet and applies
-        // the same soft-delete guard the previous AnyAsync did — Repository.FindAsync is
-        // DbSet.Where(!IsDeleted).Where(predicate) — so the tenant filter remains the first half of
+        // the same soft-delete guard the previous AnyAsync did â€” Repository.FindAsync is
+        // DbSet.Where(!IsDeleted).Where(predicate) â€” so the tenant filter remains the first half of
         // the authorization check, exactly as before.
         //
         // A path can in principle match more than one row (StoragePath on one, PublicUrl on another),
@@ -134,7 +137,7 @@ public sealed class DownloadQueryHandler :
             var hasId = candidate.OwnerEntityId is not null && candidate.OwnerEntityId != Guid.Empty;
 
             // No owner recorded at all: library-style media (folder assets, tenant branding).
-            // Behaves exactly as it did before P-2 — the tenant filter above is the whole check.
+            // Behaves exactly as it did before P-2 â€” the tenant filter above is the whole check.
             if (!hasType && !hasId)
             {
                 return true;
@@ -143,7 +146,7 @@ public sealed class DownloadQueryHandler :
             // Exactly one half recorded. This is DENIED rather than treated as ownerless, which is
             // the opposite of the obvious reading. The row plainly intends to be owned, so falling
             // back to "no owner, allow" would let a half-written or tampered row skip the very check
-            // it was meant to be subject to — and there is no id to authorize against, so there is no
+            // it was meant to be subject to â€” and there is no id to authorize against, so there is no
             // safe way to allow it. MediaFileOwner makes this unreachable through the registration
             // API; this covers a direct database write or a future bug on some other path.
             if (!hasType || !hasId)

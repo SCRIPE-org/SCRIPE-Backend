@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +18,9 @@ using Microsoft.Extensions.Options;
 
 namespace API.Handlers;
 
+/// <summary>
+/// Represents the RegisterSelfServiceSagaCommand type.
+/// </summary>
 public sealed record RegisterSelfServiceSagaCommand(
     SelfServiceSignupRequest Request,
     string? IpAddress,
@@ -28,6 +31,9 @@ public sealed record RegisterSelfServiceSagaCommand(
     bool IsCloudflareOriginVerified
 ) : ICommand<SelfServiceSignupResult>;
 
+/// <summary>
+/// Represents the RegisterSelfServiceSagaCommandHandler type.
+/// </summary>
 public sealed class RegisterSelfServiceSagaCommandHandler(
     ISender mediator,
     IPublicEditionProvider editionProvider,
@@ -47,12 +53,12 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
     {
         var body = command.Request;
 
-        // ── Resolve country code and checkout mode from the edition ──
+        // â”€â”€ Resolve country code and checkout mode from the edition â”€â”€
         // SECURITY: the billing currency is derived from the SERVER-detected country only.
-        // The client-submitted body.Region is NOT trusted here — otherwise a caller could
+        // The client-submitted body.Region is NOT trusted here â€” otherwise a caller could
         // submit any region to obtain a cheaper hand-set local price (currency arbitrage).
         // NOTE: the server-detected `country` below is threaded through as Region on
-        // RegisterTenantSelfServiceCommand, but nothing currently persists it — Tenant and
+        // RegisterTenantSelfServiceCommand, but nothing currently persists it â€” Tenant and
         // TenantSettings have no Region/Country column today. It is computed for
         // billing-currency resolution only; do not assume it is stored anywhere.
         var country = GeoIpApplicationHelper.DetectCountry(
@@ -135,7 +141,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
         if (!result.IsSuccess)
             return Result.Failure<SelfServiceSignupResult>(result.Error);
 
-        // ── Saga Phase 2: Assign Edition (Entitlements) ──────────────────────────
+        // â”€â”€ Saga Phase 2: Assign Edition (Entitlements) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if (!string.IsNullOrWhiteSpace(body.EditionId))
         {
             try
@@ -157,7 +163,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
                         "Mode: {Mode}",
                         result.Value.TenantId, assignResult.Error.Message, result.Value.Mode);
 
-                    // Trial/checkout cannot proceed without a Stripe session — compensate Phase 1
+                    // Trial/checkout cannot proceed without a Stripe session â€” compensate Phase 1
                     if (result.Value.Mode == "checkout")
                     {
                         await CompensatePhase1Async(result.Value.SignupRef, ct);
@@ -178,7 +184,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
                             Error.Problem("checkout_init_failed", "Unable to initialize checkout. Please try again in a few moments."));
                     }
 
-                    // Wire the correlation key into the SignupSession (Pending → AwaitingPayment)
+                    // Wire the correlation key into the SignupSession (Pending â†’ AwaitingPayment)
                     var attachResult = await mediator.Send(
                         new AttachCheckoutToSignupSessionCommand(
                             SignupRef: result.Value.SignupRef!,
@@ -190,7 +196,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
 
                     if (!attachResult.IsSuccess)
                     {
-                        // Without the attach, the webhook can never activate this signup — abort cleanly
+                        // Without the attach, the webhook can never activate this signup â€” abort cleanly
                         logger.LogError(
                             "Self-service: failed to attach checkout {SessionId} to signup session: {Error}",
                             assign.CheckoutSessionId, attachResult.Error.Message);
@@ -271,7 +277,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
         catch (Exception ex)
         {
             logger.LogError(ex,
-                "Self-service: Phase-1 compensation failed for ref hash {RefHash} — reaper job will reclaim.",
+                "Self-service: Phase-1 compensation failed for ref hash {RefHash} â€” reaper job will reclaim.",
                 signupRef.GetHashCode());
         }
     }

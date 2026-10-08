@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Hrms.Domain.Entities;
@@ -8,11 +8,14 @@ namespace Hrms.Domain.Entities;
 /// actor by stable ID only (no cross-module FK/navigation).
 /// </summary>
 /// <remarks>
-/// Extends <c>AggregateRoot&lt;Guid&gt;</c> so it can raise <c>EntityDeletedEvent</c> on delete — see
+/// Extends <c>AggregateRoot&lt;Guid&gt;</c> so it can raise <c>EntityDeletedEvent</c> on delete â€” see
 /// <see cref="RaiseDeletedEvent"/>. <c>AggregateRoot</c> derives from <c>AuditableEntity</c>, so this
 /// adds a domain-event list and takes nothing away; the only accompanying requirement is
 /// <c>builder.Ignore(e =&gt; e.DomainEvents)</c> in the EF configuration.
 /// </remarks>
+/// <summary>
+/// Represents the StaffMember type.
+/// </summary>
 public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
@@ -33,7 +36,7 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
 
     /// <summary>
     /// Records that this staff member is being deleted, so modules holding a cross-module
-    /// pointer at it — such as CustomFields, for <c>EntityReference</c> values — can clear that
+    /// pointer at it â€” such as CustomFields, for <c>EntityReference</c> values â€” can clear that
     /// pointer. Call IMMEDIATELY BEFORE the repository delete, in the same unit of work; see
     /// <c>Identity.Domain.Entities.User.RaiseDeletedEvent</c> for why that ordering is what makes the
     /// event atomic with the delete, and why the entity-type key lives on the entity.

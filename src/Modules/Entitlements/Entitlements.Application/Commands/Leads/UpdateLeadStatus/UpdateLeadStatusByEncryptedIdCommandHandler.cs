@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Leads.UpdateLeadStatus;
 
 /// <summary>Handler for UpdateLeadStatusByEncryptedIdCommand.</summary>
+/// <summary>
+/// Represents the UpdateLeadStatusByEncryptedIdCommandHandler type.
+/// </summary>
 public sealed class UpdateLeadStatusByEncryptedIdCommandHandler
     : IRequestHandler<UpdateLeadStatusByEncryptedIdCommand, Result>
 {

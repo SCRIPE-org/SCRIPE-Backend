@@ -5,6 +5,9 @@
 namespace Identity.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddTimeZone type.
+    /// </summary>
     public partial class AddTimeZone : Migration
     {
         /// <inheritdoc />

@@ -1,23 +1,23 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Core.Domain.Enums;
 
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
-/// Promotional pricing for editions — Stripe-style Coupon + Promotion Code pattern.
+/// Promotional pricing for editions â€” Stripe-style Coupon + Promotion Code pattern.
 /// Each promotion defines a discount that can be auto-applied or require a promo code.
 ///
 /// Examples:
-///   - "LAUNCH50" → 50% off for 90 days on Professional edition
-///   - "BF2026"   → $10 off monthly, Black Friday, max 1000 redemptions
-///   - Auto-applied → 20% off yearly for all new signups (no code needed)
+///   - "LAUNCH50" â†’ 50% off for 90 days on Professional edition
+///   - "BF2026"   â†’ $10 off monthly, Black Friday, max 1000 redemptions
+///   - Auto-applied â†’ 20% off yearly for all new signups (no code needed)
 ///
 /// Existing subscribers are unaffected. Promotions apply at subscription creation time.
 /// </summary>
 public class EditionPromotion : AuditableEntity<Guid>
 {
-    // ── Identity ──
+    // â”€â”€ Identity â”€â”€
 
     /// <summary>The edition this promotion applies to.</summary>
     public Guid EditionId { get; set; }
@@ -30,7 +30,7 @@ public class EditionPromotion : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? Description { get; set; }
 
-    // ── Discount Configuration ──
+    // â”€â”€ Discount Configuration â”€â”€
 
     /// <summary>Type of discount: Percentage or FixedAmount.</summary>
     public PromotionType Type { get; set; }
@@ -44,12 +44,12 @@ public class EditionPromotion : AuditableEntity<Guid>
     /// <summary>Required when Type=FixedAmount. The currency of the fixed discount.</summary>
     public Currency? DiscountCurrency { get; set; }
 
-    // ── Duration (Stripe-representable subset — R12) ──
+    // â”€â”€ Duration (Stripe-representable subset â€” R12) â”€â”€
 
     /// <summary>
     /// How long the discount lasts.
     /// Once = applies to one invoice; Forever = applies until cancelled; Months = repeating(DurationMonths).
-    /// DurationDays (legacy) is deprecated — kept for migration, no longer read.
+    /// DurationDays (legacy) is deprecated â€” kept for migration, no longer read.
     /// </summary>
     public PromotionDurationType DurationType { get; set; } = PromotionDurationType.Once;
 
@@ -60,19 +60,19 @@ public class EditionPromotion : AuditableEntity<Guid>
     public int? DurationMonths { get; set; }
 
     /// <summary>
-    /// DEPRECATED — use DurationType instead. Kept in DB for migration; no longer read.
+    /// DEPRECATED â€” use DurationType instead. Kept in DB for migration; no longer read.
     /// How many days the discount lasts after applying (0 = forever).
     /// </summary>
     public int DurationDays { get; set; }
 
     /// <summary>
     /// Optional: restrict to a specific billing cycle. Null = all cycles.
-    /// NOTE: ApplicableCycle is NOT representable in Stripe v1 — creation/flip validation
+    /// NOTE: ApplicableCycle is NOT representable in Stripe v1 â€” creation/flip validation
     /// rejects syncing promotions with this field set for self-service editions (R12).
     /// </summary>
     public BillingCycle? ApplicableCycle { get; set; }
 
-    // ── Promo Code (Stripe Promotion Codes) ──
+    // â”€â”€ Promo Code (Stripe Promotion Codes) â”€â”€
 
     /// <summary>
     /// Customer-facing promo code. Null = no code (auto-applied promotion).
@@ -84,7 +84,7 @@ public class EditionPromotion : AuditableEntity<Guid>
     /// <summary>If true, customer must enter the code to receive the discount.</summary>
     public bool RequiresCode { get; set; }
 
-    // ── Validity Constraints ──
+    // â”€â”€ Validity Constraints â”€â”€
 
     /// <summary>Promotion is valid starting from this date. Null = immediately.</summary>
     public DateTime? ValidFrom { get; set; }
@@ -100,7 +100,7 @@ public class EditionPromotion : AuditableEntity<Guid>
 
     /// <summary>
     /// If true, only first-time subscribers can use this promotion.
-    /// NOT enforced via Stripe's first_time_transaction (meaningless — new Customer per signup).
+    /// NOT enforced via Stripe's first_time_transaction (meaningless â€” new Customer per signup).
     /// Enforced locally at webhook time via PromotionRedemption table (R12).
     /// </summary>
     public bool FirstTimeOnly { get; set; }
@@ -108,7 +108,7 @@ public class EditionPromotion : AuditableEntity<Guid>
     /// <summary>Whether this promotion is currently active.</summary>
     public new bool IsActive { get; set; } = true;
 
-    // ── Stripe Sync Status ──
+    // â”€â”€ Stripe Sync Status â”€â”€
 
     /// <summary>
     /// Stripe Coupon ID created for this promotion (e.g. "BF2026_coupon").
@@ -139,12 +139,15 @@ public class EditionPromotion : AuditableEntity<Guid>
     /// <summary>UTC timestamp of the last successful Stripe sync.</summary>
     public DateTime? LastSyncedAt { get; set; }
 
-    // ── Navigation ──
+    // â”€â”€ Navigation â”€â”€
     public Edition Edition { get; set; } = null!;
     public ICollection<PromotionRedemption> Redemptions { get; set; } = new List<PromotionRedemption>();
 }
 
 /// <summary>Type of promotional discount.</summary>
+/// <summary>
+/// Represents the PromotionType type.
+/// </summary>
 public enum PromotionType
 {
     /// <summary>Percentage off (e.g., 50% off).</summary>
@@ -155,7 +158,7 @@ public enum PromotionType
 }
 
 /// <summary>
-/// How long the Stripe coupon discount applies (Stripe-representable subset — R12).
+/// How long the Stripe coupon discount applies (Stripe-representable subset â€” R12).
 /// Maps directly to Stripe coupon duration field.
 /// </summary>
 public enum PromotionDurationType

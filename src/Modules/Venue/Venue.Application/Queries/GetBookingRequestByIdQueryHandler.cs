@@ -10,6 +10,9 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetBookingRequestByIdQuery.</summary>
+/// <summary>
+/// Represents the GetBookingRequestByIdQueryHandler type.
+/// </summary>
 public sealed class GetBookingRequestByIdQueryHandler
     : IRequestHandler<GetBookingRequestByIdQuery, Result<BookingRequestResponse>>
 {

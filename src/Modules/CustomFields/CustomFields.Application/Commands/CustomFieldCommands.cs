@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using CustomFields.Application.DTOs;
@@ -124,7 +124,7 @@ public sealed record UpdateCustomFieldCommand(
 /// <para>
 /// Default false, and the refusal it enables is a deliberate behaviour change to an existing
 /// endpoint. The delete is soft, but the retention job purges the values by database cascade once
-/// the window passes — so an accidental delete of a field holding thousands of values is a delayed
+/// the window passes â€” so an accidental delete of a field holding thousands of values is a delayed
 /// data-loss event with no warning at the moment of the click. Refusing by default converts that
 /// into a question.
 /// </para>
@@ -140,6 +140,9 @@ public sealed record UpdateCustomFieldCommand(
 /// Trailing optional parameter, so every existing positional call site still compiles.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the DeleteCustomFieldCommand type.
+/// </summary>
 public sealed record DeleteCustomFieldCommand(string Id, bool Force = false)
     : ICommand, IInvalidatesCache, IRequireFeature
 {

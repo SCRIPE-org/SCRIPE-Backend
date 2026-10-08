@@ -1,8 +1,11 @@
-using Media.Application.Abstractions;
+﻿using Media.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Media.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the MediaStorageUsageReader type.
+/// </summary>
 public sealed class MediaStorageUsageReader(MediaDbContext context) : IMediaStorageUsageReader
 {
     public async Task<long> GetUsedStorageBytesAsync(Guid tenantId, CancellationToken ct = default)

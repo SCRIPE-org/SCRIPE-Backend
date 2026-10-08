@@ -1,0 +1,16 @@
+﻿using FluentValidation;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Validator for VerifyUser2FACommandValidator.
+/// </summary>
+public sealed class VerifyUser2FACommandValidator : AbstractValidator<VerifyUser2FACommand>
+{
+    public VerifyUser2FACommandValidator()
+    {
+            RuleFor(v => v.Username).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        }
+}

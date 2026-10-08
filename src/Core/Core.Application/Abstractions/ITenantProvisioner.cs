@@ -1,11 +1,11 @@
-namespace Core.Application.Abstractions;
+﻿namespace Core.Application.Abstractions;
 
 /// <summary>
 /// Cross-module contract for provisioning a new tenant and its first admin user.
 /// Implemented by Identity.Infrastructure and consumed by Entitlements.Application
 /// (via DI) to avoid a direct project reference.
 ///
-/// The caller is responsible for supplying an encrypted edition ID — the implementation
+/// The caller is responsible for supplying an encrypted edition ID â€” the implementation
 /// in Identity will dispatch CreateTenantCommand through AstraFlow and return a typed result.
 /// </summary>
 public interface ITenantProvisioner
@@ -17,7 +17,7 @@ public interface ITenantProvisioner
     /// <param name="code">Short slug (e.g. "acme"). Auto-generated if null or empty.</param>
     /// <param name="adminEmail">Email address for the tenant's first admin user.</param>
     /// <param name="encryptedEditionId">
-    ///   Encrypted edition ID to subscribe to.  Required — even for free editions.
+    ///   Encrypted edition ID to subscribe to.  Required â€” even for free editions.
     /// </param>
     /// <param name="subscriptionType">
     ///   Monthly | Yearly | Lifetime | Trial.  Null = edition default.
@@ -41,6 +41,9 @@ public interface ITenantProvisioner
 }
 
 /// <summary>Result of a successful tenant provisioning call.</summary>
+/// <summary>
+/// Represents the TenantProvisionResult type.
+/// </summary>
 public sealed record TenantProvisionResult(
     /// <summary>Encrypted tenant ID.</summary>
     string TenantId,
@@ -60,6 +63,6 @@ public sealed record TenantProvisionResult(
     /// <summary>Encrypted subscription ID (null only when edition assignment failed).</summary>
     string? SubscriptionId,
 
-    /// <summary>Non-null when edition assignment failed (non-fatal — admin can retry).</summary>
+    /// <summary>Non-null when edition assignment failed (non-fatal â€” admin can retry).</summary>
     string? EditionAssignmentError = null
 );

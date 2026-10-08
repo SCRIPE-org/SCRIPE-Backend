@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Leads.ConvertLeadToTenant;
@@ -75,13 +75,16 @@ public sealed record ConvertLeadToTenantCommand(
     Dictionary<string, string>? FeatureOverrides = null,
 
     /// <summary>
-    /// Admin override — activates subscription without payment.
+    /// Admin override â€” activates subscription without payment.
     /// </summary>
     bool SkipPayment = false
 ) : ICommand<ConvertLeadToTenantResult>;
 
 
 /// <summary>Result returned after a successful lead-to-tenant conversion.</summary>
+/// <summary>
+/// Represents the ConvertLeadToTenantResult type.
+/// </summary>
 public sealed record ConvertLeadToTenantResult(
     /// <summary>Encrypted ID of the newly created tenant.</summary>
     string TenantId,
@@ -101,6 +104,6 @@ public sealed record ConvertLeadToTenantResult(
     /// <summary>Encrypted subscription ID (may be null if edition assignment failed).</summary>
     string? SubscriptionId,
 
-    /// <summary>Non-null if the edition assignment step failed (non-fatal — admin can retry).</summary>
+    /// <summary>Non-null if the edition assignment step failed (non-fatal â€” admin can retry).</summary>
     string? EditionAssignmentError = null
 );

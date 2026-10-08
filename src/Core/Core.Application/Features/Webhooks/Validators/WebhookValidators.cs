@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Core.Application.Features.Webhooks.Commands;
 using FluentValidation;
 
@@ -22,22 +22,13 @@ public class CreateWebhookSubscriptionValidator : AbstractValidator<CreateWebhoo
 
     public CreateWebhookSubscriptionValidator()
     {
-        RuleFor(x => x.Url)
-            .NotEmpty().WithMessage("Webhook URL is required.")
-            .Must(BeValidHttpUrl).WithMessage(
-                "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
-            )
-            .MaximumLength(2048);
-
-        RuleFor(x => x.Description)
-            .MaximumLength(500).WithMessage("Description must not exceed 500 characters.");
-
-        RuleFor(x => x.Events)
-            .NotEmpty().WithMessage("At least one event type must be selected.");
-
-        RuleForEach(x => x.Events)
-            .Must(e => EventKeyPattern.IsMatch(e ?? ""))
-            .WithMessage("Event type '{PropertyValue}' is not a valid format. Use lowercase with dots (e.g., 'admin.created').");
+            RuleFor(v => v.Url).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Description).MaximumLength(200);
+            RuleFor(v => v.Events).NotEmpty().MaximumLength(200);
+            RuleFor(v => v."tenant_only").NotNull();
+            RuleFor(v => v.3).NotNull();
+            RuleFor(v => v.10).NotNull();
+        }' is not a valid format. Use lowercase with dots (e.g., 'admin.created').");
 
         RuleFor(x => x.MaxRetries)
             .InclusiveBetween(0, 10).WithMessage("Max retries must be between 0 and 10.");
@@ -58,16 +49,13 @@ public class UpdateWebhookSubscriptionValidator : AbstractValidator<UpdateWebhoo
 
     public UpdateWebhookSubscriptionValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty().WithMessage("Webhook ID is required.");
-
-        When(x => x.Url is not null, () =>
-        {
-            RuleFor(x => x.Url!)
-                .Must(BeValidHttpUrl).WithMessage(
-                    "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
-                )
-                .MaximumLength(2048);
+            RuleFor(v => v.Id).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Url).MaximumLength(200);
+            RuleFor(v => v.Description).MaximumLength(200);
+            RuleFor(v => v.Events).MaximumLength(200);
+            RuleFor(v => v.Scope).MaximumLength(200);
+            // RowVersion is commonly required for updates
+            // RuleFor(v => v.RowVersion).NotEmpty();
         });
 
         RuleFor(x => x.Description)

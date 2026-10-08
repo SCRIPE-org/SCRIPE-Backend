@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
+﻿using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -9,7 +9,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 
-/// <summary>Handler for GetAllSubscriptionsQuery — returns all active subscriptions across all tenants.</summary>
+/// <summary>Handler for GetAllSubscriptionsQuery â€” returns all active subscriptions across all tenants.</summary>
+/// <summary>
+/// Represents the GetAllSubscriptionsQueryHandler type.
+/// </summary>
 public sealed class GetAllSubscriptionsQueryHandler
     : IRequestHandler<GetAllSubscriptionsQuery, Result<List<GlobalSubscriptionItem>>>
 {

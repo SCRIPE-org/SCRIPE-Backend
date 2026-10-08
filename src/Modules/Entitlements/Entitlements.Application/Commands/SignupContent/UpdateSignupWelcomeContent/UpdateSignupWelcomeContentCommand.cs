@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -14,6 +14,9 @@ namespace Entitlements.Application.Commands.SignupContent.UpdateSignupWelcomeCon
 /// design) -- wired for consistency with the other two "signupcontent" commands.
 /// <see cref="HeadlineEn"/> is used as the test stand-in property.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateSignupWelcomeContentCommand type.
+/// </summary>
 public sealed record UpdateSignupWelcomeContentCommand(
     string HeadlineEn,
     string HeadlineAr,

@@ -1,5 +1,8 @@
-namespace Integrations.Application.DTOs;
+﻿namespace Integrations.Application.DTOs;
 
+/// <summary>
+/// Represents the ApiKeyDetailResponse type.
+/// </summary>
 public sealed record ApiKeyDetailResponse(
     string Id,
     string Name,
@@ -29,6 +32,9 @@ public sealed record ApiKeyDetailResponse(
     IReadOnlyList<ApiKeyScopeChangeEntry> ScopeChanges
 );
 
+/// <summary>
+/// Represents the ApiKeyScopeChangeEntry type.
+/// </summary>
 public sealed record ApiKeyScopeChangeEntry(
     string PreviousScopes,
     string NewScopes,

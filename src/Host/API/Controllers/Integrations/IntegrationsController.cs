@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -333,7 +333,7 @@ public class IntegrationsController : ControllerBase
     }
 
     /// <summary>
-    /// Rotate an API key — generates new secret, preserves all settings
+    /// Rotate an API key â€” generates new secret, preserves all settings
     /// </summary>
     [HttpPost("apikeys/{id}/rotate")]
     [PermissionRequired("apikeys.update")]
@@ -460,6 +460,9 @@ public class IntegrationsController : ControllerBase
     }
 }
 
+/// <summary>
+/// Represents the CreateApiKeyRequest type.
+/// </summary>
 public sealed record CreateApiKeyRequest(
     string Name,
     string Scopes,
@@ -470,6 +473,9 @@ public sealed record CreateApiKeyRequest(
     string? IpWhitelist = null
 );
 
+/// <summary>
+/// Represents the UpdateApiKeyRequest type.
+/// </summary>
 public sealed record UpdateApiKeyRequest(
     string? Name,
     string? Description,

@@ -5,6 +5,9 @@
 namespace Hrms.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the ModelSync type.
+    /// </summary>
     public partial class ModelSync : Migration
     {
         /// <inheritdoc />

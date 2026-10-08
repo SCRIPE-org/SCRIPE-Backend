@@ -1,4 +1,4 @@
-using Venue.Infrastructure.Persistence;
+ï»¿using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Entities;
@@ -10,6 +10,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.BookingHold;
 
 /// <summary>BookingHold repository implementation.</summary>
+/// <summary>
+/// Represents the BookingHoldRepository type.
+/// </summary>
 public class BookingHoldRepository : Repository<Entity, Guid>, IBookingHoldRepository
 {
     public BookingHoldRepository(VenueDbContext context)
@@ -21,7 +24,7 @@ public class BookingHoldRepository : Repository<Entity, Guid>, IBookingHoldRepos
     // IgnoreQueryFilters below: the hold-expiry background job runs with no ambient tenant
     // (ICurrentUser.TenantId is null outside an HTTP request), so the ordinary ambient-filtered
     // accessors would silently collapse to "TenantId == null" and never see a real tenant's holds
-    // — R-04 / SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
+    // â€” R-04 / SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
 
     public async Task<IReadOnlyList<Guid>> GetDistinctTenantIdsWithExpiredActiveHoldsAsync(
         DateTime nowUtc, CancellationToken ct = default) =>
@@ -64,7 +67,7 @@ public class BookingHoldRepository : Repository<Entity, Guid>, IBookingHoldRepos
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(h => h.Status, BookingHoldStatus.Released), ct);
 
-    // Filter-bypassing, explicit tenant — the reconciliation sweep has no ambient tenant (R-04).
+    // Filter-bypassing, explicit tenant â€” the reconciliation sweep has no ambient tenant (R-04).
     // Counts Active holds regardless of ExpiresAtUtc: an expired-but-unswept hold still consumes
     // bucket capacity, so its quota slot must stay reserved until the expiry job releases both.
     public async Task<int> CountActiveForTenantAsync(Guid tenantId, CancellationToken ct = default) =>
@@ -88,7 +91,7 @@ public class BookingHoldRepository : Repository<Entity, Guid>, IBookingHoldRepos
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? reservationId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default)
     {
-        // Clamp paging before Skip/Take — an unclamped page<=0 (negative OFFSET) or pageSize<=0
+        // Clamp paging before Skip/Take â€” an unclamped page<=0 (negative OFFSET) or pageSize<=0
         // (invalid Take) is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;

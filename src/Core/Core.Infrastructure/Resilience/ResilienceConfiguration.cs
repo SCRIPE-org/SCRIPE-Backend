@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -28,6 +28,9 @@ public class ResilienceOptions
     public TimeoutOptions Timeout { get; set; } = new();
 }
 
+/// <summary>
+/// Represents the RetryOptions type.
+/// </summary>
 public class RetryOptions
 {
     /// <summary>
@@ -56,6 +59,9 @@ public class RetryOptions
     public bool UseJitter { get; set; } = true;
 }
 
+/// <summary>
+/// Represents the CircuitBreakerOptions type.
+/// </summary>
 public class CircuitBreakerOptions
 {
     /// <summary>
@@ -79,6 +85,9 @@ public class CircuitBreakerOptions
     public int MinimumThroughput { get; set; } = 10;
 }
 
+/// <summary>
+/// Represents the TimeoutOptions type.
+/// </summary>
 public class TimeoutOptions
 {
     /// <summary>

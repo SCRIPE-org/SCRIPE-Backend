@@ -5,6 +5,9 @@
 namespace Hrms.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the SnakeCaseNamingConventionCatchup type.
+    /// </summary>
     public partial class SnakeCaseNamingConventionCatchup : Migration
     {
         /// <inheritdoc />

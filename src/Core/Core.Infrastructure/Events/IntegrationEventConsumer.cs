@@ -1,4 +1,4 @@
-using Core.Application.Events;
+﻿using Core.Application.Events;
 using AstraFlow.Mediator;
 using MassTransit;
 using Microsoft.Extensions.Logging;
@@ -11,6 +11,9 @@ namespace Core.Infrastructure.Events;
 /// This bridges the distributed RabbitMQ event bus with the local modular monolith event system.
 /// </summary>
 /// <typeparam name="TEvent">The integration event type</typeparam>
+/// <summary>
+/// Represents the IntegrationEventConsumer type.
+/// </summary>
 public class IntegrationEventConsumer<TEvent> : IConsumer<TEvent>
     where TEvent : class, IIntegrationEvent
 {

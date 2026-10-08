@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace CustomFields.Application.VisibilityRules;
 
@@ -8,6 +8,9 @@ namespace CustomFields.Application.VisibilityRules;
 /// <param name="FieldKey">The custom field key whose value is evaluated.</param>
 /// <param name="Operator">The comparison operator to apply.</param>
 /// <param name="Value">The comparand value, or null for zero-arity operators like IsEmpty.</param>
+/// <summary>
+/// Represents the FieldVisibilityCondition type.
+/// </summary>
 public sealed record FieldVisibilityCondition(
     string FieldKey,
     FieldVisibilityOperator Operator,

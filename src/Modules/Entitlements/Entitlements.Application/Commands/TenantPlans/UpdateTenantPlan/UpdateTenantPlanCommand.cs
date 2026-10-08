@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
+﻿using Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -14,11 +14,14 @@ namespace Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 /// are full-replace child collections (soft-delete-all-then-rebuild, per the handler), so no
 /// named property maps to an individual feature/price field, and <c>Prices</c> carries a genuine
 /// financial <c>Amount</c> with no per-entry visibility. Per
-/// <c>SCRIPE_FieldLevelSecurity_Write_Path_Finding.md</c> §4b/§10, this is structurally forced --
+/// <c>SCRIPE_FieldLevelSecurity_Write_Path_Finding.md</c> Â§4b/Â§10, this is structurally forced --
 /// any restriction configured on the "tenantplans" resource refuses the entire write. Candidates
 /// for documentation purposes: <see cref="Description"/>, <see cref="DisplayNameEn"/>,
 /// <see cref="DisplayNameAr"/>, <see cref="Prices"/>.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateTenantPlanCommand type.
+/// </summary>
 public sealed record UpdateTenantPlanCommand(
     string Id,
     string TenantId,

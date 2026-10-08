@@ -1,4 +1,4 @@
-using Venue.Infrastructure.Persistence;
+﻿using Venue.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +8,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.Blackout;
 
 /// <summary>Blackout repository implementation.</summary>
+/// <summary>
+/// Represents the BlackoutRepository type.
+/// </summary>
 public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
 {
     public BlackoutRepository(VenueDbContext context)

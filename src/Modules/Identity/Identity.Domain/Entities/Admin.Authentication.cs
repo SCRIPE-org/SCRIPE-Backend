@@ -1,9 +1,12 @@
-namespace Identity.Domain.Entities;
+﻿namespace Identity.Domain.Entities;
 
 /// <summary>
 /// Domain methods for <see cref="Admin"/> authentication, two-factor management, and lockout policies.
 /// </summary>
 // ARCH-EXEMPT: Partial class of Admin which inherits AuditableEntity in Admin.cs
+/// <summary>
+/// Represents the Admin type.
+/// </summary>
 public partial class Admin
 {
     /// <summary>

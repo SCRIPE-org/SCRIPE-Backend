@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+﻿using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -9,6 +9,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Subscriptions.AssignEdition;
 
 /// <summary>Assign an edition to a tenant (first-time).</summary>
+/// <summary>
+/// Represents the AssignEditionCommand type.
+/// </summary>
 public sealed record AssignEditionCommand(
     string TenantId,
     string EditionId,
@@ -21,7 +24,7 @@ public sealed record AssignEditionCommand(
     /// <summary>
     /// When true, skips the payment-gated flow and activates the subscription immediately.
     /// Use for admin-assisted billing, demos, or manual payment reconciliation.
-    /// Default false — paid editions require checkout completion (GAP-03).
+    /// Default false â€” paid editions require checkout completion (GAP-03).
     /// </summary>
     bool SkipPayment = false,
     /// <summary>

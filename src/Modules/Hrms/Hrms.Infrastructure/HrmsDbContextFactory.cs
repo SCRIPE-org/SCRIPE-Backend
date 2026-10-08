@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Hrms.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -119,6 +119,9 @@ public abstract class BaseHrmsDbContextFactory<TContext> : IDesignTimeDbContextF
     }
 }
 
+/// <summary>
+/// Represents the SqlServerHrmsDbContextFactory type.
+/// </summary>
 public class SqlServerHrmsDbContextFactory : BaseHrmsDbContextFactory
 <SqlServerHrmsDbContext>
 {
@@ -132,6 +135,9 @@ public class SqlServerHrmsDbContextFactory : BaseHrmsDbContextFactory
     }
 }
 
+/// <summary>
+/// Represents the OracleHrmsDbContextFactory type.
+/// </summary>
 public class OracleHrmsDbContextFactory : BaseHrmsDbContextFactory
 <OracleHrmsDbContext>
 {
@@ -148,6 +154,9 @@ public class OracleHrmsDbContextFactory : BaseHrmsDbContextFactory
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlHrmsDbContextFactory type.
+/// </summary>
 public class PostgreSqlHrmsDbContextFactory :
 BaseHrmsDbContextFactory<PostgreSqlHrmsDbContext>
 {

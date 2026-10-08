@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -168,6 +168,9 @@ public sealed record FieldVisibilityExpression(int Version, FieldVisibilityCondi
         };
 
     /// <summary>Describes whether an operator expects zero, one, or a list of values.</summary>
+    /// <summary>
+    /// Represents the ConditionArity type.
+    /// </summary>
     public enum ConditionArity
     {
         None,

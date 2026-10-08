@@ -1,4 +1,4 @@
-using CustomFields.Domain.Entities;
+﻿using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.OptionSets;
@@ -31,6 +31,9 @@ namespace CustomFields.Application.OptionSets;
 /// Hand-authored rows (null provenance) left completely alone. Reported so a caller can tell an
 /// admin what survived a rebind.
 /// </param>
+/// <summary>
+/// Represents the MaterialisationPlan type.
+/// </summary>
 public sealed record MaterialisationPlan(
     IReadOnlyList<FieldOption> ToInsert,
     IReadOnlyList<FieldOption> ToUpdate,

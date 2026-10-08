@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Entitlements.Application.DTOs.Onboarding;
 
 namespace Entitlements.Application.Abstractions;
@@ -7,14 +7,14 @@ namespace Entitlements.Application.Abstractions;
 /// Pure, data-driven scorer for the signup onboarding recommendation.
 ///
 /// Reads ONLY the seeded catalog passed in (no DB access) so it is fully unit-testable:
-///   • the user's structured answers (business type, chosen scale, priorities, top priority);
-///   • the seeded scale + priority options carrying SignalWeight (the demand signal);
-///   • the live public editions with their tier + features.
+///   â€¢ the user's structured answers (business type, chosen scale, priorities, top priority);
+///   â€¢ the seeded scale + priority options carrying SignalWeight (the demand signal);
+///   â€¢ the live public editions with their tier + features.
 ///
 /// score(edition) = scaleFit + priorityCoverage
-///   scaleFit         — how well the edition's tier matches the demand implied by the
-///                      chosen scale option's SignalWeight (bigger org → higher tier).
-///   priorityCoverage — sum over chosen priorities of (priority SignalWeight × whether the
+///   scaleFit         â€” how well the edition's tier matches the demand implied by the
+///                      chosen scale option's SignalWeight (bigger org â†’ higher tier).
+///   priorityCoverage â€” sum over chosen priorities of (priority SignalWeight Ã— whether the
 ///                      edition's features cover that priority); the top priority is weighted
 ///                      highest.
 ///
@@ -28,6 +28,9 @@ public interface IOnboardingRecommendationScorer
 }
 
 /// <summary>A single seeded answer option distilled to what scoring needs.</summary>
+/// <summary>
+/// Represents the ScoringOption type.
+/// </summary>
 public sealed record ScoringOption(
     string Value,
     string Label,
@@ -51,6 +54,9 @@ public sealed record OnboardingScoringInput(
 );
 
 /// <summary>The scorer's verdict before the handler localizes + shapes the response DTO.</summary>
+/// <summary>
+/// Represents the OnboardingRecommendationResult type.
+/// </summary>
 public sealed record OnboardingRecommendationResult(
     PublicEditionDto Edition,
     int Score,
@@ -60,6 +66,9 @@ public sealed record OnboardingRecommendationResult(
 );
 
 /// <summary>A reason code + the localization args that make it reference the user's own answers.</summary>
+/// <summary>
+/// Represents the ScoredReason type.
+/// </summary>
 public sealed record ScoredReason(
     string Key,
     object? Args = null

@@ -1,20 +1,23 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
 
+/// <summary>
+/// Represents the ResetMessageTemplateDesignCommandHandler type.
+/// </summary>
 public sealed class ResetMessageTemplateDesignCommandHandler
     : IRequestHandler<ResetMessageTemplateDesignCommand, Result>
 {
     // Mirrors MessageTemplateSeeder's DesignVarsEn/DesignVarsAr constants exactly. Duplicated
     // rather than shared: Core.Application cannot depend on the Communication module (Core is
-    // the shared kernel every module depends on, never the reverse — see AGENTS.md §6), and the
+    // the shared kernel every module depends on, never the reverse â€” see AGENTS.md Â§6), and the
     // seeder's constants are private to that class regardless. If the platform palette changes,
     // update both.
     private const string PlatformDefaultDesignVariables =
-        @"{""primaryColor"":""#C6FF00"",""primaryForeground"":""#0D0D0E"",""secondaryColor"":""#3F4347"",""backgroundColor"":""#050506"",""textColor"":""#F7F8F5"",""fontFamily"":""'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"",""headerFontSize"":""25"",""bodyFontSize"":""15"",""borderRadius"":""16"",""logoUrl"":"""",""footerText"":""© {{CurrentYear}} SCRIPE. All rights reserved.""}";
+        @"{""primaryColor"":""#C6FF00"",""primaryForeground"":""#0D0D0E"",""secondaryColor"":""#3F4347"",""backgroundColor"":""#050506"",""textColor"":""#F7F8F5"",""fontFamily"":""'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"",""headerFontSize"":""25"",""bodyFontSize"":""15"",""borderRadius"":""16"",""logoUrl"":"""",""footerText"":""Â© {{CurrentYear}} SCRIPE. All rights reserved.""}";
 
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;

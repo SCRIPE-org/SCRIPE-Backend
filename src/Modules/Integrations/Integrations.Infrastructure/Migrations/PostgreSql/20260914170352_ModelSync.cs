@@ -5,6 +5,9 @@
 namespace Integrations.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the ModelSync type.
+    /// </summary>
     public partial class ModelSync : Migration
     {
         /// <inheritdoc />

@@ -1,7 +1,10 @@
-using Core.Application.Abstractions.Seeding;
+﻿using Core.Application.Abstractions.Seeding;
 
 namespace Hrms.Infrastructure.Providers;
 
+/// <summary>
+/// Represents the HrmsPermissionProvider type.
+/// </summary>
 public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
 {
     /// <summary>
@@ -11,14 +14,14 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
     private static IEnumerable<PermissionDefinition> GetCompetencyAndAvailabilityPermissions() =>
         new List<PermissionDefinition>
         {
-            // ── Staff Competencies ──
+            // â”€â”€ Staff Competencies â”€â”€
             new(
                 Resource: "staff-competencies",
                 Action: "view",
                 DescriptionEn: "View Staff Competencies records and their information.",
-                DescriptionAr: "عرض سجلات كفاءات الموظفين ومعلوماتها.",
+                DescriptionAr: "Ø¹Ø±Ø¶ Ø³Ø¬Ù„Ø§Øª ÙƒÙØ§Ø¡Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ø§.",
                 NameEn: "View Staff Competencies",
-                NameAr: "عرض كفاءات الموظفين",
+                NameAr: "Ø¹Ø±Ø¶ ÙƒÙØ§Ø¡Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -26,9 +29,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-competencies",
                 Action: "create",
                 DescriptionEn: "Create new Staff Competencies records.",
-                DescriptionAr: "إنشاء سجلات كفاءات الموظفين جديدة.",
+                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª ÙƒÙØ§Ø¡Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† Ø¬Ø¯ÙŠØ¯Ø©.",
                 NameEn: "Create Staff Competencies",
-                NameAr: "إنشاء كفاءات الموظفين",
+                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ ÙƒÙØ§Ø¡Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -36,9 +39,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-competencies",
                 Action: "update",
                 DescriptionEn: "Update existing Staff Competencies records.",
-                DescriptionAr: "تعديل سجلات كفاءات الموظفين الحالية.",
+                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ Ø³Ø¬Ù„Ø§Øª ÙƒÙØ§Ø¡Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† Ø§Ù„Ø­Ø§Ù„ÙŠØ©.",
                 NameEn: "Update Staff Competencies",
-                NameAr: "تعديل كفاءات الموظفين",
+                NameAr: "ØªØ¹Ø¯ÙŠÙ„ ÙƒÙØ§Ø¡Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -46,21 +49,21 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-competencies",
                 Action: "delete",
                 DescriptionEn: "Delete Staff Competencies records (soft delete).",
-                DescriptionAr: "حذف سجلات كفاءات الموظفين (حذف مؤقت).",
+                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„Ø§Øª ÙƒÙØ§Ø¡Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
                 NameEn: "Delete Staff Competencies",
-                NameAr: "حذف كفاءات الموظفين",
+                NameAr: "Ø­Ø°Ù ÙƒÙØ§Ø¡Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
 
-            // ── Qualifications ──
+            // â”€â”€ Qualifications â”€â”€
             new(
                 Resource: "qualifications",
                 Action: "view",
                 DescriptionEn: "View Qualifications records and their information.",
-                DescriptionAr: "عرض سجلات المؤهلات ومعلوماتها.",
+                DescriptionAr: "Ø¹Ø±Ø¶ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…Ø¤Ù‡Ù„Ø§Øª ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ø§.",
                 NameEn: "View Qualifications",
-                NameAr: "عرض المؤهلات",
+                NameAr: "Ø¹Ø±Ø¶ Ø§Ù„Ù…Ø¤Ù‡Ù„Ø§Øª",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -68,9 +71,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "qualifications",
                 Action: "create",
                 DescriptionEn: "Create new Qualifications records.",
-                DescriptionAr: "إنشاء سجلات المؤهلات جديدة.",
+                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…Ø¤Ù‡Ù„Ø§Øª Ø¬Ø¯ÙŠØ¯Ø©.",
                 NameEn: "Create Qualifications",
-                NameAr: "إنشاء المؤهلات",
+                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ù…Ø¤Ù‡Ù„Ø§Øª",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -78,9 +81,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "qualifications",
                 Action: "update",
                 DescriptionEn: "Update existing Qualifications records.",
-                DescriptionAr: "تعديل سجلات المؤهلات الحالية.",
+                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…Ø¤Ù‡Ù„Ø§Øª Ø§Ù„Ø­Ø§Ù„ÙŠØ©.",
                 NameEn: "Update Qualifications",
-                NameAr: "تعديل المؤهلات",
+                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ù…Ø¤Ù‡Ù„Ø§Øª",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -88,21 +91,21 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "qualifications",
                 Action: "delete",
                 DescriptionEn: "Delete Qualifications records (soft delete).",
-                DescriptionAr: "حذف سجلات المؤهلات (حذف مؤقت).",
+                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…Ø¤Ù‡Ù„Ø§Øª (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
                 NameEn: "Delete Qualifications",
-                NameAr: "حذف المؤهلات",
+                NameAr: "Ø­Ø°Ù Ø§Ù„Ù…Ø¤Ù‡Ù„Ø§Øª",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
 
-            // ── Certifications ──
+            // â”€â”€ Certifications â”€â”€
             new(
                 Resource: "certifications",
                 Action: "view",
                 DescriptionEn: "View Certifications records and their information.",
-                DescriptionAr: "عرض سجلات الشهادات ومعلوماتها.",
+                DescriptionAr: "Ø¹Ø±Ø¶ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ø´Ù‡Ø§Ø¯Ø§Øª ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ø§.",
                 NameEn: "View Certifications",
-                NameAr: "عرض الشهادات",
+                NameAr: "Ø¹Ø±Ø¶ Ø§Ù„Ø´Ù‡Ø§Ø¯Ø§Øª",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -110,9 +113,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "certifications",
                 Action: "create",
                 DescriptionEn: "Create new Certifications records.",
-                DescriptionAr: "إنشاء سجلات الشهادات جديدة.",
+                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ø´Ù‡Ø§Ø¯Ø§Øª Ø¬Ø¯ÙŠØ¯Ø©.",
                 NameEn: "Create Certifications",
-                NameAr: "إنشاء الشهادات",
+                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ø´Ù‡Ø§Ø¯Ø§Øª",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -120,9 +123,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "certifications",
                 Action: "update",
                 DescriptionEn: "Update existing Certifications records.",
-                DescriptionAr: "تعديل سجلات الشهادات الحالية.",
+                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ø´Ù‡Ø§Ø¯Ø§Øª Ø§Ù„Ø­Ø§Ù„ÙŠØ©.",
                 NameEn: "Update Certifications",
-                NameAr: "تعديل الشهادات",
+                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø´Ù‡Ø§Ø¯Ø§Øª",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -130,21 +133,21 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "certifications",
                 Action: "delete",
                 DescriptionEn: "Delete Certifications records (soft delete).",
-                DescriptionAr: "حذف سجلات الشهادات (حذف مؤقت).",
+                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ø´Ù‡Ø§Ø¯Ø§Øª (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
                 NameEn: "Delete Certifications",
-                NameAr: "حذف الشهادات",
+                NameAr: "Ø­Ø°Ù Ø§Ù„Ø´Ù‡Ø§Ø¯Ø§Øª",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
 
-            // ── Staff Availabilities ──
+            // â”€â”€ Staff Availabilities â”€â”€
             new(
                 Resource: "staff-availabilities",
                 Action: "view",
                 DescriptionEn: "View Staff Availabilities records and their information.",
-                DescriptionAr: "عرض سجلات أوقات توفر الموظفين ومعلوماتها.",
+                DescriptionAr: "Ø¹Ø±Ø¶ Ø³Ø¬Ù„Ø§Øª Ø£ÙˆÙ‚Ø§Øª ØªÙˆÙØ± Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ø§.",
                 NameEn: "View Staff Availabilities",
-                NameAr: "عرض أوقات توفر الموظفين",
+                NameAr: "Ø¹Ø±Ø¶ Ø£ÙˆÙ‚Ø§Øª ØªÙˆÙØ± Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -152,9 +155,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-availabilities",
                 Action: "create",
                 DescriptionEn: "Create new Staff Availabilities records.",
-                DescriptionAr: "إنشاء سجلات أوقات توفر الموظفين جديدة.",
+                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø£ÙˆÙ‚Ø§Øª ØªÙˆÙØ± Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† Ø¬Ø¯ÙŠØ¯Ø©.",
                 NameEn: "Create Staff Availabilities",
-                NameAr: "إنشاء أوقات توفر الموظفين",
+                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø£ÙˆÙ‚Ø§Øª ØªÙˆÙØ± Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -162,9 +165,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-availabilities",
                 Action: "update",
                 DescriptionEn: "Update existing Staff Availabilities records.",
-                DescriptionAr: "تعديل سجلات أوقات توفر الموظفين الحالية.",
+                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ Ø³Ø¬Ù„Ø§Øª Ø£ÙˆÙ‚Ø§Øª ØªÙˆÙØ± Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† Ø§Ù„Ø­Ø§Ù„ÙŠØ©.",
                 NameEn: "Update Staff Availabilities",
-                NameAr: "تعديل أوقات توفر الموظفين",
+                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø£ÙˆÙ‚Ø§Øª ØªÙˆÙØ± Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -172,9 +175,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-availabilities",
                 Action: "delete",
                 DescriptionEn: "Delete Staff Availabilities records (soft delete).",
-                DescriptionAr: "حذف سجلات أوقات توفر الموظفين (حذف مؤقت).",
+                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„Ø§Øª Ø£ÙˆÙ‚Ø§Øª ØªÙˆÙØ± Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
                 NameEn: "Delete Staff Availabilities",
-                NameAr: "حذف أوقات توفر الموظفين",
+                NameAr: "Ø­Ø°Ù Ø£ÙˆÙ‚Ø§Øª ØªÙˆÙØ± Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             )

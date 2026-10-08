@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Analytics.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -119,6 +119,9 @@ public abstract class BaseAnalyticsDbContextFactory<TContext> : IDesignTimeDbCon
     }
 }
 
+/// <summary>
+/// Represents the SqlServerAnalyticsDbContextFactory type.
+/// </summary>
 public class SqlServerAnalyticsDbContextFactory : BaseAnalyticsDbContextFactory
 <SqlServerAnalyticsDbContext>
 {
@@ -132,6 +135,9 @@ public class SqlServerAnalyticsDbContextFactory : BaseAnalyticsDbContextFactory
     }
 }
 
+/// <summary>
+/// Represents the OracleAnalyticsDbContextFactory type.
+/// </summary>
 public class OracleAnalyticsDbContextFactory : BaseAnalyticsDbContextFactory
 <OracleAnalyticsDbContext>
 {
@@ -148,6 +154,9 @@ public class OracleAnalyticsDbContextFactory : BaseAnalyticsDbContextFactory
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlAnalyticsDbContextFactory type.
+/// </summary>
 public class PostgreSqlAnalyticsDbContextFactory :
 BaseAnalyticsDbContextFactory<PostgreSqlAnalyticsDbContext>
 {

@@ -1,4 +1,4 @@
-
+﻿
 using System.Text;
 using System.Text.Json;
 
@@ -16,8 +16,8 @@ public class InputSanitizationOptions
     public string[] ExcludedPathPrefixes { get; set; } =
     [
         "/api/v1/webhooks/",            // Webhook payloads need raw body for HMAC
-        "/api/stripe-webhooks",         // Stripe standard webhook — raw body required for HMAC
-        "/api/stripe-connect-webhooks", // Stripe Connect webhook — raw body required for HMAC
+        "/api/stripe-webhooks",         // Stripe standard webhook â€” raw body required for HMAC
+        "/api/stripe-connect-webhooks", // Stripe Connect webhook â€” raw body required for HMAC
         "/connect/",                    // OpenIddict OIDC endpoints handle their own validation
     ];
 
@@ -139,13 +139,16 @@ public class InputSanitizationOptions
 /// choose a key can choose the exempt one.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the HtmlBearingRoute type.
+/// </summary>
 public sealed record HtmlBearingRoute(string PathPrefix, string[] FieldNames);
 
 /// <summary>
 /// S0.18: Backend input sanitization middleware.
 ///
 /// Strips HTML tags from all string values in JSON request bodies.
-/// This provides defense-in-depth against XSS — even if the frontend
+/// This provides defense-in-depth against XSS â€” even if the frontend
 /// fails to sanitize, the backend will strip dangerous HTML.
 ///
 /// Strategy:
@@ -299,7 +302,7 @@ public sealed class InputSanitizationMiddleware
         }
         catch (JsonException)
         {
-            // Not valid JSON — let downstream handle the error
+            // Not valid JSON â€” let downstream handle the error
             context.Request.Body.Position = 0;
         }
 

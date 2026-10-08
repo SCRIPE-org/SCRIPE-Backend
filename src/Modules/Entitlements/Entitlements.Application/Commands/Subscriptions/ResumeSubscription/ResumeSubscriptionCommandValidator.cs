@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
+﻿using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -7,6 +7,9 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 
 /// <summary>Validates ResumeSubscriptionCommand inputs.</summary>
+/// <summary>
+/// Represents the ResumeSubscriptionCommandValidator type.
+/// </summary>
 public sealed class ResumeSubscriptionCommandValidator : AbstractValidator<ResumeSubscriptionCommand>
 {
     public ResumeSubscriptionCommandValidator(ILocalizer l)

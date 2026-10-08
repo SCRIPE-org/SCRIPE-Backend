@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions;
+﻿namespace Core.Application.Abstractions;
 
 /// <summary>
 /// Registers a file already written to storage via <see cref="IFileService"/> or
@@ -9,7 +9,7 @@ namespace Core.Application.Abstractions;
 /// </summary>
 /// <remarks>
 /// Non-Media modules must not depend on Media's <c>MediaFile</c> entity or
-/// repository directly — every module's Application project only references
+/// repository directly â€” every module's Application project only references
 /// its own Domain project plus <c>Core.Application</c>, never another module's
 /// Application project. This neutral port keeps that boundary intact: it is
 /// implemented by the Media module (see <c>Media.Infrastructure</c>) and wired
@@ -17,11 +17,14 @@ namespace Core.Application.Abstractions;
 /// <c>ITenantInfoResolver</c>/<c>ITenantAdminEmailResolver</c> (port here,
 /// adapter in the owning module).
 /// </remarks>
+/// <summary>
+/// Represents the IMediaFileRegistrar type.
+/// </summary>
 public interface IMediaFileRegistrar
 {
     /// <summary>
     /// Best-effort: records file metadata for later access-control lookups.
-    /// Implementations must not throw — a registration failure must never fail
+    /// Implementations must not throw â€” a registration failure must never fail
     /// the upload operation that already completed and already returned its
     /// URL to the caller. Failures are logged instead.
     /// </summary>
@@ -40,14 +43,14 @@ public interface IMediaFileRegistrar
 /// <param name="Size">Size in bytes.</param>
 /// <param name="StoragePath">Value matched against a requested download path.</param>
 /// <param name="PublicUrl">
-/// The URL returned by the file-saving call — this is what callers store in
+/// The URL returned by the file-saving call â€” this is what callers store in
 /// entity fields and later pass back as the download session's file path, so
 /// it must be recorded verbatim.
 /// </param>
 /// <param name="TenantId">
 /// Owning tenant. Pass <see langword="null"/> only for a genuinely
 /// tenant-global asset (tenant branding logo/favicon, or any asset uploaded
-/// with no tenant context at all) — see the remarks on
+/// with no tenant context at all) â€” see the remarks on
 /// <c>MediaFile.TenantId</c>. Never fabricate a tenant id and never default to
 /// null for anything that isn't meant to be publicly/cross-tenant visible.
 /// </param>
@@ -62,6 +65,9 @@ public interface IMediaFileRegistrar
 /// call site would flag it. A <see cref="MediaFileOwner"/> cannot be constructed half-populated.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the MediaFileRegistration type.
+/// </summary>
 public sealed record MediaFileRegistration(
     string Name,
     string FileName,
@@ -85,4 +91,7 @@ public sealed record MediaFileRegistration(
 /// </summary>
 /// <param name="EntityTypeKey">A key registered in <see cref="IEntityTypeRegistry"/>. An unregistered key is refused at retrieval, not at registration.</param>
 /// <param name="EntityId">The owning record's id.</param>
+/// <summary>
+/// Represents the MediaFileOwner type.
+/// </summary>
 public sealed record MediaFileOwner(string EntityTypeKey, Guid EntityId);

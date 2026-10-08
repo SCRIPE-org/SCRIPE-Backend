@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 
 namespace Identity.Application.Commands.User;
 
@@ -9,7 +9,10 @@ public sealed class UserLoginCommandValidator : AbstractValidator<UserLoginComma
 {
     public UserLoginCommandValidator()
     {
-        RuleFor(x => x.Username).NotEmpty();
-        RuleFor(x => x.Password).NotEmpty();
-    }
+            RuleFor(v => v.Username).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
+            RuleFor(v => v.DeviceInfo).MaximumLength(200);
+            RuleFor(v => v.IpAddress).MaximumLength(200);
+            RuleFor(v => v.false).NotNull();
+        }
 }

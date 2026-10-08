@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Entitlements.Domain.Entities;
@@ -7,7 +7,7 @@ namespace Entitlements.Domain.Entities;
 /// A User's subscription to a Tenant-defined plan (Tier 2).
 ///
 /// Module boundary rule: UserId is a plain Guid (no navigation property to Identity.User).
-/// The Entitlements module NEVER references Identity entities directly —
+/// The Entitlements module NEVER references Identity entities directly â€”
 /// cross-module data flows through Core interfaces only.
 /// Same pattern as how TenantSubscription holds Guid TenantId without a FK nav prop.
 /// </summary>
@@ -16,7 +16,7 @@ namespace Entitlements.Domain.Entities;
 /// Admins Cancel the existing record and Create a new one (Cancel + Replace flow).
 /// This preserves a clean audit trail, avoids mid-cycle plan/pricing confusion,
 /// and aligns with external payment processor billing semantics.
-/// The frontend therefore shows only View / Cancel / Renew actions — no Edit form.
+/// The frontend therefore shows only View / Cancel / Renew actions â€” no Edit form.
 /// </remarks>
 /// <remarks>
 /// Boundary note: this Entitlements entity supports tenant plan/subscription
@@ -24,11 +24,14 @@ namespace Entitlements.Domain.Entities;
 /// customer invoices, receipts, refunds, balances, and taxes should live in a
 /// dedicated Finance module.
 /// </remarks>
+/// <summary>
+/// Represents the UserSubscription type.
+/// </summary>
 public class UserSubscription : AuditableEntity<Guid>
 {
     /// <summary>
     /// ID of the end-user (Identity.User.Id).
-    /// Plain Guid — no EF navigation property to preserve module boundary.
+    /// Plain Guid â€” no EF navigation property to preserve module boundary.
     /// </summary>
     public Guid UserId { get; set; }
 
@@ -65,7 +68,7 @@ public class UserSubscription : AuditableEntity<Guid>
     /// <summary>
     /// External payment reference (e.g. Stripe subscription ID).
     /// Populated when payment integration is configured.
-    /// Reserved for external billing providers — null until then.
+    /// Reserved for external billing providers â€” null until then.
     /// </summary>
     [MaxLength(255)]
     public string? ExternalRef { get; set; }
@@ -74,21 +77,21 @@ public class UserSubscription : AuditableEntity<Guid>
     [MaxLength(1000)]
     public new string? Notes { get; set; }
 
-    // ── Version Pinning (Grandfathering) ──
+    // â”€â”€ Version Pinning (Grandfathering) â”€â”€
 
     /// <summary>
     /// The plan version number this subscription is pinned to.
     /// Null = always uses the latest version.
-    /// Set when plan is republished — existing subscribers keep their version.
+    /// Set when plan is republished â€” existing subscribers keep their version.
     /// </summary>
     public int? TenantPlanVersionNumber { get; set; }
 
-    // ── Promotion Tracking ──
+    // â”€â”€ Promotion Tracking â”€â”€
 
     /// <summary>The promotion applied at subscription time. Null = no promo used.</summary>
     public Guid? PromotionId { get; set; }
 
-    /// <summary>Snapshot of the promo code used (for audit — survives promotion deletion).</summary>
+    /// <summary>Snapshot of the promo code used (for audit â€” survives promotion deletion).</summary>
     [MaxLength(50)]
     public string? PromotionCode { get; set; }
 
@@ -100,7 +103,7 @@ public class UserSubscription : AuditableEntity<Guid>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? OriginalPrice { get; set; }
 
-    // ── Payment ──
+    // â”€â”€ Payment â”€â”€
 
     /// <summary>Payment method identifier (e.g. "stripe", "manual", "free").</summary>
     [MaxLength(50)]
@@ -110,7 +113,7 @@ public class UserSubscription : AuditableEntity<Guid>
     [MaxLength(255)]
     public string? ExternalPaymentId { get; set; }
 
-    // ── Grace Period ──
+    // â”€â”€ Grace Period â”€â”€
 
     /// <summary>When the grace period ends after expiry. Null if not in grace period.</summary>
     public DateTime? GracePeriodEndsAt { get; set; }
@@ -118,19 +121,19 @@ public class UserSubscription : AuditableEntity<Guid>
     /// <summary>When the subscription was suspended. Null if not suspended.</summary>
     public DateTime? SuspendedAt { get; set; }
 
-    // ── Self-Service ──
+    // â”€â”€ Self-Service â”€â”€
 
     /// <summary>Whether this subscription was created via self-service (true) or admin assignment (false).</summary>
     public bool IsSelfService { get; set; }
 
-    // ── Navigation ──
+    // â”€â”€ Navigation â”€â”€
     /// <summary>The tenant plan this subscription is for.</summary>
     public virtual TenantPlan TenantPlan { get; set; } = null!;
 
-    /// <summary>The promotion used (nullable — may be deleted).</summary>
+    /// <summary>The promotion used (nullable â€” may be deleted).</summary>
     public virtual TenantPlanPromotion? Promotion { get; set; }
 
-    // ── Computed helpers (not persisted) ── 
+    // â”€â”€ Computed helpers (not persisted) â”€â”€ 
 
     /// <summary>True if subscription status is Active, Trial, or Free.</summary>
     public new bool IsActive =>

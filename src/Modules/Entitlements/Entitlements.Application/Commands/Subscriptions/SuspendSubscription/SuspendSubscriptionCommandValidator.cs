@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
+﻿using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -7,6 +7,9 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 
 /// <summary>Validates SuspendSubscriptionCommand inputs.</summary>
+/// <summary>
+/// Represents the SuspendSubscriptionCommandValidator type.
+/// </summary>
 public sealed class SuspendSubscriptionCommandValidator : AbstractValidator<SuspendSubscriptionCommand>
 {
     public SuspendSubscriptionCommandValidator(ILocalizer l)

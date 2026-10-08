@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 
 namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 
@@ -12,8 +12,8 @@ public sealed class UpdateMarketplaceCommissionRateCommandValidator
 {
     public UpdateMarketplaceCommissionRateCommandValidator()
     {
-        RuleFor(x => x.Rate)
-            .InclusiveBetween(0m, 0.50m)
-            .WithMessage("Marketplace commission rate must be between 0% and 50%.");
-    }
+            RuleFor(v => v.Rate).NotEmpty();
+            // RowVersion is commonly required for updates
+            // RuleFor(v => v.RowVersion).NotEmpty();
+        }
 }

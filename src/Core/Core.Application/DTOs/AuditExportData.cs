@@ -1,4 +1,4 @@
-namespace Core.Application.DTOs;
+﻿namespace Core.Application.DTOs;
 
 /// <summary>
 /// Aggregated data for professional audit export reports.
@@ -6,7 +6,7 @@ namespace Core.Application.DTOs;
 /// </summary>
 public sealed class AuditExportData
 {
-    // ─── Filter Metadata ──────────────────────────────────
+    // â”€â”€â”€ Filter Metadata â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public string? FilterEventType { get; init; }
     public string? FilterUsername { get; init; }
     public string? FilterEntityType { get; init; }
@@ -18,10 +18,10 @@ public sealed class AuditExportData
     public string? GeneratedBy { get; init; }
     public string? TenantName { get; init; }
 
-    // ─── Raw Data ─────────────────────────────────────────
+    // â”€â”€â”€ Raw Data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public IReadOnlyList<AuditExportRow> Rows { get; init; } = [];
 
-    // ─── Summary Statistics ───────────────────────────────
+    // â”€â”€â”€ Summary Statistics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public int TotalEvents { get; init; }
     public int SuccessCount { get; init; }
     public int FailureCount { get; init; }
@@ -32,7 +32,7 @@ public sealed class AuditExportData
     public string? TopEventType { get; init; }
     public string? PeakHour { get; init; }
 
-    // ─── Analytics ────────────────────────────────────────
+    // â”€â”€â”€ Analytics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public IReadOnlyList<EventTypeDistribution> EventDistribution { get; init; } = [];
     public IReadOnlyList<DailyActivityPoint> DailyActivity { get; init; } = [];
     public IReadOnlyList<TopUserEntry> TopUsers { get; init; } = [];
@@ -40,6 +40,9 @@ public sealed class AuditExportData
     public IReadOnlyList<SecurityEventEntry> SecurityEvents { get; init; } = [];
 }
 
+/// <summary>
+/// Represents the AuditExportRow type.
+/// </summary>
 public sealed record AuditExportRow(
     Guid Id,
     string EventType,
@@ -56,12 +59,24 @@ public sealed record AuditExportRow(
     Guid? TenantId
 );
 
+/// <summary>
+/// Represents the EventTypeDistribution type.
+/// </summary>
 public sealed record EventTypeDistribution(string EventType, int Count, double Percentage);
 
+/// <summary>
+/// Represents the DailyActivityPoint type.
+/// </summary>
 public sealed record DailyActivityPoint(DateTime Date, int Total, int Success, int Failure);
 
+/// <summary>
+/// Represents the TopUserEntry type.
+/// </summary>
 public sealed record TopUserEntry(string Username, int EventCount, int FailureCount);
 
+/// <summary>
+/// Represents the TopIPEntry type.
+/// </summary>
 public sealed record TopIPEntry(
     string IpAddress,
     int EventCount,
@@ -69,6 +84,9 @@ public sealed record TopIPEntry(
     string? LastUsername
 );
 
+/// <summary>
+/// Represents the SecurityEventEntry type.
+/// </summary>
 public sealed record SecurityEventEntry(string EventType, int Count, DateTime? LastOccurrence);
 
 /// <summary>
