@@ -51,6 +51,13 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyOrganization"));
         }
 
+        // ADR-002: a subtype belongs to exactly one Party for its lifetime.
+        // Re-parenting it would silently change the organization's canonical identity.
+        if (request.PartyId != entity.PartyId)
+        {
+            return Error.Validation(ErrorCodes.ValidationFailed, "A PartyOrganization cannot be reassigned to another Party.");
+        }
+
         var party = await _partyRepository.GetByIdAsync(request.PartyId, ct);
         if (party == null || party.IsDeleted)
         {
@@ -75,7 +82,6 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyOrganization"));
         }
 
-        entity.PartyId = request.PartyId;
         entity.LegalName = request.LegalName;
         entity.TaxId = request.TaxId;
 
