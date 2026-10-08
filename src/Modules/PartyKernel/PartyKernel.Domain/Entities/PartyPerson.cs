@@ -16,9 +16,9 @@ namespace PartyKernel.Domain.Entities;
 /// </summary>
 public class PartyPerson : AggregateRoot<Guid>, ITenantAwareEntity
 {
-    public Guid? TenantId { get; set; }
+    public Guid? TenantId { get; init; }
 
-    public Guid PartyId { get; set; }
+    public Guid PartyId { get; init; }
     public virtual Party PartyNavigation { get; set; } = null!;
     public string FirstName { get; set; } =
     null!;
