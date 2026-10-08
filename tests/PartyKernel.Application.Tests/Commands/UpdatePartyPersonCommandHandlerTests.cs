@@ -32,7 +32,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     {
         var command = new UpdatePartyPersonCommand("encrypted-id", Guid.NewGuid(), "Yusuf", "Karim", new DateTime(2010, 4, 3), true);
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, FirstName = "Omar", LastName = "Fahmy" };
+        var existingEntity = new Entity { Id = decryptedGuid, PartyId = command.PartyId, FirstName = "Omar", LastName = "Fahmy" };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -86,7 +86,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         // Arrange -- recovery: PartyId was previously assigned with zero existence/tenant check.
         var command = new UpdatePartyPersonCommand("encrypted-id", Guid.NewGuid(), "Yusuf", "Karim", new DateTime(2010, 4, 3), true);
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, PartyId = command.PartyId };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -105,7 +105,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     {
         var command = new UpdatePartyPersonCommand("encrypted-id", Guid.NewGuid(), "Yusuf", "Karim", new DateTime(2010, 4, 3), true);
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, FirstName = "Omar", LastName = "Fahmy" };
+        var existingEntity = new Entity { Id = decryptedGuid, PartyId = command.PartyId, FirstName = "Omar", LastName = "Fahmy" };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -139,4 +139,25 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+    [Fact]
+    public async Task Handle_ShouldRejectReparenting_WithoutSaving()
+    {
+        var id = Guid.NewGuid();
+        var oldPartyId = Guid.NewGuid();
+        var newPartyId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        var existing = new Entity { Id = id, PartyId = oldPartyId, FirstName = "Original", LastName = "Person" };
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var result = await _handler.Handle(
+            new UpdatePartyPersonCommand("encrypted-id", newPartyId, "Changed", "Person", null, false),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        existing.PartyId.Should().Be(oldPartyId);
+        existing.FirstName.Should().Be("Original");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
 }
