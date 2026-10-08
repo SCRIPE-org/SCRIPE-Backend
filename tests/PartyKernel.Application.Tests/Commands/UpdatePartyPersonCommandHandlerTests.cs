@@ -30,9 +30,10 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
-        var command = new UpdatePartyPersonCommand("encrypted-id", Guid.NewGuid(), "Yusuf", "Karim", new DateTime(2010, 4, 3), true);
+        var partyId = Guid.NewGuid();
+        var command = new UpdatePartyPersonCommand("encrypted-id", partyId, "Yusuf", "Karim", new DateTime(2010, 4, 3), true);
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, FirstName = "Omar", LastName = "Fahmy" };
+        var existingEntity = new Entity { Id = decryptedGuid, PartyId = partyId, FirstName = "Omar", LastName = "Fahmy" };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -42,7 +43,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        existingEntity.PartyId.Should().Be(command.PartyId);
+        existingEntity.PartyId.Should().Be(partyId);
         existingEntity.FirstName.Should().Be(command.FirstName);
         existingEntity.LastName.Should().Be(command.LastName);
         existingEntity.DateOfBirth.Should().Be(command.DateOfBirth);
@@ -139,4 +140,25 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+    [Fact]
+    public async Task Handle_ShouldRejectPartyIdReassignment()
+    {
+        var originalPartyId = Guid.NewGuid();
+        var otherPartyId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var command = new UpdatePartyPersonCommand("encrypted-id", otherPartyId, "Yusuf", "Karim", null, false);
+        var existing = new Entity { Id = childId, PartyId = originalPartyId, FirstName = "Omar", LastName = "Fahmy" };
+        _idEncryption.TryDecrypt(command.Id).Returns(childId);
+        _repository.GetByIdAsync(childId, Arg.Any<CancellationToken>()).Returns(existing);
+        _partyRepository.GetByIdAsync(otherPartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = otherPartyId, Type = PartyType.Person });
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        existing.PartyId.Should().Be(originalPartyId);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
 }
