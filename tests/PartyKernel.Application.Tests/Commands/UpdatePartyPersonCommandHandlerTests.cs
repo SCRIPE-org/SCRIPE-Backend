@@ -120,7 +120,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnConflict_WhenReassignedPartyAlreadyHasAnotherPersonRecord()
+    public async Task Handle_ShouldRejectReassignment_EvenWhenTargetHasAvailablePartyProfile()
     {
         var command = new UpdatePartyPersonCommand("encrypted-id", Guid.NewGuid(), "Yusuf", "Karim", new DateTime(2010, 4, 3), true);
         var decryptedGuid = Guid.NewGuid();
@@ -136,7 +136,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
     [Fact]
