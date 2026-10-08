@@ -349,6 +349,11 @@ public sealed class ApproveQrSessionCommandHandler
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
+        // Keep QR's plain-text device description within the refresh-token metadata column.
+        var qrDeviceInfo = $"QR Login: {session.InitiatorUserAgent}";
+        if (qrDeviceInfo.Length > RefreshToken.MaxDeviceInfoLength)
+            qrDeviceInfo = qrDeviceInfo[..RefreshToken.MaxDeviceInfoLength];
+
         // Store refresh token for the desktop session
         var refreshToken = new RefreshToken
         {
@@ -357,7 +362,7 @@ public sealed class ApproveQrSessionCommandHandler
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            DeviceInfo = $"QR Login: {session.InitiatorUserAgent}",
+            DeviceInfo = qrDeviceInfo,
             IpAddress = session.InitiatorIp,
         };
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
