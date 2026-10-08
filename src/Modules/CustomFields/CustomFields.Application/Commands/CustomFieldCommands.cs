@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using CustomFields.Application.DTOs;
@@ -140,6 +140,9 @@ public sealed record UpdateCustomFieldCommand(
 /// Trailing optional parameter, so every existing positional call site still compiles.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the DeleteCustomFieldCommand type.
+/// </summary>
 public sealed record DeleteCustomFieldCommand(string Id, bool Force = false)
     : ICommand, IInvalidatesCache, IRequireFeature
 {

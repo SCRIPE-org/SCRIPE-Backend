@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Emails;
@@ -21,6 +21,9 @@ public sealed record GetLeadStatusEmailPreviewQuery(
 ) : IQuery<Result<LeadStatusEmailPreviewResponse>>;
 
 /// <summary>Preview response for a status-change email.</summary>
+/// <summary>
+/// Represents the LeadStatusEmailPreviewResponse type.
+/// </summary>
 public sealed record LeadStatusEmailPreviewResponse(
     /// <summary>Pre-filled subject line (admin can override).</summary>
     string Subject,
@@ -53,6 +56,9 @@ public sealed record LeadStatusEmailPreviewResponse(
 );
 
 /// <summary>Handler for GetLeadStatusEmailPreviewQuery.</summary>
+/// <summary>
+/// Represents the GetLeadStatusEmailPreviewQueryHandler type.
+/// </summary>
 public sealed class GetLeadStatusEmailPreviewQueryHandler
     : IRequestHandler<GetLeadStatusEmailPreviewQuery, Result<LeadStatusEmailPreviewResponse>>
 {

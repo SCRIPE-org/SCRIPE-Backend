@@ -1,4 +1,4 @@
-using API.Security;
+﻿using API.Security;
 using Core.Application.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -8,7 +8,7 @@ namespace API.Middleware;
 /// Verifies that a request actually transited Cloudflare before any edge-supplied header
 /// (CF-IPCountry, CF-Connecting-IP, X-Forwarded-For) is trusted.
 ///
-/// Production architecture:  Client → Cloudflare → api.scripe.org → Render.
+/// Production architecture:  Client â†’ Cloudflare â†’ api.scripe.org â†’ Render.
 /// Cloudflare adds a secret header (request-header Transform Rule). Direct hits to the
 /// Render origin (or the onrender.com domain) lack it and are rejected with 403 — EXCEPT
 /// the documented health probes, which Render calls directly.
@@ -72,6 +72,9 @@ public sealed class CloudflareOriginVerificationMiddleware(
 }
 
 /// <summary>Per-request marker that the Cloudflare origin secret was verified.</summary>
+/// <summary>
+/// Represents the CloudflareOriginContextExtensions type.
+/// </summary>
 public static class CloudflareOriginContextExtensions
 {
     private const string VerifiedKey = "Scripe.CloudflareOriginVerified";
@@ -88,6 +91,9 @@ public static class CloudflareOriginContextExtensions
 }
 
 /// <summary>Registration helper for <see cref="CloudflareOriginVerificationMiddleware"/>.</summary>
+/// <summary>
+/// Represents the CloudflareOriginVerificationExtensions type.
+/// </summary>
 public static class CloudflareOriginVerificationExtensions
 {
     /// <summary>

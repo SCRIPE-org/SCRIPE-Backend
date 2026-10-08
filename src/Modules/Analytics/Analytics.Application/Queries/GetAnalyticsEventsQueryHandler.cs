@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Analytics.Application.DTOs;
@@ -7,6 +7,9 @@ using Analytics.Domain.Interfaces;
 namespace Analytics.Application.Queries;
 
 /// <summary>Handler for <see cref="GetAnalyticsEventsQuery"/>.</summary>
+/// <summary>
+/// Represents the GetAnalyticsEventsQueryHandler type.
+/// </summary>
 public sealed class GetAnalyticsEventsQueryHandler
     : IRequestHandler<GetAnalyticsEventsQuery, Result<PagedResult<AnalyticsEventResponse>>>
 {

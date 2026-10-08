@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+﻿using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -9,6 +9,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Subscriptions.AssignEdition;
 
 /// <summary>Assign an edition to a tenant (first-time).</summary>
+/// <summary>
+/// Represents the AssignEditionCommand type.
+/// </summary>
 public sealed record AssignEditionCommand(
     string TenantId,
     string EditionId,

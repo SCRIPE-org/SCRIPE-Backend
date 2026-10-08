@@ -1,10 +1,13 @@
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
 using CatalogPricing.Domain.Interfaces;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the PriceQuoteOverrideRepository type.
+/// </summary>
 public sealed class PriceQuoteOverrideRepository(CatalogPricingDbContext context)
     : Repository<PriceQuoteOverride, Guid>(context), IPriceQuoteOverrideRepository
 {

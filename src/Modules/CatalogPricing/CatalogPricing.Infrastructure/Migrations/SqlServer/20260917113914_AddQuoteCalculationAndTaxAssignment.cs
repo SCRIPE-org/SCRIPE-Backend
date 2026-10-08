@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CatalogPricing.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddQuoteCalculationAndTaxAssignment type.
+    /// </summary>
     public partial class AddQuoteCalculationAndTaxAssignment : Migration
     {
         /// <inheritdoc />

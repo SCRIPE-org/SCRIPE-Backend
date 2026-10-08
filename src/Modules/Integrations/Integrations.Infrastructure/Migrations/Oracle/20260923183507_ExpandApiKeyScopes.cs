@@ -5,6 +5,9 @@
 namespace Integrations.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the ExpandApiKeyScopes type.
+    /// </summary>
     public partial class ExpandApiKeyScopes : Migration
     {
         /// <inheritdoc />

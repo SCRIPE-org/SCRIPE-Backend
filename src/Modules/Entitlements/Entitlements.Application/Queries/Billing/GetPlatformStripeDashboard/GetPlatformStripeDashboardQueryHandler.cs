@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Billing.GetPlatformStripeDashboard;
+﻿using Entitlements.Application.Queries.Billing.GetPlatformStripeDashboard;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
@@ -9,6 +9,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Queries.Billing.GetPlatformStripeDashboard;
 
 /// <summary>Handler for GetPlatformStripeDashboardQuery.</summary>
+/// <summary>
+/// Represents the GetPlatformStripeDashboardQueryHandler type.
+/// </summary>
 public sealed class GetPlatformStripeDashboardQueryHandler
     : IRequestHandler<GetPlatformStripeDashboardQuery, Result<PlatformStripeDashboardResponse>>
 {
@@ -37,18 +40,18 @@ public sealed class GetPlatformStripeDashboardQueryHandler
     {
         try
         {
-            // ── Stripe API calls (live data) — fire all in parallel (HTTP-based, no shared state) ──
+            // â”€â”€ Stripe API calls (live data) — fire all in parallel (HTTP-based, no shared state) â”€â”€
             var accountTask = _stripePlatform.GetAccountInfoAsync(ct);
             var balanceTask = _stripePlatform.GetBalanceAsync(ct);
             var transactionsTask = _stripePlatform.GetRecentTransactionsAsync(10, ct);
             var payoutsTask = _stripePlatform.GetRecentPayoutsAsync(5, ct);
 
-            // ── Internal database queries — run SEQUENTIALLY (shared scoped DbContext is NOT thread-safe) ──
+            // â”€â”€ Internal database queries — run SEQUENTIALLY (shared scoped DbContext is NOT thread-safe) â”€â”€
             var (totalAccounts, activeAccounts, pendingOnboarding, disabledAccounts) =
                 await _accountRepo.GetAccountStatusCountsAsync(ct);
             var platformStats = await _commissionRepo.GetPlatformStatsAsync(ct);
 
-            // ── Now await the parallel Stripe calls ──
+            // â”€â”€ Now await the parallel Stripe calls â”€â”€
             await Task.WhenAll(accountTask, balanceTask, transactionsTask, payoutsTask);
 
             var connectSummary = new PlatformConnectSummary(

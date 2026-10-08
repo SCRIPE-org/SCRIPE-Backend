@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
+﻿using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -19,6 +19,9 @@ namespace Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 /// on "stripeconnect" refuses the entire write. See
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 2.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateTenantCommissionRateCommand type.
+/// </summary>
 public sealed record UpdateTenantCommissionRateCommand(
     string TenantId,
     decimal? Rate

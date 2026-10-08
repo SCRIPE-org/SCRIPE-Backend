@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Analytics.Application.DTOs;
@@ -7,6 +7,9 @@ using Analytics.Domain.Interfaces;
 namespace Analytics.Application.Queries;
 
 /// <summary>Handler for <see cref="GetDailyMetricsQuery"/>.</summary>
+/// <summary>
+/// Represents the GetDailyMetricsQueryHandler type.
+/// </summary>
 public sealed class GetDailyMetricsQueryHandler
     : IRequestHandler<GetDailyMetricsQuery, Result<IReadOnlyList<AnalyticsDailyMetricResponse>>>
 {

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
@@ -9,10 +9,13 @@ using Core.Domain.Abstractions;
 namespace Core.Application.Features.Webhooks.Queries;
 
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  DETAIL
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the GetWebhookSubscriptionByIdQueryHandler type.
+/// </summary>
 public sealed class GetWebhookSubscriptionByIdQueryHandler
     : IRequestHandler<GetWebhookSubscriptionByIdQuery, Result<WebhookSubscriptionResponse>>
 {

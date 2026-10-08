@@ -1,6 +1,9 @@
 ﻿namespace Venue.Domain.Entities;
 
 /// <summary>How concurrent usage is allocated against a leaf <see cref="SchedulableResource"/>.</summary>
+/// <summary>
+/// Represents the ResourceAllocationMode type.
+/// </summary>
 public enum ResourceAllocationMode
 {
     /// <summary>The whole resource is allocated to one booking at a time.</summary>

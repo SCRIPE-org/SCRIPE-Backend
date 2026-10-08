@@ -3,6 +3,9 @@ using Venue.Application.Commands;
 
 namespace Venue.Application.DTOs;
 
+/// <summary>
+/// Represents the ReplaceAvailabilityCalendarRequest type.
+/// </summary>
 public sealed record ReplaceAvailabilityCalendarRequest(
     [Required] string TimeZoneId,
     DateTime EffectiveFrom,

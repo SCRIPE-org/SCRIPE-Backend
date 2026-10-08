@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Editions.SetEditionPrices;
+﻿using Entitlements.Application.Commands.Editions.SetEditionPrices;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -14,8 +14,8 @@ namespace Entitlements.Application.Commands.Editions.SetEditionPrices;
 /// prices are keyed by currency/tier, not by a per-property name, so no individual property maps
 /// to "the price" and the precise <see cref="IHasRestrictableFields"/> per-property check cannot
 /// apply here. Implements <see cref="IBlanketRestrictedWrite"/> instead: per
-/// <c>SCRIPE_FieldLevelSecurity_Write_Path_Finding.md</c> §4b/§10 and
-/// <c>SCRIPE_FieldLevelSecurity_Write_Path_Implementation_Plan_2026-08-27.md</c> §4, any FLS
+/// <c>SCRIPE_FieldLevelSecurity_Write_Path_Finding.md</c> Â§4b/Â§10 and
+/// <c>SCRIPE_FieldLevelSecurity_Write_Path_Implementation_Plan_2026-08-27.md</c> Â§4, any FLS
 /// restriction configured on the resolved resource refuses the entire write -- this is a
 /// full-replace-with-omission-clears shape, the same class of risk as
 /// <c>SaveEntityCustomFieldValuesCommandHandler</c> but for pricing. The resource key is
@@ -24,6 +24,9 @@ namespace Entitlements.Application.Commands.Editions.SetEditionPrices;
 /// <see cref="Core.Application.Behaviors.FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/>'s
 /// resource derivation for every other endpoint on this controller.
 /// </remarks>
+/// <summary>
+/// Represents the SetEditionPricesCommand type.
+/// </summary>
 public sealed record SetEditionPricesCommand(string EditionId, List<EditionPriceEntry> Prices)
     : ICommand,
         IInvalidatesCache,

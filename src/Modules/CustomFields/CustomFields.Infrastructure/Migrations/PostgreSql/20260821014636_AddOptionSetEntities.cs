@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CustomFields.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddOptionSetEntities type.
+    /// </summary>
     public partial class AddOptionSetEntities : Migration
     {
         /// <inheritdoc />

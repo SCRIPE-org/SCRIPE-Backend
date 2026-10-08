@@ -1,12 +1,15 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 
 namespace Identity.Application;
 
+/// <summary>
+/// Represents the IdentityEntityTypeCatalog type.
+/// </summary>
 public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("identity.user", "Identity", "User", "المستخدم", "users");
+        registry.Register("identity.user", "Identity", "User", "Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù…", "users");
 
         // Admin: confirmed real and distinct from User -- its own DbSet/table
         // (Identity.Domain/Entities/Admin.cs), same credential surface as User
@@ -18,7 +21,7 @@ public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
         // deliberately, 2026-08-14, after confirming the structural evidence.
         // TenantId is nullable (a super admin has none); existence lookup
         // defers to the same ambient tenant-scoping pattern as identity.user.
-        registry.Register("identity.admin", "Identity", "Admin", "المسؤول", "admins");
+        registry.Register("identity.admin", "Identity", "Admin", "Ø§Ù„Ù…Ø³Ø¤ÙˆÙ„", "admins");
 
         // Tenant is deliberately NOT registered here, and this exclusion still
         // stands: it is platform/identity infrastructure (the tenant row
@@ -32,13 +35,13 @@ public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
         // groupings of its admins) -- real screen at
         // src/modules/admin/identity/user-groups in the frontend. Passes the D7
         // exclusion test Admin/Tenant above fail.
-        registry.Register("identity.user-group", "Identity", "User Group", "مجموعة المستخدمين", "user_groups");
+        registry.Register("identity.user-group", "Identity", "User Group", "Ù…Ø¬Ù…ÙˆØ¹Ø© Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù…ÙŠÙ†", "user_groups");
 
         // Theme: shared marketplace catalog row (LoginTheme), curated by platform
         // admins via the system-admin-only ThemeManagementView/SaveAsThemeModal/
         // ThemeDetailModal screens. Registered so those screens can attach custom
         // fields to a theme the same way other admin catalogs do; the "themes.*"
         // permissions guarding it are PlatformOnly (see IdentityPermissionProvider).
-        registry.Register("identity.theme", "Identity", "Theme", "السمة", "themes");
+        registry.Register("identity.theme", "Identity", "Theme", "Ø§Ù„Ø³Ù…Ø©", "themes");
     }
 }

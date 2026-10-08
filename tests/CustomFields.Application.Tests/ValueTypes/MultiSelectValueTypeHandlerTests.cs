@@ -21,7 +21,9 @@ public sealed class MultiSelectValueTypeHandlerTests
 
     private static CustomField Definition(string options = "Red\nGreen\nBlue", string key = "colors") => new()
     {
-        ValueType = CustomFieldValueType.MultiSelect, Key = key, Options = options,
+        ValueType = CustomFieldValueType.MultiSelect,
+        Key = key,
+        Options = options,
     };
 
     [Fact]

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +16,9 @@ using Microsoft.Extensions.Options;
 
 namespace API.Handlers;
 
+/// <summary>
+/// Represents the ChangePlanSagaCommand type.
+/// </summary>
 public sealed record ChangePlanSagaCommand(
     string SignupRef,
     string NewEditionId,
@@ -28,8 +31,14 @@ public sealed record ChangePlanSagaCommand(
     bool IsCloudflareOriginVerified
 ) : ICommand<ChangePlanSagaResult>;
 
+/// <summary>
+/// Represents the ChangePlanSagaResult type.
+/// </summary>
 public sealed record ChangePlanSagaResult(string CheckoutUrl);
 
+/// <summary>
+/// Represents the ChangePlanSagaCommandHandler type.
+/// </summary>
 public sealed class ChangePlanSagaCommandHandler(
     ISender mediator,
     IPublicEditionProvider editionProvider,
@@ -41,7 +50,7 @@ public sealed class ChangePlanSagaCommandHandler(
     public async Task<Result<ChangePlanSagaResult>> Handle(
         ChangePlanSagaCommand command, CancellationToken ct)
     {
-        // ── 1. Reset the Identity session ──
+        // â”€â”€ 1. Reset the Identity session â”€â”€
         var prepareResult = await mediator.Send(
             new PrepareChangePlanCommand(command.SignupRef), ct);
 
@@ -50,7 +59,7 @@ public sealed class ChangePlanSagaCommandHandler(
 
         var prep = prepareResult.Value;
 
-        // ── 2. Cancel old Entitlements sub + Stripe session (best-effort) ──
+        // â”€â”€ 2. Cancel old Entitlements sub + Stripe session (best-effort) â”€â”€
         if (!string.IsNullOrEmpty(prep.SubscriptionId) || !string.IsNullOrEmpty(prep.OldCheckoutSessionId))
         {
             await mediator.Send(
@@ -58,7 +67,7 @@ public sealed class ChangePlanSagaCommandHandler(
                 ct);
         }
 
-        // ── 3. Resolve country code and checkout mode for the new edition ──
+        // â”€â”€ 3. Resolve country code and checkout mode for the new edition â”€â”€
         var country = GeoIpApplicationHelper.DetectCountry(
             command.CfCountryHeader,
             command.XCountryCodeHeader,
@@ -100,7 +109,7 @@ public sealed class ChangePlanSagaCommandHandler(
             return Result.Failure<ChangePlanSagaResult>(
                 Error.Validation("invalid_edition", "This edition cannot be selected via change-plan. Use register or contact-sales."));
 
-        // ── 4. Create new Entitlements subscription + Stripe session ──
+        // â”€â”€ 4. Create new Entitlements subscription + Stripe session â”€â”€
         var assignResult = await mediator.Send(
             new AssignEditionSelfServiceCommand(
                 TenantId: prep.TenantId,
@@ -130,7 +139,7 @@ public sealed class ChangePlanSagaCommandHandler(
                 Error.Problem("checkout_init_failed", "Unable to initialize checkout."));
         }
 
-        // ── 5. Attach new checkout to the SignupSession ──
+        // â”€â”€ 5. Attach new checkout to the SignupSession â”€â”€
         var attachResult = await mediator.Send(
             new AttachCheckoutToSignupSessionCommand(
                 SignupRef: command.SignupRef,

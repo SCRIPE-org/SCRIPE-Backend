@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddPaymentTransactionGatewayIdUniqueIndex type.
+    /// </summary>
     public partial class AddPaymentTransactionGatewayIdUniqueIndex : Migration
     {
         /// <inheritdoc />

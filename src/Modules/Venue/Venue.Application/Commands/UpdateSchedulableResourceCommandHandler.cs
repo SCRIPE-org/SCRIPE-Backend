@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -11,6 +11,9 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Commands;
 
 /// <summary>Handler for UpdateSchedulableResourceCommand.</summary>
+/// <summary>
+/// Represents the UpdateSchedulableResourceCommandHandler type.
+/// </summary>
 public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<UpdateSchedulableResourceCommand, Result>
 {
     private readonly ISchedulableResourceRepository _repository;

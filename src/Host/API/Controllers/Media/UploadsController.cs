@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -500,8 +500,14 @@ public sealed record MediaUploadOwnerForm
         string.IsNullOrWhiteSpace(OwnerEntityTypeKey) != string.IsNullOrWhiteSpace(OwnerEntityId);
 }
 
+/// <summary>
+/// Represents the InitUploadRequest type.
+/// </summary>
 public record InitUploadRequest(string FileName, long FileSize, string? Scheme = "document");
 
+/// <summary>
+/// Represents the UploadChunkRequest type.
+/// </summary>
 public record UploadChunkRequest(IFormFile Chunk, long Offset);
 
 /// <summary>

@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddOperationalAlert type.
+    /// </summary>
     public partial class AddOperationalAlert : Migration
     {
         /// <inheritdoc />

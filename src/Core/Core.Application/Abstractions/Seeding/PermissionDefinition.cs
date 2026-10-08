@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions.Seeding;
+﻿namespace Core.Application.Abstractions.Seeding;
 
 /// <summary>
 /// Immutable definition of a single permission, provided by an IModulePermissionProvider.
@@ -18,6 +18,9 @@ namespace Core.Application.Abstractions.Seeding;
 /// matching — reachable only through an explicit platform-admin role assignment. Set this on
 /// permissions that manage data across ALL tenants, not a tenant's own self-service data.
 /// </param>
+/// <summary>
+/// Represents the PermissionDefinition type.
+/// </summary>
 public sealed record PermissionDefinition(
     string Resource,
     string Action,

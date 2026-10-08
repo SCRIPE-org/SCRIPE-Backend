@@ -1,7 +1,10 @@
-using CustomFields.Domain.Enums;
+﻿using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the ValueTypeHandlerRegistry type.
+/// </summary>
 public sealed class ValueTypeHandlerRegistry : IValueTypeHandlerRegistry
 {
     private readonly Dictionary<CustomFieldValueType, IValueTypeHandler> _handlers;

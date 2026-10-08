@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 
 namespace Core.Infrastructure.Outbox;
 
@@ -7,6 +7,9 @@ namespace Core.Infrastructure.Outbox;
 /// Each module registers one of these at startup via <see cref="OutboxContextRegistryExtensions.AddOutboxProcessing{TContext}"/>.
 /// </summary>
 /// <param name="ContextType">The concrete BaseDbContext-derived type for the module</param>
+/// <summary>
+/// Represents the OutboxContextRegistration type.
+/// </summary>
 public record OutboxContextRegistration(Type ContextType);
 
 /// <summary>

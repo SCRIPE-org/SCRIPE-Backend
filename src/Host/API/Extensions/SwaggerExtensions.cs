@@ -1,10 +1,13 @@
-
+﻿
 using System.Reflection;
 using Core.Infrastructure.Architecture;
 using Microsoft.OpenApi;
 
 namespace API.Extensions;
 
+/// <summary>
+/// Represents the SwaggerExtensions type.
+/// </summary>
 public static class SwaggerExtensions
 {
     /// <summary>

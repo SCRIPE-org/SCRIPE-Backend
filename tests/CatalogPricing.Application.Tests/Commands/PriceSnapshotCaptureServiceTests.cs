@@ -17,12 +17,18 @@ public sealed class PriceSnapshotCaptureServiceTests
         var quoteId = Guid.NewGuid();
         var snapshot = new PriceSnapshot
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, PriceQuoteId = quoteId,
-            ReservationId = reservationId, Status = PriceSnapshotStatus.PendingBinding,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PriceQuoteId = quoteId,
+            ReservationId = reservationId,
+            Status = PriceSnapshotStatus.PendingBinding,
         };
         var quote = new PriceQuote
         {
-            Id = quoteId, TenantId = tenantId, QuoteNumber = "QTE-1", Status = PriceQuoteStatus.Active,
+            Id = quoteId,
+            TenantId = tenantId,
+            QuoteNumber = "QTE-1",
+            Status = PriceQuoteStatus.Active,
         };
         var snapshots = Substitute.For<IPriceSnapshotRepository>();
         var quotes = Substitute.For<IPriceQuoteRepository>();

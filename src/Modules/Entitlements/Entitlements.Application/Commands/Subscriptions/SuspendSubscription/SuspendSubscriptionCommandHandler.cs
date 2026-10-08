@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions;
+﻿using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -16,6 +16,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 
 /// <summary>Handler for SuspendSubscriptionCommand - admin suspends a subscription.</summary>
+/// <summary>
+/// Represents the SuspendSubscriptionCommandHandler type.
+/// </summary>
 public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;

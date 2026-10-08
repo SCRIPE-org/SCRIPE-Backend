@@ -1,10 +1,10 @@
-namespace Core.Application.Sagas;
+﻿namespace Core.Application.Sagas;
 
 /// <summary>
 /// Defines a saga — a sequence of steps that must all succeed or all be compensated.
 /// <para>
 /// Each step has an Execute action and a Compensate action (undo).
-/// If step N fails, steps N-1 → 0 are compensated in reverse order.
+/// If step N fails, steps N-1 â†’ 0 are compensated in reverse order.
 /// </para>
 /// <example>
 /// <code>
@@ -18,6 +18,9 @@ namespace Core.Application.Sagas;
 /// </example>
 /// </summary>
 /// <typeparam name="TState">Shared state passed between all saga steps</typeparam>
+/// <summary>
+/// Represents the ISaga type.
+/// </summary>
 public interface ISaga<TState>
     where TState : class
 {

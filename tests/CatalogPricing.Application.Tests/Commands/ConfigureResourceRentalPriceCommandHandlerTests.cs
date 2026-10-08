@@ -85,18 +85,30 @@ public sealed class ConfigureResourceRentalPriceCommandHandlerTests
         var priorBookId = Guid.NewGuid();
         var rental = new ResourceRentalOffering
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, ResourceId = _resourceId, OfferingId = offeringId,
-            PriceBookId = priorBookId, Version = 7,
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            ResourceId = _resourceId,
+            OfferingId = offeringId,
+            PriceBookId = priorBookId,
+            Version = 7,
         };
         var offering = new Offering
         {
-            Id = offeringId, TenantId = _tenantId, CatalogItemId = Guid.NewGuid(), Name = "Court rental",
-            DefaultCurrencyCode = "USD", Status = OfferingStatus.Published,
+            Id = offeringId,
+            TenantId = _tenantId,
+            CatalogItemId = Guid.NewGuid(),
+            Name = "Court rental",
+            DefaultCurrencyCode = "USD",
+            Status = OfferingStatus.Published,
         };
         var priorBook = new PriceBook
         {
-            Id = priorBookId, TenantId = _tenantId, Name = "Prior", Code = "PB-PRIOR",
-            DefaultCurrencyCode = "USD", Status = PriceBookStatus.Active,
+            Id = priorBookId,
+            TenantId = _tenantId,
+            Name = "Prior",
+            Code = "PB-PRIOR",
+            DefaultCurrencyCode = "USD",
+            Status = PriceBookStatus.Active,
         };
         _rentals.GetByResourceIdForUpdateAsync(_resourceId, Arg.Any<CancellationToken>()).Returns([rental]);
         _offerings.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);

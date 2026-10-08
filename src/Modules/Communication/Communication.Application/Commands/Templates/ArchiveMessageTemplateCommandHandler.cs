@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Core.Application.Features.MessageTemplates.Commands;
@@ -7,6 +7,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Communication.Application.Commands.Templates;
 
+/// <summary>
+/// Represents the ArchiveMessageTemplateCommandHandler type.
+/// </summary>
 public sealed class ArchiveMessageTemplateCommandHandler : IRequestHandler<ArchiveMessageTemplateCommand, Result>
 {
     private readonly IMessageTemplateRepository _templateRepository;

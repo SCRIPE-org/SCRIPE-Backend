@@ -1,5 +1,8 @@
-namespace Integrations.Application.DTOs;
+﻿namespace Integrations.Application.DTOs;
 
+/// <summary>
+/// Represents the ApiKeyResponse type.
+/// </summary>
 public sealed record ApiKeyResponse(
     string Id,
     string Name,

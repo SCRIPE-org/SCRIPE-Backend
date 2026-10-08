@@ -1,4 +1,4 @@
-using Compliance.Domain.Entities;
+﻿using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
@@ -12,6 +12,9 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Supports cross-tenant administrative operations and background job processing.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the DataSubjectRequestRepository type.
+/// </summary>
 public class DataSubjectRequestRepository(ComplianceDbContext context)
     : Repository<DataSubjectRequest, Guid>(context), IDataSubjectRequestRepository
 {
@@ -88,6 +91,9 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
 /// Repository managing individual module processing tracking records for distributed DSR execution.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the DsrModuleExecutionRepository type.
+/// </summary>
 public class DsrModuleExecutionRepository(ComplianceDbContext context)
     : Repository<DsrModuleExecution, Guid>(context), IDsrModuleExecutionRepository
 {

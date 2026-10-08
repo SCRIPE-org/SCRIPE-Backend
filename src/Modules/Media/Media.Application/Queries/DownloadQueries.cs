@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -69,6 +69,9 @@ public record ValidateSessionQuery(string SessionId) : IQuery<string?>;
 /// it ownerless, which would be a perverse outcome for a column added to tighten access.
 /// </para>
 /// </remarks>
+/// <summary>
+/// Represents the CanAccessFileQuery type.
+/// </summary>
 public record CanAccessFileQuery(string FilePath) : IQuery<bool>;
 
 /// <summary>

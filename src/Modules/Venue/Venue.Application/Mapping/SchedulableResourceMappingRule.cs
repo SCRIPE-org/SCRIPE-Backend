@@ -1,4 +1,4 @@
-using AstraFlow.Mapper;
+﻿using AstraFlow.Mapper;
 using Venue.Application.DTOs;
 
 namespace Venue.Application.Mapping;
@@ -6,6 +6,9 @@ namespace Venue.Application.Mapping;
 using Entity = Venue.Domain.Entities.SchedulableResource;
 
 /// <summary>Explicit mapping rule for SchedulableResource entity DTOs.</summary>
+/// <summary>
+/// Represents the SchedulableResourceMappingRule type.
+/// </summary>
 public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
 {
     private const string CommercialReadinessNote =

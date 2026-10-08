@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CatalogPricing.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCatalogPricingCore type.
+    /// </summary>
     public partial class AddCatalogPricingCore : Migration
     {
         /// <inheritdoc />

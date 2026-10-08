@@ -5,6 +5,9 @@ using Venue.Application.DTOs;
 
 namespace Venue.Application.Queries;
 
+/// <summary>
+/// Represents the SearchAvailabilityQuery type.
+/// </summary>
 public sealed record SearchAvailabilityQuery(
     string ResourceId,
     string TimeZoneId,

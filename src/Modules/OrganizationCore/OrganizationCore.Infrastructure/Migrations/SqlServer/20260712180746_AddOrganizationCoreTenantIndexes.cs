@@ -5,6 +5,9 @@
 namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddOrganizationCoreTenantIndexes type.
+    /// </summary>
     public partial class AddOrganizationCoreTenantIndexes : Migration
     {
         /// <inheritdoc />

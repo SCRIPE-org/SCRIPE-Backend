@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -19,6 +19,9 @@ namespace CustomFields.Application.TypeChange;
 /// discover one — a caller either has the handle from the operation they performed, or they do not get
 /// to roll anything back. That is the whole access model for the snapshot store.
 /// </param>
+/// <summary>
+/// Represents the RollbackFieldTypeChangeCommand type.
+/// </summary>
 public sealed record RollbackFieldTypeChangeCommand(Guid JobRunId)
     : ICommand<RollbackFieldTypeChangeResult>, IInvalidatesCache, IRequireFeature
 {
@@ -44,6 +47,9 @@ public sealed record RollbackFieldTypeChangeCommand(Guid JobRunId)
 /// Whether the field's declared type was moved back. False when the snapshots disagree about which
 /// field they came from, which is a corruption signal rather than a normal outcome.
 /// </param>
+/// <summary>
+/// Represents the RollbackFieldTypeChangeResult type.
+/// </summary>
 public sealed record RollbackFieldTypeChangeResult(
     int SnapshotsFound,
     int Restored,

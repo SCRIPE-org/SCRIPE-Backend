@@ -1,9 +1,12 @@
-using Communication.Domain.Entities;
+﻿using Communication.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Communication.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class DeliveryAttemptConfiguration : IEntityTypeConfiguration<DeliveryAttempt>
 {
     public void Configure(EntityTypeBuilder<DeliveryAttempt> builder)

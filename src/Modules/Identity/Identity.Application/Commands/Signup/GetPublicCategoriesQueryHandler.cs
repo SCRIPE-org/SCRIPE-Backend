@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +9,9 @@ using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Signup;
 
+/// <summary>
+/// Represents the GetPublicCategoriesQueryHandler type.
+/// </summary>
 public sealed class GetPublicCategoriesQueryHandler
     : IRequestHandler<GetPublicCategoriesQuery, IReadOnlyList<PublicCategoryDto>>
 {

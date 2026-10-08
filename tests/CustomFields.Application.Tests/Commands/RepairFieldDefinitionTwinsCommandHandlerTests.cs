@@ -127,30 +127,30 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         string labelEn = "Shirt Size",
         string? options = null,
         DateTime? createdAt = null) => new()
-    {
-        Id = id,
-        TenantId = tenantId,
-        EntityTypeKey = "party.person",
-        Key = "shirt_size",
-        LabelEn = labelEn,
-        ValueType = type,
-        Options = options,
-        IsRequired = false,
-        IsActive = true,
-        SortOrder = 0,
-        CreatedAt = createdAt ?? new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-    };
+        {
+            Id = id,
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = labelEn,
+            ValueType = type,
+            Options = options,
+            IsRequired = false,
+            IsActive = true,
+            SortOrder = 0,
+            CreatedAt = createdAt ?? new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
 
     private static FieldDefinition Twin(
         Guid id, Guid? tenantId = null, string labelEn = "Stale Label") => new()
-    {
-        Id = id,
-        TenantId = tenantId,
-        EntityTypeKey = "party.person",
-        StableKey = "shirt_size",
-        LabelEn = labelEn,
-        Status = FieldDefinitionStatus.Published,
-    };
+        {
+            Id = id,
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            StableKey = "shirt_size",
+            LabelEn = labelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
 
     private static FieldVersion Version(
         Guid id, Guid definitionId, CustomFieldValueType type, FieldVersionStatus status = FieldVersionStatus.Published) =>

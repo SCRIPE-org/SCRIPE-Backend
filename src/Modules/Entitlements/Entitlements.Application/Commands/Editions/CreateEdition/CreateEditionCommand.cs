@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Editions.CreateEdition;
+﻿using Entitlements.Application.Commands.Editions.CreateEdition;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Editions.CreateEdition;
 
 /// <summary>Create a new edition with optional initial feature values.</summary>
+/// <summary>
+/// Represents the CreateEditionCommand type.
+/// </summary>
 public sealed record CreateEditionCommand(
     string Name,
     string? DisplayNameEn,
@@ -17,9 +20,9 @@ public sealed record CreateEditionCommand(
     string? RecommendationLabels,
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
-    // ── Category ──
+    // â”€â”€ Category â”€â”€
     string? EditionCategoryId = null,
-    // ── Billing Controls ──
+    // â”€â”€ Billing Controls â”€â”€
     bool AllowMonthly = true,
     bool AllowYearly = true,
     bool AllowLifetime = true,
@@ -30,11 +33,11 @@ public sealed record CreateEditionCommand(
     int GracePeriodDays = 0,
     int MaxActiveSubscriptions = -1,
     int TierLevel = 0,
-    // ── Downgrade / Overflow ──
+    // â”€â”€ Downgrade / Overflow â”€â”€
     string? OverflowPolicy = null,
-    // ── Stripe Connect per-edition commission override ──
+    // â”€â”€ Stripe Connect per-edition commission override â”€â”€
     decimal? ConnectCommissionRate = null,
-    // ── Self-Service Controls ──
+    // â”€â”€ Self-Service Controls â”€â”€
     bool IsSelfServiceEnabled = true,
     bool IsContactSalesOnly = false
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter

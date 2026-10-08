@@ -1,5 +1,8 @@
-namespace PartyKernel.Domain.Enums;
+﻿namespace PartyKernel.Domain.Enums;
 
+/// <summary>
+/// Represents the PartyRoleType type.
+/// </summary>
 public enum PartyRoleType
 {
     Customer = 0,

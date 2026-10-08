@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -115,4 +115,7 @@ public class CommissionInvoicesController : ControllerBase
     }
 }
 
+/// <summary>
+/// Represents the WaiveInvoiceRequest type.
+/// </summary>
 public record WaiveInvoiceRequest(string Reason);

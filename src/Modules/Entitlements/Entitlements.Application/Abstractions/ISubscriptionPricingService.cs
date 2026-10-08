@@ -1,4 +1,4 @@
-
+﻿
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 using Core.Application.Common;
@@ -7,13 +7,13 @@ namespace Entitlements.Application.Abstractions;
 
 /// <summary>
 /// Calculates subscription pricing based on edition prices, currency, and override adjustments.
-/// Core logic: EditionPrice lookup → explicit or converted → adjust with overrides → lock price.
+/// Core logic: EditionPrice lookup â†’ explicit or converted â†’ adjust with overrides â†’ lock price.
 /// </summary>
 public interface ISubscriptionPricingService
 {
     /// <summary>
     /// Calculate full pricing for a new or recalculated subscription.
-    /// Resolution: Explicit price → USD fallback conversion → Free ($0).
+    /// Resolution: Explicit price â†’ USD fallback conversion â†’ Free ($0).
     /// </summary>
     /// <param name="editionId">Edition to price</param>
     /// <param name="currency">Desired billing currency</param>
@@ -51,6 +51,9 @@ public interface ISubscriptionPricingService
 /// <param name="ExchangeRateToUsd">Rate snapshot: 1 unit of Currency = X USD</param>
 /// <param name="Currency">Billing currency</param>
 /// <param name="BillingCycle">Resolved billing cycle</param>
+/// <summary>
+/// Represents the SubscriptionPricing type.
+/// </summary>
 public record SubscriptionPricing(
     decimal BaseAmount,
     decimal AdjustmentAmount,

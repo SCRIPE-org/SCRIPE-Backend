@@ -1,10 +1,13 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Represents the UpdateCustomFieldCommandHandler type.
+/// </summary>
 public sealed partial class UpdateCustomFieldCommandHandler
 {
     private sealed partial class UpdateCustomFieldValidator

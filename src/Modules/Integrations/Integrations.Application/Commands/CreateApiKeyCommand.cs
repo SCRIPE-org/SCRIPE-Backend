@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -9,6 +9,9 @@ using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
+/// <summary>
+/// Represents the CreateApiKeyCommand type.
+/// </summary>
 public record CreateApiKeyCommand(
     Guid TenantId,
     string Name,
@@ -23,8 +26,14 @@ public record CreateApiKeyCommand(
     public string RequiredFeatureName => "Integrations.Enabled";
 }
 
+/// <summary>
+/// Represents the CreateApiKeyResult type.
+/// </summary>
 public record CreateApiKeyResult(string PlainTextKey, string Id);
 
+/// <summary>
+/// Represents the CreateApiKeyCommandHandler type.
+/// </summary>
 public sealed class CreateApiKeyCommandHandler
     : IRequestHandler<CreateApiKeyCommand, Result<CreateApiKeyResult>>
 {

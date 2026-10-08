@@ -1,7 +1,10 @@
-namespace Identity.Application.DTOs.IdentityContext;
+﻿namespace Identity.Application.DTOs.IdentityContext;
 
 /// <summary>Identity context response DTOs — actor context, scope grants, memberships, devices.</summary>
 
+/// <summary>
+/// Represents the ActorContextResponse type.
+/// </summary>
 public sealed record ActorContextResponse(
     string AdminId,
     string? HomeTenantId,
@@ -11,8 +14,14 @@ public sealed record ActorContextResponse(
     string? TenantHierarchyPath
 );
 
+/// <summary>
+/// Represents the EffectiveScopeResponse type.
+/// </summary>
 public sealed record EffectiveScopeResponse(string PermissionCode, string Scope);
 
+/// <summary>
+/// Represents the TenantMembershipResponse type.
+/// </summary>
 public sealed record TenantMembershipResponse(
     string Id,
     string MemberTenantId,
@@ -21,6 +30,9 @@ public sealed record TenantMembershipResponse(
     DateTime? ExpiresAt
 );
 
+/// <summary>
+/// Represents the ScopeGrantResponse type.
+/// </summary>
 public sealed record ScopeGrantResponse(
     string Id,
     string PermissionResource,
@@ -32,6 +44,9 @@ public sealed record ScopeGrantResponse(
     bool IsRevoked
 );
 
+/// <summary>
+/// Represents the DeviceRegistrationResponse type.
+/// </summary>
 public sealed record DeviceRegistrationResponse(
     string Id,
     string DeviceIdentifier,

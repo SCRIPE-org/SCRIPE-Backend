@@ -1,23 +1,17 @@
-using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
 
 /// <summary>
-/// Defines utility methods and parameters for the Renew User Subscription Command Validator component within the identity, billing, or system layers.
+/// Validator for RenewUserSubscriptionCommand.
 /// </summary>
-public sealed class RenewUserSubscriptionCommandValidator
-    : AbstractValidator<RenewUserSubscriptionCommand>
+public sealed class RenewUserSubscriptionCommandValidator : AbstractValidator<RenewUserSubscriptionCommand>
 {
-    public RenewUserSubscriptionCommandValidator(ILocalizer l)
+    public RenewUserSubscriptionCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.id"] }]);
-
-        RuleFor(x => x.TenantId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.tenantId"] }]);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

@@ -7,10 +7,15 @@ using Venue.Application.Authorization;
 using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
+using Core.Application.Authorization;
+
 
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetBookingHoldsQuery.</summary>
+/// <summary>
+/// Represents the GetBookingHoldsQueryHandler type.
+/// </summary>
 public sealed class GetBookingHoldsQueryHandler
     : IRequestHandler<GetBookingHoldsQuery, Result<PagedResult<BookingHoldListResponse>>>
 {
@@ -20,7 +25,8 @@ public sealed class GetBookingHoldsQueryHandler
     private readonly ILocalizer _l;
     private readonly IReservationRepository _reservations;
     private readonly ISchedulableResourceRepository _resources;
-    private readonly VenueOperationalScopeGuard _scope;
+    private readonly IOperationalScopeAccessResolver _scopeGuard;
+    private readonly ICurrentUser _currentUser;
 
     public GetBookingHoldsQueryHandler(
         IBookingHoldRepository repository,
@@ -29,7 +35,8 @@ public sealed class GetBookingHoldsQueryHandler
         ILocalizer localizer,
         IReservationRepository reservations,
         ISchedulableResourceRepository resources,
-        VenueOperationalScopeGuard scope)
+        IOperationalScopeAccessResolver scopeGuard,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -37,7 +44,8 @@ public sealed class GetBookingHoldsQueryHandler
         _l = localizer;
         _reservations = reservations;
         _resources = resources;
-        _scope = scope;
+        _scopeGuard = scopeGuard;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<BookingHoldListResponse>>> Handle(
@@ -57,27 +65,27 @@ public sealed class GetBookingHoldsQueryHandler
             reservationId = decrypted.Value;
         }
 
-        var (items, totalCount) = await _repository.GetPagedAsync(request.Page, request.PageSize, reservationId, ct);
-
-        var authorized = new List<BookingHold>(items.Count);
-        foreach (var hold in items)
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? Guid.Empty;
+        IReadOnlyCollection<Guid>? allowedIds = null;
+        if (tenantId != Guid.Empty)
         {
-            var reservation = await _reservations.GetByIdAsync(hold.ReservationId, ct);
-            if (reservation is null || reservation.IsDeleted)
-                continue;
-
-            var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
-            if (resource is not null && !resource.IsDeleted
-                && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
-                authorized.Add(hold);
+            var targets = await _resources.GetAllTargetsAsync(tenantId, ct);
+            var scopeTargets = targets.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
+            allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(tenantId, scopeTargets, ct);
         }
 
-        var dtos = _mapper.Map<List<BookingHoldListResponse>>(
-            authorized.Count == items.Count ? items : authorized);
+        var page = Math.Max(1, request.Page);
+        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+
+        var (items, totalCount) = await _repository.GetPagedAsync(page, pageSize, reservationId, allowedIds, ct);
+
+        var dtos = _mapper.Map<List<BookingHoldListResponse>>(items);
         return new PagedResult<BookingHoldListResponse>(
             dtos,
-            authorized.Count == items.Count ? totalCount : authorized.Count,
-            request.Page,
-            request.PageSize);
+            totalCount,
+            page,
+            pageSize);
     }
 }
+
+

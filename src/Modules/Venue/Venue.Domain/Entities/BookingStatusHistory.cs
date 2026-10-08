@@ -20,7 +20,7 @@ public class BookingStatusHistory : AuditableEntity<Guid>, ITenantAwareEntity
     public ReservationStatus ToStatus { get; set; }
 
     /// <summary>The Decision Register D-01 transition code, e.g. "T01", "T03" — kept as a stable, human-traceable label independent of the enum's own naming.</summary>
-    public string TransitionCode { get; set; } = null!;
+    public string TransitionCode { get; set; } = string.Empty;
 
     /// <summary>The acting admin/operator, from <c>ICurrentUser.Id</c> at the time of the transition. Null for system-driven transitions.</summary>
     public Guid? ActorId { get; set; }
@@ -30,4 +30,7 @@ public class BookingStatusHistory : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Correlates every row/event produced by the single command invocation that caused this transition (D-17 event envelope shape).</summary>
     public Guid CorrelationId { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

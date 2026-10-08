@@ -66,14 +66,14 @@ public class EntityReferenceValueTypeHandlerTests
         // that the cipher works. "enc:" makes an accidentally-unencrypted id visible in an assertion
         // instead of the two forms being indistinguishable Guids.
         IdEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => "enc:" + c.Arg<Guid>());
-            _ = IdEncryption.TryDecrypt(Arg.Any<string>()).Returns(c =>
-            {
-                  var raw = c.Arg<string>();
-                  return raw?.StartsWith("enc:", StringComparison.Ordinal) is true
-                  && Guid.TryParse(raw[4..], out var id)
-                      ? id
-                      : (Guid?)null;
-            });
+        _ = IdEncryption.TryDecrypt(Arg.Any<string>()).Returns(c =>
+        {
+            var raw = c.Arg<string>();
+            return raw?.StartsWith("enc:", StringComparison.Ordinal) is true
+                && Guid.TryParse(raw[4..], out var id)
+                    ? id
+                    : (Guid?)null;
+        });
     }
 
     protected virtual EntityReferenceValueTypeHandler CreateHandler() =>

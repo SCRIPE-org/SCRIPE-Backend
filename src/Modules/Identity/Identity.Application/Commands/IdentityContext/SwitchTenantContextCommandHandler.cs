@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -8,6 +8,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.IdentityContext;
 
+/// <summary>
+/// Represents the SwitchTenantContextCommandHandler type.
+/// </summary>
 public sealed class SwitchTenantContextCommandHandler : IRequestHandler<SwitchTenantContextCommand, Result>
 {
     private readonly ITenantMembershipRepository _memberships;

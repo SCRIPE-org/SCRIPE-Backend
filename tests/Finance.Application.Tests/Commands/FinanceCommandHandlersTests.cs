@@ -115,9 +115,17 @@ public sealed class FinanceCommandHandlersTests
     {
         var existing = new RecordedPayment
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, PaymentNumber = "PAY-1", CurrencyCode = "USD",
-            Amount = 50m, Method = PaymentMethod.Cash, PayerPartyId = _payerId, IdempotencyKey = "payment-key",
-            ExternalReference = "receipt", Reason = "cash desk", RecordedAtUtc = DateTime.UtcNow,
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 50m,
+            Method = PaymentMethod.Cash,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "payment-key",
+            ExternalReference = "receipt",
+            Reason = "cash desk",
+            RecordedAtUtc = DateTime.UtcNow,
         };
         _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>()).Returns(existing);
 
@@ -135,9 +143,17 @@ public sealed class FinanceCommandHandlersTests
     {
         _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>()).Returns(new RecordedPayment
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, PaymentNumber = "PAY-1", CurrencyCode = "USD",
-            Amount = 49m, Method = PaymentMethod.Cash, PayerPartyId = _payerId, IdempotencyKey = "payment-key",
-            ExternalReference = "receipt", Reason = "cash desk", RecordedAtUtc = DateTime.UtcNow,
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 49m,
+            Method = PaymentMethod.Cash,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "payment-key",
+            ExternalReference = "receipt",
+            Reason = "cash desk",
+            RecordedAtUtc = DateTime.UtcNow,
         });
 
         var result = await CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
@@ -169,13 +185,27 @@ public sealed class FinanceCommandHandlersTests
         _ids.TryDecrypt("invoice").Returns(invoiceId);
         var payment = new RecordedPayment
         {
-            Id = paymentId, TenantId = _tenantId, PaymentNumber = "PAY-1", CurrencyCode = "USD", Amount = 100m,
-            AllocatedAmount = 0m, PayerPartyId = _payerId, IdempotencyKey = "origin", RecordedAtUtc = DateTime.UtcNow,
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 100m,
+            AllocatedAmount = 0m,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
         };
         var invoice = new CustomerInvoice
         {
-            Id = invoiceId, TenantId = _tenantId, InvoiceNumber = "INV-1", CurrencyCode = "USD", TotalAmount = 100m,
-            PaidAmount = 0m, CustomerPartyId = _customerId, PayerPartyId = _payerId, IssuedAtUtc = DateTime.UtcNow,
+            Id = invoiceId,
+            TenantId = _tenantId,
+            InvoiceNumber = "INV-1",
+            CurrencyCode = "USD",
+            TotalAmount = 100m,
+            PaidAmount = 0m,
+            CustomerPartyId = _customerId,
+            PayerPartyId = _payerId,
+            IssuedAtUtc = DateTime.UtcNow,
         };
         _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(payment);
         _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(invoice);
@@ -208,13 +238,25 @@ public sealed class FinanceCommandHandlersTests
         _ids.TryDecrypt("invoice").Returns(invoiceId);
         _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
         {
-            Id = paymentId, TenantId = _tenantId, PaymentNumber = "PAY-1", CurrencyCode = "USD", Amount = 10m,
-            PayerPartyId = _payerId, IdempotencyKey = "origin", RecordedAtUtc = DateTime.UtcNow,
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 10m,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
         });
         _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(new CustomerInvoice
         {
-            Id = invoiceId, TenantId = _tenantId, InvoiceNumber = "INV-1", CurrencyCode = "USD", TotalAmount = 100m,
-            CustomerPartyId = _customerId, PayerPartyId = _payerId, IssuedAtUtc = DateTime.UtcNow,
+            Id = invoiceId,
+            TenantId = _tenantId,
+            InvoiceNumber = "INV-1",
+            CurrencyCode = "USD",
+            TotalAmount = 100m,
+            CustomerPartyId = _customerId,
+            PayerPartyId = _payerId,
+            IssuedAtUtc = DateTime.UtcNow,
         });
 
         var result = await CreateAllocationHandler().Handle(
@@ -233,8 +275,14 @@ public sealed class FinanceCommandHandlersTests
         _ids.TryDecrypt("payment").Returns(paymentId);
         _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
         {
-            Id = paymentId, TenantId = _tenantId, PaymentNumber = "PAY-1", CurrencyCode = "USD", Amount = 50m,
-            PayerPartyId = _payerId, IdempotencyKey = "origin", RecordedAtUtc = DateTime.UtcNow,
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 50m,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
         });
 
         PaymentReceipt? captured = null;
@@ -265,14 +313,28 @@ public sealed class FinanceCommandHandlersTests
         _ids.TryDecrypt("invoice").Returns(invoiceId);
         var payment = new RecordedPayment
         {
-            Id = paymentId, TenantId = _tenantId, PaymentNumber = "PAY-1", CurrencyCode = "USD", Amount = 100m,
-            AllocatedAmount = 100m, Status = PaymentStatus.Allocated, PayerPartyId = _payerId,
-            IdempotencyKey = "origin", RecordedAtUtc = DateTime.UtcNow,
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 100m,
+            AllocatedAmount = 100m,
+            Status = PaymentStatus.Allocated,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
         };
         var invoice = new CustomerInvoice
         {
-            Id = invoiceId, TenantId = _tenantId, InvoiceNumber = "INV-1", CurrencyCode = "USD", TotalAmount = 100m,
-            PaidAmount = 100m, Status = InvoiceStatus.Paid, CustomerPartyId = _customerId, PayerPartyId = _payerId,
+            Id = invoiceId,
+            TenantId = _tenantId,
+            InvoiceNumber = "INV-1",
+            CurrencyCode = "USD",
+            TotalAmount = 100m,
+            PaidAmount = 100m,
+            Status = InvoiceStatus.Paid,
+            CustomerPartyId = _customerId,
+            PayerPartyId = _payerId,
             IssuedAtUtc = DateTime.UtcNow,
         };
         _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(payment);
@@ -307,14 +369,28 @@ public sealed class FinanceCommandHandlersTests
         _ids.TryDecrypt("invoice").Returns(invoiceId);
         _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
         {
-            Id = paymentId, TenantId = _tenantId, PaymentNumber = "PAY-1", CurrencyCode = "USD", Amount = 100m,
-            AllocatedAmount = 100m, Status = PaymentStatus.Allocated, PayerPartyId = _payerId,
-            IdempotencyKey = "origin", RecordedAtUtc = DateTime.UtcNow,
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 100m,
+            AllocatedAmount = 100m,
+            Status = PaymentStatus.Allocated,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
         });
         _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(new CustomerInvoice
         {
-            Id = invoiceId, TenantId = _tenantId, InvoiceNumber = "INV-1", CurrencyCode = "USD", TotalAmount = 100m,
-            PaidAmount = 100m, Status = InvoiceStatus.Paid, CustomerPartyId = _customerId, PayerPartyId = _payerId,
+            Id = invoiceId,
+            TenantId = _tenantId,
+            InvoiceNumber = "INV-1",
+            CurrencyCode = "USD",
+            TotalAmount = 100m,
+            PaidAmount = 100m,
+            Status = InvoiceStatus.Paid,
+            CustomerPartyId = _customerId,
+            PayerPartyId = _payerId,
             IssuedAtUtc = DateTime.UtcNow,
         });
         _allocations.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>()).Returns(20m);

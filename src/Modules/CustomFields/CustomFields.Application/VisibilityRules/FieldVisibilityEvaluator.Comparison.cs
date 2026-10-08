@@ -1,8 +1,11 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 
 namespace CustomFields.Application.VisibilityRules;
 
+/// <summary>
+/// Represents the FieldVisibilityEvaluator type.
+/// </summary>
 public sealed partial class FieldVisibilityEvaluator
 {
     /// <summary>
@@ -21,38 +24,38 @@ public sealed partial class FieldVisibilityEvaluator
         {
             case JsonValueKind.True:
             case JsonValueKind.False:
-            {
-                var wanted = comparand.ValueKind == JsonValueKind.True;
-                if (operand is bool actual)
                 {
-                    return actual == wanted;
+                    var wanted = comparand.ValueKind == JsonValueKind.True;
+                    if (operand is bool actual)
+                    {
+                        return actual == wanted;
+                    }
+                    return bool.TryParse(AsString(operand), out var parsed) && parsed == wanted;
                 }
-                return bool.TryParse(AsString(operand), out var parsed) && parsed == wanted;
-            }
 
             case JsonValueKind.Number:
-            {
-                return TryAsDecimal(operand, out var actual)
-                    && comparand.TryGetDecimal(out var wanted)
-                    && actual == wanted;
-            }
+                {
+                    return TryAsDecimal(operand, out var actual)
+                        && comparand.TryGetDecimal(out var wanted)
+                        && actual == wanted;
+                }
 
             case JsonValueKind.String:
-            {
-                var wantedText = comparand.GetString();
-                if (wantedText is null)
                 {
-                    return false;
-                }
+                    var wantedText = comparand.GetString();
+                    if (wantedText is null)
+                    {
+                        return false;
+                    }
 
-                if (TryAsDateTime(operand, out var actualDate)
-                    && TryParseDateTime(wantedText, out var wantedDate))
-                {
-                    return actualDate == wantedDate;
-                }
+                    if (TryAsDateTime(operand, out var actualDate)
+                        && TryParseDateTime(wantedText, out var wantedDate))
+                    {
+                        return actualDate == wantedDate;
+                    }
 
-                return string.Equals(AsString(operand).Trim(), wantedText.Trim(), StringComparison.OrdinalIgnoreCase);
-            }
+                    return string.Equals(AsString(operand).Trim(), wantedText.Trim(), StringComparison.OrdinalIgnoreCase);
+                }
 
             case JsonValueKind.Null:
                 return false;

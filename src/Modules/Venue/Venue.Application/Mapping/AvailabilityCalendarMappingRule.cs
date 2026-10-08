@@ -6,6 +6,9 @@ namespace Venue.Application.Mapping;
 using Entity = Venue.Domain.Entities.AvailabilityCalendar;
 
 /// <summary>Explicit mapping rule for AvailabilityCalendar entity DTOs.</summary>
+/// <summary>
+/// Represents the AvailabilityCalendarMappingRule type.
+/// </summary>
 public sealed class AvailabilityCalendarMappingRule : IDeclaredObjectMappingRule
 {
     private static readonly ObjectMappingPair[] MappingPairs =

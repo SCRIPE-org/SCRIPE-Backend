@@ -5,74 +5,21 @@ using FluentValidation;
 namespace Core.Application.Features.MessageTemplates.Commands;
 
 /// <summary>
-/// Validates CreateMessageTemplateCommand — key format, channel enum, JSON validity for
-/// placeholderSchema/designVariables, language constraints, body requirements.
+/// Validator for CreateMessageTemplateCommand.
 /// </summary>
-public sealed class CreateMessageTemplateCommandValidator
-    : AbstractValidator<CreateMessageTemplateCommand>
+public sealed class CreateMessageTemplateCommandValidator : AbstractValidator<CreateMessageTemplateCommand>
 {
-    public CreateMessageTemplateCommandValidator(ILocalizer l)
+    public CreateMessageTemplateCommandValidator()
     {
-        RuleFor(x => x.Key)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = "key" }])
-            .MaximumLength(100)
-            .Matches("^[a-z0-9_-]+$")
-            .WithMessage(
-                "Template key must be lowercase alphanumeric with hyphens or underscores only."
-            );
-
-        RuleFor(x => x.Channel)
-            .NotEmpty()
-            .Must(c => Enum.TryParse<MessageChannel>(c, true, out _))
-            .WithMessage("Invalid channel. Must be 'Email', 'SMS', or 'Push'.");
-
-        RuleFor(x => x.Body)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = "body" }])
-            .MaximumLength(50_000)
-            .WithMessage(l["validation.maxLength", new { field = "body", max = 50_000 }]);
-
-        RuleFor(x => x.Subject).MaximumLength(500).When(x => x.Subject != null);
-
-        RuleFor(x => x.Language)
-            .NotEmpty()
-            .Must(lang => lang is "en" or "ar")
-            .WithMessage("Language must be 'en' or 'ar'.");
-
-        RuleFor(x => x.Description).MaximumLength(500).When(x => x.Description != null);
-
-        RuleFor(x => x.PlaceholderSchema)
-            .MaximumLength(4000)
-            .When(x => x.PlaceholderSchema != null)
-            .Must(BeValidJson)
-            .When(x => !string.IsNullOrWhiteSpace(x.PlaceholderSchema))
-            .WithMessage("PlaceholderSchema must be valid JSON.");
-
-        RuleFor(x => x.DesignVariables)
-            .MaximumLength(2000)
-            .When(x => x.DesignVariables != null)
-            .Must(BeValidJson)
-            .When(x => !string.IsNullOrWhiteSpace(x.DesignVariables))
-            .WithMessage("DesignVariables must be valid JSON.");
-
-        RuleFor(x => x.Category).MaximumLength(50).When(x => x.Category != null);
-
-        RuleFor(x => x.Tags).MaximumLength(500).When(x => x.Tags != null);
-    }
-
-    private static bool BeValidJson(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return true;
-        try
-        {
-            System.Text.Json.JsonDocument.Parse(json);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Channel).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Subject).MaximumLength(200).When(v => v.Subject != null);
+        RuleFor(v => v.Body).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Language).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+        RuleFor(v => v.PlaceholderSchema).MaximumLength(200).When(v => v.PlaceholderSchema != null);
+        RuleFor(v => v.DesignVariables).MaximumLength(200).When(v => v.DesignVariables != null);
+        RuleFor(v => v.Category).MaximumLength(200).When(v => v.Category != null);
+        RuleFor(v => v.Tags).MaximumLength(200).When(v => v.Tags != null);
     }
 }

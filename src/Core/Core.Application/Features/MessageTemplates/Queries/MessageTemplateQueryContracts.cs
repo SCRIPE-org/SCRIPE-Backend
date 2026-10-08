@@ -1,14 +1,17 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.MessageTemplates.Queries;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // DTOs
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the MessageTemplateResponse type.
+/// </summary>
 public sealed record MessageTemplateResponse(
     string Id,
     string Key,
@@ -30,10 +33,13 @@ public sealed record MessageTemplateResponse(
     DateTime? LastUsedAt
 );
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Queries
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the GetMessageTemplatesQuery type.
+/// </summary>
 public sealed record GetMessageTemplatesQuery(
     int Page = 1,
     int PageSize = 20,
@@ -44,4 +50,7 @@ public sealed record GetMessageTemplatesQuery(
     bool? IsActive = null
 ) : IQuery<Result<PagedResult<MessageTemplateResponse>>>;
 
+/// <summary>
+/// Represents the GetMessageTemplateByIdQuery type.
+/// </summary>
 public sealed record GetMessageTemplateByIdQuery(string Id) : IQuery<Result<MessageTemplateResponse>>;

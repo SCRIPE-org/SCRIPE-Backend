@@ -15,6 +15,9 @@ namespace Venue.Application.Commands;
 using Entity = Venue.Domain.Entities.AvailabilityException;
 
 /// <summary>Handler for CreateAvailabilityExceptionCommand.</summary>
+/// <summary>
+/// Represents the CreateAvailabilityExceptionCommandHandler type.
+/// </summary>
 public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<CreateAvailabilityExceptionCommand, Result<string>>
 {
     private readonly ISchedulableResourceRepository _resourceRepository;

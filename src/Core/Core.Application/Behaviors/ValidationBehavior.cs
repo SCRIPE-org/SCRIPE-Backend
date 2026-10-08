@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using FluentValidation;
 using AstraFlow.Mediator;
 
@@ -10,6 +10,9 @@ namespace Core.Application.Behaviors;
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type</typeparam>
+/// <summary>
+/// Represents the ValidationBehavior type.
+/// </summary>
 public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {

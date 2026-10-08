@@ -19,7 +19,6 @@ namespace API.Controllers;
 [BelongsToModule("CatalogPricing")]
 [Authorize]
 [AdminOnly]
-[EnableRateLimiting("per-user")]
 public sealed class PriceQuotesController(ISender mediator) : ControllerBase
 {
     [HttpPost("calculate")]

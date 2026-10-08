@@ -8,10 +8,13 @@
 /// on Core.Application and stores only the already-validated primitives.
 /// </summary>
 // ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
+/// <summary>
+/// Represents the OperatingPolicy type.
+/// </summary>
 public class OperatingPolicy
 {
     /// <summary>Validated IANA timezone id business hours are expressed in (never "browser local").</summary>
-    public string TimeZoneId { get; set; } = null!;
+    public string TimeZoneId { get; set; } = string.Empty;
 
     public OperatingDays Days { get; set; } = OperatingDays.All;
 
@@ -24,4 +27,7 @@ public class OperatingPolicy
 
     /// <summary>Minutes blocked after a booking's end for cleanup (0 = none).</summary>
     public int CleanupBufferMinutes { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

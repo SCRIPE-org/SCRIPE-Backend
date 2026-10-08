@@ -1,10 +1,13 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Helpers;
 using CustomFields.Domain.Entities;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the TextValueTypeHandler type.
+/// </summary>
 public sealed partial class TextValueTypeHandler
 {
     /// <summary>

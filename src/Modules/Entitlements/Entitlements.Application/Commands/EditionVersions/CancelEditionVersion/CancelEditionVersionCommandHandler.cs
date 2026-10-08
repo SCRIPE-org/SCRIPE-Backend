@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
+﻿using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -14,6 +14,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
 
 /// <summary>Handler for CancelEditionVersionCommand.</summary>
+/// <summary>
+/// Represents the CancelEditionVersionCommandHandler type.
+/// </summary>
 public sealed class CancelEditionVersionCommandHandler
     : IRequestHandler<CancelEditionVersionCommand, Result>
 {

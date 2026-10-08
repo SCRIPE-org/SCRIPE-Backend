@@ -436,24 +436,24 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
             Operation operation,
             string reason = NoShowReason,
             CancellationToken ct = default) => operation switch
-        {
-            Operation.CheckIn => new CheckInReservationCommandHandler(
-                    Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                    Localizer, CurrentUser, Substitute.For<ILogger<CheckInReservationCommandHandler>>(),
-                    Resources, VenueOperationalScopeGuardTestDouble.Allow())
-                .Handle(new CheckInReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
-            Operation.Complete => new CompleteReservationCommandHandler(
-                    Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                    Localizer, CurrentUser, Substitute.For<ILogger<CompleteReservationCommandHandler>>(),
-                    Resources, VenueOperationalScopeGuardTestDouble.Allow())
-                .Handle(new CompleteReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
-            Operation.NoShow => new MarkReservationNoShowCommandHandler(
-                    Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                    Localizer, CurrentUser, Substitute.For<ILogger<MarkReservationNoShowCommandHandler>>(),
-                    Resources, VenueOperationalScopeGuardTestDouble.Allow())
-                .Handle(new MarkReservationNoShowCommand(EncryptedReservationId, IdempotencyKey, reason), ct),
-            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
-        };
+            {
+                Operation.CheckIn => new CheckInReservationCommandHandler(
+                        Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
+                        Localizer, CurrentUser, Substitute.For<ILogger<CheckInReservationCommandHandler>>(),
+                        Resources, VenueOperationalScopeGuardTestDouble.Allow())
+                    .Handle(new CheckInReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
+                Operation.Complete => new CompleteReservationCommandHandler(
+                        Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
+                        Localizer, CurrentUser, Substitute.For<ILogger<CompleteReservationCommandHandler>>(),
+                        Resources, VenueOperationalScopeGuardTestDouble.Allow())
+                    .Handle(new CompleteReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
+                Operation.NoShow => new MarkReservationNoShowCommandHandler(
+                        Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
+                        Localizer, CurrentUser, Substitute.For<ILogger<MarkReservationNoShowCommandHandler>>(),
+                        Resources, VenueOperationalScopeGuardTestDouble.Allow())
+                    .Handle(new MarkReservationNoShowCommand(EncryptedReservationId, IdempotencyKey, reason), ct),
+                _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+            };
 
         public async Task AssertSingleTerminalReleaseAsync(
             CapacityLedgerEntryReason releaseReason,

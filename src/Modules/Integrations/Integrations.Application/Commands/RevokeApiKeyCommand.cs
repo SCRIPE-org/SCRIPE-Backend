@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
@@ -7,11 +7,17 @@ using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
+/// <summary>
+/// Represents the RevokeApiKeyCommand type.
+/// </summary>
 public record RevokeApiKeyCommand(Guid TenantId, string KeyId) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Integrations.Enabled";
 }
 
+/// <summary>
+/// Represents the RevokeApiKeyCommandHandler type.
+/// </summary>
 public sealed class RevokeApiKeyCommandHandler : IRequestHandler<RevokeApiKeyCommand, Result>
 {
     private readonly IRepository<ApiKey, Guid> _repository;

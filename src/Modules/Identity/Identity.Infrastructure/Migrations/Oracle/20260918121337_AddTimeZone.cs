@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddTimeZone type.
+    /// </summary>
     public partial class AddTimeZone : Migration
     {
         /// <inheritdoc />

@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CustomFields.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldsEncryption type.
+    /// </summary>
     public partial class AddCustomFieldsEncryption : Migration
     {
         /// <inheritdoc />

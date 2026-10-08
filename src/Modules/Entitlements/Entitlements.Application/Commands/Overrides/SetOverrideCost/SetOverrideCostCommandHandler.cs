@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Overrides.SetOverrideCost;
+﻿using Entitlements.Application.Commands.Overrides.SetOverrideCost;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -12,6 +12,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands.Overrides.SetOverrideCost;
 
 /// <summary>Set or update the cost adjustment for a tenant feature override.</summary>
+/// <summary>
+/// Represents the SetOverrideCostCommandHandler type.
+/// </summary>
 public sealed class SetOverrideCostCommandHandler : IRequestHandler<SetOverrideCostCommand, Result>
 {
     private readonly IOverrideCostRepository _costRepo;

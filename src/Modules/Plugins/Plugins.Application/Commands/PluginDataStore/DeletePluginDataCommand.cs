@@ -1,4 +1,4 @@
-using Core.Application.Caching;
+﻿using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 
@@ -11,6 +11,9 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// <paramref name="InstallationId"/>: a plugin token issued to installation A must not
 /// be able to delete installation B's data, even within the same tenant.
 /// </param>
+/// <summary>
+/// Represents the DeletePluginDataCommand type.
+/// </summary>
 public sealed record DeletePluginDataCommand(
     Guid InstallationId,
     Guid TenantId,

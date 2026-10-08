@@ -84,42 +84,42 @@ public sealed partial class FieldVisibilityEvaluator : IFieldVisibilityEvaluator
 
             case FieldVisibilityOperator.Equals:
             case FieldVisibilityOperator.NotEquals:
-            {
-                var equal = AreEqual(operand, condition.Value!.Value);
-                var wanted = condition.Operator == FieldVisibilityOperator.Equals;
-                return (equal == wanted, null);
-            }
+                {
+                    var equal = AreEqual(operand, condition.Value!.Value);
+                    var wanted = condition.Operator == FieldVisibilityOperator.Equals;
+                    return (equal == wanted, null);
+                }
 
             case FieldVisibilityOperator.In:
             case FieldVisibilityOperator.NotIn:
-            {
-                var anyMatch = false;
-                foreach (var candidate in condition.Value!.Value.EnumerateArray())
                 {
-                    if (AreEqual(operand, candidate))
+                    var anyMatch = false;
+                    foreach (var candidate in condition.Value!.Value.EnumerateArray())
                     {
-                        anyMatch = true;
-                        break;
+                        if (AreEqual(operand, candidate))
+                        {
+                            anyMatch = true;
+                            break;
+                        }
                     }
+                    var wanted = condition.Operator == FieldVisibilityOperator.In;
+                    return (anyMatch == wanted, null);
                 }
-                var wanted = condition.Operator == FieldVisibilityOperator.In;
-                return (anyMatch == wanted, null);
-            }
 
             case FieldVisibilityOperator.GreaterThan:
             case FieldVisibilityOperator.LessThan:
-            {
-                if (!TryCompareOrdered(operand, condition.Value!.Value, out var comparison))
                 {
-                    return (false,
-                        $"'{condition.FieldKey}' cannot be ordered against the rule's value "
-                        + "(the operand is absent, or the two are not both numeric or both dates)");
-                }
+                    if (!TryCompareOrdered(operand, condition.Value!.Value, out var comparison))
+                    {
+                        return (false,
+                            $"'{condition.FieldKey}' cannot be ordered against the rule's value "
+                            + "(the operand is absent, or the two are not both numeric or both dates)");
+                    }
 
-                return (condition.Operator == FieldVisibilityOperator.GreaterThan
-                    ? comparison > 0
-                    : comparison < 0, null);
-            }
+                    return (condition.Operator == FieldVisibilityOperator.GreaterThan
+                        ? comparison > 0
+                        : comparison < 0, null);
+                }
 
             default:
                 return (false, "the rule uses an operator this build cannot evaluate");

@@ -9,6 +9,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.CapacityLedgerEntry;
 
 /// <summary>CapacityLedgerEntry repository implementation. Append-only.</summary>
+/// <summary>
+/// Represents the CapacityLedgerEntryRepository type.
+/// </summary>
 public class CapacityLedgerEntryRepository : Repository<Entity, Guid>, ICapacityLedgerEntryRepository
 {
     public CapacityLedgerEntryRepository(VenueDbContext context)

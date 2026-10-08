@@ -18,15 +18,22 @@ public sealed class AvailabilityCalendarReadinessTests
         await using var context = harness.CreateContext(tenantId);
         var calendar = new AvailabilityCalendar
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-            TimeZoneId = "UTC", Status = AvailabilityCalendarStatus.Active,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ResourceId = resourceId,
+            TimeZoneId = "UTC",
+            Status = AvailabilityCalendarStatus.Active,
             EffectiveFrom = InstantUtc.AddDays(1),
         };
         calendar.Windows.Add(new AvailabilityWindow
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-            AvailabilityCalendarId = calendar.Id, DayOfWeek = DayOfWeek.Monday,
-            StartLocal = new TimeOnly(9, 0), EndLocal = new TimeOnly(17, 0),
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ResourceId = resourceId,
+            AvailabilityCalendarId = calendar.Id,
+            DayOfWeek = DayOfWeek.Monday,
+            StartLocal = new TimeOnly(9, 0),
+            EndLocal = new TimeOnly(17, 0),
         });
         context.AvailabilityCalendars.Add(calendar);
         await context.SaveChangesAsync();
@@ -70,17 +77,25 @@ public sealed class AvailabilityCalendarReadinessTests
         await using var context = harness.CreateContext(tenantId);
         var calendar = new AvailabilityCalendar
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-            TimeZoneId = "UTC", Status = AvailabilityCalendarStatus.Active,
-            EffectiveFrom = effectiveFrom, EffectiveTo = effectiveTo,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ResourceId = resourceId,
+            TimeZoneId = "UTC",
+            Status = AvailabilityCalendarStatus.Active,
+            EffectiveFrom = effectiveFrom,
+            EffectiveTo = effectiveTo,
         };
         if (withWindow)
         {
             calendar.Windows.Add(new AvailabilityWindow
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-                AvailabilityCalendarId = calendar.Id, DayOfWeek = DayOfWeek.Monday,
-                StartLocal = new TimeOnly(9, 0), EndLocal = new TimeOnly(17, 0),
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ResourceId = resourceId,
+                AvailabilityCalendarId = calendar.Id,
+                DayOfWeek = DayOfWeek.Monday,
+                StartLocal = new TimeOnly(9, 0),
+                EndLocal = new TimeOnly(17, 0),
             });
         }
         context.AvailabilityCalendars.Add(calendar);

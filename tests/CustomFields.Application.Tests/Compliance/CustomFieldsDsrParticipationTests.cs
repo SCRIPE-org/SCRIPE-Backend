@@ -152,8 +152,8 @@ public sealed class CustomFieldsDsrParticipationTests
 
     [Fact]
     public async Task Export_ShouldExcludeSoftDeletedValues()
-        // A soft-deleted value is not data the product still holds about the subject in any
-        // meaningful sense, and including it would make an export disagree with every read path.
+    // A soft-deleted value is not data the product still holds about the subject in any
+    // meaningful sense, and including it would make an export disagree with every read path.
     {
         using var db = Seeded();
 

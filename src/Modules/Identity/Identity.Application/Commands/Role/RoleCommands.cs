@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -28,6 +28,9 @@ public sealed record UpdateRoleCommand(
 /// </summary>
 /// <param name="Id">Encrypted role ID to delete</param>
 /// <param name="FallbackRoleId">Optional encrypted role ID to transfer admins to before deletion</param>
+/// <summary>
+/// Represents the DeleteRoleCommand type.
+/// </summary>
 public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
     : ICommand,
         IInvalidatesCache,

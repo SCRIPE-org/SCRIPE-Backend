@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
+﻿using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -12,6 +12,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 
 /// <summary>Handler for RemoveFeatureOverrideCommand.</summary>
+/// <summary>
+/// Represents the RemoveFeatureOverrideCommandHandler type.
+/// </summary>
 public sealed class RemoveFeatureOverrideCommandHandler
     : IRequestHandler<RemoveFeatureOverrideCommand, Result>
 {

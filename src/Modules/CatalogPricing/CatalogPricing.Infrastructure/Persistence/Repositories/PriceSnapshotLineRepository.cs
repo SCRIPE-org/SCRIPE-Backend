@@ -1,10 +1,13 @@
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
 using CatalogPricing.Domain.Interfaces;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the PriceSnapshotLineRepository type.
+/// </summary>
 public sealed class PriceSnapshotLineRepository : Repository<PriceSnapshotLine, Guid>, IPriceSnapshotLineRepository
 {
     public PriceSnapshotLineRepository(CatalogPricingDbContext context) : base(context)

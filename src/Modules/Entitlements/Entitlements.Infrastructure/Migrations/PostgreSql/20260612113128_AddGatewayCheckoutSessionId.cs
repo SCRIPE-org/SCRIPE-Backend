@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddGatewayCheckoutSessionId type.
+    /// </summary>
     public partial class AddGatewayCheckoutSessionId : Migration
     {
         /// <inheritdoc />

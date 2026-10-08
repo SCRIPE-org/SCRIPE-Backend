@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.MaintenanceBlock;
 
 /// <summary>MaintenanceBlock repository interface.</summary>
+/// <summary>
+/// Represents the IMaintenanceBlockRepository type.
+/// </summary>
 public interface IMaintenanceBlockRepository : IRepository<Entity, Guid>
 {
     /// <summary>Maintenance blocks for the resource whose [StartUtc, EndUtc) overlaps [startUtc, endUtc).</summary>

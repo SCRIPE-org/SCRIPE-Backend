@@ -16,4 +16,7 @@ public class BookingRequest : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Same-module reference to the Reservation this request stage belongs to (ordinary FK, no navigation back).</summary>
     public Guid ReservationId { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

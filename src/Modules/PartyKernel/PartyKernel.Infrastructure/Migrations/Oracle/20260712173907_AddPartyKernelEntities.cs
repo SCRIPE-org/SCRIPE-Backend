@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace PartyKernel.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddPartyKernelEntities type.
+    /// </summary>
     public partial class AddPartyKernelEntities : Migration
     {
         /// <inheritdoc />

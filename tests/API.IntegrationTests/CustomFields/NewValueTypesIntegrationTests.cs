@@ -649,12 +649,12 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
             switch (request)
             {
                 case SaveEntityCustomFieldValuesCommand saveCommand:
-                {
-                    await using var context = _contextFactory();
-                    var handler = BuildSaveHandler(context, _currentUser);
-                    var result = await handler.Handle(saveCommand, cancellationToken);
-                    return (TResponse)(object)result;
-                }
+                    {
+                        await using var context = _contextFactory();
+                        var handler = BuildSaveHandler(context, _currentUser);
+                        var result = await handler.Handle(saveCommand, cancellationToken);
+                        return (TResponse)(object)result;
+                    }
                 default:
                     // This fixture is deliberately scoped to exactly the one command type
                     // Proof 5 needs (SaveValues) -- anything else reaching here is a

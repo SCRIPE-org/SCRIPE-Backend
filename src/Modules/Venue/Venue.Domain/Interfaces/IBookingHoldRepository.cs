@@ -6,6 +6,9 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.BookingHold;
 
 /// <summary>BookingHold repository interface.</summary>
+/// <summary>
+/// Represents the IBookingHoldRepository type.
+/// </summary>
 public interface IBookingHoldRepository : IRepository<Entity, Guid>
 {
     /// <summary>The hold created under this idempotency key for the tenant, if one exists (ambient query filter scopes this). Unique per (TenantId, IdempotencyKey) — Test/Security/Migration Matrix §5.4.</summary>
@@ -93,5 +96,7 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
 
     /// <summary>Paged bookingHolds, optionally scoped to one reservation (the natural filter — a BookingHold references its owning Reservation by id and has no ResourceId of its own).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? reservationId = null, CancellationToken ct = default);
+        int page, int pageSize, Guid? reservationId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
 }
+
+

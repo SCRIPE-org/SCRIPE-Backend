@@ -1,4 +1,4 @@
-namespace Identity.Application.DTOs.Tenant;
+﻿namespace Identity.Application.DTOs.Tenant;
 
 using Identity.Domain.Enums;
 
@@ -123,6 +123,9 @@ public record UpdateTenantSettingsRequest
 }
 
 /// <summary>Request to reset draft branding to a known baseline.</summary>
+/// <summary>
+/// Represents the ResetBrandingRequest type.
+/// </summary>
 public record ResetBrandingRequest
 {
     /// <summary>Published, GlobalDefault, or FactoryDefault</summary>

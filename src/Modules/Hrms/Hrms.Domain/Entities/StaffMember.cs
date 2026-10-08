@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Hrms.Domain.Entities;
@@ -13,6 +13,9 @@ namespace Hrms.Domain.Entities;
 /// adds a domain-event list and takes nothing away; the only accompanying requirement is
 /// <c>builder.Ignore(e =&gt; e.DomainEvents)</c> in the EF configuration.
 /// </remarks>
+/// <summary>
+/// Represents the StaffMember type.
+/// </summary>
 public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }

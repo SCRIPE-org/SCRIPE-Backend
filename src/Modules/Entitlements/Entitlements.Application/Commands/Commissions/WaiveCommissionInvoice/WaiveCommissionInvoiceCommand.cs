@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
+﻿using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
@@ -12,4 +12,7 @@ namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 /// </summary>
 /// <param name="InvoiceId">Encrypted commission invoice identifier from the API boundary.</param>
 /// <param name="Reason">Required admin-supplied reason for waiving the invoice.</param>
+/// <summary>
+/// Represents the WaiveCommissionInvoiceCommand type.
+/// </summary>
 public sealed record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand;

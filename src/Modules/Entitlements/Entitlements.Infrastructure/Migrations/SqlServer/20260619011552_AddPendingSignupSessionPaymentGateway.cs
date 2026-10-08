@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddPendingSignupSessionPaymentGateway type.
+    /// </summary>
     public partial class AddPendingSignupSessionPaymentGateway : Migration
     {
         /// <inheritdoc />

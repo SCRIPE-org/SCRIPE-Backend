@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -9,6 +9,9 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 {
     [DbContext(typeof(PostgreSqlEntitlementsDbContext))]
     [Migration("20260620000000_AddLeadCommunicationLog")]
+    /// <summary>
+    /// Represents the AddLeadCommunicationLog type.
+    /// </summary>
     public partial class AddLeadCommunicationLog : Migration
     {
         /// <inheritdoc />

@@ -135,7 +135,10 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
         var profileId = Guid.NewGuid();
         var entity = new Entity
         {
-            Id = id, FacilityResourceProfileId = profileId, Name = "Court 1", UnitCount = 1,
+            Id = id,
+            FacilityResourceProfileId = profileId,
+            Name = "Court 1",
+            UnitCount = 1,
             Capacity = new CapacityPolicy { MaxConcurrentUsage = 1 },
         };
         _idEncryption.TryDecrypt("encrypted-id").Returns(id);

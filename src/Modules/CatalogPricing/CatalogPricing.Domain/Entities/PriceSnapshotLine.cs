@@ -1,8 +1,11 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Entities;
 
 /// <summary>Immutable line copied from the authoritative quote at snapshot capture time.</summary>
+/// <summary>
+/// Represents the PriceSnapshotLine type.
+/// </summary>
 public class PriceSnapshotLine : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }

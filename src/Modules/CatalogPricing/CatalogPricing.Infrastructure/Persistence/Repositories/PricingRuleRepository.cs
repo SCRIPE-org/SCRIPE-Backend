@@ -1,4 +1,4 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using CatalogPricing.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +7,9 @@ namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 using Entity = CatalogPricing.Domain.Entities.PricingRule;
 
 /// <summary>PricingRule repository implementation.</summary>
+/// <summary>
+/// Represents the PricingRuleRepository type.
+/// </summary>
 public class PricingRuleRepository : Repository<Entity, Guid>, IPricingRuleRepository
 {
     public PricingRuleRepository(CatalogPricingDbContext context)

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Application.Abstractions;
@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
 
 /// <summary>Schedules a safe commission retry without resetting durable attempt history.</summary>
+/// <summary>
+/// Represents the RetryCommissionInvoiceChargeCommandHandler type.
+/// </summary>
 public sealed class RetryCommissionInvoiceChargeCommandHandler(
     ICommissionInvoiceRepository invoices,
     ICommissionChargeAttemptRepository attempts,

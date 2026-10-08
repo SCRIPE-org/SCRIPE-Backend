@@ -1,8 +1,11 @@
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>Repository for reading and updating the singleton ConnectPlatformSettings.</summary>
+/// <summary>
+/// Represents the IConnectPlatformSettingsRepository type.
+/// </summary>
 public interface IConnectPlatformSettingsRepository
 {
     /// <summary>

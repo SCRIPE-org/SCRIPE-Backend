@@ -6,6 +6,9 @@ namespace Venue.Application.Mapping;
 using Entity = Venue.Domain.Entities.BookingHold;
 
 /// <summary>Explicit mapping rule for BookingHold entity DTOs.</summary>
+/// <summary>
+/// Represents the BookingHoldMappingRule type.
+/// </summary>
 public sealed class BookingHoldMappingRule : IDeclaredObjectMappingRule
 {
     private static readonly ObjectMappingPair[] MappingPairs =

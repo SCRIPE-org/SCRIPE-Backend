@@ -1,10 +1,13 @@
-namespace Identity.Application.DTOs.Tenant;
+﻿namespace Identity.Application.DTOs.Tenant;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // SYSTEM SETTINGS DTO
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>System-level customization settings response.</summary>
+/// <summary>
+/// Represents the SystemSettingsResponse type.
+/// </summary>
 public record SystemSettingsResponse
 {
     public string? DefaultThemeJson { get; init; }
@@ -27,21 +30,27 @@ public record SystemSettingsResponse
     public int SettingsVersion { get; init; }
 }
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // ADMIN SETTINGS DTO
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Per-admin personal settings response.</summary>
+/// <summary>
+/// Represents the AdminSettingsResponse type.
+/// </summary>
 public record AdminSettingsResponse
 {
     public string? AdminSettingsJson { get; init; }
 }
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // SETTINGS AUDIT LOG ENTRY
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>A single entry in the settings version history.</summary>
+/// <summary>
+/// Represents the SettingsAuditLogEntry type.
+/// </summary>
 public record SettingsAuditLogEntry
 {
     public int VersionNumber { get; init; }

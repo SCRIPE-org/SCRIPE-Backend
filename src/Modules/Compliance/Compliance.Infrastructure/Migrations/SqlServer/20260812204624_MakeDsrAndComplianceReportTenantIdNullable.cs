@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Compliance.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the MakeDsrAndComplianceReportTenantIdNullable type.
+    /// </summary>
     public partial class MakeDsrAndComplianceReportTenantIdNullable : Migration
     {
         /// <inheritdoc />

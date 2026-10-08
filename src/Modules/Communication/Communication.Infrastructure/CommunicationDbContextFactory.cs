@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Communication.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -120,6 +120,9 @@ public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeD
     }
 }
 
+/// <summary>
+/// Represents the SqlServerCommunicationDbContextFactory type.
+/// </summary>
 public class SqlServerCommunicationDbContextFactory : BaseCommunicationDbContextFactory
 <SqlServerCommunicationDbContext>
 {
@@ -133,6 +136,9 @@ public class SqlServerCommunicationDbContextFactory : BaseCommunicationDbContext
     }
 }
 
+/// <summary>
+/// Represents the OracleCommunicationDbContextFactory type.
+/// </summary>
 public class OracleCommunicationDbContextFactory : BaseCommunicationDbContextFactory
 <OracleCommunicationDbContext>
 {
@@ -149,6 +155,9 @@ public class OracleCommunicationDbContextFactory : BaseCommunicationDbContextFac
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlCommunicationDbContextFactory type.
+/// </summary>
 public class PostgreSqlCommunicationDbContextFactory :
 BaseCommunicationDbContextFactory<PostgreSqlCommunicationDbContext>
 {

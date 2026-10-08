@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldReferenceTarget type.
+    /// </summary>
     public partial class AddCustomFieldReferenceTarget : Migration
     {
         /// <inheritdoc />

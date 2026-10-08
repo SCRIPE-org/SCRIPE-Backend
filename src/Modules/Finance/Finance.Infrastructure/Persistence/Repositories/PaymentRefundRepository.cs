@@ -1,10 +1,13 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the PaymentRefundRepository type.
+/// </summary>
 public sealed class PaymentRefundRepository(FinanceDbContext context)
     : Repository<PaymentRefund, Guid>(context), IPaymentRefundRepository
 {

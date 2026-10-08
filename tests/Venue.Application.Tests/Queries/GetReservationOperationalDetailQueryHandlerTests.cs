@@ -47,8 +47,11 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
         reservation.PriceSnapshotId = snapshotId;
         var hold = new BookingHold
         {
-            Id = holdId, ReservationId = reservationId, Status = BookingHoldStatus.Active,
-            ExpiresAtUtc = Utc(2026, 9, 10, 9), IdempotencyKey = "private-key",
+            Id = holdId,
+            ReservationId = reservationId,
+            Status = BookingHoldStatus.Active,
+            ExpiresAtUtc = Utc(2026, 9, 10, 9),
+            IdempotencyKey = "private-key",
         };
         var later = History(reservationId, "T04", ReservationStatus.Draft, ReservationStatus.Held, Utc(2026, 9, 10, 7));
         var earlier = History(reservationId, "T01", null, ReservationStatus.Draft, Utc(2026, 9, 10, 6));
@@ -87,8 +90,11 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
         _reservations.GetByIdAsync(reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
         _holds.GetActiveByReservationIdAsync(reservationId, Arg.Any<CancellationToken>()).Returns(new BookingHold
         {
-            Id = Guid.NewGuid(), ReservationId = reservationId, Status = BookingHoldStatus.Active,
-            ExpiresAtUtc = expiredAtUtc, IdempotencyKey = "private-key",
+            Id = Guid.NewGuid(),
+            ReservationId = reservationId,
+            Status = BookingHoldStatus.Active,
+            ExpiresAtUtc = expiredAtUtc,
+            IdempotencyKey = "private-key",
         });
 
         var result = await _handler.Handle(
@@ -118,9 +124,15 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
     {
         var reservation = new Reservation
         {
-            Id = id, ReservationNumber = "RES-1", ResourceId = resourceId,
-            RequestedStartUtc = Utc(2026, 9, 10, 10), RequestedEndUtc = Utc(2026, 9, 10, 11),
-            Quantity = 2, CustomerPartyId = customerId, BookerPartyId = customerId, PayerPartyId = customerId,
+            Id = id,
+            ReservationNumber = "RES-1",
+            ResourceId = resourceId,
+            RequestedStartUtc = Utc(2026, 9, 10, 10),
+            RequestedEndUtc = Utc(2026, 9, 10, 11),
+            Quantity = 2,
+            CustomerPartyId = customerId,
+            BookerPartyId = customerId,
+            PayerPartyId = customerId,
         };
         if (status == ReservationStatus.Held) reservation.TransitionTo(ReservationStatus.Held);
         return reservation;
@@ -128,10 +140,15 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
 
     private static BookingStatusHistory History(
         Guid reservationId, string code, ReservationStatus? from, ReservationStatus to, DateTime at) => new()
-    {
-        Id = Guid.NewGuid(), ReservationId = reservationId, TransitionCode = code,
-        FromStatus = from, ToStatus = to, CreatedAt = at, CorrelationId = Guid.NewGuid(),
-    };
+        {
+            Id = Guid.NewGuid(),
+            ReservationId = reservationId,
+            TransitionCode = code,
+            FromStatus = from,
+            ToStatus = to,
+            CreatedAt = at,
+            CorrelationId = Guid.NewGuid(),
+        };
 
     private static DateTime Utc(int year, int month, int day, int hour) =>
         new(year, month, day, hour, 0, 0, DateTimeKind.Utc);

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 
 namespace Core.Application.Abstractions;
 
@@ -16,6 +16,9 @@ namespace Core.Application.Abstractions;
 /// </para>
 /// </summary>
 /// <typeparam name="TResult">The success value type inside Result&lt;TResult&gt;.</typeparam>
+/// <summary>
+/// Represents the ICommand type.
+/// </summary>
 public interface ICommand<TResult> : IRequest<Core.Application.Common.Result<TResult>>;
 
 /// <summary>

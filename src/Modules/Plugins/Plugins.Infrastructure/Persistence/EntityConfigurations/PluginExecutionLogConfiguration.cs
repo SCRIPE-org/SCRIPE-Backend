@@ -1,10 +1,13 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
 /// <summary>EF Core configuration for the PluginExecutionLog entity. Indexes on InstallationId and TenantId for efficient log querying.</summary>
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class PluginExecutionLogConfiguration : IEntityTypeConfiguration<PluginExecutionLog>
 {
     public void Configure(EntityTypeBuilder<PluginExecutionLog> builder)

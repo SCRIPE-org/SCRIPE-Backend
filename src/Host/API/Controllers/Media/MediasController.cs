@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -237,6 +237,9 @@ public class MediasController : ControllerBase
 /// registered in <c>IEntityTypeRegistry</c>, or null/omitted for a library-style asset.
 /// </param>
 /// <param name="OwnerEntityId">The owning record's ENCRYPTED id, required together with <paramref name="OwnerEntityTypeKey"/>.</param>
+/// <summary>
+/// Represents the StartUploadSessionRequest type.
+/// </summary>
 public sealed record StartUploadSessionRequest(
     string Name,
     string ContentType,

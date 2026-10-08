@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +18,9 @@ using Microsoft.Extensions.Options;
 
 namespace API.Handlers;
 
+/// <summary>
+/// Represents the RegisterSelfServiceSagaCommand type.
+/// </summary>
 public sealed record RegisterSelfServiceSagaCommand(
     SelfServiceSignupRequest Request,
     string? IpAddress,
@@ -28,6 +31,9 @@ public sealed record RegisterSelfServiceSagaCommand(
     bool IsCloudflareOriginVerified
 ) : ICommand<SelfServiceSignupResult>;
 
+/// <summary>
+/// Represents the RegisterSelfServiceSagaCommandHandler type.
+/// </summary>
 public sealed class RegisterSelfServiceSagaCommandHandler(
     ISender mediator,
     IPublicEditionProvider editionProvider,
@@ -47,7 +53,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
     {
         var body = command.Request;
 
-        // ── Resolve country code and checkout mode from the edition ──
+        // â”€â”€ Resolve country code and checkout mode from the edition â”€â”€
         // SECURITY: the billing currency is derived from the SERVER-detected country only.
         // The client-submitted body.Region is NOT trusted here — otherwise a caller could
         // submit any region to obtain a cheaper hand-set local price (currency arbitrage).
@@ -135,7 +141,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
         if (!result.IsSuccess)
             return Result.Failure<SelfServiceSignupResult>(result.Error);
 
-        // ── Saga Phase 2: Assign Edition (Entitlements) ──────────────────────────
+        // â”€â”€ Saga Phase 2: Assign Edition (Entitlements) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if (!string.IsNullOrWhiteSpace(body.EditionId))
         {
             try
@@ -178,7 +184,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
                             Error.Problem("checkout_init_failed", "Unable to initialize checkout. Please try again in a few moments."));
                     }
 
-                    // Wire the correlation key into the SignupSession (Pending → AwaitingPayment)
+                    // Wire the correlation key into the SignupSession (Pending â†’ AwaitingPayment)
                     var attachResult = await mediator.Send(
                         new AttachCheckoutToSignupSessionCommand(
                             SignupRef: result.Value.SignupRef!,

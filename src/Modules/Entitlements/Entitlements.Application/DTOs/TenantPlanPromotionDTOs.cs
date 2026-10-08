@@ -1,12 +1,15 @@
-
+﻿
 
 namespace Entitlements.Application.DTOs;
 
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // TENANT PLAN PROMOTION DTOs
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Full detail response for a tenant plan promotion.</summary>
+/// <summary>
+/// Represents the TenantPlanPromotionResponse type.
+/// </summary>
 public sealed record TenantPlanPromotionResponse(
     string Id,
     string TenantId,
@@ -31,6 +34,9 @@ public sealed record TenantPlanPromotionResponse(
 );
 
 /// <summary>Lightweight list item for the promotions table.</summary>
+/// <summary>
+/// Represents the TenantPlanPromotionListResponse type.
+/// </summary>
 public sealed record TenantPlanPromotionListResponse(
     string Id,
     string Code,
@@ -48,6 +54,9 @@ public sealed record TenantPlanPromotionListResponse(
 );
 
 /// <summary>Request body for creating a new promotion.</summary>
+/// <summary>
+/// Represents the CreateTenantPlanPromotionRequest type.
+/// </summary>
 public sealed record CreateTenantPlanPromotionRequest(
     string? TenantPlanId = null,
     string Code = "",
@@ -64,6 +73,9 @@ public sealed record CreateTenantPlanPromotionRequest(
 );
 
 /// <summary>Request body for updating an existing promotion.</summary>
+/// <summary>
+/// Represents the UpdateTenantPlanPromotionRequest type.
+/// </summary>
 public sealed record UpdateTenantPlanPromotionRequest(
     string? TenantPlanId,
     string Code,
@@ -82,6 +94,9 @@ public sealed record UpdateTenantPlanPromotionRequest(
 { public byte[]? RowVersion { get; set; } }
 
 /// <summary>Request body for validating a promo code (end-user facing).</summary>
+/// <summary>
+/// Represents the ValidatePromotionCodeRequest type.
+/// </summary>
 public sealed record ValidatePromotionCodeRequest(
     string Code,
     string? TenantPlanId = null

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -10,6 +10,9 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.IdentityContext;
 
 /// <summary>Grants a tenant-bound Site, Facility or Resource data scope to an administrator.</summary>
+/// <summary>
+/// Represents the GrantOperationalScopeCommand type.
+/// </summary>
 public sealed record GrantOperationalScopeCommand(
     string AdminId,
     OperationalScopeTargetKind TargetKind,
@@ -17,8 +20,14 @@ public sealed record GrantOperationalScopeCommand(
     string? Reason,
     DateTime? ExpiresAt) : ICommand<string>;
 
+/// <summary>
+/// Represents the RevokeOperationalScopeCommand type.
+/// </summary>
 public sealed record RevokeOperationalScopeCommand(string GrantId) : ICommand;
 
+/// <summary>
+/// Represents the GrantOperationalScopeCommandHandler type.
+/// </summary>
 public sealed class GrantOperationalScopeCommandHandler
     : IRequestHandler<GrantOperationalScopeCommand, Result<string>>
 {
@@ -94,6 +103,9 @@ public sealed class GrantOperationalScopeCommandHandler
     }
 }
 
+/// <summary>
+/// Represents the RevokeOperationalScopeCommandHandler type.
+/// </summary>
 public sealed class RevokeOperationalScopeCommandHandler
     : IRequestHandler<RevokeOperationalScopeCommand, Result>
 {

@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Marketplace.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddMarketplaceCommissionSystem type.
+    /// </summary>
     public partial class AddMarketplaceCommissionSystem : Migration
     {
         /// <inheritdoc />

@@ -20,5 +20,8 @@ public sealed record TenantListResponse(
     int DomainCount = 0,
     // ── Geographic Location & Timezone (Approach 1) ──
     string? CountryCode = null,
-    string? TimeZone = null
+    string? TimeZone = null,
+    // ── Lifecycle & Operational Metadata ──
+    DateTime? CreatedAt = null,
+    bool IsSuspended = false
 );

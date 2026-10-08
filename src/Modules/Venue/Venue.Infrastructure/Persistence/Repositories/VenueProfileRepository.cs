@@ -1,4 +1,5 @@
-﻿using Venue.Infrastructure.Persistence;
+﻿using Core.Application.Abstractions;
+using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Entities;
@@ -11,13 +12,16 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.VenueProfile;
 
 /// <summary>VenueProfile repository implementation.</summary>
+/// <summary>
+/// Represents the VenueProfileRepository type.
+/// </summary>
 public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRepository
 {
     public VenueProfileRepository(VenueDbContext context)
         : base(context) { }
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, string? search = null, CancellationToken ct = default)
+        int page, int pageSize, string? search = null, IReadOnlyCollection<Guid>? allowedIds = null, CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
@@ -26,6 +30,11 @@ public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRep
         if (pageSize < 1) pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
+
+        if (allowedIds != null)
+        {
+            query = query.Where(x => allowedIds.Contains(x.SiteId));
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -41,6 +50,14 @@ public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRep
             .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await DbSet.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && !x.IsDeleted)
+            .Select(x => new ValueTuple<Guid, Guid, Guid>(x.SiteId, Guid.Empty, Guid.Empty))
+            .ToListAsync(ct);
     }
 
     // No !IsDeleted filter: the DB unique index on (TenantId, Name) (VenueProfileConfiguration)

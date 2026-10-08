@@ -39,19 +39,22 @@ public static class DatabaseConventions
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            // Apply table naming convention (processes root entities and TPT derived entities)
-            var tableName = entityType.GetTableName();
-            if (tableName != null)
+            // Apply table naming convention (processes root entities and TPT derived entities; skips owned types sharing owner's table)
+            if (!entityType.IsOwned())
             {
-                var baseTableName = entityType.BaseType?.GetTableName();
-                if (
-                    (baseTableName == null || baseTableName != tableName)
-                    && !alreadyConvertedTableNames.Contains(tableName)
-                )
+                var tableName = entityType.GetTableName();
+                if (tableName != null)
                 {
-                    var convertedTableName = ConvertTableName(tableName, provider);
-                    alreadyConvertedTableNames.Add(convertedTableName);
-                    entityType.SetTableName(convertedTableName);
+                    var baseTableName = entityType.BaseType?.GetTableName();
+                    if (
+                        (baseTableName == null || baseTableName != tableName)
+                        && !alreadyConvertedTableNames.Contains(tableName)
+                    )
+                    {
+                        var convertedTableName = ConvertTableName(tableName, provider);
+                        alreadyConvertedTableNames.Add(convertedTableName);
+                        entityType.SetTableName(convertedTableName);
+                    }
                 }
             }
 

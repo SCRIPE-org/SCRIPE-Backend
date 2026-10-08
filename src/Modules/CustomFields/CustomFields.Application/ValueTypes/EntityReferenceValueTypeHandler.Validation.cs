@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
@@ -6,6 +6,9 @@ using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the EntityReferenceValueTypeHandler type.
+/// </summary>
 public partial class EntityReferenceValueTypeHandler
 {
     /// <summary>

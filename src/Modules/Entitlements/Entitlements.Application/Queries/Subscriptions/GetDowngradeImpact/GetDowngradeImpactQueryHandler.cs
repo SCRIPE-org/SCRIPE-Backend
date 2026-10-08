@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
+﻿using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 
 /// <summary>Handler for GetDowngradeImpactQuery.</summary>
+/// <summary>
+/// Represents the GetDowngradeImpactQueryHandler type.
+/// </summary>
 public sealed class GetDowngradeImpactQueryHandler
     : IRequestHandler<GetDowngradeImpactQuery, Result<DowngradeImpactReport>>
 {

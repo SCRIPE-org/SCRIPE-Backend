@@ -1,4 +1,4 @@
-
+﻿
 using System.Text.Json.Serialization;
 using API.Serialization;
 using Asp.Versioning;
@@ -7,6 +7,9 @@ using Serilog.Sinks.Grafana.Loki;
 
 namespace API.Extensions;
 
+/// <summary>
+/// Represents the ServiceExtensions type.
+/// </summary>
 public static class ServiceExtensions
 {
     public static IServiceCollection AddInfrastructureServices(

@@ -1,9 +1,12 @@
-
+﻿
 using System.ComponentModel.DataAnnotations;
 
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Request body for setting a feature override on a tenant.</summary>
+/// <summary>
+/// Represents the SetOverrideRequest type.
+/// </summary>
 public sealed record SetOverrideRequest
 {
     /// <summary>The override value (string representation).</summary>

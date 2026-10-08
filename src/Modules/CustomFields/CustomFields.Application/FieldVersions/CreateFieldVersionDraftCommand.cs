@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -22,6 +22,9 @@ namespace CustomFields.Application.FieldVersions;
 /// </para>
 /// </summary>
 /// <param name="FieldId">The definition to mint a draft for.</param>
+/// <summary>
+/// Represents the CreateFieldVersionDraftCommand type.
+/// </summary>
 public sealed record CreateFieldVersionDraftCommand(string FieldId)
     : ICommand<FieldVersionDraftResult>, IInvalidatesCache, IRequireFeature
 {
@@ -46,6 +49,9 @@ public sealed record CreateFieldVersionDraftCommand(string FieldId)
 /// expected to exceed one, and a value of one where the source had several means the tenant filter got
 /// in the way.
 /// </param>
+/// <summary>
+/// Represents the FieldVersionDraftResult type.
+/// </summary>
 public sealed record FieldVersionDraftResult(
     Guid DraftVersionId,
     int VersionNumber,
@@ -195,7 +201,7 @@ public sealed class CreateFieldVersionDraftCommandHandler
 
         await _versions.AddAsync(draft, ct);
 
-        // ── Options. Already a cross-tenant read on this repository, so nothing special needed. ──
+        // â”€â”€ Options. Already a cross-tenant read on this repository, so nothing special needed. â”€â”€
         var sourceOptions = await _options.GetByVersionIdsAsync([source.Id], ct);
         foreach (var option in sourceOptions)
         {
@@ -215,7 +221,7 @@ public sealed class CreateFieldVersionDraftCommandHandler
             }, ct);
         }
 
-        // ── Visibility rules. CROSS-TENANT, and each clone keeps its SOURCE rule's tenant. ──
+        // â”€â”€ Visibility rules. CROSS-TENANT, and each clone keeps its SOURCE rule's tenant. â”€â”€
         var sourceRules = await _rules.GetByVersionIdsIgnoringTenantAsync([source.Id], ct);
         foreach (var rule in sourceRules)
         {

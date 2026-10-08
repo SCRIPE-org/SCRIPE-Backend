@@ -1,4 +1,4 @@
-using CustomFields.Domain.Enums;
+﻿using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.OptionSets;
 
@@ -19,6 +19,9 @@ namespace CustomFields.Application.OptionSets;
 /// The single Published version, or null when the set has none yet. Null is a normal, usable state:
 /// a set with only Draft versions exists and simply cannot be bound to.
 /// </param>
+/// <summary>
+/// Represents the OptionSetResponse type.
+/// </summary>
 public sealed record OptionSetResponse(
     string Id,
     string StableKey,
@@ -32,6 +35,9 @@ public sealed record OptionSetResponse(
     int? PublishedVersionNumber);
 
 /// <summary>One version of a set, without its items -- the shape a detail screen lists.</summary>
+/// <summary>
+/// Represents the OptionSetVersionSummaryResponse type.
+/// </summary>
 public sealed record OptionSetVersionSummaryResponse(
     string Id,
     int VersionNumber,
@@ -40,11 +46,17 @@ public sealed record OptionSetVersionSummaryResponse(
     int ItemCount);
 
 /// <summary>A set together with its whole version chain.</summary>
+/// <summary>
+/// Represents the OptionSetDetailResponse type.
+/// </summary>
 public sealed record OptionSetDetailResponse(
     OptionSetResponse Set,
     IReadOnlyList<OptionSetVersionSummaryResponse> Versions);
 
 /// <summary>One item of a version.</summary>
+/// <summary>
+/// Represents the OptionSetItemResponse type.
+/// </summary>
 public sealed record OptionSetItemResponse(
     string Id,
     string Key,
@@ -56,6 +68,9 @@ public sealed record OptionSetItemResponse(
     FieldOptionStatus Status);
 
 /// <summary>One version of a set with its full item list -- what a bind decision is made against.</summary>
+/// <summary>
+/// Represents the OptionSetVersionResponse type.
+/// </summary>
 public sealed record OptionSetVersionResponse(
     string Id,
     string OptionSetId,

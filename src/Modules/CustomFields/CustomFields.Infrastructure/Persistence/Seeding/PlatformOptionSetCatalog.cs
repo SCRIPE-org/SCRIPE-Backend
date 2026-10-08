@@ -1,4 +1,4 @@
-using Core.Domain.ReferenceData;
+﻿using Core.Domain.ReferenceData;
 
 namespace CustomFields.Infrastructure.Persistence.Seeding;
 
@@ -8,6 +8,9 @@ namespace CustomFields.Infrastructure.Persistence.Seeding;
 /// Zero-based position. Assigned by the catalog rather than left to the reader, because a select
 /// that renders in a different order on every provider is a bug an admin cannot diagnose.
 /// </param>
+/// <summary>
+/// Represents the PlatformOptionSetItemSpec type.
+/// </summary>
 public sealed record PlatformOptionSetItemSpec(
     string Key,
     string LabelEn,
@@ -26,6 +29,9 @@ public sealed record PlatformOptionSetItemSpec(
 /// without opening the repository -- and so the revision is recorded somewhere the database itself
 /// can be queried for.
 /// </param>
+/// <summary>
+/// Represents the PlatformOptionSetSpec type.
+/// </summary>
 public sealed record PlatformOptionSetSpec(
     string StableKey,
     string LabelEn,
@@ -92,7 +98,7 @@ public static class PlatformOptionSetCatalog
     public static PlatformOptionSetSpec Countries() => new(
         CountriesStableKey,
         "Countries (ISO 3166-1)",
-        "الدول (ISO 3166-1)",
+        "Ø§Ù„Ø¯ÙˆÙ„ (ISO 3166-1)",
         "Countries and territories with an officially-assigned ISO 3166-1 code. Keyed by alpha-2. "
             + ReferenceDataProvenance.CldrStamp,
         Iso3166.All
@@ -107,7 +113,7 @@ public static class PlatformOptionSetCatalog
     public static PlatformOptionSetSpec Currencies() => new(
         CurrenciesStableKey,
         "Currencies (ISO 4217)",
-        "العملات (ISO 4217)",
+        "Ø§Ù„Ø¹Ù…Ù„Ø§Øª (ISO 4217)",
         "Currencies in current use as legal tender. Fund codes, precious metals and the XTS/XXX "
             + "placeholders are excluded. Keyed by alpha code. "
             + ReferenceDataProvenance.CldrStamp,
@@ -130,7 +136,7 @@ public static class PlatformOptionSetCatalog
     public static PlatformOptionSetSpec Languages() => new(
         LanguagesStableKey,
         "Languages (BCP 47)",
-        "اللغات (BCP 47)",
+        "Ø§Ù„Ù„ØºØ§Øª (BCP 47)",
         "Non-deprecated two-letter BCP 47 primary-language subtags. Region-qualified tags such as "
             + "en-GB are compositions and are not enumerated. Keyed by subtag. "
             + ReferenceDataProvenance.IanaStamp,

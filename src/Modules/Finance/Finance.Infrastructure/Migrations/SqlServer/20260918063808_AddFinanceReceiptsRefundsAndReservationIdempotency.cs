@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Finance.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddFinanceReceiptsRefundsAndReservationIdempotency type.
+    /// </summary>
     public partial class AddFinanceReceiptsRefundsAndReservationIdempotency : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
@@ -44,6 +44,9 @@ public interface IFieldVisibilityRuleValidator
 }
 
 /// <inheritdoc />
+/// <summary>
+/// Represents the FieldVisibilityRuleValidator type.
+/// </summary>
 public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
 {
     /// <summary>
@@ -80,7 +83,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         Guid? excludeRuleId,
         CancellationToken ct = default)
     {
-        // ── R1: only Context rules exist here ───────────────────────────────────────────────────
+        // â”€â”€ R1: only Context rules exist here â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // Permission and Role ask "may THIS CALLER see this field", which is exactly the question
         // Tier 1's field-level security already answers on every surface with mutation-tested guards.
@@ -94,7 +97,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
                 _l["customFields.visibilityRules.onlyContextSupported"]);
         }
 
-        // ── The payload must be readable ────────────────────────────────────────────────────────
+        // â”€â”€ The payload must be readable â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // Parsed here, once, so the administrator gets the parser's actual reason. A malformed rule
         // that reached storage would HIDE its field (the evaluator's fail-closed policy), which is
@@ -108,7 +111,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
 
         var operandKey = expression!.VisibleWhen.FieldKey;
 
-        // ── R8: no self-reference ───────────────────────────────────────────────────────────────
+        // â”€â”€ R8: no self-reference â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if (string.Equals(operandKey, target.Key, StringComparison.OrdinalIgnoreCase))
         {
             return Error.Validation(
@@ -116,7 +119,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
                 _l["customFields.visibilityRules.selfReference", new { key = target.Key }]);
         }
 
-        // ── R6: a required field cannot be hidden ───────────────────────────────────────────────
+        // â”€â”€ R6: a required field cannot be hidden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // The save path demands a value for a required field, and a hidden field is one the client
         // cannot supply — so the record would be permanently unsavable. Identical reasoning to Tier
@@ -131,7 +134,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
 
         var siblings = await _definitions.GetActiveByEntityTypeAsync(target.EntityTypeKey, ct);
 
-        // ── The operand must be a real, active field on the same entity type ────────────────────
+        // â”€â”€ The operand must be a real, active field on the same entity type â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // A typo here is not a validation error at evaluation time: an unresolvable operand reads as
         // ABSENT, which never satisfies a comparison, so the target would be hidden permanently for
@@ -145,7 +148,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
                 _l["customFields.visibilityRules.unknownOperand", new { key = operandKey }]);
         }
 
-        // ── R7: the operand must not be restricted for anyone ───────────────────────────────────
+        // â”€â”€ R7: the operand must not be restricted for anyone â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // LOAD-BEARING, not hygiene. The server holds values for restricted fields in memory on the
         // read path (values are loaded per owner with no definition predicate), so an evaluator CAN
@@ -173,7 +176,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
             }
         }
 
-        // ── R3a: an operand may not itself be a rule target, and vice versa ─────────────────────
+        // â”€â”€ R3a: an operand may not itself be a rule target, and vice versa â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
         // THE GUARD THAT MAKES SINGLE-PASS EVALUATION CORRECT, and the one whose absence is invisible.
         // If an operand could be hidden it would be skipped on save, so its post-merge value would
@@ -209,7 +212,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
             }
         }
 
-        // ── R17: bound the rules per field ──────────────────────────────────────────────────────
+        // â”€â”€ R17: bound the rules per field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         var onThisField = existing.Count(
             r => string.Equals(r.TargetFieldKey, target.Key, StringComparison.OrdinalIgnoreCase)
                 && (excludeRuleId is not { } ex || r.RuleId != ex));

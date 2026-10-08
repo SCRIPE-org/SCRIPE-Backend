@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -19,6 +19,9 @@ namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 /// it -- indistinguishable from ordinary omission. Same trade-off <c>UpdateAdminCommand</c>
 /// documents for its own patch-safe fields.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateAnswerOptionCommand type.
+/// </summary>
 public sealed record UpdateAnswerOptionCommand(
     string QuestionId,
     string OptionId,

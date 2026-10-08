@@ -1,4 +1,4 @@
-
+﻿
 using System.Text;
 using System.Text.Json;
 
@@ -139,6 +139,9 @@ public class InputSanitizationOptions
 /// choose a key can choose the exempt one.
 /// </para>
 /// </param>
+/// <summary>
+/// Represents the HtmlBearingRoute type.
+/// </summary>
 public sealed record HtmlBearingRoute(string PathPrefix, string[] FieldNames);
 
 /// <summary>

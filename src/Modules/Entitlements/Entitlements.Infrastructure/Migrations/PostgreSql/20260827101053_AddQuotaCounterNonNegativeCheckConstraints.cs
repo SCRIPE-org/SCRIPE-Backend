@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddQuotaCounterNonNegativeCheckConstraints type.
+    /// </summary>
     public partial class AddQuotaCounterNonNegativeCheckConstraints : Migration
     {
         /// <inheritdoc />

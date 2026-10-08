@@ -30,7 +30,11 @@ public class TenantIsolationTests
             var writerRepo = new CatalogItemRepository(writerContext);
             await writerRepo.AddAsync(new CatalogItem
             {
-                Id = itemId, TenantId = tenantA, Name = "Tenant A's Item", Code = "TENANT-A-ITEM", Status = CatalogItemStatus.Active,
+                Id = itemId,
+                TenantId = tenantA,
+                Name = "Tenant A's Item",
+                Code = "TENANT-A-ITEM",
+                Status = CatalogItemStatus.Active,
             });
             await writerContext.SaveChangesAsync();
         }
@@ -64,10 +68,17 @@ public class TenantIsolationTests
             var writerRepo = new PriceQuoteRepository(writerContext);
             await writerRepo.AddAsync(new PriceQuote
             {
-                Id = Guid.NewGuid(), TenantId = tenantA, QuoteNumber = "Q-SHARED-NUMBER",
-                OfferingId = Guid.NewGuid(), PartyId = Guid.NewGuid(), Quantity = 1,
-                RequestedStartUtc = DateTime.UtcNow, RequestedEndUtc = DateTime.UtcNow.AddHours(1),
-                CurrencyCode = "USD", Status = PriceQuoteStatus.Active, ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
+                Id = Guid.NewGuid(),
+                TenantId = tenantA,
+                QuoteNumber = "Q-SHARED-NUMBER",
+                OfferingId = Guid.NewGuid(),
+                PartyId = Guid.NewGuid(),
+                Quantity = 1,
+                RequestedStartUtc = DateTime.UtcNow,
+                RequestedEndUtc = DateTime.UtcNow.AddHours(1),
+                CurrencyCode = "USD",
+                Status = PriceQuoteStatus.Active,
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
             });
             await writerContext.SaveChangesAsync();
         }
@@ -93,8 +104,11 @@ public class TenantIsolationTests
             var writerRepo = new OfferingRepository(writerContext);
             await writerRepo.AddAsync(new Offering
             {
-                Id = Guid.NewGuid(), TenantId = tenantA, CatalogItemId = catalogItemId,
-                Name = "Tenant A Offering", DefaultCurrencyCode = "USD",
+                Id = Guid.NewGuid(),
+                TenantId = tenantA,
+                CatalogItemId = catalogItemId,
+                Name = "Tenant A Offering",
+                DefaultCurrencyCode = "USD",
             });
             await writerContext.SaveChangesAsync();
         }

@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
+﻿using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 
 /// <summary>Create a new draft version of an edition with feature values snapshot.</summary>
+/// <summary>
+/// Represents the CreateEditionVersionCommand type.
+/// </summary>
 public sealed record CreateEditionVersionCommand(
     string EditionId,
     string? ChangeNotes,

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
@@ -25,5 +25,8 @@ namespace CustomFields.Application.Queries;
 /// the registry when supplied, so a typo returns a clear error instead of an empty workbook that
 /// looks like "no fields exist".
 /// </param>
+/// <summary>
+/// Represents the ExportCustomFieldDefinitionsQuery type.
+/// </summary>
 public sealed record ExportCustomFieldDefinitionsQuery(string? EntityTypeKey = null)
     : IQuery<Result<ExportResult>>;

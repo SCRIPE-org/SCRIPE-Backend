@@ -2,6 +2,9 @@
 
 namespace Venue.Application;
 
+/// <summary>
+/// Represents the FacilityOperationsEntityTypeCatalog type.
+/// </summary>
 public sealed class FacilityOperationsEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)

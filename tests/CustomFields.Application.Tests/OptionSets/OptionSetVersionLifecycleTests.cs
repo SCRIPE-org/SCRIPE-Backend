@@ -41,7 +41,10 @@ public sealed class OptionSetVersionLifecycleTests
 
         var set = new OptionSet
         {
-            Id = SetId, TenantId = TenantId, StableKey = "age_groups", LabelEn = "Age Groups",
+            Id = SetId,
+            TenantId = TenantId,
+            StableKey = "age_groups",
+            LabelEn = "Age Groups",
         };
         _sets.GetByIdAsync(SetId, Arg.Any<CancellationToken>()).Returns(set);
     }
@@ -50,7 +53,10 @@ public sealed class OptionSetVersionLifecycleTests
     {
         var version = new OptionSetVersion
         {
-            Id = VersionId, TenantId = TenantId, OptionSetId = SetId, VersionNumber = 2,
+            Id = VersionId,
+            TenantId = TenantId,
+            OptionSetId = SetId,
+            VersionNumber = 2,
             Status = status,
         };
         _versions.GetByIdAsync(VersionId, Arg.Any<CancellationToken>()).Returns(version);
@@ -146,8 +152,13 @@ public sealed class OptionSetVersionLifecycleTests
 
         var removed = new OptionSetItem
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OptionSetVersionId = VersionId,
-            Key = "u18", LabelEn = "Old label", IsDeleted = true, DeletedAt = Now,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OptionSetVersionId = VersionId,
+            Key = "u18",
+            LabelEn = "Old label",
+            IsDeleted = true,
+            DeletedAt = Now,
         };
         _items.GetByVersionIdIncludingDeletedAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns([removed]);
@@ -172,8 +183,11 @@ public sealed class OptionSetVersionLifecycleTests
 
         var dropped = new OptionSetItem
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OptionSetVersionId = VersionId,
-            Key = "u16", LabelEn = "Under 16",
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OptionSetVersionId = VersionId,
+            Key = "u16",
+            LabelEn = "Under 16",
         };
         _items.GetByVersionIdIncludingDeletedAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns([dropped]);
@@ -197,7 +211,10 @@ public sealed class OptionSetVersionLifecycleTests
         var draft = GivenVersion(FieldVersionStatus.Draft);
         var incumbent = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OptionSetId = SetId, VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OptionSetId = SetId,
+            VersionNumber = 1,
             Status = FieldVersionStatus.Published,
         };
         _versions.GetPublishedBySetIdAsync(SetId, Arg.Any<CancellationToken>()).Returns([incumbent]);
@@ -225,12 +242,16 @@ public sealed class OptionSetVersionLifecycleTests
         GivenVersion(FieldVersionStatus.Draft);
         var first = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), OptionSetId = SetId, VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            OptionSetId = SetId,
+            VersionNumber = 1,
             Status = FieldVersionStatus.Published,
         };
         var second = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), OptionSetId = SetId, VersionNumber = 3,
+            Id = Guid.NewGuid(),
+            OptionSetId = SetId,
+            VersionNumber = 3,
             Status = FieldVersionStatus.Published,
         };
         _versions.GetPublishedBySetIdAsync(SetId, Arg.Any<CancellationToken>())

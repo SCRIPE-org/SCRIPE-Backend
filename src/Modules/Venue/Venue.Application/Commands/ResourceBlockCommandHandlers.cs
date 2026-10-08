@@ -5,6 +5,9 @@ using Venue.Application.Services;
 namespace Venue.Application.Commands;
 
 /// <summary>Thin explicit command adapters; the shared service owns validation, scope, and CAS.</summary>
+/// <summary>
+/// Represents the ResourceBlockCommandHandlers type.
+/// </summary>
 public sealed class ResourceBlockCommandHandlers :
     IRequestHandler<CreateBlackoutCommand, Result<string>>,
     IRequestHandler<UpdateBlackoutCommand, Result>,

@@ -32,16 +32,16 @@ public sealed class AvailabilityPrecedenceResolverTests
 
     private static AvailabilityException Exception(
         DateTime startUtc, DateTime endUtc, AvailabilityExceptionMode mode, int priority = 0, string reason = "exception") => new()
-    {
-        Id = Guid.NewGuid(),
-        ResourceId = ResourceId,
-        StartUtc = startUtc,
-        EndUtc = endUtc,
-        TimeZoneId = "UTC",
-        Mode = mode,
-        Reason = reason,
-        Priority = priority,
-    };
+        {
+            Id = Guid.NewGuid(),
+            ResourceId = ResourceId,
+            StartUtc = startUtc,
+            EndUtc = endUtc,
+            TimeZoneId = "UTC",
+            Mode = mode,
+            Reason = reason,
+            Priority = priority,
+        };
 
     private static Blackout BlackoutInterval(DateTime startUtc, DateTime endUtc, bool hardBlock, string reason = "blackout") => new()
     {

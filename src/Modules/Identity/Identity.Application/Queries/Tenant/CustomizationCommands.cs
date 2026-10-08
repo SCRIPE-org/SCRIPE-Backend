@@ -1,11 +1,11 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Identity.Application.Queries.Tenant;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // BRANDING LIFECYCLE COMMANDS
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Publish draft branding to live with optimistic concurrency.
@@ -14,19 +14,31 @@ namespace Identity.Application.Queries.Tenant;
 public sealed record PublishTenantBrandingCommand(int ExpectedVersion) : IQuery<Result>;
 
 /// <summary>Discard the current draft branding (tenant or system level).</summary>
+/// <summary>
+/// Represents the DiscardDraftBrandingCommand type.
+/// </summary>
 public sealed record DiscardDraftBrandingCommand() : IQuery<Result>;
 
 /// <summary>Toggle safe mode for a specific tenant (system admin only).</summary>
+/// <summary>
+/// Represents the ToggleSafeModeCommand type.
+/// </summary>
 public sealed record ToggleSafeModeCommand(string TenantId, bool Enable) : IQuery<Result>;
 
 /// <summary>Rollback branding to a previous version using audit log.</summary>
+/// <summary>
+/// Represents the RollbackTenantSettingsCommand type.
+/// </summary>
 public sealed record RollbackTenantSettingsCommand(int TargetVersion) : IQuery<Result>;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // SETTINGS UPDATE COMMANDS
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Update system-level customization defaults (system admin only).</summary>
+/// <summary>
+/// Represents the UpdateSystemSettingsCommand type.
+/// </summary>
 public sealed record UpdateSystemSettingsCommand(
     string? DefaultThemeJson = null,
     string? LayoutCatalogJson = null,
@@ -49,6 +61,9 @@ public sealed record UpdateSystemSettingsCommand(
 { public byte[]? RowVersion { get; set; } }
 
 /// <summary>Update current admin's personal settings (per-admin preferences).</summary>
+/// <summary>
+/// Represents the UpdateMyAdminSettingsCommand type.
+/// </summary>
 public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : IQuery<Result> { public byte[]? RowVersion { get; set; } }
 
 /// <summary>

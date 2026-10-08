@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
+﻿using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 
 /// <summary>Assign a user to a tenant plan (creates a new subscription).</summary>
+/// <summary>
+/// Represents the CreateUserSubscriptionCommand type.
+/// </summary>
 public sealed record CreateUserSubscriptionCommand(
     string TenantId,
     string UserId,

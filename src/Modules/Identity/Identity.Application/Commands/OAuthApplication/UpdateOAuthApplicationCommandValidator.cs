@@ -5,31 +5,21 @@ namespace Identity.Application.Commands.OAuthApplication;
 
 /// <summary>
 /// Validator for UpdateOAuthApplicationCommand.
-/// Mirrors CreateOAuthApplicationCommandValidator rules for partial updates.
 /// </summary>
-public sealed class UpdateOAuthApplicationCommandValidator
-    : AbstractValidator<UpdateOAuthApplicationCommand>
+public sealed class UpdateOAuthApplicationCommandValidator : AbstractValidator<UpdateOAuthApplicationCommand>
 {
-    public UpdateOAuthApplicationCommandValidator(ILocalizer l)
+    public UpdateOAuthApplicationCommandValidator()
     {
-        RuleFor(x => x.Id).NotEmpty().WithMessage(l["validation.required", new { field = "Id" }]);
-
-        RuleFor(x => x.DisplayName).MaximumLength(200).When(x => x.DisplayName != null);
-
-        RuleFor(x => x.AllowedScopes).MaximumLength(1000).When(x => x.AllowedScopes != null);
-
-        RuleFor(x => x.AllowedGrantTypes).MaximumLength(500).When(x => x.AllowedGrantTypes != null);
-
-        RuleFor(x => x.LogoUri).MaximumLength(500).When(x => x.LogoUri != null);
-
-        RuleFor(x => x.Description).MaximumLength(1000).When(x => x.Description != null);
-
-        RuleFor(x => x.AccessTokenLifetimeMinutes)
-            .GreaterThan(0)
-            .When(x => x.AccessTokenLifetimeMinutes.HasValue);
-
-        RuleFor(x => x.RefreshTokenLifetimeDays)
-            .GreaterThan(0)
-            .When(x => x.RefreshTokenLifetimeDays.HasValue);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.DisplayName).MaximumLength(200).When(v => v.DisplayName != null);
+        RuleFor(v => v.Protocol).MaximumLength(200).When(v => v.Protocol != null);
+        RuleFor(v => v.SamlAcsUrl).MaximumLength(200).When(v => v.SamlAcsUrl != null);
+        RuleFor(v => v.SamlSpCertificate).MaximumLength(200).When(v => v.SamlSpCertificate != null);
+        RuleFor(v => v.RedirectUrisJson).MaximumLength(200).When(v => v.RedirectUrisJson != null);
+        RuleFor(v => v.PostLogoutRedirectUrisJson).MaximumLength(200).When(v => v.PostLogoutRedirectUrisJson != null);
+        RuleFor(v => v.AllowedScopes).MaximumLength(200).When(v => v.AllowedScopes != null);
+        RuleFor(v => v.AllowedGrantTypes).MaximumLength(200).When(v => v.AllowedGrantTypes != null);
+        RuleFor(v => v.LogoUri).MaximumLength(200).When(v => v.LogoUri != null);
+        RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
     }
 }
