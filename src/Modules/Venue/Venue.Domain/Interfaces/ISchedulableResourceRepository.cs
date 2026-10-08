@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.SchedulableResource;
 
 /// <summary>SchedulableResource repository interface.</summary>
+/// <summary>
+/// Represents the ISchedulableResourceRepository type.
+/// </summary>
 public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
 {
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
@@ -13,6 +16,7 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
         int pageSize,
         string? search = null,
         IReadOnlyCollection<Guid>? facilityResourceProfileIds = null,
+        IReadOnlyCollection<Guid>? allowedIds = null,
         CancellationToken ct = default);
 
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
@@ -41,7 +45,10 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
     /// The physical restrictive foreign key remains until the reservation is purged, so allowing
     /// the resource to be soft-deleted first would leave a row the purge job can never remove.
     /// </summary>
+    Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default);
+
     Task<bool> HasReservationsAsync(Guid schedulableResourceId, CancellationToken ct = default);
 
     Task<IReadOnlyList<Entity>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 }
+

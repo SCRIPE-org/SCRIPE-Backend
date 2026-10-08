@@ -11,6 +11,9 @@ namespace Venue.Application.Commands;
 using Entity = Venue.Domain.Entities.Facility;
 
 /// <summary>Handler for CreateFacilityCommand.</summary>
+/// <summary>
+/// Represents the CreateFacilityCommandHandler type.
+/// </summary>
 public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilityCommand, Result<string>>
 {
     private readonly IFacilityRepository _repository;

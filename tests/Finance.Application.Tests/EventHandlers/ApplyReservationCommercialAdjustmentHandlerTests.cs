@@ -21,10 +21,17 @@ public sealed class ApplyReservationCommercialAdjustmentHandlerTests
         var replacementSnapshotId = Guid.NewGuid();
         var invoice = new CustomerInvoice
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, ReservationId = reservationId,
-            PriceSnapshotId = previousSnapshotId, InvoiceNumber = "INV-1", CurrencyCode = "USD",
-            CustomerPartyId = Guid.NewGuid(), PayerPartyId = Guid.NewGuid(), TotalAmount = 100m,
-            PaidAmount = 90m, Status = InvoiceStatus.PartiallyPaid,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ReservationId = reservationId,
+            PriceSnapshotId = previousSnapshotId,
+            InvoiceNumber = "INV-1",
+            CurrencyCode = "USD",
+            CustomerPartyId = Guid.NewGuid(),
+            PayerPartyId = Guid.NewGuid(),
+            TotalAmount = 100m,
+            PaidAmount = 90m,
+            Status = InvoiceStatus.PartiallyPaid,
         };
         var invoices = Substitute.For<ICustomerInvoiceRepository>();
         var adjustments = Substitute.For<ICustomerInvoiceAdjustmentRepository>();
@@ -66,8 +73,11 @@ public sealed class ApplyReservationCommercialAdjustmentHandlerTests
         var replacementSnapshotId = Guid.NewGuid();
         var existing = new CustomerInvoiceAdjustment
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, PreviousPriceSnapshotId = previousSnapshotId,
-            ReplacementPriceSnapshotId = replacementSnapshotId, TransitionCode = "T15",
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PreviousPriceSnapshotId = previousSnapshotId,
+            ReplacementPriceSnapshotId = replacementSnapshotId,
+            TransitionCode = "T15",
         };
         var invoices = Substitute.For<ICustomerInvoiceRepository>();
         var adjustments = Substitute.For<ICustomerInvoiceAdjustmentRepository>();

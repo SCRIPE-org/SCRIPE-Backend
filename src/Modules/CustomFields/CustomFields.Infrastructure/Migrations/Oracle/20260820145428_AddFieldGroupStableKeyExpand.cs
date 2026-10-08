@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddFieldGroupStableKeyExpand type.
+    /// </summary>
     public partial class AddFieldGroupStableKeyExpand : Migration
     {
         /// <inheritdoc />

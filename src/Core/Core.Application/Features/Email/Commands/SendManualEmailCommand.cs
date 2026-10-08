@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -24,9 +24,9 @@ public sealed class ManualEmailSettings
     public int ManualEmailDelayMinutes { get; set; } = 5;
 }
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Command
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Send a manual email from the admin panel.
@@ -72,10 +72,13 @@ public sealed record SendManualEmailCommand(
     public string RequiredFeatureName => "Communication.ManualEmails.Enabled";
 }
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Handler
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the SendManualEmailCommandHandler type.
+/// </summary>
 public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEmailCommand, Result<string>>
 {
     private readonly IIdEncryptionService _idEncryption;

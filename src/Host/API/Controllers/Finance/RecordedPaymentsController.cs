@@ -40,6 +40,7 @@ public sealed class RecordedPaymentsController : ControllerBase
         [FromQuery] string? payerPartyId = null,
         CancellationToken ct = default)
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetRecordedPaymentsQuery(page, Math.Clamp(pageSize, 1, 100), reservationId, payerPartyId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

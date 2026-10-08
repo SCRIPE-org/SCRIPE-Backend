@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace OrganizationCore.Domain.Entities;
@@ -13,6 +13,9 @@ namespace OrganizationCore.Domain.Entities;
 /// <c>builder.Ignore(e =&gt; e.DomainEvents)</c> in the EF configuration, matching
 /// <c>PartyPersonConfiguration</c>.
 /// </remarks>
+/// <summary>
+/// Represents the Branch type.
+/// </summary>
 public class Branch : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }

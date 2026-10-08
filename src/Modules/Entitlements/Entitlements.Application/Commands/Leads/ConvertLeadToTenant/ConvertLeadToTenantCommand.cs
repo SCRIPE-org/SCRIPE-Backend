@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Leads.ConvertLeadToTenant;
@@ -82,6 +82,9 @@ public sealed record ConvertLeadToTenantCommand(
 
 
 /// <summary>Result returned after a successful lead-to-tenant conversion.</summary>
+/// <summary>
+/// Represents the ConvertLeadToTenantResult type.
+/// </summary>
 public sealed record ConvertLeadToTenantResult(
     /// <summary>Encrypted ID of the newly created tenant.</summary>
     string TenantId,

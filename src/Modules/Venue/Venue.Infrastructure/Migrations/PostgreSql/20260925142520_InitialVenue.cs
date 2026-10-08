@@ -7,6 +7,9 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Venue.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the InitialVenue type.
+    /// </summary>
     public partial class InitialVenue : Migration
     {
         /// <inheritdoc />

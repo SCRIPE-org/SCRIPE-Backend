@@ -4,10 +4,13 @@ using Venue.Domain.Entities;
 namespace Venue.Domain.Interfaces;
 
 /// <summary>Facility repository interface.</summary>
+/// <summary>
+/// Represents the IFacilityRepository type.
+/// </summary>
 public interface IFacilityRepository : IRepository<Facility, Guid>
 {
     Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, string? search = null, CancellationToken ct = default);
+        int page, int pageSize, string? search = null, IReadOnlyCollection<Guid>? allowedIds = null, CancellationToken ct = default);
 
     /// <summary>Code is unique within its owning venue, not tenant-wide.</summary>
     Task<bool> CodeExistsAsync(Guid venueProfileId, string code, Guid? excludeId = null, CancellationToken ct = default);
@@ -17,4 +20,6 @@ public interface IFacilityRepository : IRepository<Facility, Guid>
 
     /// <summary>Used to block deletion of a facility that still owns non-deleted resource profiles.</summary>
     Task<bool> HasResourceProfilesAsync(Guid facilityId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default);
 }

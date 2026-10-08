@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Identity.Application.Queries.Menu;
@@ -23,6 +23,9 @@ public sealed record GetMyRoutesQuery : IQuery<Result<MyRoutesResponse>>;
 /// Routes grouped by workspace key — lets the frontend pre-seed per-workspace
 /// route sets without a full JIT fetch for access checking.
 /// </param>
+/// <summary>
+/// Represents the MyRoutesResponse type.
+/// </summary>
 public sealed record MyRoutesResponse(
     IReadOnlyList<string> Routes,
     IReadOnlyDictionary<string, IReadOnlyList<string>> WorkspaceRouteMap

@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace CatalogPricing.Domain.Interfaces;
 using Entity = Entities.PriceQuote;
 
 /// <summary>PriceQuote repository interface.</summary>
+/// <summary>
+/// Represents the IPriceQuoteRepository type.
+/// </summary>
 public interface IPriceQuoteRepository : IRepository<Entity, Guid>
 {
     /// <summary>True when <paramref name="quoteNumber"/> is already used by a non-deleted quote for

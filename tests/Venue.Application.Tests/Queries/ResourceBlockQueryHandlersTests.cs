@@ -37,10 +37,15 @@ public sealed class ResourceBlockQueryHandlersTests
     {
         var block = new Blackout
         {
-            Id = Guid.NewGuid(), ResourceId = _resourceId, TenantId = Guid.NewGuid(),
+            Id = Guid.NewGuid(),
+            ResourceId = _resourceId,
+            TenantId = Guid.NewGuid(),
             StartUtc = new DateTime(2026, 9, 15, 9, 0, 0, DateTimeKind.Utc),
             EndUtc = new DateTime(2026, 9, 15, 10, 0, 0, DateTimeKind.Utc),
-            TimeZoneId = "Africa/Cairo", Reason = "Safety inspection", HardBlock = true, Version = 4,
+            TimeZoneId = "Africa/Cairo",
+            Reason = "Safety inspection",
+            HardBlock = true,
+            Version = 4,
         };
         _ids.TryDecrypt("resource-id").Returns(_resourceId);
         _blackouts.GetPagedAsync(1, 20, _resourceId, Arg.Any<CancellationToken>())
@@ -64,8 +69,13 @@ public sealed class ResourceBlockQueryHandlersTests
         _ids.TryDecrypt("block-id").Returns(blockId);
         _blackouts.GetSnapshotAsync(blockId, Arg.Any<CancellationToken>()).Returns(new Blackout
         {
-            Id = blockId, ResourceId = _resourceId, TenantId = Guid.NewGuid(),
-            StartUtc = DateTime.UtcNow, EndUtc = DateTime.UtcNow.AddHours(1), TimeZoneId = "UTC", Reason = "Private",
+            Id = blockId,
+            ResourceId = _resourceId,
+            TenantId = Guid.NewGuid(),
+            StartUtc = DateTime.UtcNow,
+            EndUtc = DateTime.UtcNow.AddHours(1),
+            TimeZoneId = "UTC",
+            Reason = "Private",
         });
         var handler = Create(VenueOperationalScopeGuardTestDouble.Deny());
 

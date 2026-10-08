@@ -1,4 +1,4 @@
-namespace Entitlements.Application.DTOs.Onboarding;
+﻿namespace Entitlements.Application.DTOs.Onboarding;
 
 /// <summary>
 /// Localized welcome + trust content for the signup welcome screen.
@@ -16,6 +16,9 @@ public sealed record SignupWelcomeContentDto(
 );
 
 /// <summary>A single localized compliance/trust badge.</summary>
+/// <summary>
+/// Represents the SignupTrustMarkDto type.
+/// </summary>
 public sealed record SignupTrustMarkDto(
     string Key,
     string Kind,
@@ -25,6 +28,9 @@ public sealed record SignupTrustMarkDto(
 );
 
 /// <summary>A single customer logo entry.</summary>
+/// <summary>
+/// Represents the SignupCustomerLogoDto type.
+/// </summary>
 public sealed record SignupCustomerLogoDto(
     string Key,
     string Name,

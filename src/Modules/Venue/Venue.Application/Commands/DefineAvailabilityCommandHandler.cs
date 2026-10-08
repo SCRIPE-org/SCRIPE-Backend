@@ -13,6 +13,9 @@ namespace Venue.Application.Commands;
 using Entity = Venue.Domain.Entities.AvailabilityCalendar;
 
 /// <summary>Handler for DefineAvailabilityCommand.</summary>
+/// <summary>
+/// Represents the DefineAvailabilityCommandHandler type.
+/// </summary>
 public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAvailabilityCommand, Result<string>>
 {
     private readonly IAvailabilityCalendarRepository _calendarRepository;

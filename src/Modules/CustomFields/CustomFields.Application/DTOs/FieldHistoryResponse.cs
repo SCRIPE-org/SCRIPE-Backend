@@ -1,4 +1,4 @@
-using CustomFields.Application.History;
+﻿using CustomFields.Application.History;
 
 namespace CustomFields.Application.DTOs;
 
@@ -26,6 +26,9 @@ namespace CustomFields.Application.DTOs;
 /// </item>
 /// </list>
 /// </remarks>
+/// <summary>
+/// Represents the FieldHistoryResponse type.
+/// </summary>
 public sealed record FieldHistoryResponse(
     IReadOnlyList<FieldHistoryEntryResponse> Items,
     int TotalCount,
@@ -65,6 +68,9 @@ public sealed record FieldHistoryResponse(
 /// single field update writes to CustomField, FieldDefinition and FieldVersion — so a reader can
 /// see them as one action rather than three.
 /// </param>
+/// <summary>
+/// Represents the FieldHistoryEntryResponse type.
+/// </summary>
 public sealed record FieldHistoryEntryResponse(
     string Id,
     DateTime Timestamp,

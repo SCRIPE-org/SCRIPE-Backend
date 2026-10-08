@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -30,6 +30,9 @@ namespace Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardin
 /// class of gap as <c>FacilityResourceProfile</c>'s <c>UsageTypes</c> caveat in the FLS write-path
 /// Tier 2 rollout plan. Not fixed here; recorded as a known limitation.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateOnboardingQuestionCommand type.
+/// </summary>
 public sealed record UpdateOnboardingQuestionCommand(
     string Id,
     string Key,

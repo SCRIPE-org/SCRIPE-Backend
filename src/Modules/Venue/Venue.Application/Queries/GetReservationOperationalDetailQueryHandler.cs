@@ -8,6 +8,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
+/// <summary>
+/// Represents the GetReservationOperationalDetailQueryHandler type.
+/// </summary>
 public sealed class GetReservationOperationalDetailQueryHandler
     : IRequestHandler<GetReservationOperationalDetailQuery, Result<ReservationOperationalDetailResponse>>
 {

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.IdentityContext;
@@ -6,6 +6,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.IdentityContext;
 
+/// <summary>
+/// Represents the GetTenantMembershipsQueryHandler type.
+/// </summary>
 public sealed class GetTenantMembershipsQueryHandler
     : IRequestHandler<GetTenantMembershipsQuery, Result<IReadOnlyList<TenantMembershipResponse>>>
 {

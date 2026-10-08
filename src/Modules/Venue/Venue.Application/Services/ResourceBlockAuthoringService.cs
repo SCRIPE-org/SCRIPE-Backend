@@ -59,9 +59,14 @@ public sealed class ResourceBlockAuthoringService
 
         var entity = new Blackout
         {
-            Id = Guid.NewGuid(), TenantId = input.Value.TenantId, ResourceId = input.Value.ResourceId,
-            StartUtc = input.Value.StartUtc, EndUtc = input.Value.EndUtc, TimeZoneId = input.Value.TimeZoneId,
-            HardBlock = hardBlock, Reason = input.Value.Reason,
+            Id = Guid.NewGuid(),
+            TenantId = input.Value.TenantId,
+            ResourceId = input.Value.ResourceId,
+            StartUtc = input.Value.StartUtc,
+            EndUtc = input.Value.EndUtc,
+            TimeZoneId = input.Value.TimeZoneId,
+            HardBlock = hardBlock,
+            Reason = input.Value.Reason,
         };
         await _blackouts.AddAsync(entity, ct);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -78,9 +83,14 @@ public sealed class ResourceBlockAuthoringService
 
         var entity = new MaintenanceBlock
         {
-            Id = Guid.NewGuid(), TenantId = input.Value.TenantId, ResourceId = input.Value.ResourceId,
-            StartUtc = input.Value.StartUtc, EndUtc = input.Value.EndUtc, TimeZoneId = input.Value.TimeZoneId,
-            HardBlock = hardBlock, Reason = input.Value.Reason,
+            Id = Guid.NewGuid(),
+            TenantId = input.Value.TenantId,
+            ResourceId = input.Value.ResourceId,
+            StartUtc = input.Value.StartUtc,
+            EndUtc = input.Value.EndUtc,
+            TimeZoneId = input.Value.TimeZoneId,
+            HardBlock = hardBlock,
+            Reason = input.Value.Reason,
         };
         await _maintenance.AddAsync(entity, ct);
         await _unitOfWork.SaveChangesAsync(ct);

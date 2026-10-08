@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -178,5 +178,8 @@ public class CommissionsController : ControllerBase
     }
 }
 
-// ── Request DTO ──
+// â”€â”€ Request DTO â”€â”€
+/// <summary>
+/// Represents the UpdateGlobalRateRequest type.
+/// </summary>
 public record UpdateGlobalRateRequest(decimal Rate);

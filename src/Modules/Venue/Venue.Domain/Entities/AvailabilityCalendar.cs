@@ -18,7 +18,7 @@ public class AvailabilityCalendar : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid ResourceId { get; set; }
 
     /// <summary>Validated IANA timezone id the weekly windows' local times are expressed in.</summary>
-    public string TimeZoneId { get; set; } = null!;
+    public string TimeZoneId { get; set; } = string.Empty;
 
     /// <summary>UTC date this calendar becomes effective (time-of-day component ignored).</summary>
     public DateTime EffectiveFrom { get; set; }
@@ -35,4 +35,7 @@ public class AvailabilityCalendar : AuditableEntity<Guid>, ITenantAwareEntity
     public long Version { get; set; } = 1;
 
     public virtual ICollection<AvailabilityWindow> Windows { get; set; } = new List<AvailabilityWindow>();
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

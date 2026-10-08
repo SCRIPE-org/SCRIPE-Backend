@@ -1,9 +1,12 @@
-using Finance.Domain.Entities;
+﻿using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Finance.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public sealed class CustomerInvoiceAdjustmentConfiguration : IEntityTypeConfiguration<CustomerInvoiceAdjustment>
 {
     public void Configure(EntityTypeBuilder<CustomerInvoiceAdjustment> builder)

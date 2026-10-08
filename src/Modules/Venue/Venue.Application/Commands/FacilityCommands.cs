@@ -5,6 +5,9 @@ using Core.Application.Caching;
 namespace Venue.Application.Commands;
 
 /// <summary>Create a new facility inside a venue (same-module parent, real FK).</summary>
+/// <summary>
+/// Represents the CreateFacilityCommand type.
+/// </summary>
 public sealed record CreateFacilityCommand(
     string VenueProfileId,
     string Code,
@@ -17,6 +20,9 @@ public sealed record CreateFacilityCommand(
 }
 
 /// <summary>Update an existing facility. VenueProfileId is immutable — a facility does not get re-parented.</summary>
+/// <summary>
+/// Represents the UpdateFacilityCommand type.
+/// </summary>
 public sealed record UpdateFacilityCommand(
     string Id,
     string Code,
@@ -42,6 +48,9 @@ public sealed record UpdateFacilityCommand(
 }
 
 /// <summary>Delete a facility (soft delete). Blocked while it still owns any resource profile.</summary>
+/// <summary>
+/// Represents the DeleteFacilityCommand type.
+/// </summary>
 public sealed record DeleteFacilityCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";

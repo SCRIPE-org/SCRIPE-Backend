@@ -1,5 +1,8 @@
-namespace Core.Infrastructure.Architecture;
+﻿namespace Core.Infrastructure.Architecture;
 
+/// <summary>
+/// Represents the IModuleSeeder type.
+/// </summary>
 public interface IModuleSeeder
 {
     string ModuleName { get; }

@@ -16,6 +16,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 
 /// <summary>Handler for PublishEditionVersionCommand — starts rollout.</summary>
+/// <summary>
+/// Represents the PublishEditionVersionCommandHandler type.
+/// </summary>
 public sealed class PublishEditionVersionCommandHandler
     : IRequestHandler<PublishEditionVersionCommand, Result>
 {

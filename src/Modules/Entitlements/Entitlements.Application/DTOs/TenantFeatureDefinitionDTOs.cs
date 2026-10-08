@@ -1,12 +1,15 @@
-
+﻿
 
 namespace Entitlements.Application.DTOs;
 
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // TENANT FEATURE DEFINITION DTOs
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Full detail response for a tenant feature definition.</summary>
+/// <summary>
+/// Represents the TenantFeatureDefinitionResponse type.
+/// </summary>
 public sealed record TenantFeatureDefinitionResponse(
     string Id,
     string TenantId,
@@ -25,6 +28,9 @@ public sealed record TenantFeatureDefinitionResponse(
 );
 
 /// <summary>Lightweight list item for the feature definitions table.</summary>
+/// <summary>
+/// Represents the TenantFeatureDefinitionListResponse type.
+/// </summary>
 public sealed record TenantFeatureDefinitionListResponse(
     string Id,
     string Key,
@@ -40,6 +46,9 @@ public sealed record TenantFeatureDefinitionListResponse(
 );
 
 /// <summary>Request body for creating a new feature definition.</summary>
+/// <summary>
+/// Represents the CreateTenantFeatureDefinitionRequest type.
+/// </summary>
 public sealed record CreateTenantFeatureDefinitionRequest(
     string Key,
     string? DisplayNameEn = null,
@@ -52,6 +61,9 @@ public sealed record CreateTenantFeatureDefinitionRequest(
 );
 
 /// <summary>Request body for updating an existing feature definition.</summary>
+/// <summary>
+/// Represents the UpdateTenantFeatureDefinitionRequest type.
+/// </summary>
 public sealed record UpdateTenantFeatureDefinitionRequest(
     string Key,
     string? DisplayNameEn,
@@ -65,9 +77,9 @@ public sealed record UpdateTenantFeatureDefinitionRequest(
 )
 { public byte[]? RowVersion { get; set; } }
 
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // GROUPED RESPONSE DTOs
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// A category bucket within a tenant feature definition module group.

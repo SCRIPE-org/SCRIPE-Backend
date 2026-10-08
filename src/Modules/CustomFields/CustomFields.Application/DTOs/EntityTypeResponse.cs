@@ -1,4 +1,4 @@
-namespace CustomFields.Application.DTOs;
+﻿namespace CustomFields.Application.DTOs;
 
 /// <summary>
 /// Response DTO for a registered cross-module entity type entry.
@@ -27,6 +27,9 @@ namespace CustomFields.Application.DTOs;
 /// `reports/SCRIPE_Compliance_Screen_Resource_Drift_Finding.md`), and screen configs
 /// cover only 30 of the 55 registered entity types.
 /// </param>
+/// <summary>
+/// Represents the EntityTypeResponse type.
+/// </summary>
 public record EntityTypeResponse(
     string Key,
     string OwningModule,

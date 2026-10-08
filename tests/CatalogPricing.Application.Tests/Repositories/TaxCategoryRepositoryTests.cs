@@ -16,8 +16,13 @@ public class TaxCategoryRepositoryTests
         var repo = new TaxCategoryRepository(context);
         var category = new TaxCategory
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, Name = "Standard VAT", Code = "VAT-STD",
-            RatePercentage = 0.14m, IsInclusive = false, Status = TaxCategoryStatus.Active,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Name = "Standard VAT",
+            Code = "VAT-STD",
+            RatePercentage = 0.14m,
+            IsInclusive = false,
+            Status = TaxCategoryStatus.Active,
         };
 
         await repo.AddAsync(category);

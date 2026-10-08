@@ -1,9 +1,12 @@
-using CustomFields.Domain.Entities;
+﻿using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.TypeChange;
 
+/// <summary>
+/// Represents the ChangeFieldTypeCommandHandler type.
+/// </summary>
 public sealed partial class ChangeFieldTypeCommandHandler
 {
     /// <summary>

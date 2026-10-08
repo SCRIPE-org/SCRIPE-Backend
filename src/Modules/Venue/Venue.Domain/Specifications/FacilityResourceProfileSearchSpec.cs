@@ -5,6 +5,9 @@ using Venue.Domain.Entities;
 namespace Venue.Domain.Specifications;
 
 /// <summary>Search specification for FacilityResourceProfile entities. Filters by Code, Name, or Description.</summary>
+/// <summary>
+/// Represents the FacilityResourceProfileSearchSpec type.
+/// </summary>
 public sealed class FacilityResourceProfileSearchSpec : Specification<FacilityResourceProfile>
 {
     private readonly string _search;

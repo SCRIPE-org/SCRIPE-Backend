@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace OrganizationCore.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddOrganizationCoreEntities type.
+    /// </summary>
     public partial class AddOrganizationCoreEntities : Migration
     {
         /// <inheritdoc />

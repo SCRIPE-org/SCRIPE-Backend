@@ -6,6 +6,9 @@ using Venue.Domain.Entities;
 namespace Venue.Application.Commands;
 
 /// <summary>One weekly recurring opening window submitted as part of <see cref="DefineAvailabilityCommand"/>.</summary>
+/// <summary>
+/// Represents the AvailabilityWindowInput type.
+/// </summary>
 public sealed record AvailabilityWindowInput(
     DayOfWeek DayOfWeek,
     TimeOnly StartLocal,
@@ -35,6 +38,9 @@ public sealed record DefineAvailabilityCommand(
 }
 
 /// <summary>Atomically replaces an existing calendar's complete recurring pattern.</summary>
+/// <summary>
+/// Represents the ReplaceAvailabilityCalendarCommand type.
+/// </summary>
 public sealed record ReplaceAvailabilityCalendarCommand(
     string CalendarId,
     string TimeZoneId,

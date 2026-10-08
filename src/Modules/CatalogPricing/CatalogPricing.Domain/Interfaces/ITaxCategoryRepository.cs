@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace CatalogPricing.Domain.Interfaces;
 using Entity = Entities.TaxCategory;
 
 /// <summary>TaxCategory repository interface.</summary>
+/// <summary>
+/// Represents the ITaxCategoryRepository type.
+/// </summary>
 public interface ITaxCategoryRepository : IRepository<Entity, Guid>
 {
     /// <summary>True when <paramref name="code"/> is already used by a non-deleted tax category for

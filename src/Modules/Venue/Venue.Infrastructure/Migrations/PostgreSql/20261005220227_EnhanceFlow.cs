@@ -5,6 +5,9 @@
 namespace Venue.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the EnhanceFlow type.
+    /// </summary>
     public partial class EnhanceFlow : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 
 namespace Plugins.Application.Commands.PluginDataStore;
@@ -11,6 +11,9 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// a plugin token issued to installation A must not be able to read/write installation
 /// B's data store, even within the same tenant.
 /// </param>
+/// <summary>
+/// Represents the SetPluginDataCommand type.
+/// </summary>
 public sealed record SetPluginDataCommand(
     Guid InstallationId,
     Guid TenantId,

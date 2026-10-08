@@ -1,6 +1,9 @@
-namespace Entitlements.Domain.Entities;
+﻿namespace Entitlements.Domain.Entities;
 
 /// <summary>Lifecycle status of a subscription.</summary>
+/// <summary>
+/// Represents the SubscriptionStatus type.
+/// </summary>
 public enum SubscriptionStatus
 {
     /// <summary>Fully active and paid.</summary>

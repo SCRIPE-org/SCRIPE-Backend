@@ -1,9 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class PriceBookVersionConfiguration : IEntityTypeConfiguration<PriceBookVersion>
 {
     public void Configure(EntityTypeBuilder<PriceBookVersion> builder)

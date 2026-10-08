@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
+﻿using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -14,6 +14,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 
 /// <summary>Handler for CreateEditionVersionCommand — creates a draft version with feature snapshot.</summary>
+/// <summary>
+/// Represents the CreateEditionVersionCommandHandler type.
+/// </summary>
 public sealed class CreateEditionVersionCommandHandler
     : IRequestHandler<CreateEditionVersionCommand, Result<string>>
 {
@@ -55,12 +58,12 @@ public sealed class CreateEditionVersionCommandHandler
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
-        // Build feature snapshot: featureId (raw GUID) → value
+        // Build feature snapshot: featureId (raw GUID) â†’ value
         Dictionary<string, string> featureSnapshot;
 
         if (request.FeatureValues != null && request.FeatureValues.Count > 0)
         {
-            // Frontend sends featureName → value. We resolve to featureId → value
+            // Frontend sends featureName â†’ value. We resolve to featureId â†’ value
             // using the edition's current feature list (which has Feature nav loaded).
             var nameToId = edition
                 .Features.Where(f => !f.IsDeleted && f.Feature != null)
@@ -97,7 +100,7 @@ public sealed class CreateEditionVersionCommandHandler
             RolloutStrategy = RolloutStrategy.Immediate,
             Status = RolloutStatus.Draft,
             FeatureValuesJson = snapshotJson,
-            // ── Pricing Snapshot (Stripe-style immutable price versioning) ──
+            // â”€â”€ Pricing Snapshot (Stripe-style immutable price versioning) â”€â”€
             PricingSnapshotJson =
                 request.PricingSnapshot != null && request.PricingSnapshot.Count > 0
                     ? JsonSerializer.Serialize(request.PricingSnapshot)

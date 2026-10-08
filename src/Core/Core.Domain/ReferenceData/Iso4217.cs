@@ -1,4 +1,4 @@
-using System.Collections.Frozen;
+﻿using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 
@@ -35,6 +35,9 @@ namespace Core.Domain.ReferenceData;
 /// </param>
 /// <param name="NameEn">CLDR's English display name.</param>
 /// <param name="NameAr">CLDR's Arabic display name, or null where CLDR has none.</param>
+/// <summary>
+/// Represents the Iso4217Currency type.
+/// </summary>
 public sealed record Iso4217Currency(
     string Code,
     string? Numeric,

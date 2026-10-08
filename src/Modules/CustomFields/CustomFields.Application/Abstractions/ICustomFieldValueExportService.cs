@@ -1,4 +1,4 @@
-namespace CustomFields.Application.Abstractions;
+﻿namespace CustomFields.Application.Abstractions;
 
 /// <summary>
 /// Builds the XLSX workbook for a custom-field VALUE export — Wave 6 row 6.4's completion. The
@@ -54,6 +54,9 @@ public interface ICustomFieldValueExportService
 /// null — a blank text cell, not a blank (typeless) one; see the writer for why that distinction
 /// matters to the formula-injection defence.
 /// </param>
+/// <summary>
+/// Represents the CustomFieldValueExportRow type.
+/// </summary>
 public sealed record CustomFieldValueExportRow(
     string EntityTypeKey,
     string RecordLabel,

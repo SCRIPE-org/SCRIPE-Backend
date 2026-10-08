@@ -1,5 +1,8 @@
 namespace PartyKernel.Domain.Enums;
 
+/// <summary>
+/// Represents the MergeCandidateStatus enum.
+/// </summary>
 public enum MergeCandidateStatus
 {
     Pending = 0,

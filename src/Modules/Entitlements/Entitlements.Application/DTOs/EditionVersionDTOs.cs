@@ -1,9 +1,12 @@
-
+﻿
 using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Response DTO for edition version details.</summary>
+/// <summary>
+/// Represents the EditionVersionResponse type.
+/// </summary>
 public sealed record EditionVersionResponse(
     string Id,
     string EditionId,
@@ -20,6 +23,9 @@ public sealed record EditionVersionResponse(
 );
 
 /// <summary>Response DTO for edition version list items.</summary>
+/// <summary>
+/// Represents the EditionVersionListResponse type.
+/// </summary>
 public sealed record EditionVersionListResponse(
     string Id,
     int VersionNumber,

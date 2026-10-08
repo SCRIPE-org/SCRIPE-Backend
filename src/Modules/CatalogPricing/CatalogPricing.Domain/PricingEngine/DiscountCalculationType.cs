@@ -1,7 +1,10 @@
-namespace CatalogPricing.Domain.PricingEngine;
+﻿namespace CatalogPricing.Domain.PricingEngine;
 
 /// <summary>How a <see cref="CandidateDiscountRule"/>'s <c>Value</c> reduces the running amount.
 /// Explicit integer values per architecture rule BE-026.</summary>
+/// <summary>
+/// Represents the DiscountCalculationType type.
+/// </summary>
 public enum DiscountCalculationType
 {
     /// <summary>Value is a fraction in [0, 1] (e.g. 0.10 = 10% off). Reduces the running amount

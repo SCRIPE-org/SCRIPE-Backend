@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddBillingCheckoutEntities type.
+    /// </summary>
     public partial class AddBillingCheckoutEntities : Migration
     {
         /// <inheritdoc />

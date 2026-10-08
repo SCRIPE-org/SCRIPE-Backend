@@ -30,4 +30,7 @@ public class AvailabilityWindow : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Optional capacity override for this specific window; null means the resource's own CapacityPolicy applies.</summary>
     public int? CapacityOverride { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

@@ -1,4 +1,4 @@
-
+﻿
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -61,9 +61,9 @@ public class MenusController : ControllerBase
 
     /// <summary>
     /// Get menu items for the current authenticated admin.
-    /// When workspace is omitted → returns only the DEFAULT workspace's menu tree
+    /// When workspace is omitted â†’ returns only the DEFAULT workspace's menu tree
     ///   + lightweight WorkspaceStub metadata for all other workspaces (JIT pattern).
-    /// When workspace is provided → returns only that workspace's flat tree (JIT load on switch).
+    /// When workspace is provided â†’ returns only that workspace's flat tree (JIT load on switch).
     /// </summary>
     [HttpGet("my")]
     [Authorize]
@@ -90,7 +90,7 @@ public class MenusController : ControllerBase
     /// Get lightweight workspace metadata stubs (no menu items) for the primary rail workspace switcher.
     /// Returns only workspace IDs, keys, names, icons, and types — no menu items at all.
     /// Menu items for each workspace are loaded lazily on demand via GET /Menus/my?workspace={key}.
-    /// Payload: O(N workspaces × ~8 fields) instead of O(N × M menu items × K children).
+    /// Payload: O(N workspaces Ã— ~8 fields) instead of O(N Ã— M menu items Ã— K children).
     ///
     /// Also runs the pin bootstrap command (idempotent no-op after first login).
     /// The bootstrap is a write operation that lives in a Command, not the Query, to preserve CQRS.
@@ -446,7 +446,7 @@ public class MenusController : ControllerBase
         );
     }
 
-    // ── Menu Overrides ──────────────────────────────────────────────────
+    // â”€â”€ Menu Overrides â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Save (upsert) a menu override for a specific scope.
@@ -468,7 +468,7 @@ public class MenusController : ControllerBase
 
         // Handle ParentMenuItemIdOverride:
         // - null/absent = don't override parent (keep base)
-        // - empty string "" = move to root (no parent) → use Guid.Empty as sentinel
+        // - empty string "" = move to root (no parent) â†’ use Guid.Empty as sentinel
         // - valid ID = reparent to that item
         Guid? decryptedParentId;
         if (request.ParentMenuItemIdOverride == null)
@@ -543,8 +543,11 @@ public class MenusController : ControllerBase
     }
 }
 
-// ── Request DTOs ─────────────────────────────────────────────────────
+// â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+/// <summary>
+/// Represents the SaveMenuOverrideRequest type.
+/// </summary>
 public sealed record SaveMenuOverrideRequest(
     string MenuItemId,
     global::Identity.Domain.Entities.MenuOverrideScope Scope,

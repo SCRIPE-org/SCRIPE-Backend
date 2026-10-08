@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -18,6 +18,9 @@ namespace Entitlements.Application.Commands.Onboarding.Rules.UpdateRecommendatio
 /// these the per-property check degenerates to "reject once restricted" -- the same effect as a
 /// blanket check, but precise for the command's other (unrestricted) fields.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateRecommendationRuleCommand type.
+/// </summary>
 public sealed record UpdateRecommendationRuleCommand(
     string Id,
     string Name,

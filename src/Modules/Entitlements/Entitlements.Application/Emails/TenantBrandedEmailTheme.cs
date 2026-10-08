@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 namespace Entitlements.Application.Emails;
 
@@ -10,6 +10,9 @@ namespace Entitlements.Application.Emails;
 /// <param name="PrimaryForeground">The high-contrast foreground text color to display on primary color backgrounds.</param>
 /// <param name="LogoUrl">An optional secure HTTPS URL referencing the tenant brand logo asset.</param>
 /// <param name="BrandName">The display name of the tenant organization, pre-encoded for safe HTML rendering.</param>
+/// <summary>
+/// Represents the TenantBrandPalette type.
+/// </summary>
 public sealed record TenantBrandPalette(
     string PrimaryColor,
     string SecondaryColor,
@@ -27,6 +30,9 @@ public sealed record TenantBrandPalette(
 /// 3. Cross-Client Hardening: Uses bulletproof table layouts, inline CSS, explicit dimensions, and Microsoft Outlook VML fallbacks.
 /// 4. Directional Awareness: Supports bidirectional text layouts (LTR and RTL) with explicit table-level direction properties.
 /// </remarks>
+/// <summary>
+/// Represents the TenantBrandedEmailTheme type.
+/// </summary>
 public static partial class TenantBrandedEmailTheme
 {
     private const string FontStack =

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Entitlements.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -7,6 +7,9 @@ using static Core.Application.Emails.ScripeEmailTheme;
 namespace Entitlements.Infrastructure.Services;
 
 /// <summary>Commission invoice notification type.</summary>
+/// <summary>
+/// Represents the CommissionInvoiceNotificationType type.
+/// </summary>
 public enum CommissionInvoiceNotificationType
 {
     /// <summary>Invoice was created and remains payable.</summary>

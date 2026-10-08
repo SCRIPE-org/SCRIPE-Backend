@@ -1,4 +1,4 @@
-using Compliance.Domain.Entities;
+﻿using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
@@ -11,6 +11,9 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Repository implementation for consent processing purposes governed by regulatory frameworks.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the ConsentPurposeRepository type.
+/// </summary>
 public class ConsentPurposeRepository(ComplianceDbContext context)
     : Repository<ConsentPurpose, Guid>(context), IConsentPurposeRepository
 {
@@ -42,6 +45,9 @@ public class ConsentPurposeRepository(ComplianceDbContext context)
 /// Repository implementation managing immutable audit logs of recorded consent actions.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the ConsentRecordRepository type.
+/// </summary>
 public class ConsentRecordRepository(ComplianceDbContext context)
     : Repository<ConsentRecord, Guid>(context), IConsentRecordRepository
 {
@@ -74,6 +80,9 @@ public class ConsentRecordRepository(ComplianceDbContext context)
 /// Keyed by SubjectId and PurposeId to track latest action and version.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the ConsentSnapshotRepository type.
+/// </summary>
 public class ConsentSnapshotRepository(ComplianceDbContext context)
     : Repository<ConsentSnapshot, Guid>(context), IConsentSnapshotRepository
 {

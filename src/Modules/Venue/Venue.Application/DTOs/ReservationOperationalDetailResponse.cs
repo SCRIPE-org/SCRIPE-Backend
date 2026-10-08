@@ -24,11 +24,17 @@ public sealed record ReservationOperationalDetailResponse(
     IReadOnlyList<ReservationStatusHistoryResponse> History);
 
 /// <summary>A currently live active hold. Technical idempotency data is not exposed.</summary>
+/// <summary>
+/// Represents the ReservationOperationalHoldResponse type.
+/// </summary>
 public sealed record ReservationOperationalHoldResponse(
     string Id,
     DateTime ExpiresAtUtc);
 
 /// <summary>One append-only lifecycle event. Actor identity is omitted until an approved identity reader exists.</summary>
+/// <summary>
+/// Represents the ReservationStatusHistoryResponse type.
+/// </summary>
 public sealed record ReservationStatusHistoryResponse(
     ReservationStatus? FromStatus,
     ReservationStatus ToStatus,

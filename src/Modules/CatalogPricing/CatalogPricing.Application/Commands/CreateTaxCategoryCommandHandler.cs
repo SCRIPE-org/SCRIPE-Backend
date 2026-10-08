@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using CatalogPricing.Application.Abstractions;
 using CatalogPricing.Application.DTOs;
 using CatalogPricing.Domain.Entities;
@@ -11,6 +11,9 @@ using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Commands;
 
+/// <summary>
+/// Represents the CreateTaxCategoryCommandHandler type.
+/// </summary>
 public sealed class CreateTaxCategoryCommandHandler(
     ITaxCategoryRepository taxes,
     ICatalogPricingUnitOfWork unitOfWork,
@@ -43,8 +46,12 @@ public sealed class CreateTaxCategoryCommandHandler(
 
         var tax = new TaxCategory
         {
-            Id = Guid.NewGuid(), TenantId = tenantId.Value, Name = name, Code = code,
-            RatePercentage = request.RatePercentage, IsInclusive = request.IsInclusive,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            Name = name,
+            Code = code,
+            RatePercentage = request.RatePercentage,
+            IsInclusive = request.IsInclusive,
             Status = TaxCategoryStatus.Active,
         };
         await taxes.AddAsync(tax, ct);

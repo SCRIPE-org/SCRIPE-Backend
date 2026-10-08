@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -63,7 +63,7 @@ namespace CustomFields.Application.FieldVersions;
 ///
 /// <para>
 /// ARCHIVED RATHER THAN A NEW <c>Discarded</c> MEMBER. <see cref="FieldStatusTransitions"/> permits any
-/// forward move (<c>to &gt;= from</c>), so Draft → Archived is already legal, and the enum documents
+/// forward move (<c>to &gt;= from</c>), so Draft â†’ Archived is already legal, and the enum documents
 /// Archived as "fully retired, hidden from every picker, historical-read only" — which is exactly an
 /// abandoned draft. Adding a member would shift the numeric domain the column already stores and add a
 /// second name for one state.
@@ -100,6 +100,9 @@ public sealed record DiscardFieldVersionDraftResult(
     int OptionsRetained,
     int RulesRetained);
 
+/// <summary>
+/// Represents the DiscardFieldVersionDraftCommandHandler type.
+/// </summary>
 public sealed class DiscardFieldVersionDraftCommandHandler
     : IRequestHandler<DiscardFieldVersionDraftCommand, Result<DiscardFieldVersionDraftResult>>
 {

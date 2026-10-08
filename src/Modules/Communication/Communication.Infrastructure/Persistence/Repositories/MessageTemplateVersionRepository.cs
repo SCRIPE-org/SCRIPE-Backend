@@ -1,10 +1,13 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using Communication.Domain.Entities;
 using Communication.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Communication.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the MessageTemplateVersionRepository type.
+/// </summary>
 public class MessageTemplateVersionRepository : Repository<MessageTemplateVersion, Guid>, IMessageTemplateVersionRepository
 {
     public MessageTemplateVersionRepository(CommunicationDbContext context) : base(context)

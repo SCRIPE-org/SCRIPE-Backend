@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.DTOs;
@@ -25,6 +25,9 @@ namespace CustomFields.Application.DTOs;
 /// <param name="Value">The comparand, or null for the zero-arity operators.</param>
 /// <param name="Priority">Evaluation order, for determinism only. It does not select a winner:
 /// a field is visible only if EVERY rule on it is satisfied.</param>
+/// <summary>
+/// Represents the FieldVisibilityRuleDescriptor type.
+/// </summary>
 public sealed record FieldVisibilityRuleDescriptor(
     string OperandFieldKey,
     string Operator,

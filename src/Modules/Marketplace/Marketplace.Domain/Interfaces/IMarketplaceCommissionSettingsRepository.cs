@@ -1,8 +1,11 @@
-using Marketplace.Domain.Entities;
+﻿using Marketplace.Domain.Entities;
 
 namespace Marketplace.Domain.Interfaces;
 
 /// <summary>Repository for reading and updating the singleton MarketplaceCommissionSettings.</summary>
+/// <summary>
+/// Represents the IMarketplaceCommissionSettingsRepository type.
+/// </summary>
 public interface IMarketplaceCommissionSettingsRepository
 {
     /// <summary>

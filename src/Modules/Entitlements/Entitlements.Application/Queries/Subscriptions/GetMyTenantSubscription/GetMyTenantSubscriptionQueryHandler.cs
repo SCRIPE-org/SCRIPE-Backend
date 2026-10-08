@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
+﻿using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -9,6 +9,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
 
 /// <summary>Handler for GetMyTenantSubscriptionQuery.</summary>
+/// <summary>
+/// Represents the GetMyTenantSubscriptionQueryHandler type.
+/// </summary>
 public sealed class GetMyTenantSubscriptionQueryHandler
     : IRequestHandler<GetMyTenantSubscriptionQuery, Result<SubscriptionResponse?>>
 {

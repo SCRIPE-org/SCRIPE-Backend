@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Editions.UpdateEdition;
+﻿using Entitlements.Application.Commands.Editions.UpdateEdition;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -28,6 +28,9 @@ namespace Entitlements.Application.Commands.Editions.UpdateEdition;
 /// IsContactSalesOnly) are already properly HasValue/!=null gated, but Blanket applies to the
 /// whole resource regardless, so this doesn't change their behavior.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateEditionCommand type.
+/// </summary>
 public sealed record UpdateEditionCommand(
     string Id,
     string Name,
@@ -38,9 +41,9 @@ public sealed record UpdateEditionCommand(
     string? RecommendationLabels,
     string? FallbackEditionId,
     string? OverflowPolicy,
-    // ── Category ──
+    // â”€â”€ Category â”€â”€
     string? EditionCategoryId = null,
-    // ── Billing Controls ──
+    // â”€â”€ Billing Controls â”€â”€
     bool? AllowMonthly = null,
     bool? AllowYearly = null,
     bool? AllowLifetime = null,
@@ -51,9 +54,9 @@ public sealed record UpdateEditionCommand(
     int? GracePeriodDays = null,
     int? MaxActiveSubscriptions = null,
     int? TierLevel = null,
-    // ── Stripe Connect per-edition commission override ──
+    // â”€â”€ Stripe Connect per-edition commission override â”€â”€
     decimal? ConnectCommissionRate = null,
-    // ── Self-Service Controls ──
+    // â”€â”€ Self-Service Controls â”€â”€
     bool? IsSelfServiceEnabled = null,
     bool? IsContactSalesOnly = null
 ) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite

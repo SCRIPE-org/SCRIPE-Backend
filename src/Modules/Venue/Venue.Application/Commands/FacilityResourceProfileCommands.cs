@@ -32,6 +32,9 @@ public sealed record CreateFacilityResourceProfileCommand(
 }
 
 /// <summary>Update an existing resource profile. FacilityId is immutable — a profile does not get re-parented.</summary>
+/// <summary>
+/// Represents the UpdateFacilityResourceProfileCommand type.
+/// </summary>
 public sealed record UpdateFacilityResourceProfileCommand(
     string Id,
     string Code,
@@ -69,6 +72,9 @@ public sealed record UpdateFacilityResourceProfileCommand(
 }
 
 /// <summary>Delete a resource profile (soft delete).</summary>
+/// <summary>
+/// Represents the DeleteFacilityResourceProfileCommand type.
+/// </summary>
 public sealed record DeleteFacilityResourceProfileCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";

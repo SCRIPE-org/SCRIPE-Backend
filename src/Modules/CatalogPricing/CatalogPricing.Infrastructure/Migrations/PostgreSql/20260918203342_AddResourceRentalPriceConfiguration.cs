@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddResourceRentalPriceConfiguration type.
+    /// </summary>
     public partial class AddResourceRentalPriceConfiguration : Migration
     {
         /// <inheritdoc />

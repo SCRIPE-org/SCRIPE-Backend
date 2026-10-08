@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Marketplace.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddMarketplaceCommissionSystem type.
+    /// </summary>
     public partial class AddMarketplaceCommissionSystem : Migration
     {
         /// <inheritdoc />

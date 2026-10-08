@@ -1,8 +1,11 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Finance.Domain.Entities;
 
 namespace Finance.Domain.Interfaces;
 
+/// <summary>
+/// Represents the IPaymentAllocationRepository type.
+/// </summary>
 public interface IPaymentAllocationRepository : IRepository<PaymentAllocation, Guid>
 {
     Task<IReadOnlyList<PaymentAllocation>> GetByInvoiceIdAsync(Guid invoiceId, CancellationToken ct = default);

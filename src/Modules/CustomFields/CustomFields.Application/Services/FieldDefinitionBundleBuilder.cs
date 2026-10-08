@@ -1,4 +1,4 @@
-using CustomFields.Application.Helpers;
+﻿using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
@@ -30,6 +30,9 @@ public sealed record FieldDefinitionBundle(
     FieldVersion Version,
     IReadOnlyList<FieldOption> Options);
 
+/// <summary>
+/// Represents the FieldDefinitionBundleBuilder type.
+/// </summary>
 public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
 {
     private readonly IValueTypeHandlerRegistry _registry;

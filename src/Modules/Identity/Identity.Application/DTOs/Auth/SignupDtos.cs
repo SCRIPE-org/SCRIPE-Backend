@@ -1,8 +1,8 @@
-namespace Identity.Application.DTOs.Auth;
+﻿namespace Identity.Application.DTOs.Auth;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Self-Service Signup DTOs
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Result of email OTP verification during signup.
@@ -39,18 +39,18 @@ public sealed record SubdomainCheckResult(
 /// <summary>
 /// Result of successful self-service tenant registration.
 ///
-/// Mode = "active"  → free edition: tenant + JWT issued immediately.
+/// Mode = "active"  â†’ free edition: tenant + JWT issued immediately.
 ///   AccessToken, RefreshToken, ExpiresAt, TenantId, TenantCode, TenantName, RedirectUrl, UserProfile populated.
 ///   CheckoutUrl and SignupRef are null.
 ///
-/// Mode = "checkout" → trial/paid edition: Stripe Checkout session created.
+/// Mode = "checkout" â†’ trial/paid edition: Stripe Checkout session created.
 ///   CheckoutUrl (Stripe-hosted URL) and SignupRef (poll token) populated.
 ///   AccessToken, RefreshToken, ExpiresAt, UserProfile are null (no JWT yet).
 /// </summary>
 public sealed record SelfServiceSignupResult(
     /// <summary>"active" (free) | "checkout" (trial/paid)</summary>
     string Mode,
-    // ── active mode fields ──
+    // â”€â”€ active mode fields â”€â”€
     string? AccessToken,
     string? RefreshToken,
     DateTime? ExpiresAt,
@@ -62,7 +62,7 @@ public sealed record SelfServiceSignupResult(
     string? RedirectUrl,
     /// <summary>The user profile of the newly created admin</summary>
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
-    // ── checkout mode fields ──
+    // â”€â”€ checkout mode fields â”€â”€
     /// <summary>Stripe-hosted Checkout URL. Frontend redirects here for payment/trial.</summary>
     string? CheckoutUrl,
     /// <summary>
@@ -103,17 +103,26 @@ public sealed record SignupCompleteResult(
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile
 );
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Self-Service Signup Request DTOs (for controller body deserialization)
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Request body for POST /signup/send-otp</summary>
+/// <summary>
+/// Represents the SendSignupOtpRequest type.
+/// </summary>
 public sealed record SendSignupOtpRequest(string Email);
 
 /// <summary>Request body for POST /signup/verify-otp</summary>
+/// <summary>
+/// Represents the VerifySignupOtpRequest type.
+/// </summary>
 public sealed record VerifySignupOtpRequest(string Email, string Code);
 
 /// <summary>Request body for POST /signup/register</summary>
+/// <summary>
+/// Represents the SelfServiceSignupRequest type.
+/// </summary>
 public sealed record SelfServiceSignupRequest(
     // Plan selection (Step 1)
     string? EditionId,
@@ -142,23 +151,35 @@ public sealed record SelfServiceSignupRequest(
 
 
 /// <summary>Request body for POST /signup/complete-session</summary>
+/// <summary>
+/// Represents the CompleteSignupSessionRequest type.
+/// </summary>
 public sealed record CompleteSignupSessionRequest(
     /// <summary>The signupRef returned during registration (from sessionStorage).</summary>
     string SignupRef
 );
 
 /// <summary>Request body for POST /signup/resume</summary>
+/// <summary>
+/// Represents the ResumeSignupSessionRequest type.
+/// </summary>
 public sealed record ResumeSignupSessionRequest(
     /// <summary>Resume token (from query param or email link).</summary>
     string ResumeToken
 );
 
 /// <summary>Request body for POST /signup/abandon</summary>
+/// <summary>
+/// Represents the AbandonSignupSessionRequest type.
+/// </summary>
 public sealed record AbandonSignupSessionRequest(
     string SignupRef
 );
 
 /// <summary>Request body for POST /signup/change-plan</summary>
+/// <summary>
+/// Represents the ChangePlanRequest type.
+/// </summary>
 public sealed record ChangePlanRequest(
     string SignupRef,
     string NewEditionId,
@@ -167,6 +188,9 @@ public sealed record ChangePlanRequest(
 );
 
 /// <summary>Request body for POST /signup/contact-sales.</summary>
+/// <summary>
+/// Represents the ContactSalesRequest type.
+/// </summary>
 public sealed record ContactSalesRequest(
     string CompanyName,
     string ContactName,
@@ -245,9 +269,12 @@ public sealed record PublicEditionResponse(
     bool IsRecommended
 );
 
-// ── Pricing Context DTOs ──────────────────────────────────────────────────────
+// â”€â”€ Pricing Context DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Full response from the pricing-context endpoint.</summary>
+/// <summary>
+/// Represents the PricingContextResponse type.
+/// </summary>
 public sealed record PricingContextResponse(
     string? DetectedCountry,
     string RecommendedCurrency,
@@ -255,6 +282,9 @@ public sealed record PricingContextResponse(
 );
 
 /// <summary>A single supported currency with display metadata and real-time exchange rate.</summary>
+/// <summary>
+/// Represents the SupportedCurrencyDto type.
+/// </summary>
 public sealed record SupportedCurrencyDto(
     string Code,
     string Symbol,

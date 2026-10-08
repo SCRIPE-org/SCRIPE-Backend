@@ -1,10 +1,13 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace Identity.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddAdminPasswordResetToken type.
+    /// </summary>
     public partial class AddAdminPasswordResetToken : Migration
     {
         /// <inheritdoc />

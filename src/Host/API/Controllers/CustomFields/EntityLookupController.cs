@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -188,6 +188,9 @@ public class EntityLookupController : ControllerBase
 /// <param name="OwningModule">Which module owns it — lets a UI group the list.</param>
 /// <param name="DisplayNameEn">English label.</param>
 /// <param name="DisplayNameAr">Arabic label.</param>
+/// <summary>
+/// Represents the EntityLookupTypeResponse type.
+/// </summary>
 public sealed record EntityLookupTypeResponse(
     string Key, string OwningModule, string DisplayNameEn, string DisplayNameAr);
 
@@ -200,5 +203,8 @@ public sealed record EntityLookupTypeResponse(
 /// <param name="DisplayName">Primary label. Never blank.</param>
 /// <param name="Secondary">Optional disambiguator; null when the owning module judged that any such field would be PII the picker does not need.</param>
 /// <param name="IsActive">False for a row that still exists and is still selectable but is dormant. Never means deleted — a deleted row does not resolve at all.</param>
+/// <summary>
+/// Represents the EntityLookupItemResponse type.
+/// </summary>
 public sealed record EntityLookupItemResponse(
     string Id, string DisplayName, string? Secondary, bool IsActive);

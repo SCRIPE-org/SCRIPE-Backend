@@ -1,5 +1,8 @@
-namespace Integrations.Application.DTOs;
+﻿namespace Integrations.Application.DTOs;
 
+/// <summary>
+/// Represents the ApiKeyChartDataPoint type.
+/// </summary>
 public sealed record ApiKeyChartDataPoint(
     DateTime Period,           // For hourly: exact hour UTC; for daily: midnight UTC
     long TotalHits,

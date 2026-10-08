@@ -1,8 +1,11 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Services;
 
+/// <summary>
+/// Represents the IdentityEntityExistenceChecker type.
+/// </summary>
 public sealed class IdentityEntityExistenceChecker(
     IUserRepository users,
     IUserGroupRepository userGroups,

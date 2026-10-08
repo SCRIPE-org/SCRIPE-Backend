@@ -1,22 +1,17 @@
-using Entitlements.Application.Commands.TenantPlans.DeleteTenantPlan;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.TenantPlans.DeleteTenantPlan;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.DeleteTenantPlan;
 
 /// <summary>
-/// Defines utility methods and parameters for the Delete Tenant Plan Command Validator component within the identity, billing, or system layers.
+/// Validator for DeleteTenantPlanCommand.
 /// </summary>
 public sealed class DeleteTenantPlanCommandValidator : AbstractValidator<DeleteTenantPlanCommand>
 {
-    public DeleteTenantPlanCommandValidator(ILocalizer l)
+    public DeleteTenantPlanCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.id"] }]);
-
-        RuleFor(x => x.TenantId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.tenantId"] }]);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

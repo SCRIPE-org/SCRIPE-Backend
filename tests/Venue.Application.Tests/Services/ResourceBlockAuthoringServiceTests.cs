@@ -96,9 +96,14 @@ public sealed class ResourceBlockAuthoringServiceTests
         var service = Create();
         _blackouts.GetSnapshotAsync(blockId, Arg.Any<CancellationToken>()).Returns(new Blackout
         {
-            Id = blockId, TenantId = _tenantId, ResourceId = _resourceId,
+            Id = blockId,
+            TenantId = _tenantId,
+            ResourceId = _resourceId,
             StartUtc = new DateTime(2026, 9, 15, 9, 0, 0, DateTimeKind.Utc),
-            EndUtc = new DateTime(2026, 9, 15, 10, 0, 0, DateTimeKind.Utc), TimeZoneId = "UTC", Reason = "Safety", Version = 3,
+            EndUtc = new DateTime(2026, 9, 15, 10, 0, 0, DateTimeKind.Utc),
+            TimeZoneId = "UTC",
+            Reason = "Safety",
+            Version = 3,
         });
         _blackouts.TryAdvanceVersionAsync(blockId, 3, Arg.Any<CancellationToken>()).Returns(0);
 

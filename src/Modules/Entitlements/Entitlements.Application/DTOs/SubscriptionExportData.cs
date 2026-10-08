@@ -1,4 +1,4 @@
-
+﻿
 using Core.Application.DTOs;
 
 namespace Entitlements.Application.DTOs;
@@ -9,7 +9,7 @@ namespace Entitlements.Application.DTOs;
 /// </summary>
 public sealed class SubscriptionExportData
 {
-    // ─── Filter Metadata ──────────────────────────────────
+    // â”€â”€â”€ Filter Metadata â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public string? FilterStatus { get; init; }
     public string? FilterType { get; init; }
     public string? FilterEdition { get; init; }
@@ -20,10 +20,10 @@ public sealed class SubscriptionExportData
     public DateTime GeneratedAt { get; init; } = DateTime.UtcNow;
     public string? GeneratedBy { get; init; }
 
-    // ─── Raw Data ─────────────────────────────────────────
+    // â”€â”€â”€ Raw Data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public IReadOnlyList<SubscriptionExportRow> Rows { get; init; } = [];
 
-    // ─── Summary Statistics ───────────────────────────────
+    // â”€â”€â”€ Summary Statistics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public int TotalSubscriptions { get; init; }
     public int ActiveCount { get; init; }
     public int TrialingCount { get; init; }
@@ -34,7 +34,7 @@ public sealed class SubscriptionExportData
     public decimal TotalRefunded { get; init; }
     public decimal NetRevenue { get; init; }
 
-    // ─── Distribution Analytics ───────────────────────────
+    // â”€â”€â”€ Distribution Analytics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public IReadOnlyList<StatusDistribution> StatusDistribution { get; init; } = [];
     public IReadOnlyList<TypeDistribution> TypeDistribution { get; init; } = [];
     public IReadOnlyList<CurrencyDistribution> CurrencyDistribution { get; init; } = [];
@@ -42,6 +42,9 @@ public sealed class SubscriptionExportData
 }
 
 /// <summary>Flat row for subscription export.</summary>
+/// <summary>
+/// Represents the SubscriptionExportRow type.
+/// </summary>
 public sealed record SubscriptionExportRow(
     int Index,
     string TenantName,
@@ -62,7 +65,7 @@ public sealed record SubscriptionExportRow(
     string ExpiryBehavior,
     DateTime CreatedAt,
     int? DaysUntilExpiry,
-    // ── Refund ──
+    // â”€â”€ Refund â”€â”€
     string? RefundType,
     decimal? RefundAmount,
     DateTime? RefundedAt

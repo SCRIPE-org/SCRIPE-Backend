@@ -5,6 +5,9 @@
 namespace Compliance.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddDsrExportDataJson type.
+    /// </summary>
     public partial class AddDsrExportDataJson : Migration
     {
         /// <inheritdoc />

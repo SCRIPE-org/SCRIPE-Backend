@@ -173,10 +173,13 @@ public sealed class OptionSetBindingTests
         GivenItems(GivenItem("red"), GivenItem("blue"));
         GivenExistingOptions(new FieldOption
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, FieldVersionId = FieldVersionId,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            FieldVersionId = FieldVersionId,
             // Null provenance = hand-authored. This is the row that must never be silently overwritten.
             OptionSetItemId = null,
-            Key = "red", LabelEn = "My own red",
+            Key = "red",
+            LabelEn = "My own red",
         });
 
         var result = await Bind().Handle(
@@ -199,8 +202,11 @@ public sealed class OptionSetBindingTests
         GivenItems(GivenItem("RED"));
         GivenExistingOptions(new FieldOption
         {
-            Id = Guid.NewGuid(), FieldVersionId = FieldVersionId, OptionSetItemId = null,
-            Key = "red", LabelEn = "My own red",
+            Id = Guid.NewGuid(),
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = null,
+            Key = "red",
+            LabelEn = "My own red",
         });
 
         var result = await Bind().Handle(
@@ -221,8 +227,11 @@ public sealed class OptionSetBindingTests
         GivenItems(item);
         GivenExistingOptions(new FieldOption
         {
-            Id = Guid.NewGuid(), FieldVersionId = FieldVersionId, OptionSetItemId = item.Id,
-            Key = "red", LabelEn = "Red",
+            Id = Guid.NewGuid(),
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = item.Id,
+            Key = "red",
+            LabelEn = "Red",
         });
 
         var result = await Bind().Handle(
@@ -272,8 +281,12 @@ public sealed class OptionSetBindingTests
         GivenItems(GivenItem("eg", "Egypt"));
         var local = new FieldOption
         {
-            Id = Guid.NewGuid(), FieldVersionId = FieldVersionId, OptionSetItemId = null,
-            Key = "other", LabelEn = "Other", Status = FieldOptionStatus.Active,
+            Id = Guid.NewGuid(),
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = null,
+            Key = "other",
+            LabelEn = "Other",
+            Status = FieldOptionStatus.Active,
         };
         GivenExistingOptions(local);
 
@@ -301,13 +314,21 @@ public sealed class OptionSetBindingTests
 
         var drifted = new FieldOption
         {
-            Id = Guid.NewGuid(), FieldVersionId = FieldVersionId, OptionSetItemId = kept.Id,
-            Key = "eg", LabelEn = "Egypt", Status = FieldOptionStatus.Active,
+            Id = Guid.NewGuid(),
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = kept.Id,
+            Key = "eg",
+            LabelEn = "Egypt",
+            Status = FieldOptionStatus.Active,
         };
         var orphan = new FieldOption
         {
-            Id = Guid.NewGuid(), FieldVersionId = FieldVersionId, OptionSetItemId = Guid.NewGuid(),
-            Key = "gone", LabelEn = "Gone", Status = FieldOptionStatus.Active,
+            Id = Guid.NewGuid(),
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = Guid.NewGuid(),
+            Key = "gone",
+            LabelEn = "Gone",
+            Status = FieldOptionStatus.Active,
         };
         GivenExistingOptions(drifted, orphan);
 
@@ -421,8 +442,13 @@ public sealed class OptionSetBindingTests
         GivenItems(GivenItem("red", "Red", sortOrder: 1));
         GivenExistingOptions(new FieldOption
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, FieldVersionId = FieldVersionId,
-            OptionSetItemId = null, Key = "custom", LabelEn = "Custom", SortOrder = 0,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = null,
+            Key = "custom",
+            LabelEn = "Custom",
+            SortOrder = 0,
         });
 
         await Bind().Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
@@ -442,8 +468,13 @@ public sealed class OptionSetBindingTests
         var greenSourceItemId = Guid.NewGuid();
         GivenExistingOptions(new FieldOption
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, FieldVersionId = FieldVersionId,
-            OptionSetItemId = greenSourceItemId, Key = "green", LabelEn = "Green", SortOrder = 1,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = greenSourceItemId,
+            Key = "green",
+            LabelEn = "Green",
+            SortOrder = 1,
         });
 
         var result = await Rebind().Handle(new RebindOptionSetCommand("fv", "sv"), CancellationToken.None);
@@ -569,13 +600,21 @@ public sealed class OptionSetBindingTests
         var fv = GivenFieldVersion(boundTo: SetVersionId);
         var setOwned = new FieldOption
         {
-            Id = Guid.NewGuid(), FieldVersionId = FieldVersionId, OptionSetItemId = Guid.NewGuid(),
-            Key = "eg", LabelEn = "Egypt", Status = FieldOptionStatus.Active,
+            Id = Guid.NewGuid(),
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = Guid.NewGuid(),
+            Key = "eg",
+            LabelEn = "Egypt",
+            Status = FieldOptionStatus.Active,
         };
         var local = new FieldOption
         {
-            Id = Guid.NewGuid(), FieldVersionId = FieldVersionId, OptionSetItemId = null,
-            Key = "other", LabelEn = "Other", Status = FieldOptionStatus.Active,
+            Id = Guid.NewGuid(),
+            FieldVersionId = FieldVersionId,
+            OptionSetItemId = null,
+            Key = "other",
+            LabelEn = "Other",
+            Status = FieldOptionStatus.Active,
         };
         GivenExistingOptions(setOwned, local);
 

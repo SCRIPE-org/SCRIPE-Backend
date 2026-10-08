@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Abstractions;
 using Integrations.Application.DTOs;
@@ -8,8 +8,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Queries;
 
+/// <summary>
+/// Represents the ChartGranularity type.
+/// </summary>
 public enum ChartGranularity { Hourly, Daily }
 
+/// <summary>
+/// Represents the GetApiKeyChartDataQuery type.
+/// </summary>
 public record GetApiKeyChartDataQuery(
     string KeyId,
     Guid TenantId,
@@ -20,6 +26,9 @@ public record GetApiKeyChartDataQuery(
     string? StatusCodeGroup = null    // "2xx", "3xx", "4xx", "5xx"
 ) : IQuery<Result<IReadOnlyList<ApiKeyChartDataPoint>>>;
 
+/// <summary>
+/// Represents the GetApiKeyChartDataQueryHandler type.
+/// </summary>
 public sealed class GetApiKeyChartDataQueryHandler
     : IRequestHandler<GetApiKeyChartDataQuery, Result<IReadOnlyList<ApiKeyChartDataPoint>>>
 {

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -26,6 +26,9 @@ namespace Venue.Application.Commands;
 /// 5. Atomic Capacity Allocation: Executes compare-and-swap allocation within an isolated database transaction,
 ///    committing holds, ledger entries, and audit history simultaneously with compensatory release on failure.
 /// </remarks>
+/// <summary>
+/// Represents the CreateHoldCommandHandler type.
+/// </summary>
 public sealed partial class CreateHoldCommandHandler
     : IRequestHandler<CreateHoldCommand, Result<CreateHoldResult>>
 {

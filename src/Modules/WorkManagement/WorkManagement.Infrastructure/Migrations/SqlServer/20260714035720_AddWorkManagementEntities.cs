@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace WorkManagement.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddWorkManagementEntities type.
+    /// </summary>
     public partial class AddWorkManagementEntities : Migration
     {
         /// <inheritdoc />

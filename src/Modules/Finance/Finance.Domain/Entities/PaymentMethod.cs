@@ -1,5 +1,8 @@
-namespace Finance.Domain.Entities;
+﻿namespace Finance.Domain.Entities;
 
+/// <summary>
+/// Represents the PaymentMethod type.
+/// </summary>
 public enum PaymentMethod
 {
     Cash = 0,

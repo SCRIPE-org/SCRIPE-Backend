@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -18,6 +18,9 @@ namespace Venue.Application.Commands;
 
 /// <summary>T13 ordinary cancellation. CheckedIn cancellation is T17 and deliberately has no path
 /// through this handler.</summary>
+/// <summary>
+/// Represents the CancelReservationCommandHandler type.
+/// </summary>
 public sealed class CancelReservationCommandHandler : ReservationLifecycleActionCommandHandlerBase,
     IRequestHandler<CancelReservationCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -117,9 +120,15 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
 
             await _historyRepository.AddAsync(new BookingStatusHistory
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, ReservationId = reservation.Id,
-                FromStatus = source, ToStatus = ReservationStatus.Cancelled, TransitionCode = "T13",
-                ActorId = _currentUser.Id, Reason = reason, CorrelationId = correlationId,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ReservationId = reservation.Id,
+                FromStatus = source,
+                ToStatus = ReservationStatus.Cancelled,
+                TransitionCode = "T13",
+                ActorId = _currentUser.Id,
+                Reason = reason,
+                CorrelationId = correlationId,
             }, ct);
             var result = Result.Success(new ReservationLifecycleActionResult(
                 _idEncryption.Encrypt(reservation.Id), ReservationStatus.Cancelled.ToString()));
@@ -153,6 +162,9 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
 
 /// <summary>Shared T14/T15 protocol. Both operations remain Confirmed and are linearized by the
 /// expected-source allocation SQL update after the transfer coordinator has locked both sides.</summary>
+/// <summary>
+/// Represents the ConfirmedReservationChangeCommandHandlerBase type.
+/// </summary>
 public abstract class ConfirmedReservationChangeCommandHandlerBase
 {
     private readonly IReservationRepository _reservations;
@@ -330,9 +342,14 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
                 reservation.PriceSnapshotId = replacementSnapshotId;
             await _history.AddAsync(new BookingStatusHistory
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, ReservationId = reservation.Id,
-                FromStatus = ReservationStatus.Confirmed, ToStatus = ReservationStatus.Confirmed,
-                TransitionCode = transitionCode, ActorId = _currentUser.Id, CorrelationId = correlationId,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ReservationId = reservation.Id,
+                FromStatus = ReservationStatus.Confirmed,
+                ToStatus = ReservationStatus.Confirmed,
+                TransitionCode = transitionCode,
+                ActorId = _currentUser.Id,
+                CorrelationId = correlationId,
             }, ct);
             var result = Result.Success(new ReservationLifecycleActionResult(_ids.Encrypt(reservation.Id), ReservationStatus.Confirmed.ToString()));
             await _idempotency.AddAsync(BookingIdempotencyRecordMapper.ToRecord(tenantId.Value, operationName, idempotencyKey, result), ct);
@@ -349,9 +366,13 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
 
             async Task AddLedgerAsync(ResourceBucketKey key, int delta) => await _ledger.AddAsync(new CapacityLedgerEntry
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, ResourceId = key.ResourceId,
-                ReservationId = reservation.Id, BucketStartUtc = key.BucketStartUtc,
-                DeltaQuantity = delta, Reason = ledgerReason,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ResourceId = key.ResourceId,
+                ReservationId = reservation.Id,
+                BucketStartUtc = key.BucketStartUtc,
+                DeltaQuantity = delta,
+                Reason = ledgerReason,
             }, ct);
         }
         catch
@@ -385,6 +406,9 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     }
 }
 
+/// <summary>
+/// Represents the RescheduleReservationCommandHandler type.
+/// </summary>
 public sealed class RescheduleReservationCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<RescheduleReservationCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -403,6 +427,9 @@ public sealed class RescheduleReservationCommandHandler : ConfirmedReservationCh
             "T14", CapacityLedgerEntryReason.ReservationRescheduled, "Reschedule", true, false, request.PriceQuoteId, ct);
 }
 
+/// <summary>
+/// Represents the ChangeReservationResourceCommandHandler type.
+/// </summary>
 public sealed class ChangeReservationResourceCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<ChangeReservationResourceCommand, Result<ReservationLifecycleActionResult>>
 {

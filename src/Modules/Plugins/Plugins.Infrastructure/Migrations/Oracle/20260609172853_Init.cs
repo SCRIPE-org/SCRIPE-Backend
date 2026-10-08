@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Plugins.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the Init type.
+    /// </summary>
     public partial class Init : Migration
     {
         /// <inheritdoc />

@@ -4,34 +4,27 @@ using FluentValidation;
 namespace Identity.Application.Commands.IdentityProvider;
 
 /// <summary>
-/// Validator for CreateIdentityProviderCommand
+/// Validator for CreateIdentityProviderCommand.
 /// </summary>
-public sealed class CreateIdentityProviderCommandValidator
-    : AbstractValidator<CreateIdentityProviderCommand>
+public sealed class CreateIdentityProviderCommandValidator : AbstractValidator<CreateIdentityProviderCommand>
 {
-    public CreateIdentityProviderCommandValidator(ILocalizer l)
+    public CreateIdentityProviderCommandValidator()
     {
-        RuleFor(x => x.Name)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.name"] }])
-            .MaximumLength(100);
-
-        RuleFor(x => x.Slug)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.slug"] }])
-            .MaximumLength(50)
-            .Matches("^[a-z0-9-]+$")
-            .WithMessage(l["validation.slugFormat"]);
-
-        RuleFor(x => x.Protocol).MaximumLength(30);
-        RuleFor(x => x.Authority).MaximumLength(500);
-        RuleFor(x => x.ClientId).MaximumLength(200);
-        RuleFor(x => x.ClientSecret).MaximumLength(500);
-        RuleFor(x => x.Scopes).MaximumLength(1000);
-        RuleFor(x => x.RedirectUri).MaximumLength(500);
-        RuleFor(x => x.ClaimMappingJson).MaximumLength(2000);
-        RuleFor(x => x.IconUrl).MaximumLength(500);
-        RuleFor(x => x.ButtonColor).MaximumLength(50);
-        RuleFor(x => x.ButtonLabel).MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Protocol).MaximumLength(200).When(v => v.Protocol != null);
+        RuleFor(v => v.Authority).MaximumLength(200).When(v => v.Authority != null);
+        RuleFor(v => v.AuthorizationEndpoint).MaximumLength(200).When(v => v.AuthorizationEndpoint != null);
+        RuleFor(v => v.TokenEndpoint).MaximumLength(200).When(v => v.TokenEndpoint != null);
+        RuleFor(v => v.UserInformationEndpoint).MaximumLength(200).When(v => v.UserInformationEndpoint != null);
+        RuleFor(v => v.ClientSecret).MaximumLength(200).When(v => v.ClientSecret != null);
+        RuleFor(v => v.Scopes).MaximumLength(200).When(v => v.Scopes != null);
+        RuleFor(v => v.RedirectUri).MaximumLength(200).When(v => v.RedirectUri != null);
+        RuleFor(v => v.SamlSsoUrl).MaximumLength(200).When(v => v.SamlSsoUrl != null);
+        RuleFor(v => v.SamlCertificate).MaximumLength(200).When(v => v.SamlCertificate != null);
+        RuleFor(v => v.ClaimMappingJson).MaximumLength(200).When(v => v.ClaimMappingJson != null);
+        RuleFor(v => v.IconUrl).MaximumLength(200).When(v => v.IconUrl != null);
+        RuleFor(v => v.ButtonColor).MaximumLength(200).When(v => v.ButtonColor != null);
+        RuleFor(v => v.ButtonLabel).MaximumLength(200).When(v => v.ButtonLabel != null);
     }
 }

@@ -205,8 +205,13 @@ public sealed class CalculatePriceQuoteCommandHandler : IRequestHandler<Calculat
         {
             await _quoteLines.AddAsync(new PriceQuoteLine
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, PriceQuoteId = quote.Id,
-                Description = line.Description, LineType = line.LineType, Amount = line.Amount, SortOrder = line.SortOrder,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                PriceQuoteId = quote.Id,
+                Description = line.Description,
+                LineType = line.LineType,
+                Amount = line.Amount,
+                SortOrder = line.SortOrder,
             }, ct);
         }
 

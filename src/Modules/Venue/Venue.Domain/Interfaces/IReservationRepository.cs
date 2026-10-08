@@ -6,14 +6,23 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.Reservation;
 
 /// <summary>A bounded operations-calendar row composed entirely from RSB-owned persistence.</summary>
+/// <summary>
+/// Represents the OperationsCalendarAllocation type.
+/// </summary>
 public sealed record OperationsCalendarAllocation(Entity Reservation, DateTime? HoldExpiresAtUtc);
 
 /// <summary>Bounded result; truncation is explicit so an operations UI never mistakes a partial day for truth.</summary>
+/// <summary>
+/// Represents the OperationsCalendarAllocationPage type.
+/// </summary>
 public sealed record OperationsCalendarAllocationPage(
     IReadOnlyList<OperationsCalendarAllocation> Items,
     bool IsTruncated);
 
 /// <summary>Reservation repository interface.</summary>
+/// <summary>
+/// Represents the IReservationRepository type.
+/// </summary>
 public interface IReservationRepository : IRepository<Entity, Guid>
 {
     /// <summary>True when <paramref name="reservationNumber"/> is already used by a non-deleted reservation for the tenant (ambient query filter scopes this).</summary>
@@ -143,5 +152,8 @@ public interface IReservationRepository : IRepository<Entity, Guid>
 
     /// <summary>Paged reservations, optionally scoped to one resource (the natural filter — a reservation always books exactly one resource).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default);
+        int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
 }
+
+
+

@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
+﻿using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -20,6 +20,9 @@ namespace Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 /// <c>UpdateAdminCommandHandler</c> and Wave 1's PartyKernel/Hrms commands, not a bug to fix here.
 /// See <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 3.
 /// </remarks>
+/// <summary>
+/// Represents the SetFeatureOverrideCommand type.
+/// </summary>
 public sealed record SetFeatureOverrideCommand(
     string TenantId,
     string FeatureId,

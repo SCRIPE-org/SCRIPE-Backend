@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 
 namespace CustomFields.Application.ValueTypes;
 
@@ -14,6 +14,9 @@ namespace CustomFields.Application.ValueTypes;
 /// Deliberately still encrypted at this stage: decryption is a validation step with its own refusal
 /// message, not a parsing step.
 /// </param>
+/// <summary>
+/// Represents the EntityReferenceInput type.
+/// </summary>
 public sealed record EntityReferenceInput(string? EntityTypeKey, string? EncryptedEntityId);
 
 /// <summary>
@@ -35,4 +38,7 @@ public sealed record EntityReferenceValue(string EntityTypeKey, Guid EntityId);
 /// </summary>
 /// <param name="EntityTypeKey">The target's registered entity-type key, canonical casing.</param>
 /// <param name="EntityId">The target's id, encrypted — never the raw Guid.</param>
+/// <summary>
+/// Represents the EntityReferenceProjection type.
+/// </summary>
 public sealed record EntityReferenceProjection(string EntityTypeKey, string EntityId);

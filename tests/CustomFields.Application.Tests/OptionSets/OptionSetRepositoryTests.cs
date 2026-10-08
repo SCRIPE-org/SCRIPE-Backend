@@ -150,11 +150,17 @@ public class OptionSetRepositoryTests
 
         var v1 = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OptionSetId = setId, VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OptionSetId = setId,
+            VersionNumber = 1,
         };
         var v2 = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OptionSetId = setId, VersionNumber = 2,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OptionSetId = setId,
+            VersionNumber = 2,
         };
         await repo.AddAsync(v1);
         await repo.AddAsync(v2);
@@ -180,7 +186,10 @@ public class OptionSetRepositoryTests
 
         var version = new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, OptionSetId = setId, VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            OptionSetId = setId,
+            VersionNumber = 1,
             Status = FieldVersionStatus.Published,
         };
         await versions.AddAsync(version);
@@ -207,7 +216,10 @@ public class OptionSetRepositoryTests
 
         await versions.AddAsync(new OptionSetVersion
         {
-            Id = Guid.NewGuid(), TenantId = null, OptionSetId = setId, VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            OptionSetId = setId,
+            VersionNumber = 1,
         });
         await context.SaveChangesAsync();
 
@@ -227,8 +239,11 @@ public class OptionSetRepositoryTests
 
         var item = new OptionSetItem
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OptionSetVersionId = versionId,
-            Key = "u18", LabelEn = "Under 18",
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OptionSetVersionId = versionId,
+            Key = "u18",
+            LabelEn = "Under 18",
         };
         await repo.AddAsync(item);
         await context.SaveChangesAsync();

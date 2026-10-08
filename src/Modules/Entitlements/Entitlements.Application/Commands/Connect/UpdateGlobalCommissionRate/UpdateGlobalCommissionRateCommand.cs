@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
+﻿using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -20,6 +20,9 @@ namespace Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 /// refuses the entire write. See
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 1.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateGlobalCommissionRateCommand type.
+/// </summary>
 public sealed record UpdateGlobalCommissionRateCommand(decimal Rate)
     : ICommand, IInvalidatesCache, IBlanketRestrictedWrite
 {

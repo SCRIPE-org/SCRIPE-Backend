@@ -8,6 +8,9 @@ using Venue.Domain.Entities;
 
 namespace Venue.Application.Commands;
 
+/// <summary>
+/// Represents the CreateHoldCommandHandler type.
+/// </summary>
 public sealed partial class CreateHoldCommandHandler
 {
     /// <summary>

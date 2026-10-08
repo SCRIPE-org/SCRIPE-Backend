@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace CatalogPricing.Domain.Interfaces;
 using Entity = Entities.CatalogItem;
 
 /// <summary>CatalogItem repository interface.</summary>
+/// <summary>
+/// Represents the ICatalogItemRepository type.
+/// </summary>
 public interface ICatalogItemRepository : IRepository<Entity, Guid>
 {
     /// <summary>True when <paramref name="code"/> is already used by a non-deleted catalog item for

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -183,6 +183,9 @@ public sealed class IssueCustomerInvoiceCommandHandler
 }
 
 /// <summary>Records a manual or external payment fact; no gateway capture or settlement is implied.</summary>
+/// <summary>
+/// Represents the RecordExternalPaymentCommandHandler type.
+/// </summary>
 public sealed class RecordExternalPaymentCommandHandler
     : IRequestHandler<RecordExternalPaymentCommand, Result<RecordedPaymentResponse>>
 {
@@ -328,6 +331,9 @@ public sealed class RecordExternalPaymentCommandHandler
 }
 
 /// <summary>Allocates a recorded payment against a receivable with one idempotency key per allocation.</summary>
+/// <summary>
+/// Represents the AllocatePaymentCommandHandler type.
+/// </summary>
 public sealed class AllocatePaymentCommandHandler
     : IRequestHandler<AllocatePaymentCommand, Result<PaymentAllocationResponse>>
 {

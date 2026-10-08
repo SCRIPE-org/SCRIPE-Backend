@@ -1,22 +1,27 @@
-﻿using Venue.Infrastructure.Persistence;
-using Core.Domain.Specifications;
+﻿using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
+using Venue.Infrastructure.Persistence;
 
 namespace Venue.Infrastructure.Persistence.Repositories;
 
 using Entity = Venue.Domain.Entities.Reservation;
 
 /// <summary>Reservation repository implementation.</summary>
+/// <summary>
+/// Represents the ReservationRepository type.
+/// </summary>
 public class ReservationRepository : Repository<Entity, Guid>, IReservationRepository
 {
     public ReservationRepository(VenueDbContext context)
         : base(context) { }
 
-    public async Task<bool> ReservationNumberExistsAsync(string reservationNumber, CancellationToken ct = default) =>
-        await AsNoTracking().AnyAsync(e => e.ReservationNumber == reservationNumber, ct);
+    public async Task<bool> ReservationNumberExistsAsync(
+        string reservationNumber,
+        CancellationToken ct = default
+    ) => await AsNoTracking().AnyAsync(e => e.ReservationNumber == reservationNumber, ct);
 
     // VEN-11A.1: all three of D-01's capacity-holding states, not just Held. Spelled out as an
     // explicit disjunction rather than a negated-terminal test, because the excluded set includes
@@ -24,15 +29,22 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
     // IReservationRepository for why an omission here is a double-allocation defect rather than a
     // missing row.
     public async Task<IReadOnlyList<Entity>> GetActiveAllocationsOverlappingAsync(
-        Guid resourceId, DateTime startUtc, DateTime endUtc, CancellationToken ct = default) =>
+        Guid resourceId,
+        DateTime startUtc,
+        DateTime endUtc,
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(e =>
-                e.ResourceId == resourceId &&
-                (e.Status == ReservationStatus.Held ||
-                 e.Status == ReservationStatus.Confirmed ||
-                 e.Status == ReservationStatus.CheckedIn) &&
-                e.RequestedStartUtc < endUtc &&
-                startUtc < e.RequestedEndUtc)
+                e.ResourceId == resourceId
+                && (
+                    e.Status == ReservationStatus.Held
+                    || e.Status == ReservationStatus.Confirmed
+                    || e.Status == ReservationStatus.CheckedIn
+                )
+                && e.RequestedStartUtc < endUtc
+                && startUtc < e.RequestedEndUtc
+            )
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Entity>> GetActiveAllocationsOverlappingAsync(
@@ -40,16 +52,20 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
         DateTime startUtc,
         DateTime endUtc,
         Guid excludedReservationId,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(e =>
-                e.ResourceId == resourceId &&
-                e.Id != excludedReservationId &&
-                (e.Status == ReservationStatus.Held ||
-                 e.Status == ReservationStatus.Confirmed ||
-                 e.Status == ReservationStatus.CheckedIn) &&
-                e.RequestedStartUtc < endUtc &&
-                startUtc < e.RequestedEndUtc)
+                e.ResourceId == resourceId
+                && e.Id != excludedReservationId
+                && (
+                    e.Status == ReservationStatus.Held
+                    || e.Status == ReservationStatus.Confirmed
+                    || e.Status == ReservationStatus.CheckedIn
+                )
+                && e.RequestedStartUtc < endUtc
+                && startUtc < e.RequestedEndUtc
+            )
             .ToListAsync(ct);
 
     public async Task<OperationsCalendarAllocationPage> GetOperationsCalendarAllocationsAsync(
@@ -58,26 +74,32 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
         DateTime toUtc,
         DateTime asOfUtc,
         int maxBlocks,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (resourceIds.Count == 0 || maxBlocks < 1)
             return new OperationsCalendarAllocationPage([], false);
 
-        var activeHolds = Context.Set<BookingHold>().AsNoTracking()
-            .Where(hold =>
-                hold.Status == BookingHoldStatus.Active &&
-                hold.ExpiresAtUtc > asOfUtc);
+        var activeHolds = Context
+            .Set<BookingHold>()
+            .AsNoTracking()
+            .Where(hold => hold.Status == BookingHoldStatus.Active && hold.ExpiresAtUtc > asOfUtc);
 
         var rows = await AsNoTracking()
             .Where(reservation =>
-                resourceIds.Contains(reservation.ResourceId) &&
-                (reservation.Status == ReservationStatus.Held ||
-                 reservation.Status == ReservationStatus.Confirmed ||
-                 reservation.Status == ReservationStatus.CheckedIn) &&
-                reservation.RequestedStartUtc < toUtc &&
-                fromUtc < reservation.RequestedEndUtc &&
-                (reservation.Status != ReservationStatus.Held ||
-                 activeHolds.Any(hold => hold.ReservationId == reservation.Id)))
+                resourceIds.Contains(reservation.ResourceId)
+                && (
+                    reservation.Status == ReservationStatus.Held
+                    || reservation.Status == ReservationStatus.Confirmed
+                    || reservation.Status == ReservationStatus.CheckedIn
+                )
+                && reservation.RequestedStartUtc < toUtc
+                && fromUtc < reservation.RequestedEndUtc
+                && (
+                    reservation.Status != ReservationStatus.Held
+                    || activeHolds.Any(hold => hold.ReservationId == reservation.Id)
+                )
+            )
             .OrderBy(reservation => reservation.ResourceId)
             .ThenBy(reservation => reservation.RequestedStartUtc)
             .ThenBy(reservation => reservation.RequestedEndUtc)
@@ -96,8 +118,7 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
             .ToListAsync(ct);
 
         var isTruncated = rows.Count > maxBlocks;
-        var items = rows
-            .Take(maxBlocks)
+        var items = rows.Take(maxBlocks)
             .Select(row => new OperationsCalendarAllocation(row.Reservation, row.HoldExpiresAtUtc))
             .ToList();
         return new OperationsCalendarAllocationPage(items, isTruncated);
@@ -107,18 +128,31 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
     // ordinary ambient-filtered accessors above would silently see nothing for a real tenant —
     // R-04 / SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
     public async Task<int> TryExpireHeldReservationAsync(
-        Guid tenantId, Guid reservationId, CancellationToken ct = default) =>
+        Guid tenantId,
+        Guid reservationId,
+        CancellationToken ct = default
+    ) =>
         await AsQueryableIgnoreFilters()
-            .Where(e => e.Id == reservationId && e.TenantId == tenantId && e.Status == ReservationStatus.Held)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(e => e.Status, ReservationStatus.Expired), ct);
+            .Where(e =>
+                e.Id == reservationId
+                && e.TenantId == tenantId
+                && e.Status == ReservationStatus.Held
+            )
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(e => e.Status, ReservationStatus.Expired),
+                ct
+            );
 
     // Ambient-filtered on purpose (contrast with TryExpireHeldReservationAsync above): this runs
     // inside a request-scoped command handler, so the tenant fence is the query filter's job, not
     // an explicit predicate of ours. The `Status == from` term is the interlock — it is what makes
     // the transition a compare-and-swap rather than a blind overwrite (VEN-05).
     public async Task<int> TryTransitionStatusAsync(
-        Guid reservationId, ReservationStatus from, ReservationStatus to, CancellationToken ct = default)
+        Guid reservationId,
+        ReservationStatus from,
+        ReservationStatus to,
+        CancellationToken ct = default
+    )
     {
         // Precondition, not policy: this method writes SQL and so bypasses Reservation's own guard
         // entirely — TryTransitionStatusAsync(id, Completed, Draft) would otherwise reverse a
@@ -129,24 +163,31 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
         if (!ReservationLifecycle.IsAllowed(from, to))
         {
             throw new InvalidOperationException(
-                $"Refusing to persist an illegal reservation transition {from} -> {to} for {reservationId}. " +
-                $"Check {nameof(Entity.CanTransitionTo)} before calling this.");
+                $"Refusing to persist an illegal reservation transition {from} -> {to} for {reservationId}. "
+                    + $"Check {nameof(Entity.CanTransitionTo)} before calling this."
+            );
         }
 
         return await DbSet
             .Where(e => e.Id == reservationId && e.Status == from)
-            .ExecuteUpdateAsync(setters => setters
-            .SetProperty(e => e.Status, to), ct);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(e => e.Status, to), ct);
     }
 
     public async Task<int> TryBindPriceSnapshotAsync(
-        Guid reservationId, Guid priceSnapshotId, CancellationToken ct = default) =>
+        Guid reservationId,
+        Guid priceSnapshotId,
+        CancellationToken ct = default
+    ) =>
         await DbSet
-            .Where(e => e.Id == reservationId &&
-                        e.Status == ReservationStatus.Held &&
-                        e.PriceSnapshotId == null)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(e => e.PriceSnapshotId, priceSnapshotId), ct);
+            .Where(e =>
+                e.Id == reservationId
+                && e.Status == ReservationStatus.Held
+                && e.PriceSnapshotId == null
+            )
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(e => e.PriceSnapshotId, priceSnapshotId),
+                ct
+            );
 
     public async Task<int> TryUpdateConfirmedAllocationAsync(
         Guid reservationId,
@@ -156,18 +197,24 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
         Guid targetResourceId,
         DateTime targetStartUtc,
         DateTime targetEndUtc,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         await DbSet
             .Where(e =>
-                e.Id == reservationId &&
-                e.Status == ReservationStatus.Confirmed &&
-                e.ResourceId == expectedResourceId &&
-                e.RequestedStartUtc == expectedStartUtc &&
-                e.RequestedEndUtc == expectedEndUtc)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(e => e.ResourceId, targetResourceId)
-                .SetProperty(e => e.RequestedStartUtc, targetStartUtc)
-                .SetProperty(e => e.RequestedEndUtc, targetEndUtc), ct);
+                e.Id == reservationId
+                && e.Status == ReservationStatus.Confirmed
+                && e.ResourceId == expectedResourceId
+                && e.RequestedStartUtc == expectedStartUtc
+                && e.RequestedEndUtc == expectedEndUtc
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(e => e.ResourceId, targetResourceId)
+                        .SetProperty(e => e.RequestedStartUtc, targetStartUtc)
+                        .SetProperty(e => e.RequestedEndUtc, targetEndUtc),
+                ct
+            );
 
     public async Task<int> TryUpdateConfirmedAllocationAndPriceSnapshotAsync(
         Guid reservationId,
@@ -179,28 +226,41 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
         DateTime targetStartUtc,
         DateTime targetEndUtc,
         Guid targetPriceSnapshotId,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         await DbSet
             .Where(e =>
-                e.Id == reservationId &&
-                e.Status == ReservationStatus.Confirmed &&
-                e.ResourceId == expectedResourceId &&
-                e.RequestedStartUtc == expectedStartUtc &&
-                e.RequestedEndUtc == expectedEndUtc &&
-                e.PriceSnapshotId == expectedPriceSnapshotId)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(e => e.ResourceId, targetResourceId)
-                .SetProperty(e => e.RequestedStartUtc, targetStartUtc)
-                .SetProperty(e => e.RequestedEndUtc, targetEndUtc)
-                .SetProperty(e => e.PriceSnapshotId, targetPriceSnapshotId), ct);
+                e.Id == reservationId
+                && e.Status == ReservationStatus.Confirmed
+                && e.ResourceId == expectedResourceId
+                && e.RequestedStartUtc == expectedStartUtc
+                && e.RequestedEndUtc == expectedEndUtc
+                && e.PriceSnapshotId == expectedPriceSnapshotId
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(e => e.ResourceId, targetResourceId)
+                        .SetProperty(e => e.RequestedStartUtc, targetStartUtc)
+                        .SetProperty(e => e.RequestedEndUtc, targetEndUtc)
+                        .SetProperty(e => e.PriceSnapshotId, targetPriceSnapshotId),
+                ct
+            );
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default)
+        int page,
+        int pageSize,
+        Guid? resourceId = null,
+        IReadOnlyCollection<Guid>? allowedResourceIds = null,
+        CancellationToken ct = default
+    )
     {
         // Clamp paging before Skip/Take — an unclamped page<=0 (negative OFFSET) or pageSize<=0
         // (invalid Take) is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
 

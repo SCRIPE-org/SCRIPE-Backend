@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Marketplace.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the Init type.
+    /// </summary>
     public partial class Init : Migration
     {
         /// <inheritdoc />

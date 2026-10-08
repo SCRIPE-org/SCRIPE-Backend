@@ -1,4 +1,4 @@
-
+﻿
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
@@ -29,9 +29,9 @@ public class ThemesController : ControllerBase
         _mediator = mediator;
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     //  MARKETPLACE QUERIES (any authenticated admin)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// Browse the theme marketplace with filtering, search, and pagination.
@@ -106,9 +106,9 @@ public class ThemesController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     //  THEME APPLICATION (branding.manage or tenant_settings.update)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// Apply a theme to the current tenant's draft branding.
@@ -144,9 +144,9 @@ public class ThemesController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     //  THEME MANAGEMENT (system admin only)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// Create a new theme in the marketplace.
@@ -280,14 +280,20 @@ public class ThemesController : ControllerBase
     }
 }
 
-// ─── Request DTOs (API layer only) ───────────────────────────
+// â”€â”€â”€ Request DTOs (API layer only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+/// <summary>
+/// Represents the DuplicateThemeRequest type.
+/// </summary>
 public record DuplicateThemeRequest
 {
     public string NewSlug { get; init; } = null!;
     public string NewName { get; init; } = null!;
 }
 
+/// <summary>
+/// Represents the ReorderThemesRequest type.
+/// </summary>
 public record ReorderThemesRequest
 {
     public Dictionary<string, int> SlugToDisplayOrder { get; init; } = new();

@@ -1,9 +1,12 @@
-using Core.Domain.Enums;
+﻿using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 
 namespace Entitlements.Infrastructure.Payment;
 
 /// <summary>Normalized result from one pinned commission payment provider.</summary>
+/// <summary>
+/// Represents the CommissionGatewayChargeResult type.
+/// </summary>
 public sealed record CommissionGatewayChargeResult(
     CommissionGatewayChargeOutcome Outcome,
     string? TransactionId = null,
@@ -11,6 +14,9 @@ public sealed record CommissionGatewayChargeResult(
     string? FailureReason = null);
 
 /// <summary>Provider-neutral payment outcome used by commission orchestration.</summary>
+/// <summary>
+/// Represents the CommissionGatewayChargeOutcome type.
+/// </summary>
 public enum CommissionGatewayChargeOutcome
 {
     /// <summary>Provider confirmed payment success.</summary>
@@ -27,6 +33,9 @@ public enum CommissionGatewayChargeOutcome
 }
 
 /// <summary>Executes or reconciles a durable attempt for one payment gateway.</summary>
+/// <summary>
+/// Represents the ICommissionChargeGateway type.
+/// </summary>
 public interface ICommissionChargeGateway
 {
     /// <summary>Gateway handled by this executor.</summary>

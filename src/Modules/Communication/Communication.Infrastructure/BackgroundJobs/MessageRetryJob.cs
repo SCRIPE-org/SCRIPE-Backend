@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Domain.Abstractions;
@@ -12,6 +12,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Communication.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Represents the MessageRetryJob type.
+/// </summary>
 public class MessageRetryJob : IAutoRegisteredJob
 {
     private readonly ISentEmailLogRepository _logRepository;

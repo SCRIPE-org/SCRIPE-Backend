@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -322,6 +322,9 @@ public class FieldVersionsController : ControllerBase
 /// source had rules means the new version will hide nothing.
 /// </param>
 /// <param name="TenantsWithRules">How many distinct tenants authored the copied rules.</param>
+/// <summary>
+/// Represents the FieldVersionDraftResponse type.
+/// </summary>
 public sealed record FieldVersionDraftResponse(
     string DraftVersionId,
     int VersionNumber,
@@ -341,6 +344,9 @@ public sealed record FieldVersionDraftResponse(
 /// <param name="RulesOnPublishedVersion">
 /// How many visibility rules the newly published version carries — whether enforcement survived.
 /// </param>
+/// <summary>
+/// Represents the PublishFieldVersionResponse type.
+/// </summary>
 public sealed record PublishFieldVersionResponse(
     string PublishedVersionId,
     int VersionNumber,
@@ -363,6 +369,9 @@ public sealed record PublishFieldVersionResponse(
 /// Visibility rules left attached, counted across all tenants — a platform-owned field's draft holds
 /// rules authored by tenants other than the caller, and this is what was abandoned with it.
 /// </param>
+/// <summary>
+/// Represents the DiscardFieldVersionDraftResponse type.
+/// </summary>
 public sealed record DiscardFieldVersionDraftResponse(
     string DiscardedVersionId,
     int VersionNumber,

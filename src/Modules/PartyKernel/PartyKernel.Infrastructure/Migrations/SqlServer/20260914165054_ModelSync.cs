@@ -5,6 +5,9 @@
 namespace PartyKernel.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the ModelSync type.
+    /// </summary>
     public partial class ModelSync : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-using CustomFields.Application.DTOs;
+﻿using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Application.VisibilityRules;
@@ -6,6 +6,9 @@ using CustomFields.Domain.Entities;
 
 namespace CustomFields.Application.Queries;
 
+/// <summary>
+/// Represents the GetBulkEntityCustomFieldValuesQueryHandler type.
+/// </summary>
 public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
 {
     /// <summary>

@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -114,7 +114,7 @@ public class AppFinancialsController(
 
     /// <summary>
     /// Processes a pending payout transfer to a developer.
-    /// Transitions: Pending → Processing → Paid.
+    /// Transitions: Pending â†’ Processing â†’ Paid.
     /// Requires "developerpayouts.process" permission (platform admin only).
     /// </summary>
     [HttpPost("payouts/{id}/process")]
@@ -136,7 +136,7 @@ public class AppFinancialsController(
 
     /// <summary>
     /// Retries settlement for a payout that previously failed.
-    /// Transitions: Failed → Processing → Paid (or back to Failed on another error).
+    /// Transitions: Failed â†’ Processing â†’ Paid (or back to Failed on another error).
     /// Requires "developerpayouts.process" permission (platform admin only) — the same
     /// permission as the initial process action, since this re-enters the identical
     /// concurrency-safe settlement path, just starting from Failed instead of Pending.
@@ -190,4 +190,7 @@ public class AppFinancialsController(
 }
 
 /// <summary>Request DTO for updating the platform-wide marketplace commission rate.</summary>
+/// <summary>
+/// Represents the UpdateMarketplaceCommissionSettingsRequest type.
+/// </summary>
 public sealed record UpdateMarketplaceCommissionSettingsRequest(decimal GlobalCommissionRate);

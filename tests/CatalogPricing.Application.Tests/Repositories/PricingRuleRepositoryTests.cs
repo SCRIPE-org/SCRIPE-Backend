@@ -17,11 +17,15 @@ public class PricingRuleRepositoryTests
         var offeringId = Guid.NewGuid();
         var rule = new PricingRule
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, Priority = 50,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OfferingId = offeringId,
+            Priority = 50,
             ConditionJson = "{\"dayOfWeek\":\"Saturday\"}",
             CalculationType = CalculationType.FixedPrice,
             StackingPolicy = StackingPolicy.Exclusive,
-            UnitPrice = 60m, CurrencyCode = "USD",
+            UnitPrice = 60m,
+            CurrencyCode = "USD",
             EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
 

@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Integrations.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddApiKeyEnterpriseFields type.
+    /// </summary>
     public partial class AddApiKeyEnterpriseFields : Migration
     {
         /// <inheritdoc />

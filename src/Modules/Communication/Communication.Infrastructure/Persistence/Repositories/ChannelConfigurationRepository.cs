@@ -1,4 +1,4 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using Communication.Domain.Entities;
 using Communication.Domain.Enums;
 using Communication.Domain.Interfaces;
@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Communication.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the ChannelConfigurationRepository type.
+/// </summary>
 public class ChannelConfigurationRepository : Repository<ChannelConfiguration, Guid>, IChannelConfigurationRepository
 {
     public ChannelConfigurationRepository(CommunicationDbContext context) : base(context)

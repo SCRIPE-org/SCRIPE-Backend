@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Abstractions;
 using Integrations.Application.DTOs;
@@ -8,6 +8,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Queries;
 
+/// <summary>
+/// Represents the GetApiKeyActivityQuery type.
+/// </summary>
 public record GetApiKeyActivityQuery(
     string KeyId,
     Guid TenantId,
@@ -22,6 +25,9 @@ public record GetApiKeyActivityQuery(
     bool SortDesc = true
 ) : IQuery<Result<PagedResult<ApiKeyActivityEntry>>>;
 
+/// <summary>
+/// Represents the GetApiKeyActivityQueryHandler type.
+/// </summary>
 public sealed class GetApiKeyActivityQueryHandler
     : IRequestHandler<GetApiKeyActivityQuery, Result<PagedResult<ApiKeyActivityEntry>>>
 {

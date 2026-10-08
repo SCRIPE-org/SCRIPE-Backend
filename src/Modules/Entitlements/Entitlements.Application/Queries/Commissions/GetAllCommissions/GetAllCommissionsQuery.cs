@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Commissions.GetAllCommissions;
+﻿using Entitlements.Application.Queries.Commissions.GetAllCommissions;
 using Entitlements.Application.Queries.Connect;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -6,6 +6,9 @@ using AstraFlow.Mediator;
 namespace Entitlements.Application.Queries.Commissions.GetAllCommissions;
 
 /// <summary>Get paginated commissions across all tenants (platform dashboard).</summary>
+/// <summary>
+/// Represents the GetAllCommissionsQuery type.
+/// </summary>
 public sealed record GetAllCommissionsQuery(
     int Page = 1,
     int PageSize = 20,

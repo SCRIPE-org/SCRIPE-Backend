@@ -1,4 +1,4 @@
-using Compliance.Domain.Enums;
+﻿using Compliance.Domain.Enums;
 
 namespace Compliance.Application.DTOs;
 
@@ -14,6 +14,9 @@ namespace Compliance.Application.DTOs;
 /// <param name="NextEvaluationAt">Scheduled timestamp for the next policy enforcement run.</param>
 /// <param name="IsActive">Whether the retention policy is actively enforced.</param>
 /// <param name="RecentExecutions">History of recent enforcement executions.</param>
+/// <summary>
+/// Represents the RetentionPolicyResponse type.
+/// </summary>
 public record RetentionPolicyResponse(
     string Id,
     RetentionCategory Category,
@@ -32,6 +35,9 @@ public record RetentionPolicyResponse(
 /// <param name="RetentionDays">New retention period in days.</param>
 /// <param name="ExpiryAction">Action on expiry (Delete or Anonymize).</param>
 /// <param name="IsActive">Whether the policy is active.</param>
+/// <summary>
+/// Represents the UpdateRetentionPolicyRequest type.
+/// </summary>
 public record UpdateRetentionPolicyRequest(
     int RetentionDays,
     string ExpiryAction,
@@ -53,6 +59,9 @@ public record UpdateRetentionPolicyRequest(
 /// <param name="ErrorMessage">Error details if the execution failed.</param>
 /// <param name="StartedAt">Timestamp when execution began.</param>
 /// <param name="CompletedAt">Timestamp when execution finished.</param>
+/// <summary>
+/// Represents the RetentionExecutionResponse type.
+/// </summary>
 public record RetentionExecutionResponse(
     string Id,
     int RecordsProcessed,

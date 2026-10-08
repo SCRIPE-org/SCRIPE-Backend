@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCustomFieldPlaceholders type.
+    /// </summary>
     public partial class AddCustomFieldPlaceholders : Migration
     {
         /// <inheritdoc />

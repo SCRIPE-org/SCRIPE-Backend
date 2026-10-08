@@ -1,8 +1,8 @@
-namespace CustomFields.Application.ValueTypes;
+﻿namespace CustomFields.Application.ValueTypes;
 
 /// <summary>
 /// Presentation metadata for one CustomFieldValueType. This is the member
-/// Step 2.1's own pre-plan analysis (§6) instructed be defined on
+/// Step 2.1's own pre-plan analysis (Â§6) instructed be defined on
 /// IValueTypeHandler -- so Step 2.2's frontend catalog wouldn't be blocked
 /// later -- but which was silently dropped when Step 2.1's implementation
 /// plan transcribed the interface's member list; caught only by Step 2.1's
@@ -67,6 +67,9 @@ namespace CustomFields.Application.ValueTypes;
 /// (e.g. "text", "number", "switch", "date", "select") -- mirrors
 /// VALUE_TYPE_TO_FIELD_TYPE's existing values verbatim.
 /// </param>
+/// <summary>
+/// Represents the ValueTypeDescriptor type.
+/// </summary>
 public sealed record ValueTypeDescriptor(
     string LabelKey,
     string BadgeVariant,

@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddStripeEventLogSafeMetadataSnapshot type.
+    /// </summary>
     public partial class AddStripeEventLogSafeMetadataSnapshot : Migration
     {
         /// <inheritdoc />

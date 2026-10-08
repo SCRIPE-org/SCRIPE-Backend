@@ -28,7 +28,6 @@ namespace API.Controllers.Plugins;
 [Route("api/v{version:apiVersion}/plugins")]
 [Authorize]
 [BelongsToModule("Plugins")]
-[EnableRateLimiting("per-user")]
 public class PluginCatalogController(
     ISender mediator,
     ICurrentUser currentUser,

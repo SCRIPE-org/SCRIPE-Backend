@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hrms.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddHrmsEntities type.
+    /// </summary>
     public partial class AddHrmsEntities : Migration
     {
         /// <inheritdoc />

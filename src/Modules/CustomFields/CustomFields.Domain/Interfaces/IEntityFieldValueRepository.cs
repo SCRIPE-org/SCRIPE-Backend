@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CustomFields.Domain.Entities;
 
 namespace CustomFields.Domain.Interfaces;
@@ -6,7 +6,7 @@ namespace CustomFields.Domain.Interfaces;
 using Entity = Entities.EntityFieldValue;
 
 /// <summary>
-/// EntityFieldValue repository interface (Wave 1 Step 1.3, design spec §8).
+/// EntityFieldValue repository interface (Wave 1 Step 1.3, design spec Â§8).
 /// </summary>
 public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
 {
@@ -165,4 +165,7 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
 /// </summary>
 /// <param name="EntityTypeKey">The owner entity type, e.g. "staff".</param>
 /// <param name="Count">Live (not soft-deleted) value rows.</param>
+/// <summary>
+/// Represents the FieldUsageByEntityType type.
+/// </summary>
 public sealed record FieldUsageByEntityType(string EntityTypeKey, int Count);

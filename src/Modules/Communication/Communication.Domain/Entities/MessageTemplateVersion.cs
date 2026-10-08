@@ -1,7 +1,10 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Communication.Domain.Entities;
 
+/// <summary>
+/// Represents the MessageTemplateVersion type.
+/// </summary>
 public class MessageTemplateVersion : AuditableEntity<Guid>
 {
     public Guid TemplateId { get; set; }

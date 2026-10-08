@@ -1,7 +1,10 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the CurrencyValueTypeHandler type.
+/// </summary>
 public sealed partial class CurrencyValueTypeHandler
 {
     /// <summary>

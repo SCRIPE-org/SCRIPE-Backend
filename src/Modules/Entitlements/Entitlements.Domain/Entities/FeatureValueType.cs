@@ -1,6 +1,9 @@
-namespace Entitlements.Domain.Entities;
+﻿namespace Entitlements.Domain.Entities;
 
 /// <summary>How a feature's string value should be interpreted.</summary>
+/// <summary>
+/// Represents the FeatureValueType type.
+/// </summary>
 public enum FeatureValueType
 {
     /// <summary>"true" / "false" — module/feature toggles.</summary>

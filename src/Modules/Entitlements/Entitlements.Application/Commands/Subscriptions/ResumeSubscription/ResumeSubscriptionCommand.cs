@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
+﻿using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -9,6 +9,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 
 /// <summary>Resume a previously suspended subscription, or restore from a downgraded fallback plan.</summary>
+/// <summary>
+/// Represents the ResumeSubscriptionCommand type.
+/// </summary>
 public sealed record ResumeSubscriptionCommand(
     string TenantId,
     SubscriptionType? OverrideType = null

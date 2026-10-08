@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Plugins.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the UpdateEntitiesInheritance type.
+    /// </summary>
     public partial class UpdateEntitiesInheritance : Migration
     {
         /// <inheritdoc />

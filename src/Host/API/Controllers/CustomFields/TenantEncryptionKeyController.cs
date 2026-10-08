@@ -130,6 +130,7 @@ public class TenantEncryptionKeyController : ControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetEncryptionAuditLogsQuery(tenantCode, page, pageSize), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

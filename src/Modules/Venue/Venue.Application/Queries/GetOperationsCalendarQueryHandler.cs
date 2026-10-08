@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -10,6 +10,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
+/// <summary>
+/// Represents the GetOperationsCalendarQueryHandler type.
+/// </summary>
 public sealed class GetOperationsCalendarQueryHandler
     : IRequestHandler<GetOperationsCalendarQuery, Result<OperationsCalendarResponse>>
 {

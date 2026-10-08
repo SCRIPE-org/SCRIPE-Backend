@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Subscriptions.GetSubscriptionById;
+﻿using Entitlements.Application.Queries.Subscriptions.GetSubscriptionById;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Subscriptions.GetSubscriptionById;
 
 /// <summary>Handler for GetSubscriptionByIdQuery.</summary>
+/// <summary>
+/// Represents the GetSubscriptionByIdQueryHandler type.
+/// </summary>
 public sealed class GetSubscriptionByIdQueryHandler
     : IRequestHandler<GetSubscriptionByIdQuery, Result<SubscriptionResponse>>
 {

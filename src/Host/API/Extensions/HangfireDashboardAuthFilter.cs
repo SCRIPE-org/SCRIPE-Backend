@@ -1,8 +1,11 @@
-
+﻿
 using Hangfire.Dashboard;
 
 namespace API.Extensions;
 
+/// <summary>
+/// Represents the HangfireDashboardAuthorizationFilter type.
+/// </summary>
 public class HangfireDashboardAuthorizationFilter : IDashboardAuthorizationFilter
 {
     public bool Authorize(DashboardContext context)

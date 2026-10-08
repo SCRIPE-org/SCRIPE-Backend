@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -51,6 +51,9 @@ public record UpdateApiKeyCommand(
     public string RestrictableResource => "integrations";
 }
 
+/// <summary>
+/// Represents the UpdateApiKeyCommandHandler type.
+/// </summary>
 public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCommand, Result>
 {
     private readonly IRepository<ApiKey, Guid> _repository;

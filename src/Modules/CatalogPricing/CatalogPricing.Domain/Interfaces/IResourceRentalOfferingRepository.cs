@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace CatalogPricing.Domain.Interfaces;
 using Entity = Entities.ResourceRentalOffering;
 
 /// <summary>ResourceRentalOffering repository interface.</summary>
+/// <summary>
+/// Represents the IResourceRentalOfferingRepository type.
+/// </summary>
 public interface IResourceRentalOfferingRepository : IRepository<Entity, Guid>
 {
     /// <summary>The rental specialization row for a given offering (1:1), or null when the offering

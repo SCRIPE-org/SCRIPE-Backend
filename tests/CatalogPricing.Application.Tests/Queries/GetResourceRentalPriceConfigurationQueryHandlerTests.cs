@@ -57,13 +57,21 @@ public sealed class GetResourceRentalPriceConfigurationQueryHandlerTests
         ]);
         _offerings.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(new Offering
         {
-            Id = offeringId, TenantId = _tenantId, CatalogItemId = Guid.NewGuid(), Name = "Court rental",
-            DefaultCurrencyCode = "USD", Status = OfferingStatus.Published,
+            Id = offeringId,
+            TenantId = _tenantId,
+            CatalogItemId = Guid.NewGuid(),
+            Name = "Court rental",
+            DefaultCurrencyCode = "USD",
+            Status = OfferingStatus.Published,
         });
         _books.GetByIdAsync(bookId, Arg.Any<CancellationToken>()).Returns(new PriceBook
         {
-            Id = bookId, TenantId = _tenantId, Name = "Standard", Code = "PB-STANDARD",
-            DefaultCurrencyCode = "USD", Status = PriceBookStatus.Active,
+            Id = bookId,
+            TenantId = _tenantId,
+            Name = "Standard",
+            Code = "PB-STANDARD",
+            DefaultCurrencyCode = "USD",
+            Status = PriceBookStatus.Active,
         });
         _versions.GetByPriceBookIdAsync(bookId, Arg.Any<CancellationToken>()).Returns(
         [
@@ -75,8 +83,12 @@ public sealed class GetResourceRentalPriceConfigurationQueryHandlerTests
         ]);
         _entries.GetByVersionAndOfferingAsync(versionId, offeringId, Arg.Any<CancellationToken>()).Returns(new PriceEntry
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, PriceBookVersionId = versionId, OfferingId = offeringId,
-            UnitPrice = 120m, CurrencyCode = "USD",
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PriceBookVersionId = versionId,
+            OfferingId = offeringId,
+            UnitPrice = 120m,
+            CurrencyCode = "USD",
         });
 
         var result = await Handler().Handle(new GetResourceRentalPriceConfigurationQuery("resource"), CancellationToken.None);

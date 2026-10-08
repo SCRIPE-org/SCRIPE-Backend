@@ -1,10 +1,13 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the CustomerInvoiceRepository type.
+/// </summary>
 public sealed class CustomerInvoiceRepository : Repository<CustomerInvoice, Guid>, ICustomerInvoiceRepository
 {
     public CustomerInvoiceRepository(FinanceDbContext context) : base(context)

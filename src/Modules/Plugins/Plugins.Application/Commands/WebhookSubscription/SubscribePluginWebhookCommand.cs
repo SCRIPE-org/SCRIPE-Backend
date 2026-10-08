@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Plugins.Application.Commands.PluginDataStore;
@@ -11,6 +11,9 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// be able to create webhook subscriptions on behalf of installation B, even within
 /// the same tenant.
 /// </param>
+/// <summary>
+/// Represents the SubscribePluginWebhookCommand type.
+/// </summary>
 public sealed record SubscribePluginWebhookCommand(
     Guid InstallationId,
     Guid TenantId,

@@ -7,6 +7,9 @@
 /// conflict-engine concern, not modeled here.
 /// </summary>
 // ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
+/// <summary>
+/// Represents the CapacityPolicy type.
+/// </summary>
 public class CapacityPolicy
 {
     public ResourceAllocationMode AllocationMode { get; set; } = ResourceAllocationMode.SingleUnit;

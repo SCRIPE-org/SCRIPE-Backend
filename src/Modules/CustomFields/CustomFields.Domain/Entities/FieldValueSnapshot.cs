@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace CustomFields.Domain.Entities;
@@ -43,6 +43,9 @@ namespace CustomFields.Domain.Entities;
 /// </summary>
 // NOT AuditableEntity. See the class remarks for why this single inheritance edge would have
 // defeated every constraint this table exists to enforce.
+/// <summary>
+/// Represents the FieldValueSnapshot type.
+/// </summary>
 public class FieldValueSnapshot : Entity<Guid>, ITenantAwareEntity
 {
     /// <summary>

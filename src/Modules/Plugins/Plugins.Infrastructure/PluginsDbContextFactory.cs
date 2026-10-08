@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -11,6 +11,9 @@ namespace Plugins.Infrastructure;
 /// migration scaffolding. Resolves connection strings from appsettings.json.
 /// </summary>
 /// <typeparam name="TContext">The provider-specific DbContext type.</typeparam>
+/// <summary>
+/// Represents the BasePluginsDbContextFactory type.
+/// </summary>
 public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
     where TContext : DbContext
 {
@@ -120,6 +123,9 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
 }
 
 /// <summary>Design-time factory for SQL Server Plugins migrations.</summary>
+/// <summary>
+/// Represents the SqlServerPluginsDbContextFactory type.
+/// </summary>
 public class SqlServerPluginsDbContextFactory : BasePluginsDbContextFactory<SqlServerPluginsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
@@ -132,6 +138,9 @@ public class SqlServerPluginsDbContextFactory : BasePluginsDbContextFactory<SqlS
 }
 
 /// <summary>Design-time factory for Oracle Plugins migrations.</summary>
+/// <summary>
+/// Represents the OraclePluginsDbContextFactory type.
+/// </summary>
 public class OraclePluginsDbContextFactory : BasePluginsDbContextFactory<OraclePluginsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
@@ -147,6 +156,9 @@ public class OraclePluginsDbContextFactory : BasePluginsDbContextFactory<OracleP
 }
 
 /// <summary>Design-time factory for PostgreSQL Plugins migrations.</summary>
+/// <summary>
+/// Represents the PostgreSqlPluginsDbContextFactory type.
+/// </summary>
 public class PostgreSqlPluginsDbContextFactory : BasePluginsDbContextFactory<PostgreSqlPluginsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();

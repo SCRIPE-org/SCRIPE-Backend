@@ -1,10 +1,13 @@
-namespace Identity.Application.DTOs.Tenant;
+﻿namespace Identity.Application.DTOs.Tenant;
 
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // DASHBOARD PRESET DTOs
-// ═══════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Dashboard preset list item (gallery view).</summary>
+/// <summary>
+/// Represents the DashboardPresetListResponse type.
+/// </summary>
 public sealed record DashboardPresetListResponse
 {
     public string Id { get; init; } = null!;
@@ -21,6 +24,9 @@ public sealed record DashboardPresetListResponse
 }
 
 /// <summary>Full dashboard preset detail.</summary>
+/// <summary>
+/// Represents the DashboardPresetResponse type.
+/// </summary>
 public sealed record DashboardPresetResponse
 {
     public string Id { get; init; } = null!;
@@ -39,6 +45,9 @@ public sealed record DashboardPresetResponse
 }
 
 /// <summary>Request to save current dashboard settings as a new preset.</summary>
+/// <summary>
+/// Represents the SaveDashboardPresetRequest type.
+/// </summary>
 public sealed record SaveDashboardPresetRequest
 {
     public string Name { get; init; } = null!;
@@ -49,6 +58,9 @@ public sealed record SaveDashboardPresetRequest
 }
 
 /// <summary>Request to apply a preset to the current tenant's dashboard settings.</summary>
+/// <summary>
+/// Represents the ApplyDashboardPresetRequest type.
+/// </summary>
 public sealed record ApplyDashboardPresetRequest
 {
     public string PresetId { get; init; } = null!;

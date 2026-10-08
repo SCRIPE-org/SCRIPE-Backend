@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Domain.Primitives;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs.Leads;
@@ -7,6 +7,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Leads.GetLeadCommunicationLogs;
 
 /// <summary>Handler for GetLeadCommunicationLogsQuery. Retrieves and maps communication logs for a lead.</summary>
+/// <summary>
+/// Represents the GetLeadCommunicationLogsQueryHandler type.
+/// </summary>
 public sealed class GetLeadCommunicationLogsQueryHandler
     : IRequestHandler<GetLeadCommunicationLogsQuery, Result<IReadOnlyList<LeadCommunicationLogResponse>>>
 {

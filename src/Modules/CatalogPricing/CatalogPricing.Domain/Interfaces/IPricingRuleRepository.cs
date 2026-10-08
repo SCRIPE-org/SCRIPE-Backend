@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace CatalogPricing.Domain.Interfaces;
 using Entity = Entities.PricingRule;
 
 /// <summary>PricingRule repository interface.</summary>
+/// <summary>
+/// Represents the IPricingRuleRepository type.
+/// </summary>
 public interface IPricingRuleRepository : IRepository<Entity, Guid>
 {
     /// <summary>Pricing rules configured for a given offering, priority descending — the order a

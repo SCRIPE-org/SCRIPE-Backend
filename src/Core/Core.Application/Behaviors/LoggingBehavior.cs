@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
@@ -10,6 +10,9 @@ namespace Core.Application.Behaviors;
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type</typeparam>
+/// <summary>
+/// Represents the LoggingBehavior type.
+/// </summary>
 public sealed class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {

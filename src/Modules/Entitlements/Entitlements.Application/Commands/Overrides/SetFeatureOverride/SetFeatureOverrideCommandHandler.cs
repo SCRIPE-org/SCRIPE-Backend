@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
+﻿using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -12,6 +12,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 
 /// <summary>Handler for SetFeatureOverrideCommand — upserts a tenant feature override.</summary>
+/// <summary>
+/// Represents the SetFeatureOverrideCommandHandler type.
+/// </summary>
 public sealed class SetFeatureOverrideCommandHandler
     : IRequestHandler<SetFeatureOverrideCommand, Result<string>>
 {
@@ -75,7 +78,7 @@ public sealed class SetFeatureOverrideCommandHandler
         if (validationError != null)
             return Error.Validation(ErrorCodes.ValidationFailed, validationError);
 
-        // ── Check for existing override (including soft-deleted for upsert/undelete) ──
+        // â”€â”€ Check for existing override (including soft-deleted for upsert/undelete) â”€â”€
         var existing = await _overrideRepo.GetByTenantAndFeatureAsync(
             tenantId, featureId, includeDeleted: true, ct
         );
@@ -123,7 +126,7 @@ public sealed class SetFeatureOverrideCommandHandler
             return _idEncryption.Encrypt(existing.Id);
         }
 
-        // ── Create brand-new override ──
+        // â”€â”€ Create brand-new override â”€â”€
         var newOverride = new TenantFeatureOverride
         {
             Id = Guid.NewGuid(),

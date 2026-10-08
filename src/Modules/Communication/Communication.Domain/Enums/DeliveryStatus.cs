@@ -1,5 +1,8 @@
-namespace Communication.Domain.Enums;
+﻿namespace Communication.Domain.Enums;
 
+/// <summary>
+/// Represents the DeliveryStatus type.
+/// </summary>
 public enum DeliveryStatus
 {
     Pending = 0,

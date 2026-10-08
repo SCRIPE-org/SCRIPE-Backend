@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Analytics.Application.DTOs;
@@ -18,6 +18,9 @@ namespace Analytics.Application.Queries;
 /// closes that gap the same way every other feature-gated query/command in the
 /// codebase does, via <c>FeatureCheckBehavior</c>.
 /// </remarks>
+/// <summary>
+/// Represents the GetAnalyticsEventsQuery type.
+/// </summary>
 public sealed record GetAnalyticsEventsQuery(
     int Page = 1,
     int PageSize = 20,
@@ -32,6 +35,9 @@ public sealed record GetAnalyticsEventsQuery(
 /// date range.
 /// </summary>
 /// <remarks>Gated by <c>Analytics.Enabled</c> — see <see cref="GetAnalyticsEventsQuery"/>.</remarks>
+/// <summary>
+/// Represents the GetDailyMetricsQuery type.
+/// </summary>
 public sealed record GetDailyMetricsQuery(
     string EventName,
     DateTime FromDateUtc,

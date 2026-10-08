@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Analytics.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddAnalyticsEventFoundation type.
+    /// </summary>
     public partial class AddAnalyticsEventFoundation : Migration
     {
         /// <inheritdoc />

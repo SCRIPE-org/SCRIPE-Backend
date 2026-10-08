@@ -8,6 +8,9 @@ using Venue.Application.Authorization;
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetSchedulableResourcePublicationChecklistQuery.</summary>
+/// <summary>
+/// Represents the GetSchedulableResourcePublicationChecklistQueryHandler type.
+/// </summary>
 public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
     : IRequestHandler<GetSchedulableResourcePublicationChecklistQuery, Result<PublicationChecklistReport>>
 {

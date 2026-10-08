@@ -1,10 +1,13 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using CatalogPricing.Application.DTOs;
 using Core.Application.Abstractions;
 
 namespace CatalogPricing.Application.Commands;
 
 /// <summary>Creates a tenant-owned tax category that can be explicitly assigned to an offering.</summary>
+/// <summary>
+/// Represents the CreateTaxCategoryCommand type.
+/// </summary>
 public sealed record CreateTaxCategoryCommand(
     string Name,
     string Code,

@@ -1,7 +1,10 @@
-using Finance.Domain.Entities;
+﻿using Finance.Domain.Entities;
 
 namespace Finance.Application.DTOs;
 
+/// <summary>
+/// Represents the IssueCustomerInvoiceRequest type.
+/// </summary>
 public sealed record IssueCustomerInvoiceRequest(
     string CustomerPartyId,
     string PayerPartyId,
@@ -15,6 +18,9 @@ public sealed record IssueCustomerInvoiceRequest(
     string? SourceReference,
     IReadOnlyList<FinanceInvoiceLineInput> Lines);
 
+/// <summary>
+/// Represents the RecordExternalPaymentRequest type.
+/// </summary>
 public sealed record RecordExternalPaymentRequest(
     string PayerPartyId,
     string? ReservationId,
@@ -27,13 +33,22 @@ public sealed record RecordExternalPaymentRequest(
     string? ExternalReference,
     string? Reason);
 
+/// <summary>
+/// Represents the AllocatePaymentRequest type.
+/// </summary>
 public sealed record AllocatePaymentRequest(
     string InvoiceId,
     decimal Amount,
     string IdempotencyKey);
 
+/// <summary>
+/// Represents the IssuePaymentReceiptRequest type.
+/// </summary>
 public sealed record IssuePaymentReceiptRequest(string IdempotencyKey, string? Notes);
 
+/// <summary>
+/// Represents the RefundPaymentRequest type.
+/// </summary>
 public sealed record RefundPaymentRequest(
     string InvoiceId,
     decimal Amount,
@@ -41,6 +56,9 @@ public sealed record RefundPaymentRequest(
     string Reason,
     string? ExternalReference);
 
+/// <summary>
+/// Represents the FinanceInvoiceLineInput type.
+/// </summary>
 public sealed record FinanceInvoiceLineInput(
     string Description,
     InvoiceLineType LineType,
@@ -50,6 +68,9 @@ public sealed record FinanceInvoiceLineInput(
     decimal TaxAmount,
     string? PriceSnapshotLineId = null);
 
+/// <summary>
+/// Represents the CustomerInvoiceResponse type.
+/// </summary>
 public sealed record CustomerInvoiceResponse(
     string Id,
     string InvoiceNumber,
@@ -76,6 +97,9 @@ public sealed record CustomerInvoiceResponse(
     string? SourceReference,
     IReadOnlyList<CustomerInvoiceLineResponse> Lines);
 
+/// <summary>
+/// Represents the CustomerInvoiceLineResponse type.
+/// </summary>
 public sealed record CustomerInvoiceLineResponse(
     string Id,
     string InvoiceId,
@@ -89,6 +113,9 @@ public sealed record CustomerInvoiceLineResponse(
     int SortOrder,
     string? PriceSnapshotLineId);
 
+/// <summary>
+/// Represents the CustomerInvoiceListResponse type.
+/// </summary>
 public sealed record CustomerInvoiceListResponse(
     string Id,
     string InvoiceNumber,
@@ -106,6 +133,9 @@ public sealed record CustomerInvoiceListResponse(
     DateTime IssuedAtUtc,
     DateTime? DueAtUtc);
 
+/// <summary>
+/// Represents the RecordedPaymentResponse type.
+/// </summary>
 public sealed record RecordedPaymentResponse(
     string Id,
     string PaymentNumber,
@@ -124,6 +154,9 @@ public sealed record RecordedPaymentResponse(
     string? Reason,
     bool WasIdempotentReplay = false);
 
+/// <summary>
+/// Represents the PaymentAllocationResponse type.
+/// </summary>
 public sealed record PaymentAllocationResponse(
     string Id,
     string PaymentId,
@@ -132,6 +165,9 @@ public sealed record PaymentAllocationResponse(
     DateTime AllocatedAtUtc,
     bool WasIdempotentReplay = false);
 
+/// <summary>
+/// Represents the PaymentReceiptResponse type.
+/// </summary>
 public sealed record PaymentReceiptResponse(
     string Id,
     string PaymentId,
@@ -139,6 +175,9 @@ public sealed record PaymentReceiptResponse(
     DateTime IssuedAtUtc,
     bool WasIdempotentReplay = false);
 
+/// <summary>
+/// Represents the PaymentRefundResponse type.
+/// </summary>
 public sealed record PaymentRefundResponse(
     string Id,
     string PaymentId,
@@ -149,6 +188,9 @@ public sealed record PaymentRefundResponse(
     DateTime RefundedAtUtc,
     bool WasIdempotentReplay = false);
 
+/// <summary>
+/// Represents the RecordedPaymentTimelineResponse type.
+/// </summary>
 public sealed record RecordedPaymentTimelineResponse(
     RecordedPaymentResponse Payment,
     IReadOnlyList<PaymentAllocationResponse> Allocations,

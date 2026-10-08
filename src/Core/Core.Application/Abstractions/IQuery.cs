@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 
 namespace Core.Application.Abstractions;
 
@@ -22,4 +22,7 @@ namespace Core.Application.Abstractions;
 /// </para>
 /// </summary>
 /// <typeparam name="TResponse">The query response type.</typeparam>
+/// <summary>
+/// Represents the IQuery type.
+/// </summary>
 public interface IQuery<out TResponse> : IRequest<TResponse>;

@@ -31,10 +31,13 @@ public class BookingHold : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid? BookingRequestId { get; set; }
 
     /// <summary>The caller-supplied idempotency token this hold was created under. Unique per tenant (D-09/§5.4).</summary>
-    public string IdempotencyKey { get; set; } = null!;
+    public string IdempotencyKey { get; set; } = string.Empty;
 
     public BookingHoldStatus Status { get; set; } = BookingHoldStatus.Active;
 
     /// <summary>UTC instant this hold lapses if not converted. The (future) hold-expiry job's CAS target alongside <see cref="Status"/>.</summary>
     public DateTime ExpiresAtUtc { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

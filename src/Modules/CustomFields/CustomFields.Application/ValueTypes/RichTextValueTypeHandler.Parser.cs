@@ -1,7 +1,10 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the RichTextValueTypeHandler type.
+/// </summary>
 public sealed partial class RichTextValueTypeHandler
 {
     /// <summary>
@@ -94,10 +97,16 @@ public sealed partial class RichTextValueTypeHandler
 /// Parsed rich-text payload representing raw HTML input awaiting sanitization and length validation.
 /// </summary>
 /// <param name="Html">The submitted HTML markup before allowlist sanitization.</param>
+/// <summary>
+/// Represents the RichTextInput type.
+/// </summary>
 public sealed record RichTextInput(string? Html);
 
 /// <summary>
 /// Projected rich-text payload representing sanitized HTML markup ready for client consumption.
 /// </summary>
 /// <param name="Html">The stored, sanitized HTML markup.</param>
+/// <summary>
+/// Represents the RichTextProjection type.
+/// </summary>
 public sealed record RichTextProjection(string Html);

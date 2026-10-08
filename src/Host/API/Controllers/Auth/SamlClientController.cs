@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
@@ -226,6 +226,9 @@ public class SamlClientController : ControllerBase
     }
 }
 
-// ─── Request DTOs ────────────────────────────────────────
+// â”€â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+/// <summary>
+/// Represents the SamlCallbackRequest type.
+/// </summary>
 public record SamlCallbackRequest(string Code, string State);

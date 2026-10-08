@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions;
+﻿namespace Core.Application.Abstractions;
 
 /// <summary>
 /// Cross-module contract for provisioning a new tenant and its first admin user.
@@ -41,6 +41,9 @@ public interface ITenantProvisioner
 }
 
 /// <summary>Result of a successful tenant provisioning call.</summary>
+/// <summary>
+/// Represents the TenantProvisionResult type.
+/// </summary>
 public sealed record TenantProvisionResult(
     /// <summary>Encrypted tenant ID.</summary>
     string TenantId,
