@@ -76,7 +76,11 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
             }
         }
 
-        entity.Type = request.Type;
+        if (entity.Type != request.Type)
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, "Party type is immutable after creation.");
+        }
+
         entity.DisplayName = request.DisplayName;
         entity.LinkedAdminId = request.LinkedAdminId;
         entity.LinkedUserId = request.LinkedUserId;
