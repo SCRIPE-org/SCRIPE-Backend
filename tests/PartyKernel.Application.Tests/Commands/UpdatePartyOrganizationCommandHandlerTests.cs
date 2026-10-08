@@ -31,11 +31,12 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
     public async Task Handle_ShouldUpdateEntity_WhenItExists()
     {
         var id = Guid.NewGuid();
-        var existing = new Entity { Id = id, PartyId = Guid.NewGuid(), LegalName = "Old Legal Name", TaxId = "EG-0000000" };
+        var existingPartyId = Guid.NewGuid();
+        var existing = new Entity { Id = id, PartyId = existingPartyId, LegalName = "Old Legal Name", TaxId = "EG-0000000" };
         _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var newPartyId = Guid.NewGuid();
+        var newPartyId = existingPartyId;
         _partyRepository.GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
             .Returns(new Party { Id = newPartyId, Type = PartyType.Organization });
         var command = new UpdatePartyOrganizationCommand("encrypted-id", newPartyId, "Sahara Sports Complex LLC", "EG-4471928");
@@ -43,7 +44,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        existing.PartyId.Should().Be(newPartyId);
+        existing.PartyId.Should().Be(existingPartyId);
         existing.LegalName.Should().Be("Sahara Sports Complex LLC");
         existing.TaxId.Should().Be("EG-4471928");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -139,4 +140,27 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+    [Fact]
+    public async Task Handle_ShouldRejectPartyIdReassignment()
+    {
+        var childId = Guid.NewGuid();
+        var originalPartyId = Guid.NewGuid();
+        var otherPartyId = Guid.NewGuid();
+        var existing = new Entity { Id = childId, PartyId = originalPartyId, LegalName = "Original LLC" };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(childId);
+        _repository.GetByIdAsync(childId, Arg.Any<CancellationToken>()).Returns(existing);
+        _partyRepository.GetByIdAsync(otherPartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = otherPartyId, Type = PartyType.Organization });
+
+        var result = await _handler.Handle(
+            new UpdatePartyOrganizationCommand("encrypted-id", otherPartyId, "Changed LLC", null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        existing.PartyId.Should().Be(originalPartyId);
+        existing.LegalName.Should().Be("Original LLC");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
 }
