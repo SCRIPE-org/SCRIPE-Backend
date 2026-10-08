@@ -51,6 +51,13 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyPerson"));
         }
 
+        // ADR-002: a subtype belongs to exactly one Party for its lifetime.
+        // Re-parenting it would silently change the person's canonical identity.
+        if (request.PartyId != entity.PartyId)
+        {
+            return Error.Validation(ErrorCodes.ValidationFailed, "A PartyPerson cannot be reassigned to another Party.");
+        }
+
         var party = await _partyRepository.GetByIdAsync(request.PartyId, ct);
         if (party == null || party.IsDeleted)
         {
@@ -75,7 +82,6 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyPerson"));
         }
 
-        entity.PartyId = request.PartyId;
         entity.FirstName = request.FirstName;
         entity.LastName = request.LastName;
         entity.DateOfBirth = request.DateOfBirth;
