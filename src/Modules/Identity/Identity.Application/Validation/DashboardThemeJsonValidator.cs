@@ -41,6 +41,9 @@ public static partial class DashboardThemeJsonValidator
         "hoverEffectType", "hoverEffectIntensity",
         // Basic prefs (backward compat — present in tenant-level DashboardThemeJson)
         "theme", "language", "sidebarCollapsed",
+        // Dashboard Builder & Overview Layout (M9 + M11 + Overview Customization)
+        "greeting", "kpiCards", "charts", "sections", "layout",
+        "builderCanvas", "overviewLayout", "widgets", "gridRows", "enabled", "_schemaVersion",
     };
 
     /// <summary>
