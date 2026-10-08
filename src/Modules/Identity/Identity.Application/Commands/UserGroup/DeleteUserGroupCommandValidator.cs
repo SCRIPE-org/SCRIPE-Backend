@@ -9,6 +9,6 @@ public sealed class DeleteUserGroupCommandValidator : AbstractValidator<DeleteUs
 {
     public DeleteUserGroupCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

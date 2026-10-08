@@ -13,6 +13,6 @@ public sealed class ResumeSubscriptionCommandValidator : AbstractValidator<Resum
 {
     public ResumeSubscriptionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

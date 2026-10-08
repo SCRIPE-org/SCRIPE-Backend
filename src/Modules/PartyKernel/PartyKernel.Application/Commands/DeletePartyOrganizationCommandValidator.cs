@@ -9,6 +9,6 @@ public sealed class DeletePartyOrganizationCommandValidator : AbstractValidator<
 {
     public DeletePartyOrganizationCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

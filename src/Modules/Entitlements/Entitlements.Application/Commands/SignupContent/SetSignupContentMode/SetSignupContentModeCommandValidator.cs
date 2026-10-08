@@ -9,6 +9,6 @@ public sealed class SetSignupContentModeCommandValidator : AbstractValidator<Set
 {
     public SetSignupContentModeCommandValidator()
     {
-            RuleFor(v => v.Mode).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Mode).NotEmpty().MaximumLength(200);
     }
 }

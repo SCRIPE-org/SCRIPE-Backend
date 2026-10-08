@@ -9,6 +9,6 @@ public sealed class RetryFailedPayoutCommandValidator : AbstractValidator<RetryF
 {
     public RetryFailedPayoutCommandValidator()
     {
-            RuleFor(v => v.PayoutId).NotEmpty();
+        RuleFor(v => v.PayoutId).NotEmpty();
     }
 }

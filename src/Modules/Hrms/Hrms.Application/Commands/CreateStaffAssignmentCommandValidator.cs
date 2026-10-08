@@ -9,8 +9,8 @@ public sealed class CreateStaffAssignmentCommandValidator : AbstractValidator<Cr
 {
     public CreateStaffAssignmentCommandValidator()
     {
-            RuleFor(v => v.StaffMemberId).NotEmpty();
-            RuleFor(v => v.OrganizationUnitId).NotEmpty();
-            RuleFor(v => v.AssignmentType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.StaffMemberId).NotEmpty();
+        RuleFor(v => v.OrganizationUnitId).NotEmpty();
+        RuleFor(v => v.AssignmentType).NotEmpty().MaximumLength(200);
     }
 }

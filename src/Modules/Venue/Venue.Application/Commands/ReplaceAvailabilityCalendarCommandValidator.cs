@@ -9,8 +9,8 @@ public sealed class ReplaceAvailabilityCalendarCommandValidator : AbstractValida
 {
     public ReplaceAvailabilityCalendarCommandValidator()
     {
-            RuleFor(v => v.CalendarId).NotEmpty();
-            RuleFor(v => v.TimeZoneId).NotEmpty();
-            RuleFor(v => v.Windows).NotNull();
+        RuleFor(v => v.CalendarId).NotEmpty();
+        RuleFor(v => v.TimeZoneId).NotEmpty();
+        RuleFor(v => v.Windows).NotNull();
     }
 }

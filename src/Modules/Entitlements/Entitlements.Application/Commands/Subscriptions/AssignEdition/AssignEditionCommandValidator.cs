@@ -13,8 +13,8 @@ public sealed class AssignEditionCommandValidator : AbstractValidator<AssignEdit
 {
     public AssignEditionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.PromoCode).MaximumLength(200).When(v => v.PromoCode != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.PromoCode).MaximumLength(200).When(v => v.PromoCode != null);
     }
 }

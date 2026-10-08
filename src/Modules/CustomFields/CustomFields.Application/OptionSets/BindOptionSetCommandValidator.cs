@@ -9,7 +9,7 @@ public sealed class BindOptionSetCommandValidator : AbstractValidator<BindOption
 {
     public BindOptionSetCommandValidator()
     {
-            RuleFor(v => v.FieldVersionId).NotEmpty();
-            RuleFor(v => v.OptionSetVersionId).NotEmpty();
+        RuleFor(v => v.FieldVersionId).NotEmpty();
+        RuleFor(v => v.OptionSetVersionId).NotEmpty();
     }
 }

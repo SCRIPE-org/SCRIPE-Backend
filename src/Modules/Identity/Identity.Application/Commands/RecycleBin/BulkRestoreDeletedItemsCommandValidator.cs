@@ -9,6 +9,6 @@ public sealed class BulkRestoreDeletedItemsCommandValidator : AbstractValidator<
 {
     public BulkRestoreDeletedItemsCommandValidator()
     {
-            RuleFor(v => v.Items).NotNull();
+        RuleFor(v => v.Items).NotNull();
     }
 }

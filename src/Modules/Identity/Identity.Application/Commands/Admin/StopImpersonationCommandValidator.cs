@@ -9,6 +9,6 @@ public sealed class StopImpersonationCommandValidator : AbstractValidator<StopIm
 {
     public StopImpersonationCommandValidator()
     {
-            RuleFor(v => v.RefreshToken).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.RefreshToken).NotEmpty().MaximumLength(200);
     }
 }

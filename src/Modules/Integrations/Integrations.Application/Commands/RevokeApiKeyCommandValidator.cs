@@ -9,7 +9,7 @@ public sealed class RevokeApiKeyCommandValidator : AbstractValidator<RevokeApiKe
 {
     public RevokeApiKeyCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.KeyId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.KeyId).NotEmpty();
     }
 }

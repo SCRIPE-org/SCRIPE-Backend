@@ -9,6 +9,6 @@ public sealed class BulkDeleteAllRolesCommandValidator : AbstractValidator<BulkD
 {
     public BulkDeleteAllRolesCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

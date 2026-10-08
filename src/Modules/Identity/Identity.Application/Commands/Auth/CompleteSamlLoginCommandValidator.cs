@@ -9,7 +9,7 @@ public sealed class CompleteSamlLoginCommandValidator : AbstractValidator<Comple
 {
     public CompleteSamlLoginCommandValidator()
     {
-            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.State).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.State).NotEmpty().MaximumLength(200);
     }
 }

@@ -9,6 +9,6 @@ public sealed class DeleteMenuOverrideCommandValidator : AbstractValidator<Delet
 {
     public DeleteMenuOverrideCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

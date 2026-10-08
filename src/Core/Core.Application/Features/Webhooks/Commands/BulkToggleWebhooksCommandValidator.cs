@@ -9,6 +9,6 @@ public sealed class BulkToggleWebhooksCommandValidator : AbstractValidator<BulkT
 {
     public BulkToggleWebhooksCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

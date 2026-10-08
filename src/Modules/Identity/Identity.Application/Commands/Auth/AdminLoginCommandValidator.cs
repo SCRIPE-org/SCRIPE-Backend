@@ -10,9 +10,9 @@ public sealed class AdminLoginCommandValidator : AbstractValidator<AdminLoginCom
 {
     public AdminLoginCommandValidator()
     {
-            RuleFor(v => v.Identifier).NotEmpty();
-            RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.DeviceInfo).MaximumLength(200).When(v => v.DeviceInfo != null);
-            RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
+        RuleFor(v => v.Identifier).NotEmpty();
+        RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.DeviceInfo).MaximumLength(200).When(v => v.DeviceInfo != null);
+        RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }

@@ -9,6 +9,6 @@ public sealed class PublishMessageTemplateCommandValidator : AbstractValidator<P
 {
     public PublishMessageTemplateCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

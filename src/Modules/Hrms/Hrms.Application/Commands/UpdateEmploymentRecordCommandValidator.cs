@@ -9,8 +9,8 @@ public sealed class UpdateEmploymentRecordCommandValidator : AbstractValidator<U
 {
     public UpdateEmploymentRecordCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.StaffMemberId).NotEmpty();
-            RuleFor(v => v.EmploymentType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.StaffMemberId).NotEmpty();
+        RuleFor(v => v.EmploymentType).NotEmpty().MaximumLength(200);
     }
 }

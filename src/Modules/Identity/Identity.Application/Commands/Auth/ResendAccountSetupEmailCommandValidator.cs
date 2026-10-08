@@ -9,6 +9,6 @@ public sealed class ResendAccountSetupEmailCommandValidator : AbstractValidator<
 {
     public ResendAccountSetupEmailCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
     }
 }

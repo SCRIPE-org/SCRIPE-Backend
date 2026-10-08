@@ -9,8 +9,8 @@ public sealed class UnsubscribePluginWebhookCommandValidator : AbstractValidator
 {
     public UnsubscribePluginWebhookCommandValidator()
     {
-            RuleFor(v => v.SubscriptionId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.CallerInstallationId).NotEmpty();
+        RuleFor(v => v.SubscriptionId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.CallerInstallationId).NotEmpty();
     }
 }

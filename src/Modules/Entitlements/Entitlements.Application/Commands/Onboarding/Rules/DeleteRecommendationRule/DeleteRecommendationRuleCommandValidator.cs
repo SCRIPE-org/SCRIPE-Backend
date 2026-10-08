@@ -9,6 +9,6 @@ public sealed class DeleteRecommendationRuleCommandValidator : AbstractValidator
 {
     public DeleteRecommendationRuleCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

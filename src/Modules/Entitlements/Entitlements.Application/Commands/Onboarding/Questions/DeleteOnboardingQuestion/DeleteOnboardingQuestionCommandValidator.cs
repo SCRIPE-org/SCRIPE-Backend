@@ -9,6 +9,6 @@ public sealed class DeleteOnboardingQuestionCommandValidator : AbstractValidator
 {
     public DeleteOnboardingQuestionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

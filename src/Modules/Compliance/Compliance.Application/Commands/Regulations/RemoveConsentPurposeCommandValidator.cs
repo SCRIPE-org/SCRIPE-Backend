@@ -9,6 +9,6 @@ public sealed class RemoveConsentPurposeCommandValidator : AbstractValidator<Rem
 {
     public RemoveConsentPurposeCommandValidator()
     {
-            RuleFor(v => v.PurposeId).NotEmpty();
+        RuleFor(v => v.PurposeId).NotEmpty();
     }
 }

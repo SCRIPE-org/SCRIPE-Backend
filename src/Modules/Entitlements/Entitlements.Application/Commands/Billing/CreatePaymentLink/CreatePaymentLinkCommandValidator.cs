@@ -11,9 +11,9 @@ public sealed class CreatePaymentLinkCommandValidator : AbstractValidator<Create
 {
     public CreatePaymentLinkCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.SubscriptionType).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Currency).MaximumLength(200).When(v => v.Currency != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.SubscriptionType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Currency).MaximumLength(200).When(v => v.Currency != null);
     }
 }

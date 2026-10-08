@@ -9,6 +9,6 @@ public sealed class ToggleWebhookSubscriptionCommandValidator : AbstractValidato
 {
     public ToggleWebhookSubscriptionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

@@ -9,7 +9,7 @@ public sealed class AdminRequestPasswordResetCommandValidator : AbstractValidato
 {
     public AdminRequestPasswordResetCommandValidator()
     {
-            RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Method).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Method).NotEmpty().MaximumLength(200);
     }
 }

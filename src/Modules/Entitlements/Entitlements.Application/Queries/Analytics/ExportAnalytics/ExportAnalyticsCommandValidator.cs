@@ -9,6 +9,6 @@ public sealed class ExportAnalyticsCommandValidator : AbstractValidator<ExportAn
 {
     public ExportAnalyticsCommandValidator()
     {
-            RuleFor(v => v.Format).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Format).NotEmpty().MaximumLength(200);
     }
 }

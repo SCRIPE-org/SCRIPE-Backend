@@ -9,6 +9,6 @@ public sealed class AbandonSignupSessionCommandValidator : AbstractValidator<Aba
 {
     public AbandonSignupSessionCommandValidator()
     {
-            RuleFor(v => v.SignupRef).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SignupRef).NotEmpty().MaximumLength(200);
     }
 }

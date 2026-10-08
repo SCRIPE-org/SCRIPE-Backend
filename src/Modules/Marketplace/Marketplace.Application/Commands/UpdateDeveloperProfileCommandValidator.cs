@@ -9,10 +9,10 @@ public sealed class UpdateDeveloperProfileCommandValidator : AbstractValidator<U
 {
     public UpdateDeveloperProfileCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.DeveloperName).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Website).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.SupportEmail).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Bio).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.DeveloperName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Website).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SupportEmail).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Bio).NotEmpty().MaximumLength(200);
     }
 }

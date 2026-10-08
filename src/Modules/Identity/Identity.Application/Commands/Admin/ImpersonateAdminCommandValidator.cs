@@ -9,6 +9,6 @@ public sealed class ImpersonateAdminCommandValidator : AbstractValidator<Imperso
 {
     public ImpersonateAdminCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
     }
 }

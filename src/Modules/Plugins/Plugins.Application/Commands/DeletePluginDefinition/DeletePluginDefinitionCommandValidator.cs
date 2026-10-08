@@ -9,6 +9,6 @@ public sealed class DeletePluginDefinitionCommandValidator : AbstractValidator<D
 {
     public DeletePluginDefinitionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

@@ -9,7 +9,7 @@ public sealed class CloneMessageTemplateCommandValidator : AbstractValidator<Clo
 {
     public CloneMessageTemplateCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.NewKeySuffix).MaximumLength(200).When(v => v.NewKeySuffix != null);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.NewKeySuffix).MaximumLength(200).When(v => v.NewKeySuffix != null);
     }
 }

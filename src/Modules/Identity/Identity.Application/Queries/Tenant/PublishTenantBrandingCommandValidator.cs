@@ -9,6 +9,6 @@ public sealed class PublishTenantBrandingCommandValidator : AbstractValidator<Pu
 {
     public PublishTenantBrandingCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

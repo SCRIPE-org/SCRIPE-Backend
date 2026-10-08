@@ -13,6 +13,6 @@ public sealed class RevokeSubscriptionCommandValidator : AbstractValidator<Revok
 {
     public RevokeSubscriptionCommandValidator()
     {
-            RuleFor(v => v.SubscriptionId).NotEmpty();
+        RuleFor(v => v.SubscriptionId).NotEmpty();
     }
 }

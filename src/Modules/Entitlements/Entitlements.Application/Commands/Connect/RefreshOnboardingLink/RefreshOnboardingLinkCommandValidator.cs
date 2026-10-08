@@ -11,6 +11,6 @@ public sealed class RefreshOnboardingLinkCommandValidator : AbstractValidator<Re
 {
     public RefreshOnboardingLinkCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

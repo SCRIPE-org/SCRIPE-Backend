@@ -9,7 +9,7 @@ public sealed class UpdateFieldVisibilityRuleCommandValidator : AbstractValidato
 {
     public UpdateFieldVisibilityRuleCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.ExpressionJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.ExpressionJson).NotEmpty().MaximumLength(200);
     }
 }

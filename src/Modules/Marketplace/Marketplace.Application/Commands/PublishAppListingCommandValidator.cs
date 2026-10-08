@@ -9,6 +9,6 @@ public sealed class PublishAppListingCommandValidator : AbstractValidator<Publis
 {
     public PublishAppListingCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

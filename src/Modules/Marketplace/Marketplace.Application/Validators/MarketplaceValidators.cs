@@ -10,11 +10,11 @@ public sealed class RegisterDeveloperProfileCommandValidator : AbstractValidator
 {
     public RegisterDeveloperProfileCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.DeveloperName).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Website).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.SupportEmail).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Bio).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.DeveloperName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Website).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SupportEmail).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Bio).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -25,11 +25,11 @@ public sealed class UpdateDeveloperProfileCommandValidator : AbstractValidator<U
 {
     public UpdateDeveloperProfileCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.DeveloperName).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Website).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.SupportEmail).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Bio).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.DeveloperName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Website).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SupportEmail).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Bio).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -40,7 +40,7 @@ public sealed class VerifyDeveloperCommandValidator : AbstractValidator<VerifyDe
 {
     public VerifyDeveloperCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }
 
@@ -51,13 +51,13 @@ public sealed class CreateAppListingCommandValidator : AbstractValidator<CreateA
 {
     public CreateAppListingCommandValidator()
     {
-            RuleFor(v => v.PluginId).NotEmpty();
-            RuleFor(v => v.DeveloperProfileId).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Tagline).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
-            RuleFor(v => v.IconUrl).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Version).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.PluginId).NotEmpty();
+        RuleFor(v => v.DeveloperProfileId).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Tagline).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.IconUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Version).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -68,12 +68,12 @@ public sealed class UpdateAppListingCommandValidator : AbstractValidator<UpdateA
 {
     public UpdateAppListingCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Tagline).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
-            RuleFor(v => v.IconUrl).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Version).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Tagline).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.IconUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Version).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -84,8 +84,8 @@ public sealed class SetAppPricingCommandValidator : AbstractValidator<SetAppPric
 {
     public SetAppPricingCommandValidator()
     {
-            RuleFor(v => v.AppListingId).NotEmpty();
-            RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AppListingId).NotEmpty();
+        RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -96,11 +96,11 @@ public sealed class CreateAppCategoryCommandValidator : AbstractValidator<Create
 {
     public CreateAppCategoryCommandValidator()
     {
-            RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Icon).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Icon).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
     }
 }
 
@@ -111,12 +111,12 @@ public sealed class UpdateAppCategoryCommandValidator : AbstractValidator<Update
 {
     public UpdateAppCategoryCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Icon).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Icon).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
     }
 }
 
@@ -127,9 +127,9 @@ public sealed class SubmitAppForReviewCommandValidator : AbstractValidator<Submi
 {
     public SubmitAppForReviewCommandValidator()
     {
-            RuleFor(v => v.AppListingId).NotEmpty();
-            RuleFor(v => v.PluginVersionId).NotEmpty();
-            RuleFor(v => v.ManifestJson).MaximumLength(200).When(v => v.ManifestJson != null);
+        RuleFor(v => v.AppListingId).NotEmpty();
+        RuleFor(v => v.PluginVersionId).NotEmpty();
+        RuleFor(v => v.ManifestJson).MaximumLength(200).When(v => v.ManifestJson != null);
     }
 }
 
@@ -140,8 +140,8 @@ public sealed class ApproveSubmissionCommandValidator : AbstractValidator<Approv
 {
     public ApproveSubmissionCommandValidator()
     {
-            RuleFor(v => v.SubmissionId).NotEmpty();
-            RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SubmissionId).NotEmpty();
+        RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -152,8 +152,8 @@ public sealed class RejectSubmissionCommandValidator : AbstractValidator<RejectS
 {
     public RejectSubmissionCommandValidator()
     {
-            RuleFor(v => v.SubmissionId).NotEmpty();
-            RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SubmissionId).NotEmpty();
+        RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -164,8 +164,8 @@ public sealed class RequestRevisionsCommandValidator : AbstractValidator<Request
 {
     public RequestRevisionsCommandValidator()
     {
-            RuleFor(v => v.SubmissionId).NotEmpty();
-            RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SubmissionId).NotEmpty();
+        RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -176,11 +176,11 @@ public sealed class CreateAppReviewCommandValidator : AbstractValidator<CreateAp
 {
     public CreateAppReviewCommandValidator()
     {
-            RuleFor(v => v.AppListingId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.UserId).NotEmpty();
-            RuleFor(v => v.Title).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Content).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AppListingId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.Title).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Content).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -191,7 +191,7 @@ public sealed class PurchaseAppCommandValidator : AbstractValidator<PurchaseAppC
 {
     public PurchaseAppCommandValidator()
     {
-            RuleFor(v => v.AppListingId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.AppListingId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

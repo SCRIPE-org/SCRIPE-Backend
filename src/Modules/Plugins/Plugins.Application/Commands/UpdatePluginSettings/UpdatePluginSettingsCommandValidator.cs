@@ -9,8 +9,8 @@ public sealed class UpdatePluginSettingsCommandValidator : AbstractValidator<Upd
 {
     public UpdatePluginSettingsCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.SettingsJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.SettingsJson).NotEmpty().MaximumLength(200);
     }
 }

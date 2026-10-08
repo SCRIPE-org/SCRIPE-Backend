@@ -9,6 +9,6 @@ public sealed class UnlockUserCommandValidator : AbstractValidator<UnlockUserCom
 {
     public UnlockUserCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

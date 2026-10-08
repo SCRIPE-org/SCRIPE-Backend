@@ -9,7 +9,7 @@ public sealed class UpdateOptionSetVersionCommandValidator : AbstractValidator<U
 {
     public UpdateOptionSetVersionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.Items).NotNull();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Items).NotNull();
     }
 }

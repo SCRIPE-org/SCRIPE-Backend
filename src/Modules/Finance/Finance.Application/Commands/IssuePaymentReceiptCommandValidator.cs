@@ -9,8 +9,8 @@ public sealed class IssuePaymentReceiptCommandValidator : AbstractValidator<Issu
 {
     public IssuePaymentReceiptCommandValidator()
     {
-            RuleFor(v => v.PaymentId).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
-            RuleFor(v => v.Notes).MaximumLength(2000).When(v => v.Notes != null);
+        RuleFor(v => v.PaymentId).NotEmpty();
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.Notes).MaximumLength(2000).When(v => v.Notes != null);
     }
 }

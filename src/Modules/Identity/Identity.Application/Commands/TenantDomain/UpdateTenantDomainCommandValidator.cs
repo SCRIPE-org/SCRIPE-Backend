@@ -9,9 +9,9 @@ public sealed class UpdateTenantDomainCommandValidator : AbstractValidator<Updat
 {
     public UpdateTenantDomainCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.DomainId).NotEmpty();
-            RuleFor(v => v.RowVersion).NotNull();
-            RuleFor(v => v.RedirectTo).MaximumLength(200).When(v => v.RedirectTo != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.DomainId).NotEmpty();
+        RuleFor(v => v.RowVersion).NotNull();
+        RuleFor(v => v.RedirectTo).MaximumLength(200).When(v => v.RedirectTo != null);
     }
 }

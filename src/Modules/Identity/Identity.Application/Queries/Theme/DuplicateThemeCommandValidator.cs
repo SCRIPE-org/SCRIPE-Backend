@@ -9,8 +9,8 @@ public sealed class DuplicateThemeCommandValidator : AbstractValidator<Duplicate
 {
     public DuplicateThemeCommandValidator()
     {
-            RuleFor(v => v.SourceSlug).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.NewSlug).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.NewName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SourceSlug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NewSlug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NewName).NotEmpty().MaximumLength(200);
     }
 }

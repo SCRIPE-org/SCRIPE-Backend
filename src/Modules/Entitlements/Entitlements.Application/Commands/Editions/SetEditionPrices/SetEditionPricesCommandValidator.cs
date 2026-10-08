@@ -9,7 +9,7 @@ public sealed class SetEditionPricesCommandValidator : AbstractValidator<SetEdit
 {
     public SetEditionPricesCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.Prices).NotNull();
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.Prices).NotNull();
     }
 }

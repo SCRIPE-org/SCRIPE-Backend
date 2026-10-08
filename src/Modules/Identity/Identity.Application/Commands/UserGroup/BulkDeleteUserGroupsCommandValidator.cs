@@ -9,6 +9,6 @@ public sealed class BulkDeleteUserGroupsCommandValidator : AbstractValidator<Bul
 {
     public BulkDeleteUserGroupsCommandValidator()
     {
-            RuleFor(v => v.Ids).NotEmpty();
+        RuleFor(v => v.Ids).NotEmpty();
     }
 }

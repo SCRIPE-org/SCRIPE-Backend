@@ -9,6 +9,6 @@ public sealed class CreateFieldGroupCommandValidator : AbstractValidator<CreateF
 {
     public CreateFieldGroupCommandValidator()
     {
-            RuleFor(v => v.EntityTypeKey).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.EntityTypeKey).NotEmpty().MaximumLength(200);
     }
 }

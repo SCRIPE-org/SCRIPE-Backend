@@ -9,6 +9,6 @@ public sealed class ProcessInvoicePaidCommandValidator : AbstractValidator<Proce
 {
     public ProcessInvoicePaidCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

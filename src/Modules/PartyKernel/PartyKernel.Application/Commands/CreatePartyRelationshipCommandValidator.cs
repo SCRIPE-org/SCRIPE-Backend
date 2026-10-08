@@ -9,7 +9,7 @@ public sealed class CreatePartyRelationshipCommandValidator : AbstractValidator<
 {
     public CreatePartyRelationshipCommandValidator()
     {
-            RuleFor(v => v.SourcePartyId).NotEmpty();
-            RuleFor(v => v.TargetPartyId).NotEmpty();
+        RuleFor(v => v.SourcePartyId).NotEmpty();
+        RuleFor(v => v.TargetPartyId).NotEmpty();
     }
 }

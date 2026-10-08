@@ -9,7 +9,7 @@ public sealed class DirectApplyEditionFeaturesCommandValidator : AbstractValidat
 {
     public DirectApplyEditionFeaturesCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.FeatureValues).NotEmpty();
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.FeatureValues).NotEmpty();
     }
 }

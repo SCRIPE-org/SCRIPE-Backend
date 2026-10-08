@@ -9,6 +9,6 @@ public sealed class ReorderFieldGroupsCommandValidator : AbstractValidator<Reord
 {
     public ReorderFieldGroupsCommandValidator()
     {
-            RuleFor(v => v.Items).NotNull();
+        RuleFor(v => v.Items).NotNull();
     }
 }

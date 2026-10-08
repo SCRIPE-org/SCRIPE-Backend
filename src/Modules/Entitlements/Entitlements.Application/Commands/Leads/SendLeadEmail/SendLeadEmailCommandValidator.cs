@@ -9,6 +9,6 @@ public sealed class SendLeadEmailCommandValidator : AbstractValidator<SendLeadEm
 {
     public SendLeadEmailCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

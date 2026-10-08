@@ -9,6 +9,6 @@ public sealed class SetUserActiveCommandValidator : AbstractValidator<SetUserAct
 {
     public SetUserActiveCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

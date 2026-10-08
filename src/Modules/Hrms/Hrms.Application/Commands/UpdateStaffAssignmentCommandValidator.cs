@@ -9,9 +9,9 @@ public sealed class UpdateStaffAssignmentCommandValidator : AbstractValidator<Up
 {
     public UpdateStaffAssignmentCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.StaffMemberId).NotEmpty();
-            RuleFor(v => v.OrganizationUnitId).NotEmpty();
-            RuleFor(v => v.AssignmentType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.StaffMemberId).NotEmpty();
+        RuleFor(v => v.OrganizationUnitId).NotEmpty();
+        RuleFor(v => v.AssignmentType).NotEmpty().MaximumLength(200);
     }
 }

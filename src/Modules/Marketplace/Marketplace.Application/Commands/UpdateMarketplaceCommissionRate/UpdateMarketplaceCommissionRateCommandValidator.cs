@@ -9,6 +9,6 @@ public sealed class UpdateMarketplaceCommissionRateCommandValidator : AbstractVa
 {
     public UpdateMarketplaceCommissionRateCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

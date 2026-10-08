@@ -9,8 +9,8 @@ public sealed class UpdateFieldGroupCommandValidator : AbstractValidator<UpdateF
 {
     public UpdateFieldGroupCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.LabelEn).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.LabelAr).MaximumLength(200).When(v => v.LabelAr != null);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.LabelEn).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.LabelAr).MaximumLength(200).When(v => v.LabelAr != null);
     }
 }

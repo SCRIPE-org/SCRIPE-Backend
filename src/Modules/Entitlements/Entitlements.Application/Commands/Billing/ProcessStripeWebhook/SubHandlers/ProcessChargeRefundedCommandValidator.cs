@@ -9,6 +9,6 @@ public sealed class ProcessChargeRefundedCommandValidator : AbstractValidator<Pr
 {
     public ProcessChargeRefundedCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

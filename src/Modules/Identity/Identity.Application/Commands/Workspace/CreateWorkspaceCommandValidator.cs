@@ -9,9 +9,9 @@ public sealed class CreateWorkspaceCommandValidator : AbstractValidator<CreateWo
 {
     public CreateWorkspaceCommandValidator()
     {
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Icon).MaximumLength(200).When(v => v.Icon != null);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Icon).MaximumLength(200).When(v => v.Icon != null);
     }
 }

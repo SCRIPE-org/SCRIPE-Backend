@@ -9,7 +9,7 @@ public sealed class TransferAdminCommandValidator : AbstractValidator<TransferAd
 {
     public TransferAdminCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.TargetRoleId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.TargetRoleId).NotEmpty();
     }
 }

@@ -9,7 +9,7 @@ public sealed class CreateDepartmentCommandValidator : AbstractValidator<CreateD
 {
     public CreateDepartmentCommandValidator()
     {
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.BranchId).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.BranchId).NotEmpty();
     }
 }

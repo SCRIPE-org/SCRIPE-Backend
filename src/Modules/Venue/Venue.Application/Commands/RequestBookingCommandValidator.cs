@@ -9,6 +9,6 @@ public sealed class RequestBookingCommandValidator : AbstractValidator<RequestBo
 {
     public RequestBookingCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty();
+        RuleFor(v => v.ReservationId).NotEmpty();
     }
 }

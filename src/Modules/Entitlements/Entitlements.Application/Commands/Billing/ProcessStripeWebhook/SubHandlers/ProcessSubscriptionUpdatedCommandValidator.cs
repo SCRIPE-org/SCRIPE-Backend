@@ -9,6 +9,6 @@ public sealed class ProcessSubscriptionUpdatedCommandValidator : AbstractValidat
 {
     public ProcessSubscriptionUpdatedCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

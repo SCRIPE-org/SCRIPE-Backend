@@ -9,6 +9,6 @@ public sealed class DeletePartyCommandValidator : AbstractValidator<DeletePartyC
 {
     public DeletePartyCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

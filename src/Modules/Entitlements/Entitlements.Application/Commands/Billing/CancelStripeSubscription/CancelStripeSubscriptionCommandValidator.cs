@@ -9,6 +9,6 @@ public sealed class CancelStripeSubscriptionCommandValidator : AbstractValidator
 {
     public CancelStripeSubscriptionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

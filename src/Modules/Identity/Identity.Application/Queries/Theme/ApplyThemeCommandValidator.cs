@@ -9,6 +9,6 @@ public sealed class ApplyThemeCommandValidator : AbstractValidator<ApplyThemeCom
 {
     public ApplyThemeCommandValidator()
     {
-            RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
     }
 }

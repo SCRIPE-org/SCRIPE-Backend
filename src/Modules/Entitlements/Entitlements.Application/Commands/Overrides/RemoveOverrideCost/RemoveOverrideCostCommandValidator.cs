@@ -9,6 +9,6 @@ public sealed class RemoveOverrideCostCommandValidator : AbstractValidator<Remov
 {
     public RemoveOverrideCostCommandValidator()
     {
-            RuleFor(v => v.OverrideId).NotEmpty();
+        RuleFor(v => v.OverrideId).NotEmpty();
     }
 }

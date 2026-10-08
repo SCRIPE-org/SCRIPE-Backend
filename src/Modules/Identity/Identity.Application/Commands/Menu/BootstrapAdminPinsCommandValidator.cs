@@ -9,6 +9,6 @@ public sealed class BootstrapAdminPinsCommandValidator : AbstractValidator<Boots
 {
     public BootstrapAdminPinsCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

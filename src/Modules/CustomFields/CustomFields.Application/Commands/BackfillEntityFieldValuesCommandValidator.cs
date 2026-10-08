@@ -9,6 +9,6 @@ public sealed class BackfillEntityFieldValuesCommandValidator : AbstractValidato
 {
     public BackfillEntityFieldValuesCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

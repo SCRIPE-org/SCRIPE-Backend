@@ -9,6 +9,6 @@ public sealed class ToggleSafeModeCommandValidator : AbstractValidator<ToggleSaf
 {
     public ToggleSafeModeCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

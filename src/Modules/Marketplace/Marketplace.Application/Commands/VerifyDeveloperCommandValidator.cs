@@ -9,6 +9,6 @@ public sealed class VerifyDeveloperCommandValidator : AbstractValidator<VerifyDe
 {
     public VerifyDeveloperCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

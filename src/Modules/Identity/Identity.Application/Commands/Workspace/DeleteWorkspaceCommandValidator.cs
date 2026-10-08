@@ -9,6 +9,6 @@ public sealed class DeleteWorkspaceCommandValidator : AbstractValidator<DeleteWo
 {
     public DeleteWorkspaceCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

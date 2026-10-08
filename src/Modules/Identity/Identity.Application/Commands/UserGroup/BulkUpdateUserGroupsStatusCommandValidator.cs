@@ -9,6 +9,6 @@ public sealed class BulkUpdateUserGroupsStatusCommandValidator : AbstractValidat
 {
     public BulkUpdateUserGroupsStatusCommandValidator()
     {
-            RuleFor(v => v.Ids).NotEmpty();
+        RuleFor(v => v.Ids).NotEmpty();
     }
 }

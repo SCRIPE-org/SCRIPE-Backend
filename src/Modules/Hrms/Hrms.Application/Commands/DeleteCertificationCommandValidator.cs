@@ -9,6 +9,6 @@ public sealed class DeleteCertificationCommandValidator : AbstractValidator<Dele
 {
     public DeleteCertificationCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

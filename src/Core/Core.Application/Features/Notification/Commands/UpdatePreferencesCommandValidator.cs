@@ -9,7 +9,7 @@ public sealed class UpdatePreferencesCommandValidator : AbstractValidator<Update
 {
     public UpdatePreferencesCommandValidator()
     {
-            RuleFor(v => v.UserId).NotEmpty();
-            RuleFor(v => v.Preferences).NotNull();
+        RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.Preferences).NotNull();
     }
 }

@@ -9,6 +9,6 @@ public sealed class DeleteContactPointCommandValidator : AbstractValidator<Delet
 {
     public DeleteContactPointCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

@@ -13,6 +13,6 @@ public sealed class RenewSubscriptionCommandValidator : AbstractValidator<RenewS
 {
     public RenewSubscriptionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

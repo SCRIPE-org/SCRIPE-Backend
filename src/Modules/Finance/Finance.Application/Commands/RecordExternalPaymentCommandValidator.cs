@@ -9,10 +9,10 @@ public sealed class RecordExternalPaymentCommandValidator : AbstractValidator<Re
 {
     public RecordExternalPaymentCommandValidator()
     {
-            RuleFor(v => v.PayerPartyId).NotEmpty();
-            RuleFor(v => v.CurrencyCode).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
-            RuleFor(v => v.ExternalReference).MaximumLength(200).When(v => v.ExternalReference != null);
-            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+        RuleFor(v => v.PayerPartyId).NotEmpty();
+        RuleFor(v => v.CurrencyCode).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.ExternalReference).MaximumLength(200).When(v => v.ExternalReference != null);
+        RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }

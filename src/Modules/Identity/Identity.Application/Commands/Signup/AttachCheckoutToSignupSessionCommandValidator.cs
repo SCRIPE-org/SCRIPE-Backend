@@ -9,6 +9,6 @@ public sealed class AttachCheckoutToSignupSessionCommandValidator : AbstractVali
 {
     public AttachCheckoutToSignupSessionCommandValidator()
     {
-            RuleFor(v => v.SignupRef).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SignupRef).NotEmpty().MaximumLength(200);
     }
 }

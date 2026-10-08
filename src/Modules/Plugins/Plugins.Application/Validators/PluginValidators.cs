@@ -17,10 +17,10 @@ public sealed class InstallPluginCommandValidator : AbstractValidator<InstallPlu
 {
     public InstallPluginCommandValidator()
     {
-            RuleFor(v => v.PluginDefinitionId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.InstalledByUserId).NotEmpty();
-            RuleFor(v => v.SettingsJson).MaximumLength(200).When(v => v.SettingsJson != null);
+        RuleFor(v => v.PluginDefinitionId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.InstalledByUserId).NotEmpty();
+        RuleFor(v => v.SettingsJson).MaximumLength(200).When(v => v.SettingsJson != null);
     }
 }
 
@@ -31,8 +31,8 @@ public sealed class UninstallPluginCommandValidator : AbstractValidator<Uninstal
 {
     public UninstallPluginCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }
 
@@ -43,8 +43,8 @@ public sealed class ActivatePluginCommandValidator : AbstractValidator<ActivateP
 {
     public ActivatePluginCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }
 
@@ -55,8 +55,8 @@ public sealed class DeactivatePluginCommandValidator : AbstractValidator<Deactiv
 {
     public DeactivatePluginCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }
 
@@ -67,9 +67,9 @@ public sealed class UpgradePluginCommandValidator : AbstractValidator<UpgradePlu
 {
     public UpgradePluginCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.NewVersionId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.NewVersionId).NotEmpty();
     }
 }
 
@@ -80,19 +80,19 @@ public sealed class RegisterPluginDefinitionCommandValidator : AbstractValidator
 {
     public RegisterPluginDefinitionCommandValidator()
     {
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
-            RuleFor(v => v.DescriptionAr).NotEmpty().MaximumLength(2000);
-            RuleFor(v => v.ManifestJson).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.IconUrl).MaximumLength(200).When(v => v.IconUrl != null);
-            RuleFor(v => v.WorkspaceKey).MaximumLength(200).When(v => v.WorkspaceKey != null);
-            RuleFor(v => v.AssemblyName).MaximumLength(200).When(v => v.AssemblyName != null);
-            RuleFor(v => v.EntryPointType).MaximumLength(200).When(v => v.EntryPointType != null);
-            RuleFor(v => v.BaseUrl).MaximumLength(200).When(v => v.BaseUrl != null);
-            RuleFor(v => v.FrontendUrl).MaximumLength(200).When(v => v.FrontendUrl != null);
-            RuleFor(v => v.WebhookUrl).MaximumLength(200).When(v => v.WebhookUrl != null);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.DescriptionAr).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.ManifestJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.IconUrl).MaximumLength(200).When(v => v.IconUrl != null);
+        RuleFor(v => v.WorkspaceKey).MaximumLength(200).When(v => v.WorkspaceKey != null);
+        RuleFor(v => v.AssemblyName).MaximumLength(200).When(v => v.AssemblyName != null);
+        RuleFor(v => v.EntryPointType).MaximumLength(200).When(v => v.EntryPointType != null);
+        RuleFor(v => v.BaseUrl).MaximumLength(200).When(v => v.BaseUrl != null);
+        RuleFor(v => v.FrontendUrl).MaximumLength(200).When(v => v.FrontendUrl != null);
+        RuleFor(v => v.WebhookUrl).MaximumLength(200).When(v => v.WebhookUrl != null);
     }
 }
 
@@ -103,12 +103,12 @@ public sealed class SetPluginDataCommandValidator : AbstractValidator<SetPluginD
 {
     public SetPluginDataCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ValueJson).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.CallerInstallationId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ValueJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CallerInstallationId).NotEmpty();
     }
 }
 
@@ -119,11 +119,11 @@ public sealed class DeletePluginDataCommandValidator : AbstractValidator<DeleteP
 {
     public DeletePluginDataCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.CallerInstallationId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CallerInstallationId).NotEmpty();
     }
 }
 
@@ -134,8 +134,8 @@ public sealed class UpdatePluginSettingsCommandValidator : AbstractValidator<Upd
 {
     public UpdatePluginSettingsCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.SettingsJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.SettingsJson).NotEmpty().MaximumLength(200);
     }
 }

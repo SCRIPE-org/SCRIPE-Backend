@@ -9,6 +9,6 @@ public sealed class RequestMagicLinkLoginCommandValidator : AbstractValidator<Re
 {
     public RequestMagicLinkLoginCommandValidator()
     {
-            RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
     }
 }

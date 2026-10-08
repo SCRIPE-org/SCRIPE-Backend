@@ -9,6 +9,6 @@ public sealed class BulkDeleteRolesCommandValidator : AbstractValidator<BulkDele
 {
     public BulkDeleteRolesCommandValidator()
     {
-            RuleFor(v => v.Ids).NotEmpty();
+        RuleFor(v => v.Ids).NotEmpty();
     }
 }

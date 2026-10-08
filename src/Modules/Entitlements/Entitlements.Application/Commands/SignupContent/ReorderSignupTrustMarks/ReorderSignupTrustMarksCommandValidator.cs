@@ -9,6 +9,6 @@ public sealed class ReorderSignupTrustMarksCommandValidator : AbstractValidator<
 {
     public ReorderSignupTrustMarksCommandValidator()
     {
-            RuleFor(v => v.OrderedIds).NotEmpty();
+        RuleFor(v => v.OrderedIds).NotEmpty();
     }
 }

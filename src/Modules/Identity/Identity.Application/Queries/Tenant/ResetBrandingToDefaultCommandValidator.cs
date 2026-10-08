@@ -9,6 +9,6 @@ public sealed class ResetBrandingToDefaultCommandValidator : AbstractValidator<R
 {
     public ResetBrandingToDefaultCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

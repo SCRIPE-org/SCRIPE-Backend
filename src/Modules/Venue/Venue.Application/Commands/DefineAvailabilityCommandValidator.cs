@@ -9,8 +9,8 @@ public sealed class DefineAvailabilityCommandValidator : AbstractValidator<Defin
 {
     public DefineAvailabilityCommandValidator()
     {
-            RuleFor(v => v.ResourceId).NotEmpty();
-            RuleFor(v => v.TimeZoneId).NotEmpty();
-            RuleFor(v => v.Windows).NotNull();
+        RuleFor(v => v.ResourceId).NotEmpty();
+        RuleFor(v => v.TimeZoneId).NotEmpty();
+        RuleFor(v => v.Windows).NotNull();
     }
 }

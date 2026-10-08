@@ -9,6 +9,6 @@ public sealed class CreateDownloadSessionCommandValidator : AbstractValidator<Cr
 {
     public CreateDownloadSessionCommandValidator()
     {
-            RuleFor(v => v.FilePath).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.FilePath).NotEmpty().MaximumLength(200);
     }
 }

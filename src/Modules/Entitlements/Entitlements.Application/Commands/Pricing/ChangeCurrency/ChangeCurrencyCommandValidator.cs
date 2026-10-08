@@ -9,6 +9,6 @@ public sealed class ChangeCurrencyCommandValidator : AbstractValidator<ChangeCur
 {
     public ChangeCurrencyCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

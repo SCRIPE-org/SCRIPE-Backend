@@ -9,9 +9,9 @@ public sealed class SelfServiceSubscribeCommandValidator : AbstractValidator<Sel
 {
     public SelfServiceSubscribeCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.UserId).NotEmpty();
-            RuleFor(v => v.PlanName).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.BillingCycle).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.PlanName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.BillingCycle).NotEmpty().MaximumLength(200);
     }
 }

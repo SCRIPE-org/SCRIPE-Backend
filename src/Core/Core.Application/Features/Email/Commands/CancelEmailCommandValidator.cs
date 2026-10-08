@@ -9,6 +9,6 @@ public sealed class CancelEmailCommandValidator : AbstractValidator<CancelEmailC
 {
     public CancelEmailCommandValidator()
     {
-            RuleFor(v => v.EmailId).NotEmpty();
+        RuleFor(v => v.EmailId).NotEmpty();
     }
 }

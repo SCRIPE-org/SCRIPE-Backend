@@ -9,7 +9,7 @@ public sealed class SyncAdminRolesCommandValidator : AbstractValidator<SyncAdmin
 {
     public SyncAdminRolesCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.Assignments).NotNull();
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.Assignments).NotNull();
     }
 }

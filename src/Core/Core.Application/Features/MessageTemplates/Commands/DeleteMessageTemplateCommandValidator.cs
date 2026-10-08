@@ -9,6 +9,6 @@ public sealed class DeleteMessageTemplateCommandValidator : AbstractValidator<De
 {
     public DeleteMessageTemplateCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

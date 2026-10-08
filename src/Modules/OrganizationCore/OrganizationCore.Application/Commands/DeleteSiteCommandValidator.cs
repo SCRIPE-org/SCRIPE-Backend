@@ -9,6 +9,6 @@ public sealed class DeleteSiteCommandValidator : AbstractValidator<DeleteSiteCom
 {
     public DeleteSiteCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

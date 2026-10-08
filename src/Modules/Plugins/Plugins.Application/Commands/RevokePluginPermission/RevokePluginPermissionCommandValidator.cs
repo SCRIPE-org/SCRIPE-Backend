@@ -9,8 +9,8 @@ public sealed class RevokePluginPermissionCommandValidator : AbstractValidator<R
 {
     public RevokePluginPermissionCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Permission).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Permission).NotEmpty().MaximumLength(200);
     }
 }

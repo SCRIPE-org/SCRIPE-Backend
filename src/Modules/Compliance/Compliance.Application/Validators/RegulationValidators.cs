@@ -15,11 +15,11 @@ public sealed class CreateRegulationCommandValidator : AbstractValidator<CreateR
 {
     public CreateRegulationCommandValidator()
     {
-            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Jurisdiction).MaximumLength(200).When(v => v.Jurisdiction != null);
-            RuleFor(v => v.DefaultRetentionJson).MaximumLength(200).When(v => v.DefaultRetentionJson != null);
-            RuleFor(v => v.ReferenceUrl).MaximumLength(200).When(v => v.ReferenceUrl != null);
+        RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Jurisdiction).MaximumLength(200).When(v => v.Jurisdiction != null);
+        RuleFor(v => v.DefaultRetentionJson).MaximumLength(200).When(v => v.DefaultRetentionJson != null);
+        RuleFor(v => v.ReferenceUrl).MaximumLength(200).When(v => v.ReferenceUrl != null);
     }
 }
 
@@ -30,12 +30,12 @@ public sealed class UpdateRegulationCommandValidator : AbstractValidator<UpdateR
 {
     public UpdateRegulationCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Jurisdiction).MaximumLength(200).When(v => v.Jurisdiction != null);
-            RuleFor(v => v.DefaultRetentionJson).MaximumLength(200).When(v => v.DefaultRetentionJson != null);
-            RuleFor(v => v.ReferenceUrl).MaximumLength(200).When(v => v.ReferenceUrl != null);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Jurisdiction).MaximumLength(200).When(v => v.Jurisdiction != null);
+        RuleFor(v => v.DefaultRetentionJson).MaximumLength(200).When(v => v.DefaultRetentionJson != null);
+        RuleFor(v => v.ReferenceUrl).MaximumLength(200).When(v => v.ReferenceUrl != null);
     }
 }
 
@@ -46,11 +46,11 @@ public sealed class AddConsentPurposeCommandValidator : AbstractValidator<AddCon
 {
     public AddConsentPurposeCommandValidator()
     {
-            RuleFor(v => v.RegulationProfileId).NotEmpty();
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
-            RuleFor(v => v.LegalBasis).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.RegulationProfileId).NotEmpty();
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+        RuleFor(v => v.LegalBasis).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -61,10 +61,10 @@ public sealed class UpdateConsentPurposeCommandValidator : AbstractValidator<Upd
 {
     public UpdateConsentPurposeCommandValidator()
     {
-            RuleFor(v => v.PurposeId).NotEmpty();
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
-            RuleFor(v => v.LegalBasis).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.PurposeId).NotEmpty();
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+        RuleFor(v => v.LegalBasis).NotEmpty().MaximumLength(200);
     }
 }

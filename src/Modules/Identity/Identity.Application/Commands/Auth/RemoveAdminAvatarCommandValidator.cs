@@ -9,6 +9,6 @@ public sealed class RemoveAdminAvatarCommandValidator : AbstractValidator<Remove
 {
     public RemoveAdminAvatarCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
     }
 }

@@ -9,6 +9,6 @@ public sealed class ToggleThemeFavoriteCommandValidator : AbstractValidator<Togg
 {
     public ToggleThemeFavoriteCommandValidator()
     {
-            RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
     }
 }

@@ -9,7 +9,7 @@ public sealed class SetGroupRestrictionsCommandValidator : AbstractValidator<Set
 {
     public SetGroupRestrictionsCommandValidator()
     {
-            RuleFor(v => v.GroupId).NotEmpty();
-            RuleFor(v => v.Restrictions).NotNull();
+        RuleFor(v => v.GroupId).NotEmpty();
+        RuleFor(v => v.Restrictions).NotNull();
     }
 }

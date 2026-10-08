@@ -9,6 +9,6 @@ public sealed class AssignLeadCommandValidator : AbstractValidator<AssignLeadCom
 {
     public AssignLeadCommandValidator()
     {
-            RuleFor(v => v.LeadId).NotEmpty();
+        RuleFor(v => v.LeadId).NotEmpty();
     }
 }

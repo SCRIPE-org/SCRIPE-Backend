@@ -9,6 +9,6 @@ public sealed class ChangeFieldTypeCommandValidator : AbstractValidator<ChangeFi
 {
     public ChangeFieldTypeCommandValidator()
     {
-            RuleFor(v => v.FieldId).NotEmpty();
+        RuleFor(v => v.FieldId).NotEmpty();
     }
 }

@@ -9,6 +9,6 @@ public sealed class DeleteFieldGroupCommandValidator : AbstractValidator<DeleteF
 {
     public DeleteFieldGroupCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

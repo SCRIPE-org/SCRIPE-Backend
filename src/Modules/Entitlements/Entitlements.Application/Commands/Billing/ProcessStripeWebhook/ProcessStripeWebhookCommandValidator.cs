@@ -9,7 +9,7 @@ public sealed class ProcessStripeWebhookCommandValidator : AbstractValidator<Pro
 {
     public ProcessStripeWebhookCommandValidator()
     {
-            RuleFor(v => v.Payload).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.SignatureHeader).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Payload).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SignatureHeader).NotEmpty().MaximumLength(200);
     }
 }

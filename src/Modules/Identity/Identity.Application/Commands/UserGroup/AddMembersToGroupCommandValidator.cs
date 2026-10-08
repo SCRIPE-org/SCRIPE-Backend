@@ -9,7 +9,7 @@ public sealed class AddMembersToGroupCommandValidator : AbstractValidator<AddMem
 {
     public AddMembersToGroupCommandValidator()
     {
-            RuleFor(v => v.GroupId).NotEmpty();
-            RuleFor(v => v.AdminIds).NotEmpty();
+        RuleFor(v => v.GroupId).NotEmpty();
+        RuleFor(v => v.AdminIds).NotEmpty();
     }
 }

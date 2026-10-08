@@ -9,6 +9,6 @@ public sealed class BackfillFieldDefinitionsCommandValidator : AbstractValidator
 {
     public BackfillFieldDefinitionsCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

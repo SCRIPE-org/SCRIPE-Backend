@@ -9,6 +9,6 @@ public sealed class CreatePartyRoleCommandValidator : AbstractValidator<CreatePa
 {
     public CreatePartyRoleCommandValidator()
     {
-            RuleFor(v => v.PartyId).NotEmpty();
+        RuleFor(v => v.PartyId).NotEmpty();
     }
 }

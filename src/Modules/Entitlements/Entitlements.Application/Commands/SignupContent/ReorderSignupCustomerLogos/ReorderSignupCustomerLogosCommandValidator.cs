@@ -9,6 +9,6 @@ public sealed class ReorderSignupCustomerLogosCommandValidator : AbstractValidat
 {
     public ReorderSignupCustomerLogosCommandValidator()
     {
-            RuleFor(v => v.OrderedIds).NotEmpty();
+        RuleFor(v => v.OrderedIds).NotEmpty();
     }
 }

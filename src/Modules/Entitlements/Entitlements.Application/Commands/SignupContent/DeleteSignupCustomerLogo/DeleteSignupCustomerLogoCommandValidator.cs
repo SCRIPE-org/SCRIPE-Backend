@@ -9,6 +9,6 @@ public sealed class DeleteSignupCustomerLogoCommandValidator : AbstractValidator
 {
     public DeleteSignupCustomerLogoCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

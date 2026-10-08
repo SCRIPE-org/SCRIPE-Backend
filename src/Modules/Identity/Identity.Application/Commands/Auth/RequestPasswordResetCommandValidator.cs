@@ -9,6 +9,6 @@ public sealed class RequestPasswordResetCommandValidator : AbstractValidator<Req
 {
     public RequestPasswordResetCommandValidator()
     {
-            RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
     }
 }

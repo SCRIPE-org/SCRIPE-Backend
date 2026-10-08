@@ -9,6 +9,6 @@ public sealed class DeleteDepartmentCommandValidator : AbstractValidator<DeleteD
 {
     public DeleteDepartmentCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

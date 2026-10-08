@@ -9,7 +9,7 @@ public sealed class RestoreDeletedItemCommandValidator : AbstractValidator<Resto
 {
     public RestoreDeletedItemCommandValidator()
     {
-            RuleFor(v => v.EntityType).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.EntityType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

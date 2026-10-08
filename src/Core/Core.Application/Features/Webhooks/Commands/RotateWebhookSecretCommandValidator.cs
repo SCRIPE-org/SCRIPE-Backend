@@ -9,6 +9,6 @@ public sealed class RotateWebhookSecretCommandValidator : AbstractValidator<Rota
 {
     public RotateWebhookSecretCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

@@ -9,6 +9,6 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandValidator : Abstract
 {
     public SweepOrphanedFieldDefinitionTwinsCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

@@ -9,6 +9,6 @@ public sealed class ReplayAllDeadLettersCommandValidator : AbstractValidator<Rep
 {
     public ReplayAllDeadLettersCommandValidator()
     {
-            RuleFor(v => v.SubscriptionId).NotEmpty();
+        RuleFor(v => v.SubscriptionId).NotEmpty();
     }
 }

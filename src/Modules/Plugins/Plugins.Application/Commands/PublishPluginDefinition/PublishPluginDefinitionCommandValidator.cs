@@ -9,6 +9,6 @@ public sealed class PublishPluginDefinitionCommandValidator : AbstractValidator<
 {
     public PublishPluginDefinitionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

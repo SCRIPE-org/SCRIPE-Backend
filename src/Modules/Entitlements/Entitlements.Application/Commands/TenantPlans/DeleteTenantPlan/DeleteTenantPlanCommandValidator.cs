@@ -11,7 +11,7 @@ public sealed class DeleteTenantPlanCommandValidator : AbstractValidator<DeleteT
 {
     public DeleteTenantPlanCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

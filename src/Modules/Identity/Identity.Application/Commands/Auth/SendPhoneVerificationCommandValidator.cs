@@ -9,6 +9,6 @@ public sealed class SendPhoneVerificationCommandValidator : AbstractValidator<Se
 {
     public SendPhoneVerificationCommandValidator()
     {
-            RuleFor(v => v.PhoneNumber).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.PhoneNumber).NotEmpty().MaximumLength(200);
     }
 }

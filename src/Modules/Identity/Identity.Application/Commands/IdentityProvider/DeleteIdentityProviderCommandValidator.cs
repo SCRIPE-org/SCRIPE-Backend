@@ -9,6 +9,6 @@ public sealed class DeleteIdentityProviderCommandValidator : AbstractValidator<D
 {
     public DeleteIdentityProviderCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

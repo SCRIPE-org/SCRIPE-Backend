@@ -9,6 +9,6 @@ public sealed class MoveDateValuesToDateOnlyCommandValidator : AbstractValidator
 {
     public MoveDateValuesToDateOnlyCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

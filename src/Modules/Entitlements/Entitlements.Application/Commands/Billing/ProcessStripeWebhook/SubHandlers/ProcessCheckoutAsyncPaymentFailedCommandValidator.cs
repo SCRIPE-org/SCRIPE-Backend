@@ -9,6 +9,6 @@ public sealed class ProcessCheckoutAsyncPaymentFailedCommandValidator : Abstract
 {
     public ProcessCheckoutAsyncPaymentFailedCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

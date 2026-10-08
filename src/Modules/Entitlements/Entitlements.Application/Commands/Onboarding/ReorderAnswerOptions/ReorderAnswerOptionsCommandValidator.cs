@@ -9,7 +9,7 @@ public sealed class ReorderAnswerOptionsCommandValidator : AbstractValidator<Reo
 {
     public ReorderAnswerOptionsCommandValidator()
     {
-            RuleFor(v => v.QuestionId).NotEmpty();
-            RuleFor(v => v.OrderedOptionIds).NotEmpty();
+        RuleFor(v => v.QuestionId).NotEmpty();
+        RuleFor(v => v.OrderedOptionIds).NotEmpty();
     }
 }

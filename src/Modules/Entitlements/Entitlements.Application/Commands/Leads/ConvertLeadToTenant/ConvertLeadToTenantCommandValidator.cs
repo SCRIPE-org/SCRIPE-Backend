@@ -9,6 +9,6 @@ public sealed class ConvertLeadToTenantCommandValidator : AbstractValidator<Conv
 {
     public ConvertLeadToTenantCommandValidator()
     {
-            RuleFor(v => v.LeadId).NotEmpty();
+        RuleFor(v => v.LeadId).NotEmpty();
     }
 }

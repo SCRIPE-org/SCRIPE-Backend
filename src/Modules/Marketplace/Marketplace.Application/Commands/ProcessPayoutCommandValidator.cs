@@ -9,6 +9,6 @@ public sealed class ProcessPayoutCommandValidator : AbstractValidator<ProcessPay
 {
     public ProcessPayoutCommandValidator()
     {
-            RuleFor(v => v.PayoutId).NotEmpty();
+        RuleFor(v => v.PayoutId).NotEmpty();
     }
 }

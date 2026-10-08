@@ -9,6 +9,6 @@ public sealed class DeleteThemeCommandValidator : AbstractValidator<DeleteThemeC
 {
     public DeleteThemeCommandValidator()
     {
-            RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
     }
 }

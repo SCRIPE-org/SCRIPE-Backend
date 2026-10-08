@@ -10,6 +10,6 @@ public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminC
 {
     public CreateAdminCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

@@ -9,6 +9,6 @@ public sealed class RefreshExchangeRatesCommandValidator : AbstractValidator<Ref
 {
     public RefreshExchangeRatesCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

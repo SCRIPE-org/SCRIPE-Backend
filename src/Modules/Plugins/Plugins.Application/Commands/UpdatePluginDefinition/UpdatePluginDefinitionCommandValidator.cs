@@ -9,6 +9,6 @@ public sealed class UpdatePluginDefinitionCommandValidator : AbstractValidator<U
 {
     public UpdatePluginDefinitionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

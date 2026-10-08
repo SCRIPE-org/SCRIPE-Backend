@@ -9,6 +9,6 @@ public sealed class RevokeScopedAccessCommandValidator : AbstractValidator<Revok
 {
     public RevokeScopedAccessCommandValidator()
     {
-            RuleFor(v => v.GrantId).NotEmpty();
+        RuleFor(v => v.GrantId).NotEmpty();
     }
 }

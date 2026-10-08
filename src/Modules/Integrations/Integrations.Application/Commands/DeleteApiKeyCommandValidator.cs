@@ -9,7 +9,7 @@ public sealed class DeleteApiKeyCommandValidator : AbstractValidator<DeleteApiKe
 {
     public DeleteApiKeyCommandValidator()
     {
-            RuleFor(v => v.KeyId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.KeyId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

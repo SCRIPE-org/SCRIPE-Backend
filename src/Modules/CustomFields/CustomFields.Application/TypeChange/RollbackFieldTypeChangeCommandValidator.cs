@@ -9,6 +9,6 @@ public sealed class RollbackFieldTypeChangeCommandValidator : AbstractValidator<
 {
     public RollbackFieldTypeChangeCommandValidator()
     {
-            RuleFor(v => v.JobRunId).NotEmpty();
+        RuleFor(v => v.JobRunId).NotEmpty();
     }
 }

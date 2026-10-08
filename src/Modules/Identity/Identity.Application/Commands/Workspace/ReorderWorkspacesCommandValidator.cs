@@ -9,6 +9,6 @@ public sealed class ReorderWorkspacesCommandValidator : AbstractValidator<Reorde
 {
     public ReorderWorkspacesCommandValidator()
     {
-            RuleFor(v => v.Items).NotEmpty();
+        RuleFor(v => v.Items).NotEmpty();
     }
 }

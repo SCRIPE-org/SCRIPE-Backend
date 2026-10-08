@@ -9,6 +9,6 @@ public sealed class DeleteFeatureCommandValidator : AbstractValidator<DeleteFeat
 {
     public DeleteFeatureCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

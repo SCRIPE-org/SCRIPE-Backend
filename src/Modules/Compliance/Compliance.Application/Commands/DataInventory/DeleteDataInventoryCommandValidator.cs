@@ -9,6 +9,6 @@ public sealed class DeleteDataInventoryCommandValidator : AbstractValidator<Dele
 {
     public DeleteDataInventoryCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

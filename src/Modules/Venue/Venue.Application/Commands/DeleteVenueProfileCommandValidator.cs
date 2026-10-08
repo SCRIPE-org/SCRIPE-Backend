@@ -9,6 +9,6 @@ public sealed class DeleteVenueProfileCommandValidator : AbstractValidator<Delet
 {
     public DeleteVenueProfileCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

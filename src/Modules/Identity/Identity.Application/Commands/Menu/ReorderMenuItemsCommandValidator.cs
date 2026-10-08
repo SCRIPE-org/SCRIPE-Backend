@@ -9,6 +9,6 @@ public sealed class ReorderMenuItemsCommandValidator : AbstractValidator<Reorder
 {
     public ReorderMenuItemsCommandValidator()
     {
-            RuleFor(v => v.Items).NotNull();
+        RuleFor(v => v.Items).NotNull();
     }
 }

@@ -9,7 +9,7 @@ public sealed class RegenerateBackupCodesCommandValidator : AbstractValidator<Re
 {
     public RegenerateBackupCodesCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.TwoFactorCode).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.TwoFactorCode).NotEmpty().MaximumLength(200);
     }
 }

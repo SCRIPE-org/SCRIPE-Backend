@@ -9,6 +9,6 @@ public sealed class BulkUpdateLeadStatusCommandValidator : AbstractValidator<Bul
 {
     public BulkUpdateLeadStatusCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

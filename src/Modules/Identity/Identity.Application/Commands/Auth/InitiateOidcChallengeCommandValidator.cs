@@ -9,7 +9,7 @@ public sealed class InitiateOidcChallengeCommandValidator : AbstractValidator<In
 {
     public InitiateOidcChallengeCommandValidator()
     {
-            RuleFor(v => v.ProviderId).NotEmpty();
-            RuleFor(v => v.CallbackUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ProviderId).NotEmpty();
+        RuleFor(v => v.CallbackUrl).NotEmpty().MaximumLength(200);
     }
 }

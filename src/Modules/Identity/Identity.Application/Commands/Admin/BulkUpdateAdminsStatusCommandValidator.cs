@@ -9,6 +9,6 @@ public sealed class BulkUpdateAdminsStatusCommandValidator : AbstractValidator<B
 {
     public BulkUpdateAdminsStatusCommandValidator()
     {
-            RuleFor(v => v.Search).MaximumLength(200).When(v => v.Search != null);
+        RuleFor(v => v.Search).MaximumLength(200).When(v => v.Search != null);
     }
 }

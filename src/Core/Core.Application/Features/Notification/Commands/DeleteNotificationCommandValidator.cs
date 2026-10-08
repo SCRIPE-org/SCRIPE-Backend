@@ -9,7 +9,7 @@ public sealed class DeleteNotificationCommandValidator : AbstractValidator<Delet
 {
     public DeleteNotificationCommandValidator()
     {
-            RuleFor(v => v.NotificationId).NotEmpty();
-            RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.NotificationId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
     }
 }

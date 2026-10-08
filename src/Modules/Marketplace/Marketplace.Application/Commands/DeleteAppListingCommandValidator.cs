@@ -9,6 +9,6 @@ public sealed class DeleteAppListingCommandValidator : AbstractValidator<DeleteA
 {
     public DeleteAppListingCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

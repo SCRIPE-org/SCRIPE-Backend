@@ -9,7 +9,7 @@ public sealed class SetAppPricingCommandValidator : AbstractValidator<SetAppPric
 {
     public SetAppPricingCommandValidator()
     {
-            RuleFor(v => v.AppListingId).NotEmpty();
-            RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AppListingId).NotEmpty();
+        RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
     }
 }

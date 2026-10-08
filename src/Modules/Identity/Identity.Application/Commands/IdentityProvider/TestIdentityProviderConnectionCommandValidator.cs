@@ -9,6 +9,6 @@ public sealed class TestIdentityProviderConnectionCommandValidator : AbstractVal
 {
     public TestIdentityProviderConnectionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

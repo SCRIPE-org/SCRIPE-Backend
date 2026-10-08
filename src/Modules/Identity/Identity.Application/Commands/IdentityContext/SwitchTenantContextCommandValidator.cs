@@ -9,6 +9,6 @@ public sealed class SwitchTenantContextCommandValidator : AbstractValidator<Swit
 {
     public SwitchTenantContextCommandValidator()
     {
-            RuleFor(v => v.TargetTenantId).NotEmpty();
+        RuleFor(v => v.TargetTenantId).NotEmpty();
     }
 }

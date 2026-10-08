@@ -9,6 +9,6 @@ public sealed class RollbackTenantSettingsCommandValidator : AbstractValidator<R
 {
     public RollbackTenantSettingsCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

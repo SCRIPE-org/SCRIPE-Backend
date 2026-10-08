@@ -9,6 +9,6 @@ public sealed class DeleteOAuthApplicationCommandValidator : AbstractValidator<D
 {
     public DeleteOAuthApplicationCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

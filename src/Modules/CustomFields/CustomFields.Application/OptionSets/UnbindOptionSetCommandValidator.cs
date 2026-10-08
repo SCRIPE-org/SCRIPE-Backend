@@ -9,6 +9,6 @@ public sealed class UnbindOptionSetCommandValidator : AbstractValidator<UnbindOp
 {
     public UnbindOptionSetCommandValidator()
     {
-            RuleFor(v => v.FieldVersionId).NotEmpty();
+        RuleFor(v => v.FieldVersionId).NotEmpty();
     }
 }

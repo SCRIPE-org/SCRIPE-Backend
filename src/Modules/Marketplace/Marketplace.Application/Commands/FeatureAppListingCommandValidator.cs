@@ -9,6 +9,6 @@ public sealed class FeatureAppListingCommandValidator : AbstractValidator<Featur
 {
     public FeatureAppListingCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

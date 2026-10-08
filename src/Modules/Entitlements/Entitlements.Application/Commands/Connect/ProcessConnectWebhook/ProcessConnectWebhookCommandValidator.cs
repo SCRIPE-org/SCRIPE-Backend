@@ -11,7 +11,7 @@ public sealed class ProcessConnectWebhookCommandValidator : AbstractValidator<Pr
 {
     public ProcessConnectWebhookCommandValidator()
     {
-            RuleFor(v => v.StripeEventJson).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.StripeSignature).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.StripeEventJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.StripeSignature).NotEmpty().MaximumLength(200);
     }
 }

@@ -9,6 +9,6 @@ public sealed class ResyncTenantPermissionsCommandValidator : AbstractValidator<
 {
     public ResyncTenantPermissionsCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

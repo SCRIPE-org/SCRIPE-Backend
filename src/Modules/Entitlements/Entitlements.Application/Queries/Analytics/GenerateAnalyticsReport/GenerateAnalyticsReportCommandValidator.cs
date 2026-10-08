@@ -9,6 +9,6 @@ public sealed class GenerateAnalyticsReportCommandValidator : AbstractValidator<
 {
     public GenerateAnalyticsReportCommandValidator()
     {
-            RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
     }
 }

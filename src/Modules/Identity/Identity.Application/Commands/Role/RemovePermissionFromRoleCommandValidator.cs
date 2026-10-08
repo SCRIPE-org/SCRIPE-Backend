@@ -9,7 +9,7 @@ public sealed class RemovePermissionFromRoleCommandValidator : AbstractValidator
 {
     public RemovePermissionFromRoleCommandValidator()
     {
-            RuleFor(v => v.RoleId).NotEmpty();
-            RuleFor(v => v.PermissionId).NotEmpty();
+        RuleFor(v => v.RoleId).NotEmpty();
+        RuleFor(v => v.PermissionId).NotEmpty();
     }
 }

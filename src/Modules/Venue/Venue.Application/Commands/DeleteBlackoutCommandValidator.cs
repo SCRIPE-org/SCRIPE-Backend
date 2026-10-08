@@ -9,7 +9,7 @@ public sealed class DeleteBlackoutCommandValidator : AbstractValidator<DeleteBla
 {
     public DeleteBlackoutCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.RowVersion).NotNull();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.RowVersion).NotNull();
     }
 }

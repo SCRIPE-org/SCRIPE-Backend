@@ -9,8 +9,8 @@ public sealed class CancelReservationCommandValidator : AbstractValidator<Cancel
 {
     public CancelReservationCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
-            RuleFor(v => v.Reason).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ReservationId).NotEmpty();
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.Reason).NotEmpty().MaximumLength(200);
     }
 }

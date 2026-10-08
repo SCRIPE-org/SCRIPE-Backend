@@ -9,6 +9,6 @@ public sealed class ReplayDeadLetterCommandValidator : AbstractValidator<ReplayD
 {
     public ReplayDeadLetterCommandValidator()
     {
-            RuleFor(v => v.LogId).NotEmpty();
+        RuleFor(v => v.LogId).NotEmpty();
     }
 }

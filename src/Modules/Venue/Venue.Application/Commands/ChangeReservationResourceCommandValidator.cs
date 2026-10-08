@@ -9,8 +9,8 @@ public sealed class ChangeReservationResourceCommandValidator : AbstractValidato
 {
     public ChangeReservationResourceCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty();
-            RuleFor(v => v.TargetResourceId).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.ReservationId).NotEmpty();
+        RuleFor(v => v.TargetResourceId).NotEmpty();
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
     }
 }

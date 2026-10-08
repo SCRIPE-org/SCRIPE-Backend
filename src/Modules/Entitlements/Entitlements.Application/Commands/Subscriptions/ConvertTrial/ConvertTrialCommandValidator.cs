@@ -13,6 +13,6 @@ public sealed class ConvertTrialCommandValidator : AbstractValidator<ConvertTria
 {
     public ConvertTrialCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

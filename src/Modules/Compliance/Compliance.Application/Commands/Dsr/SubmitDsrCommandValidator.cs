@@ -9,9 +9,9 @@ public sealed class SubmitDsrCommandValidator : AbstractValidator<SubmitDsrComma
 {
     public SubmitDsrCommandValidator()
     {
-            RuleFor(v => v.SubjectId).NotEmpty();
-            RuleFor(v => v.SubjectEmail).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.RegulationCode).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.RequesterNotes).MaximumLength(2000).When(v => v.RequesterNotes != null);
+        RuleFor(v => v.SubjectId).NotEmpty();
+        RuleFor(v => v.SubjectEmail).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.RegulationCode).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.RequesterNotes).MaximumLength(2000).When(v => v.RequesterNotes != null);
     }
 }

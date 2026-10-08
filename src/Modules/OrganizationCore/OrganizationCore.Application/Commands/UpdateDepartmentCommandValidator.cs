@@ -9,8 +9,8 @@ public sealed class UpdateDepartmentCommandValidator : AbstractValidator<UpdateD
 {
     public UpdateDepartmentCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.BranchId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.BranchId).NotEmpty();
     }
 }

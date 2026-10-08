@@ -9,6 +9,6 @@ public sealed class PublishFieldVersionCommandValidator : AbstractValidator<Publ
 {
     public PublishFieldVersionCommandValidator()
     {
-            RuleFor(v => v.FieldId).NotEmpty();
+        RuleFor(v => v.FieldId).NotEmpty();
     }
 }

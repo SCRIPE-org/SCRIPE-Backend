@@ -9,8 +9,8 @@ public sealed class CreateMergeCandidateCommandValidator : AbstractValidator<Cre
 {
     public CreateMergeCandidateCommandValidator()
     {
-            RuleFor(v => v.PrimaryPartyId).NotEmpty();
-            RuleFor(v => v.DuplicatePartyId).NotEmpty();
-            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+        RuleFor(v => v.PrimaryPartyId).NotEmpty();
+        RuleFor(v => v.DuplicatePartyId).NotEmpty();
+        RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }

@@ -9,6 +9,6 @@ public sealed class RemovePasskeyCommandValidator : AbstractValidator<RemovePass
 {
     public RemovePasskeyCommandValidator()
     {
-            RuleFor(v => v.PasskeyId).NotEmpty();
+        RuleFor(v => v.PasskeyId).NotEmpty();
     }
 }

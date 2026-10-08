@@ -9,6 +9,6 @@ public sealed class ProcessTrialWillEndCommandValidator : AbstractValidator<Proc
 {
     public ProcessTrialWillEndCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

@@ -9,6 +9,6 @@ public sealed class DeleteMediasCommandValidator : AbstractValidator<DeleteMedia
 {
     public DeleteMediasCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

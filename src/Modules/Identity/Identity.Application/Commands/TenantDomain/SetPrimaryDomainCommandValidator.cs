@@ -9,7 +9,7 @@ public sealed class SetPrimaryDomainCommandValidator : AbstractValidator<SetPrim
 {
     public SetPrimaryDomainCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.DomainId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.DomainId).NotEmpty();
     }
 }

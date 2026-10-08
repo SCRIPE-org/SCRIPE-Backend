@@ -9,6 +9,6 @@ public sealed class DeleteSignupTrustMarkCommandValidator : AbstractValidator<De
 {
     public DeleteSignupTrustMarkCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

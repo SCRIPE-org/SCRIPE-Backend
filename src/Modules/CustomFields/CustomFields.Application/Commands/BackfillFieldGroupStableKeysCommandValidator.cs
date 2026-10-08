@@ -9,6 +9,6 @@ public sealed class BackfillFieldGroupStableKeysCommandValidator : AbstractValid
 {
     public BackfillFieldGroupStableKeysCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

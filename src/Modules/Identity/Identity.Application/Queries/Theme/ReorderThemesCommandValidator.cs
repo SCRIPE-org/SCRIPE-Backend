@@ -9,6 +9,6 @@ public sealed class ReorderThemesCommandValidator : AbstractValidator<ReorderThe
 {
     public ReorderThemesCommandValidator()
     {
-            RuleFor(v => v.SlugToDisplayOrder).NotEmpty();
+        RuleFor(v => v.SlugToDisplayOrder).NotEmpty();
     }
 }

@@ -9,6 +9,6 @@ public sealed class ResetMessageTemplateDesignCommandValidator : AbstractValidat
 {
     public ResetMessageTemplateDesignCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

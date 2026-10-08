@@ -9,6 +9,6 @@ public sealed class PrepareChangePlanCommandValidator : AbstractValidator<Prepar
 {
     public PrepareChangePlanCommandValidator()
     {
-            RuleFor(v => v.SignupRef).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SignupRef).NotEmpty().MaximumLength(200);
     }
 }

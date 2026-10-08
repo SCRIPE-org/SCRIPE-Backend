@@ -9,7 +9,7 @@ public sealed class RequestRevisionsCommandValidator : AbstractValidator<Request
 {
     public RequestRevisionsCommandValidator()
     {
-            RuleFor(v => v.SubmissionId).NotEmpty();
-            RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SubmissionId).NotEmpty();
+        RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
     }
 }

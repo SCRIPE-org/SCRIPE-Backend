@@ -9,7 +9,7 @@ public sealed class VerifyTenantDomainCommandValidator : AbstractValidator<Verif
 {
     public VerifyTenantDomainCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.DomainId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.DomainId).NotEmpty();
     }
 }

@@ -13,7 +13,7 @@ public sealed class CancelSubscriptionCommandValidator : AbstractValidator<Cance
 {
     public CancelSubscriptionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }

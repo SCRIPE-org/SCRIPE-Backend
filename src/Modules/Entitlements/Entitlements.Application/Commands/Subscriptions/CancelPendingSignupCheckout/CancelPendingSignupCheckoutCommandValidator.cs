@@ -9,6 +9,6 @@ public sealed class CancelPendingSignupCheckoutCommandValidator : AbstractValida
 {
     public CancelPendingSignupCheckoutCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

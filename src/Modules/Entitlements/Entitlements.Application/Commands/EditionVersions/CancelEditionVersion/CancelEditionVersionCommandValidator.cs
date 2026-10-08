@@ -9,7 +9,7 @@ public sealed class CancelEditionVersionCommandValidator : AbstractValidator<Can
 {
     public CancelEditionVersionCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.VersionId).NotEmpty();
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.VersionId).NotEmpty();
     }
 }

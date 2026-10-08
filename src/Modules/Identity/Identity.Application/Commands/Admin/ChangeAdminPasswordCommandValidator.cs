@@ -9,9 +9,9 @@ public sealed class ChangeAdminPasswordCommandValidator : AbstractValidator<Chan
 {
     public ChangeAdminPasswordCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.CurrentPassword).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.TwoFactorCode).MaximumLength(200).When(v => v.TwoFactorCode != null);
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.CurrentPassword).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TwoFactorCode).MaximumLength(200).When(v => v.TwoFactorCode != null);
     }
 }

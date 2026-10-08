@@ -13,8 +13,8 @@ public sealed class ChangeEditionCommandValidator : AbstractValidator<ChangeEdit
 {
     public ChangeEditionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.NewEditionId).NotEmpty();
-            RuleFor(v => v.PromoCode).MaximumLength(200).When(v => v.PromoCode != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.NewEditionId).NotEmpty();
+        RuleFor(v => v.PromoCode).MaximumLength(200).When(v => v.PromoCode != null);
     }
 }

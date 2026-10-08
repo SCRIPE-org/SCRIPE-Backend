@@ -9,6 +9,6 @@ public sealed class DeleteCustomFieldCommandValidator : AbstractValidator<Delete
 {
     public DeleteCustomFieldCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

@@ -9,7 +9,7 @@ public sealed class VerifyPhoneCommandValidator : AbstractValidator<VerifyPhoneC
 {
     public VerifyPhoneCommandValidator()
     {
-            RuleFor(v => v.PhoneNumber).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.PhoneNumber).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
     }
 }

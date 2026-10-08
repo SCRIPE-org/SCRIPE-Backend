@@ -9,6 +9,6 @@ public sealed class SyncMyAccountCommandValidator : AbstractValidator<SyncMyAcco
 {
     public SyncMyAccountCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

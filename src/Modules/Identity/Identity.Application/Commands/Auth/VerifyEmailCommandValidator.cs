@@ -9,7 +9,7 @@ public sealed class VerifyEmailCommandValidator : AbstractValidator<VerifyEmailC
 {
     public VerifyEmailCommandValidator()
     {
-            RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
     }
 }

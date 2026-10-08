@@ -9,8 +9,8 @@ public sealed class DeprecateThemeCommandValidator : AbstractValidator<Deprecate
 {
     public DeprecateThemeCommandValidator()
     {
-            RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.DeprecationNotice).MaximumLength(200).When(v => v.DeprecationNotice != null);
-            RuleFor(v => v.ReplacedBySlug).MaximumLength(200).When(v => v.ReplacedBySlug != null);
+        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.DeprecationNotice).MaximumLength(200).When(v => v.DeprecationNotice != null);
+        RuleFor(v => v.ReplacedBySlug).MaximumLength(200).When(v => v.ReplacedBySlug != null);
     }
 }

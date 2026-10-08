@@ -9,7 +9,7 @@ public sealed class UpdatePartyCommandValidator : AbstractValidator<UpdatePartyC
 {
     public UpdatePartyCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.DisplayName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.DisplayName).NotEmpty().MaximumLength(200);
     }
 }

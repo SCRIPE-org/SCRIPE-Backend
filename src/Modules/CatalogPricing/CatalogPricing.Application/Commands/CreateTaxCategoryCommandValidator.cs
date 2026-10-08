@@ -9,7 +9,7 @@ public sealed class CreateTaxCategoryCommandValidator : AbstractValidator<Create
 {
     public CreateTaxCategoryCommandValidator()
     {
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
     }
 }

@@ -9,11 +9,11 @@ public sealed class SetPluginDataCommandValidator : AbstractValidator<SetPluginD
 {
     public SetPluginDataCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ValueJson).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.CallerInstallationId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ValueJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CallerInstallationId).NotEmpty();
     }
 }

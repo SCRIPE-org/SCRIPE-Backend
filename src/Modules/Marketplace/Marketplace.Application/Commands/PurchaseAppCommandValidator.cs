@@ -9,7 +9,7 @@ public sealed class PurchaseAppCommandValidator : AbstractValidator<PurchaseAppC
 {
     public PurchaseAppCommandValidator()
     {
-            RuleFor(v => v.AppListingId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.AppListingId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

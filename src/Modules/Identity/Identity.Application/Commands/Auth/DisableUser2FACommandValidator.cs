@@ -9,7 +9,7 @@ public sealed class DisableUser2FACommandValidator : AbstractValidator<DisableUs
 {
     public DisableUser2FACommandValidator()
     {
-            RuleFor(v => v.UserId).NotEmpty();
-            RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
     }
 }

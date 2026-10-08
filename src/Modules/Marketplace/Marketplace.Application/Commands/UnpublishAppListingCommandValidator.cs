@@ -9,6 +9,6 @@ public sealed class UnpublishAppListingCommandValidator : AbstractValidator<Unpu
 {
     public UnpublishAppListingCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

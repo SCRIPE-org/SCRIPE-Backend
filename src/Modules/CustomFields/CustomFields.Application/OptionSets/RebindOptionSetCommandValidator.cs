@@ -9,7 +9,7 @@ public sealed class RebindOptionSetCommandValidator : AbstractValidator<RebindOp
 {
     public RebindOptionSetCommandValidator()
     {
-            RuleFor(v => v.FieldVersionId).NotEmpty();
-            RuleFor(v => v.OptionSetVersionId).NotEmpty();
+        RuleFor(v => v.FieldVersionId).NotEmpty();
+        RuleFor(v => v.OptionSetVersionId).NotEmpty();
     }
 }

@@ -9,7 +9,7 @@ public sealed class UpdateAdminAvatarCommandValidator : AbstractValidator<Update
 {
     public UpdateAdminAvatarCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.FileName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.FileName).NotEmpty().MaximumLength(200);
     }
 }

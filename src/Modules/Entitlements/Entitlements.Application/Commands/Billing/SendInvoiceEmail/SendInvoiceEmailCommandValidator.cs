@@ -9,7 +9,7 @@ public sealed class SendInvoiceEmailCommandValidator : AbstractValidator<SendInv
 {
     public SendInvoiceEmailCommandValidator()
     {
-            RuleFor(v => v.InvoiceId).NotEmpty();
-            RuleFor(v => v.OverrideEmail).MaximumLength(200).When(v => v.OverrideEmail != null);
+        RuleFor(v => v.InvoiceId).NotEmpty();
+        RuleFor(v => v.OverrideEmail).MaximumLength(200).When(v => v.OverrideEmail != null);
     }
 }

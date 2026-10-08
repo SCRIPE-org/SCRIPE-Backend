@@ -9,6 +9,6 @@ public sealed class TransferProtectionCommandValidator : AbstractValidator<Trans
 {
     public TransferProtectionCommandValidator()
     {
-            RuleFor(v => v.ToAdminId).NotEmpty();
+        RuleFor(v => v.ToAdminId).NotEmpty();
     }
 }

@@ -9,10 +9,10 @@ public sealed class AuthenticateExternalSamlUserCommandValidator : AbstractValid
 {
     public AuthenticateExternalSamlUserCommandValidator()
     {
-            RuleFor(v => v.ProviderId).NotEmpty();
-            RuleFor(v => v.Subject).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
+        RuleFor(v => v.ProviderId).NotEmpty();
+        RuleFor(v => v.Subject).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }

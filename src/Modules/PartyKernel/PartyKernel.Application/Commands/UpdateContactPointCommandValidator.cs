@@ -9,8 +9,8 @@ public sealed class UpdateContactPointCommandValidator : AbstractValidator<Updat
 {
     public UpdateContactPointCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.PartyId).NotEmpty();
-            RuleFor(v => v.Value).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.PartyId).NotEmpty();
+        RuleFor(v => v.Value).NotEmpty().MaximumLength(200);
     }
 }

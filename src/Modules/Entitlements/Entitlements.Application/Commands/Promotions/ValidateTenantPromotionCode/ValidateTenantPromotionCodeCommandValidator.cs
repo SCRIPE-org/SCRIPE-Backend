@@ -9,7 +9,7 @@ public sealed class ValidateTenantPromotionCodeCommandValidator : AbstractValida
 {
     public ValidateTenantPromotionCodeCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
     }
 }

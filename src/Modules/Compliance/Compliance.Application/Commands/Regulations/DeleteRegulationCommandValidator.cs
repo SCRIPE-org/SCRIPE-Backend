@@ -9,6 +9,6 @@ public sealed class DeleteRegulationCommandValidator : AbstractValidator<DeleteR
 {
     public DeleteRegulationCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

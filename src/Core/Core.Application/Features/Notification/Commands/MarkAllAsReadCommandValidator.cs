@@ -9,6 +9,6 @@ public sealed class MarkAllAsReadCommandValidator : AbstractValidator<MarkAllAsR
 {
     public MarkAllAsReadCommandValidator()
     {
-            RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
     }
 }

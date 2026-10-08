@@ -9,7 +9,7 @@ public sealed class SetRoleMenuVisibilityCommandValidator : AbstractValidator<Se
 {
     public SetRoleMenuVisibilityCommandValidator()
     {
-            RuleFor(v => v.RoleId).NotEmpty();
-            RuleFor(v => v.MenuItemId).NotEmpty();
+        RuleFor(v => v.RoleId).NotEmpty();
+        RuleFor(v => v.MenuItemId).NotEmpty();
     }
 }

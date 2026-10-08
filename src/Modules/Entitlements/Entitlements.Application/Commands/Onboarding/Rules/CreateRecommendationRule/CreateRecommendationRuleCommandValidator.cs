@@ -9,9 +9,9 @@ public sealed class CreateRecommendationRuleCommandValidator : AbstractValidator
 {
     public CreateRecommendationRuleCommandValidator()
     {
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ConditionJson).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ReasonEn).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ReasonAr).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ConditionJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ReasonEn).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ReasonAr).NotEmpty().MaximumLength(200);
     }
 }

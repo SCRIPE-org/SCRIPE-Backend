@@ -9,7 +9,7 @@ public sealed class CreateOptionSetVersionCommandValidator : AbstractValidator<C
 {
     public CreateOptionSetVersionCommandValidator()
     {
-            RuleFor(v => v.OptionSetId).NotEmpty();
-            RuleFor(v => v.Items).NotNull();
+        RuleFor(v => v.OptionSetId).NotEmpty();
+        RuleFor(v => v.Items).NotNull();
     }
 }

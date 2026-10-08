@@ -9,6 +9,6 @@ public sealed class DeleteIntegrationCommandValidator : AbstractValidator<Delete
 {
     public DeleteIntegrationCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

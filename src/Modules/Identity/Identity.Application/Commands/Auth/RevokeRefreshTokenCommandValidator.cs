@@ -9,6 +9,6 @@ public sealed class RevokeRefreshTokenCommandValidator : AbstractValidator<Revok
 {
     public RevokeRefreshTokenCommandValidator()
     {
-            RuleFor(v => v.RefreshToken).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.RefreshToken).NotEmpty().MaximumLength(200);
     }
 }

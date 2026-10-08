@@ -9,8 +9,8 @@ public sealed class UpdateSignupCustomerLogoCommandValidator : AbstractValidator
 {
     public UpdateSignupCustomerLogoCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.AssetUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AssetUrl).NotEmpty().MaximumLength(200);
     }
 }

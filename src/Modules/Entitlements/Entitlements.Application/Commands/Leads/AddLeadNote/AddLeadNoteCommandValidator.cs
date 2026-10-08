@@ -9,7 +9,7 @@ public sealed class AddLeadNoteCommandValidator : AbstractValidator<AddLeadNoteC
 {
     public AddLeadNoteCommandValidator()
     {
-            RuleFor(v => v.LeadId).NotEmpty();
-            RuleFor(v => v.Note).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.LeadId).NotEmpty();
+        RuleFor(v => v.Note).NotEmpty().MaximumLength(200);
     }
 }

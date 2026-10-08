@@ -9,6 +9,6 @@ public sealed class RepairFieldDefinitionTwinsCommandValidator : AbstractValidat
 {
     public RepairFieldDefinitionTwinsCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

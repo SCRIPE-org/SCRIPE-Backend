@@ -9,6 +9,6 @@ public sealed class DeleteFieldVisibilityRuleCommandValidator : AbstractValidato
 {
     public DeleteFieldVisibilityRuleCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

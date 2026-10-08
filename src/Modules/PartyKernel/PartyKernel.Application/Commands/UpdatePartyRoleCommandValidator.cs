@@ -9,7 +9,7 @@ public sealed class UpdatePartyRoleCommandValidator : AbstractValidator<UpdatePa
 {
     public UpdatePartyRoleCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.PartyId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.PartyId).NotEmpty();
     }
 }

@@ -9,8 +9,8 @@ public sealed class UpdatePartyOrganizationCommandValidator : AbstractValidator<
 {
     public UpdatePartyOrganizationCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.PartyId).NotEmpty();
-            RuleFor(v => v.LegalName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.PartyId).NotEmpty();
+        RuleFor(v => v.LegalName).NotEmpty().MaximumLength(200);
     }
 }

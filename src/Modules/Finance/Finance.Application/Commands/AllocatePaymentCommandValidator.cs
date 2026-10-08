@@ -9,8 +9,8 @@ public sealed class AllocatePaymentCommandValidator : AbstractValidator<Allocate
 {
     public AllocatePaymentCommandValidator()
     {
-            RuleFor(v => v.PaymentId).NotEmpty();
-            RuleFor(v => v.InvoiceId).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.PaymentId).NotEmpty();
+        RuleFor(v => v.InvoiceId).NotEmpty();
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
     }
 }

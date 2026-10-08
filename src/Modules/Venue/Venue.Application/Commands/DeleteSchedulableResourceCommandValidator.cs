@@ -9,6 +9,6 @@ public sealed class DeleteSchedulableResourceCommandValidator : AbstractValidato
 {
     public DeleteSchedulableResourceCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

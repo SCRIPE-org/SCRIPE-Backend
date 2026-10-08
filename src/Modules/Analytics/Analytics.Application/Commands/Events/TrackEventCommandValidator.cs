@@ -9,7 +9,7 @@ public sealed class TrackEventCommandValidator : AbstractValidator<TrackEventCom
 {
     public TrackEventCommandValidator()
     {
-            RuleFor(v => v.EventName).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.MetadataJson).MaximumLength(200).When(v => v.MetadataJson != null);
+        RuleFor(v => v.EventName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.MetadataJson).MaximumLength(200).When(v => v.MetadataJson != null);
     }
 }

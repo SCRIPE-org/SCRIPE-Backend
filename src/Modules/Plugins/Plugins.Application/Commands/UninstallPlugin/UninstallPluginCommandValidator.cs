@@ -9,7 +9,7 @@ public sealed class UninstallPluginCommandValidator : AbstractValidator<Uninstal
 {
     public UninstallPluginCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

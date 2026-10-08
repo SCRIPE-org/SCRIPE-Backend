@@ -9,7 +9,7 @@ public sealed class RemoveFeatureOverrideCommandValidator : AbstractValidator<Re
 {
     public RemoveFeatureOverrideCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.FeatureId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.FeatureId).NotEmpty();
     }
 }

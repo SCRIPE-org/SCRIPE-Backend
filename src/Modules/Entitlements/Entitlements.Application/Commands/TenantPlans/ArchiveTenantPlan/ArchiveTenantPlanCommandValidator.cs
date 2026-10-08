@@ -11,7 +11,7 @@ public sealed class ArchiveTenantPlanCommandValidator : AbstractValidator<Archiv
 {
     public ArchiveTenantPlanCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

@@ -9,8 +9,8 @@ public sealed class RollbackPluginInstallationCommandValidator : AbstractValidat
 {
     public RollbackPluginInstallationCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.PreviousVersionId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.PreviousVersionId).NotEmpty();
     }
 }

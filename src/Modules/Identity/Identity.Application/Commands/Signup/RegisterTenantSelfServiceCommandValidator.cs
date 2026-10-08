@@ -9,6 +9,6 @@ public sealed class RegisterTenantSelfServiceCommandValidator : AbstractValidato
 {
     public RegisterTenantSelfServiceCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

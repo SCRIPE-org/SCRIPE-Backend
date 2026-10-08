@@ -9,6 +9,6 @@ public sealed class DeleteLegalEntityCommandValidator : AbstractValidator<Delete
 {
     public DeleteLegalEntityCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

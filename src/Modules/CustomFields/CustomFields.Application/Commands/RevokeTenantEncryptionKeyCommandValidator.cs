@@ -9,7 +9,7 @@ public sealed class RevokeTenantEncryptionKeyCommandValidator : AbstractValidato
 {
     public RevokeTenantEncryptionKeyCommandValidator()
     {
-            RuleFor(v => v.TenantCode).MaximumLength(200).When(v => v.TenantCode != null);
-            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+        RuleFor(v => v.TenantCode).MaximumLength(200).When(v => v.TenantCode != null);
+        RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }

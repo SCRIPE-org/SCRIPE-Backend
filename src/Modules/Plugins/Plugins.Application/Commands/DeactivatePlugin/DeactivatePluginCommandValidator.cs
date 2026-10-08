@@ -9,7 +9,7 @@ public sealed class DeactivatePluginCommandValidator : AbstractValidator<Deactiv
 {
     public DeactivatePluginCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

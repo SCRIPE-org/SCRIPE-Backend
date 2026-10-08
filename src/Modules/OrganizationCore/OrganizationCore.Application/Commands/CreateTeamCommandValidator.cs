@@ -9,7 +9,7 @@ public sealed class CreateTeamCommandValidator : AbstractValidator<CreateTeamCom
 {
     public CreateTeamCommandValidator()
     {
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.DepartmentId).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.DepartmentId).NotEmpty();
     }
 }

@@ -11,6 +11,6 @@ public sealed class CreateConnectAccountCommandValidator : AbstractValidator<Cre
 {
     public CreateConnectAccountCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

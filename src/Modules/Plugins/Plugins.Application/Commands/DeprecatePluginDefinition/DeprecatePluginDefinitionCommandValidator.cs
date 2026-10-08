@@ -9,6 +9,6 @@ public sealed class DeprecatePluginDefinitionCommandValidator : AbstractValidato
 {
     public DeprecatePluginDefinitionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

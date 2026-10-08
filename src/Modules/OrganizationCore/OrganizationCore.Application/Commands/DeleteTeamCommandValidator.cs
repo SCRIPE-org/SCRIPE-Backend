@@ -9,6 +9,6 @@ public sealed class DeleteTeamCommandValidator : AbstractValidator<DeleteTeamCom
 {
     public DeleteTeamCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

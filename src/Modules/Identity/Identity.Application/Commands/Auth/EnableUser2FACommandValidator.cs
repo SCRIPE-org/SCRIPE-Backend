@@ -9,6 +9,6 @@ public sealed class EnableUser2FACommandValidator : AbstractValidator<EnableUser
 {
     public EnableUser2FACommandValidator()
     {
-            RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
     }
 }

@@ -9,7 +9,7 @@ public sealed class CreatePartyOrganizationCommandValidator : AbstractValidator<
 {
     public CreatePartyOrganizationCommandValidator()
     {
-            RuleFor(v => v.PartyId).NotEmpty();
-            RuleFor(v => v.LegalName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.PartyId).NotEmpty();
+        RuleFor(v => v.LegalName).NotEmpty().MaximumLength(200);
     }
 }

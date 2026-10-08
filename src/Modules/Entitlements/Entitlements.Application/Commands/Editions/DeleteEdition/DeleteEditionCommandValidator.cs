@@ -9,6 +9,6 @@ public sealed class DeleteEditionCommandValidator : AbstractValidator<DeleteEdit
 {
     public DeleteEditionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

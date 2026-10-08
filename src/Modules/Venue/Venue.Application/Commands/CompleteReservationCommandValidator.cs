@@ -9,7 +9,7 @@ public sealed class CompleteReservationCommandValidator : AbstractValidator<Comp
 {
     public CompleteReservationCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.ReservationId).NotEmpty();
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
     }
 }

@@ -9,8 +9,8 @@ public sealed class UpdateBusinessUnitCommandValidator : AbstractValidator<Updat
 {
     public UpdateBusinessUnitCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.LegalEntityId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.LegalEntityId).NotEmpty();
     }
 }

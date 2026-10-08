@@ -9,7 +9,7 @@ public sealed class RemoveRoleFromAdminCommandValidator : AbstractValidator<Remo
 {
     public RemoveRoleFromAdminCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.RoleId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.RoleId).NotEmpty();
     }
 }

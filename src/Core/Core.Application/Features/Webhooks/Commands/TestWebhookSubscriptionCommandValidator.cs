@@ -9,6 +9,6 @@ public sealed class TestWebhookSubscriptionCommandValidator : AbstractValidator<
 {
     public TestWebhookSubscriptionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

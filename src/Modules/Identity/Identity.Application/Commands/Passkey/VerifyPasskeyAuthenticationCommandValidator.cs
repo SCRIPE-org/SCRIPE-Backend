@@ -9,9 +9,9 @@ public sealed class VerifyPasskeyAuthenticationCommandValidator : AbstractValida
 {
     public VerifyPasskeyAuthenticationCommandValidator()
     {
-            RuleFor(v => v.CredentialIdBase64).NotEmpty();
-            RuleFor(v => v.AuthenticatorDataBase64).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ClientDataJsonBase64).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.SignatureBase64).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CredentialIdBase64).NotEmpty();
+        RuleFor(v => v.AuthenticatorDataBase64).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ClientDataJsonBase64).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SignatureBase64).NotEmpty().MaximumLength(200);
     }
 }

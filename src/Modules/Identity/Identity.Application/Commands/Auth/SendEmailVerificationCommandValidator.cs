@@ -9,6 +9,6 @@ public sealed class SendEmailVerificationCommandValidator : AbstractValidator<Se
 {
     public SendEmailVerificationCommandValidator()
     {
-            RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
     }
 }

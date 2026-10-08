@@ -9,6 +9,6 @@ public sealed class ProcessPaymentIntentSucceededCommandValidator : AbstractVali
 {
     public ProcessPaymentIntentSucceededCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

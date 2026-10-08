@@ -9,6 +9,6 @@ public sealed class DeleteFacilityResourceProfileCommandValidator : AbstractVali
 {
     public DeleteFacilityResourceProfileCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

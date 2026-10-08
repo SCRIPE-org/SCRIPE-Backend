@@ -9,9 +9,9 @@ public sealed class UpdateSiteCommandValidator : AbstractValidator<UpdateSiteCom
 {
     public UpdateSiteCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Address).MaximumLength(200).When(v => v.Address != null);
-            RuleFor(v => v.TimeZone).MaximumLength(200).When(v => v.TimeZone != null);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Address).MaximumLength(200).When(v => v.Address != null);
+        RuleFor(v => v.TimeZone).MaximumLength(200).When(v => v.TimeZone != null);
     }
 }

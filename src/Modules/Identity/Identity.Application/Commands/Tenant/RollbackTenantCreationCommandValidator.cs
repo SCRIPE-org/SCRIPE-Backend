@@ -9,6 +9,6 @@ public sealed class RollbackTenantCreationCommandValidator : AbstractValidator<R
 {
     public RollbackTenantCreationCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

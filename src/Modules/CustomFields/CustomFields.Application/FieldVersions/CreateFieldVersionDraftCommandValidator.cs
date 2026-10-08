@@ -9,6 +9,6 @@ public sealed class CreateFieldVersionDraftCommandValidator : AbstractValidator<
 {
     public CreateFieldVersionDraftCommandValidator()
     {
-            RuleFor(v => v.FieldId).NotEmpty();
+        RuleFor(v => v.FieldId).NotEmpty();
     }
 }

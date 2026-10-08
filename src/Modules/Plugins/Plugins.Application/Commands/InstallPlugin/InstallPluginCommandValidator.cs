@@ -9,9 +9,9 @@ public sealed class InstallPluginCommandValidator : AbstractValidator<InstallPlu
 {
     public InstallPluginCommandValidator()
     {
-            RuleFor(v => v.PluginDefinitionId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.InstalledByUserId).NotEmpty();
-            RuleFor(v => v.SettingsJson).MaximumLength(200).When(v => v.SettingsJson != null);
+        RuleFor(v => v.PluginDefinitionId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.InstalledByUserId).NotEmpty();
+        RuleFor(v => v.SettingsJson).MaximumLength(200).When(v => v.SettingsJson != null);
     }
 }

@@ -9,7 +9,7 @@ public sealed class RevokeSessionCommandValidator : AbstractValidator<RevokeSess
 {
     public RevokeSessionCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.TokenId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.TokenId).NotEmpty();
     }
 }

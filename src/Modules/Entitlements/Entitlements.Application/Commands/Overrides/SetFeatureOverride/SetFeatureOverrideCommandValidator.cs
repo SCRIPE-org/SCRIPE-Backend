@@ -9,9 +9,9 @@ public sealed class SetFeatureOverrideCommandValidator : AbstractValidator<SetFe
 {
     public SetFeatureOverrideCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.FeatureId).NotEmpty();
-            RuleFor(v => v.Value).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.FeatureId).NotEmpty();
+        RuleFor(v => v.Value).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }

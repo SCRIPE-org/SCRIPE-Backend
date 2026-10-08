@@ -9,7 +9,7 @@ public sealed class UploadEmailAttachmentCommandValidator : AbstractValidator<Up
 {
     public UploadEmailAttachmentCommandValidator()
     {
-            RuleFor(v => v.FileName).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ContentType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.FileName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ContentType).NotEmpty().MaximumLength(200);
     }
 }

@@ -9,7 +9,7 @@ public sealed class RejectSubmissionCommandValidator : AbstractValidator<RejectS
 {
     public RejectSubmissionCommandValidator()
     {
-            RuleFor(v => v.SubmissionId).NotEmpty();
-            RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SubmissionId).NotEmpty();
+        RuleFor(v => v.Feedback).NotEmpty().MaximumLength(200);
     }
 }

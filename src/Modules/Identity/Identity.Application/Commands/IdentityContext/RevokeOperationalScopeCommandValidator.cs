@@ -9,6 +9,6 @@ public sealed class RevokeOperationalScopeCommandValidator : AbstractValidator<R
 {
     public RevokeOperationalScopeCommandValidator()
     {
-            RuleFor(v => v.GrantId).NotEmpty();
+        RuleFor(v => v.GrantId).NotEmpty();
     }
 }

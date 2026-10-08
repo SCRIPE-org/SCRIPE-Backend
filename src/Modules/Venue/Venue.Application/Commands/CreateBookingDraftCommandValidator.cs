@@ -9,7 +9,7 @@ public sealed class CreateBookingDraftCommandValidator : AbstractValidator<Creat
 {
     public CreateBookingDraftCommandValidator()
     {
-            RuleFor(v => v.ResourceId).NotEmpty();
-            RuleFor(v => v.CustomerPartyId).NotEmpty();
+        RuleFor(v => v.ResourceId).NotEmpty();
+        RuleFor(v => v.CustomerPartyId).NotEmpty();
     }
 }

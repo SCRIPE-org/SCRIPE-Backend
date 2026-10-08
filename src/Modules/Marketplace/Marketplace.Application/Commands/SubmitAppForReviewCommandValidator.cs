@@ -9,8 +9,8 @@ public sealed class SubmitAppForReviewCommandValidator : AbstractValidator<Submi
 {
     public SubmitAppForReviewCommandValidator()
     {
-            RuleFor(v => v.AppListingId).NotEmpty();
-            RuleFor(v => v.PluginVersionId).NotEmpty();
-            RuleFor(v => v.ManifestJson).MaximumLength(200).When(v => v.ManifestJson != null);
+        RuleFor(v => v.AppListingId).NotEmpty();
+        RuleFor(v => v.PluginVersionId).NotEmpty();
+        RuleFor(v => v.ManifestJson).MaximumLength(200).When(v => v.ManifestJson != null);
     }
 }

@@ -9,8 +9,8 @@ public sealed class ConfirmReservationCommandValidator : AbstractValidator<Confi
 {
     public ConfirmReservationCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
-            RuleFor(v => v.PriceQuoteId).NotEmpty();
+        RuleFor(v => v.ReservationId).NotEmpty();
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.PriceQuoteId).NotEmpty();
     }
 }

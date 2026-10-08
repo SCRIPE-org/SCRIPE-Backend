@@ -9,8 +9,8 @@ public sealed class UpdateRetentionPolicyCommandValidator : AbstractValidator<Up
 {
     public UpdateRetentionPolicyCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.PolicyId).NotEmpty();
-            RuleFor(v => v.ExpiryAction).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.PolicyId).NotEmpty();
+        RuleFor(v => v.ExpiryAction).NotEmpty().MaximumLength(200);
     }
 }

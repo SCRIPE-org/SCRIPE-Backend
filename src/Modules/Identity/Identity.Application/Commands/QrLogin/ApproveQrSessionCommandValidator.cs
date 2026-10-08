@@ -9,8 +9,8 @@ public sealed class ApproveQrSessionCommandValidator : AbstractValidator<Approve
 {
     public ApproveQrSessionCommandValidator()
     {
-            RuleFor(v => v.SessionToken).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.DeviceInfo).MaximumLength(200).When(v => v.DeviceInfo != null);
-            RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
+        RuleFor(v => v.SessionToken).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.DeviceInfo).MaximumLength(200).When(v => v.DeviceInfo != null);
+        RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }

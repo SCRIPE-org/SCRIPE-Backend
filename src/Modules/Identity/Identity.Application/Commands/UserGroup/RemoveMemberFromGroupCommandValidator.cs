@@ -9,7 +9,7 @@ public sealed class RemoveMemberFromGroupCommandValidator : AbstractValidator<Re
 {
     public RemoveMemberFromGroupCommandValidator()
     {
-            RuleFor(v => v.GroupId).NotEmpty();
-            RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.GroupId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
     }
 }

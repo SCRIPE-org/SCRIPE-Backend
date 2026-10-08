@@ -9,7 +9,7 @@ public sealed class DeleteTenantFeatureDefinitionCommandValidator : AbstractVali
 {
     public DeleteTenantFeatureDefinitionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

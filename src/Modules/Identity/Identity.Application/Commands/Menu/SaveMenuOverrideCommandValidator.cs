@@ -9,8 +9,8 @@ public sealed class SaveMenuOverrideCommandValidator : AbstractValidator<SaveMen
 {
     public SaveMenuOverrideCommandValidator()
     {
-            RuleFor(v => v.MenuItemId).NotEmpty();
-            RuleFor(v => v.NameEnOverride).MaximumLength(200).When(v => v.NameEnOverride != null);
-            RuleFor(v => v.NameArOverride).MaximumLength(200).When(v => v.NameArOverride != null);
+        RuleFor(v => v.MenuItemId).NotEmpty();
+        RuleFor(v => v.NameEnOverride).MaximumLength(200).When(v => v.NameEnOverride != null);
+        RuleFor(v => v.NameArOverride).MaximumLength(200).When(v => v.NameArOverride != null);
     }
 }

@@ -9,7 +9,7 @@ public sealed class MarkAsReadCommandValidator : AbstractValidator<MarkAsReadCom
 {
     public MarkAsReadCommandValidator()
     {
-            RuleFor(v => v.NotificationId).NotEmpty();
-            RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.NotificationId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
     }
 }

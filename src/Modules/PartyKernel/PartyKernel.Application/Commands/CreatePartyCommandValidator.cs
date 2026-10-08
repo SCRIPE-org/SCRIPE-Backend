@@ -9,6 +9,6 @@ public sealed class CreatePartyCommandValidator : AbstractValidator<CreatePartyC
 {
     public CreatePartyCommandValidator()
     {
-            RuleFor(v => v.DisplayName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.DisplayName).NotEmpty().MaximumLength(200);
     }
 }

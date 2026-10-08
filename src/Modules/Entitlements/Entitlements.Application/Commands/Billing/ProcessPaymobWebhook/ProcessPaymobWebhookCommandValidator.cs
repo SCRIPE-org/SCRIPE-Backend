@@ -9,7 +9,7 @@ public sealed class ProcessPaymobWebhookCommandValidator : AbstractValidator<Pro
 {
     public ProcessPaymobWebhookCommandValidator()
     {
-            RuleFor(v => v.Payload).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.HmacSignature).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Payload).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.HmacSignature).NotEmpty().MaximumLength(200);
     }
 }

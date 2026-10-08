@@ -9,7 +9,7 @@ public sealed class UploadChunkCommandValidator : AbstractValidator<UploadChunkC
 {
     public UploadChunkCommandValidator()
     {
-            RuleFor(v => v.SessionId).NotEmpty();
-            RuleFor(v => v.ChunkData).NotNull();
+        RuleFor(v => v.SessionId).NotEmpty();
+        RuleFor(v => v.ChunkData).NotNull();
     }
 }

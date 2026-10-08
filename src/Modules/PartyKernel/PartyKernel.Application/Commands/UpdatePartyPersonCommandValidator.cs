@@ -9,9 +9,9 @@ public sealed class UpdatePartyPersonCommandValidator : AbstractValidator<Update
 {
     public UpdatePartyPersonCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.PartyId).NotEmpty();
-            RuleFor(v => v.FirstName).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.LastName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.PartyId).NotEmpty();
+        RuleFor(v => v.FirstName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.LastName).NotEmpty().MaximumLength(200);
     }
 }

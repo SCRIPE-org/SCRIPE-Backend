@@ -9,6 +9,6 @@ public sealed class BeginPasskeyRegistrationCommandValidator : AbstractValidator
 {
     public BeginPasskeyRegistrationCommandValidator()
     {
-            RuleFor(v => v.DeviceName).MaximumLength(200).When(v => v.DeviceName != null);
+        RuleFor(v => v.DeviceName).MaximumLength(200).When(v => v.DeviceName != null);
     }
 }

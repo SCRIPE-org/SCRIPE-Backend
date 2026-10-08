@@ -9,6 +9,6 @@ public sealed class DeleteWebhookSubscriptionCommandValidator : AbstractValidato
 {
     public DeleteWebhookSubscriptionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

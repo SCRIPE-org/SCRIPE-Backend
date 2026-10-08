@@ -9,7 +9,7 @@ public sealed class DeleteAnswerOptionCommandValidator : AbstractValidator<Delet
 {
     public DeleteAnswerOptionCommandValidator()
     {
-            RuleFor(v => v.QuestionId).NotEmpty();
-            RuleFor(v => v.OptionId).NotEmpty();
+        RuleFor(v => v.QuestionId).NotEmpty();
+        RuleFor(v => v.OptionId).NotEmpty();
     }
 }

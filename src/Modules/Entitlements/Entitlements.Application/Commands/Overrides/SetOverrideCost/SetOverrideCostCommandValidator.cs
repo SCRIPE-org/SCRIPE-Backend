@@ -9,7 +9,7 @@ public sealed class SetOverrideCostCommandValidator : AbstractValidator<SetOverr
 {
     public SetOverrideCostCommandValidator()
     {
-            RuleFor(v => v.OverrideId).NotEmpty();
-            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+        RuleFor(v => v.OverrideId).NotEmpty();
+        RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }

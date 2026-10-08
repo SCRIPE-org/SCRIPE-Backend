@@ -9,6 +9,6 @@ public sealed class CancelTenantRewrapMigrationCommandValidator : AbstractValida
 {
     public CancelTenantRewrapMigrationCommandValidator()
     {
-            RuleFor(v => v.SessionId).NotEmpty();
+        RuleFor(v => v.SessionId).NotEmpty();
     }
 }

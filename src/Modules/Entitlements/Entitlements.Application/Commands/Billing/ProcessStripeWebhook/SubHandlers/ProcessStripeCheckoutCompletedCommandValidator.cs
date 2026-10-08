@@ -9,6 +9,6 @@ public sealed class ProcessStripeCheckoutCompletedCommandValidator : AbstractVal
 {
     public ProcessStripeCheckoutCompletedCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

@@ -9,7 +9,7 @@ public sealed class UpdateAnswerOptionConditionsCommandValidator : AbstractValid
 {
     public UpdateAnswerOptionConditionsCommandValidator()
     {
-            RuleFor(v => v.OptionId).NotEmpty();
-            RuleFor(v => v.Conditions).NotNull();
+        RuleFor(v => v.OptionId).NotEmpty();
+        RuleFor(v => v.Conditions).NotNull();
     }
 }

@@ -9,7 +9,7 @@ public sealed class RemoveTenantDomainCommandValidator : AbstractValidator<Remov
 {
     public RemoveTenantDomainCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.DomainId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.DomainId).NotEmpty();
     }
 }

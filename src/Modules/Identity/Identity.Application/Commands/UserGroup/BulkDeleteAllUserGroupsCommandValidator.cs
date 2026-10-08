@@ -9,6 +9,6 @@ public sealed class BulkDeleteAllUserGroupsCommandValidator : AbstractValidator<
 {
     public BulkDeleteAllUserGroupsCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

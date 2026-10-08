@@ -9,6 +9,6 @@ public sealed class DeleteBranchCommandValidator : AbstractValidator<DeleteBranc
 {
     public DeleteBranchCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

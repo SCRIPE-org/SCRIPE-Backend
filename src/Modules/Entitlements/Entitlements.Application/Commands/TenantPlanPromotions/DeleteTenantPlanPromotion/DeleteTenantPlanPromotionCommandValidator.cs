@@ -9,7 +9,7 @@ public sealed class DeleteTenantPlanPromotionCommandValidator : AbstractValidato
 {
     public DeleteTenantPlanPromotionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

@@ -9,6 +9,6 @@ public sealed class BeginPasskeyAuthenticationCommandValidator : AbstractValidat
 {
     public BeginPasskeyAuthenticationCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

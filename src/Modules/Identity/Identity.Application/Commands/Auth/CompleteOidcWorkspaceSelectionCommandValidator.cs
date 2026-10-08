@@ -9,8 +9,8 @@ public sealed class CompleteOidcWorkspaceSelectionCommandValidator : AbstractVal
 {
     public CompleteOidcWorkspaceSelectionCommandValidator()
     {
-            RuleFor(v => v.Token).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
+        RuleFor(v => v.Token).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }

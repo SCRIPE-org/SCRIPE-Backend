@@ -9,6 +9,6 @@ public sealed class RegenerateOAuthSecretCommandValidator : AbstractValidator<Re
 {
     public RegenerateOAuthSecretCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

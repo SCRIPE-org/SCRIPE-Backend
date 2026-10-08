@@ -9,6 +9,6 @@ public sealed class ProcessCheckoutExpiredCommandValidator : AbstractValidator<P
 {
     public ProcessCheckoutExpiredCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

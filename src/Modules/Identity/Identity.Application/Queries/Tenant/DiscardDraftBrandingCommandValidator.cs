@@ -9,6 +9,6 @@ public sealed class DiscardDraftBrandingCommandValidator : AbstractValidator<Dis
 {
     public DiscardDraftBrandingCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

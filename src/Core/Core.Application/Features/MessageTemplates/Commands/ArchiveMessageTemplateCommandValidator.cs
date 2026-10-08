@@ -9,6 +9,6 @@ public sealed class ArchiveMessageTemplateCommandValidator : AbstractValidator<A
 {
     public ArchiveMessageTemplateCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

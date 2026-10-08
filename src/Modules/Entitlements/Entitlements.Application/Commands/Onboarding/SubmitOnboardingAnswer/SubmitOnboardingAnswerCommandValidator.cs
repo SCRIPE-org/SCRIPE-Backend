@@ -9,8 +9,8 @@ public sealed class SubmitOnboardingAnswerCommandValidator : AbstractValidator<S
 {
     public SubmitOnboardingAnswerCommandValidator()
     {
-            RuleFor(v => v.SessionRef).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.QuestionKey).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ValueJson).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.SessionRef).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.QuestionKey).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ValueJson).NotEmpty().MaximumLength(2000);
     }
 }

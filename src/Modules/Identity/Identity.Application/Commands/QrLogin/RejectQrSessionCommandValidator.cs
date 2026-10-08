@@ -9,6 +9,6 @@ public sealed class RejectQrSessionCommandValidator : AbstractValidator<RejectQr
 {
     public RejectQrSessionCommandValidator()
     {
-            RuleFor(v => v.SessionToken).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SessionToken).NotEmpty().MaximumLength(200);
     }
 }

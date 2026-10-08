@@ -10,12 +10,12 @@ public sealed class CreateCheckoutSessionCommandValidator : AbstractValidator<Cr
 {
     public CreateCheckoutSessionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.SubscriptionType).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Currency).MaximumLength(200).When(v => v.Currency != null);
-            RuleFor(v => v.PromoCode).MaximumLength(200).When(v => v.PromoCode != null);
-            RuleFor(v => v.SuccessUrl).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.CancelUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.SubscriptionType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Currency).MaximumLength(200).When(v => v.Currency != null);
+        RuleFor(v => v.PromoCode).MaximumLength(200).When(v => v.PromoCode != null);
+        RuleFor(v => v.SuccessUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CancelUrl).NotEmpty().MaximumLength(200);
     }
 }

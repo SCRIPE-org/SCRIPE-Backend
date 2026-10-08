@@ -9,8 +9,8 @@ public sealed class CreateSiteCommandValidator : AbstractValidator<CreateSiteCom
 {
     public CreateSiteCommandValidator()
     {
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Address).MaximumLength(200).When(v => v.Address != null);
-            RuleFor(v => v.TimeZone).MaximumLength(200).When(v => v.TimeZone != null);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Address).MaximumLength(200).When(v => v.Address != null);
+        RuleFor(v => v.TimeZone).MaximumLength(200).When(v => v.TimeZone != null);
     }
 }

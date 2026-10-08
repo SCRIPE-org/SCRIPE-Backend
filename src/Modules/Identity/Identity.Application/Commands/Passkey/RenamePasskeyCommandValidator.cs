@@ -9,7 +9,7 @@ public sealed class RenamePasskeyCommandValidator : AbstractValidator<RenamePass
 {
     public RenamePasskeyCommandValidator()
     {
-            RuleFor(v => v.PasskeyId).NotEmpty();
-            RuleFor(v => v.NewName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.PasskeyId).NotEmpty();
+        RuleFor(v => v.NewName).NotEmpty().MaximumLength(200);
     }
 }

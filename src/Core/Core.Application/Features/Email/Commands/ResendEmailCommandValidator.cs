@@ -9,6 +9,6 @@ public sealed class ResendEmailCommandValidator : AbstractValidator<ResendEmailC
 {
     public ResendEmailCommandValidator()
     {
-            RuleFor(v => v.OriginalEmailId).NotEmpty();
+        RuleFor(v => v.OriginalEmailId).NotEmpty();
     }
 }

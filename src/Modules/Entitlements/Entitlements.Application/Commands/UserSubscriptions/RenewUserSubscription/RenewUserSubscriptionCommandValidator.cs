@@ -11,7 +11,7 @@ public sealed class RenewUserSubscriptionCommandValidator : AbstractValidator<Re
 {
     public RenewUserSubscriptionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

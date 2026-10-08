@@ -9,7 +9,7 @@ public sealed class CreateContactPointCommandValidator : AbstractValidator<Creat
 {
     public CreateContactPointCommandValidator()
     {
-            RuleFor(v => v.PartyId).NotEmpty();
-            RuleFor(v => v.Value).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.PartyId).NotEmpty();
+        RuleFor(v => v.Value).NotEmpty().MaximumLength(200);
     }
 }

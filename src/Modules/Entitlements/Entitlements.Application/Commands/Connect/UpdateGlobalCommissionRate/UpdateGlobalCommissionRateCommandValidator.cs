@@ -11,6 +11,6 @@ public sealed class UpdateGlobalCommissionRateCommandValidator : AbstractValidat
 {
     public UpdateGlobalCommissionRateCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

@@ -9,6 +9,6 @@ public sealed class RetryCommissionInvoiceChargeCommandValidator : AbstractValid
 {
     public RetryCommissionInvoiceChargeCommandValidator()
     {
-            RuleFor(v => v.InvoiceId).NotEmpty();
+        RuleFor(v => v.InvoiceId).NotEmpty();
     }
 }

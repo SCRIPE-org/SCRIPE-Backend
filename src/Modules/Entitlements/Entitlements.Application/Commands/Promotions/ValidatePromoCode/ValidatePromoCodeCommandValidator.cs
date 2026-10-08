@@ -9,7 +9,7 @@ public sealed class ValidatePromoCodeCommandValidator : AbstractValidator<Valida
 {
     public ValidatePromoCodeCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.PromoCode).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.PromoCode).NotEmpty().MaximumLength(200);
     }
 }

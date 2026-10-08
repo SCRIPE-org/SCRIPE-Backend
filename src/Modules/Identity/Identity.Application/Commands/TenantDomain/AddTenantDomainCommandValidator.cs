@@ -9,8 +9,8 @@ public sealed class AddTenantDomainCommandValidator : AbstractValidator<AddTenan
 {
     public AddTenantDomainCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Domain).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.RedirectTo).MaximumLength(200).When(v => v.RedirectTo != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Domain).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.RedirectTo).MaximumLength(200).When(v => v.RedirectTo != null);
     }
 }

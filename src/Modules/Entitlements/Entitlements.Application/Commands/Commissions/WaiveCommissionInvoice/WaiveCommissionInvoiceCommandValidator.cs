@@ -9,7 +9,7 @@ public sealed class WaiveCommissionInvoiceCommandValidator : AbstractValidator<W
 {
     public WaiveCommissionInvoiceCommandValidator()
     {
-            RuleFor(v => v.InvoiceId).NotEmpty();
-            RuleFor(v => v.Reason).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.InvoiceId).NotEmpty();
+        RuleFor(v => v.Reason).NotEmpty().MaximumLength(200);
     }
 }

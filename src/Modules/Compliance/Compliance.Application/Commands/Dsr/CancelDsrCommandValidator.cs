@@ -9,8 +9,8 @@ public sealed class CancelDsrCommandValidator : AbstractValidator<CancelDsrComma
 {
     public CancelDsrCommandValidator()
     {
-            RuleFor(v => v.DsrId).NotEmpty();
-            RuleFor(v => v.CancelledByAdminId).NotEmpty();
-            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+        RuleFor(v => v.DsrId).NotEmpty();
+        RuleFor(v => v.CancelledByAdminId).NotEmpty();
+        RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }

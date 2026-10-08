@@ -9,6 +9,6 @@ public sealed class RemoveTenantGatewayCommandValidator : AbstractValidator<Remo
 {
     public RemoveTenantGatewayCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

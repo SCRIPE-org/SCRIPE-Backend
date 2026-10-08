@@ -11,8 +11,8 @@ public sealed class PublishTenantPlanCommandValidator : AbstractValidator<Publis
 {
     public PublishTenantPlanCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.ChangeNotes).MaximumLength(2000).When(v => v.ChangeNotes != null);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.ChangeNotes).MaximumLength(2000).When(v => v.ChangeNotes != null);
     }
 }

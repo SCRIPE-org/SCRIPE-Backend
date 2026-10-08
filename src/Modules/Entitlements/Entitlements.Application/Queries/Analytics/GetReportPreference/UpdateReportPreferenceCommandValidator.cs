@@ -9,8 +9,8 @@ public sealed class UpdateReportPreferenceCommandValidator : AbstractValidator<U
 {
     public UpdateReportPreferenceCommandValidator()
     {
-            RuleFor(v => v.Cadence).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Email).MaximumLength(200).When(v => v.Email != null);
-            RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Cadence).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Email).MaximumLength(200).When(v => v.Email != null);
+        RuleFor(v => v.Currency).NotEmpty().MaximumLength(200);
     }
 }

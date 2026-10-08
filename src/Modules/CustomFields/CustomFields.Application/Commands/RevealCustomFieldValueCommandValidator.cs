@@ -9,8 +9,8 @@ public sealed class RevealCustomFieldValueCommandValidator : AbstractValidator<R
 {
     public RevealCustomFieldValueCommandValidator()
     {
-            RuleFor(v => v.EntityTypeKey).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.OwnerId).NotEmpty();
-            RuleFor(v => v.FieldKey).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.EntityTypeKey).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.OwnerId).NotEmpty();
+        RuleFor(v => v.FieldKey).NotEmpty().MaximumLength(200);
     }
 }

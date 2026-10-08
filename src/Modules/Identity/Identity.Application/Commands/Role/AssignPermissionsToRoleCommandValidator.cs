@@ -9,7 +9,7 @@ public sealed class AssignPermissionsToRoleCommandValidator : AbstractValidator<
 {
     public AssignPermissionsToRoleCommandValidator()
     {
-            RuleFor(v => v.RoleId).NotEmpty();
-            RuleFor(v => v.Permissions).NotNull();
+        RuleFor(v => v.RoleId).NotEmpty();
+        RuleFor(v => v.Permissions).NotNull();
     }
 }

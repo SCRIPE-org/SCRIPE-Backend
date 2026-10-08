@@ -9,6 +9,6 @@ public sealed class DeleteEmploymentRecordCommandValidator : AbstractValidator<D
 {
     public DeleteEmploymentRecordCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

@@ -11,6 +11,6 @@ public sealed class UpdateTenantCommissionRateCommandValidator : AbstractValidat
 {
     public UpdateTenantCommissionRateCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

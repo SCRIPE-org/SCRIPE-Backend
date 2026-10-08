@@ -9,6 +9,6 @@ public sealed class UploadEmailImageCommandValidator : AbstractValidator<UploadE
 {
     public UploadEmailImageCommandValidator()
     {
-            RuleFor(v => v.FileName).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.FileName).NotEmpty().MaximumLength(200);
     }
 }

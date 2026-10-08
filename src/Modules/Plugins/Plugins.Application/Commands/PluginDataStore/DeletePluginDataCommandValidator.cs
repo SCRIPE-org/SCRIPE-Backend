@@ -9,10 +9,10 @@ public sealed class DeletePluginDataCommandValidator : AbstractValidator<DeleteP
 {
     public DeletePluginDataCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.CallerInstallationId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CallerInstallationId).NotEmpty();
     }
 }

@@ -9,6 +9,6 @@ public sealed class RevokeDeviceCommandValidator : AbstractValidator<RevokeDevic
 {
     public RevokeDeviceCommandValidator()
     {
-            RuleFor(v => v.DeviceRegistrationId).NotEmpty();
+        RuleFor(v => v.DeviceRegistrationId).NotEmpty();
     }
 }

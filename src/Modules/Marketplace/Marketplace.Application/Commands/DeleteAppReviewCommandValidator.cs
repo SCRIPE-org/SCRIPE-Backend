@@ -9,6 +9,6 @@ public sealed class DeleteAppReviewCommandValidator : AbstractValidator<DeleteAp
 {
     public DeleteAppReviewCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

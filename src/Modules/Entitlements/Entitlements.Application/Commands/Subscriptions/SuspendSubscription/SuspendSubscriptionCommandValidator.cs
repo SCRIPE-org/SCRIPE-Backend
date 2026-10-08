@@ -13,7 +13,7 @@ public sealed class SuspendSubscriptionCommandValidator : AbstractValidator<Susp
 {
     public SuspendSubscriptionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Reason).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Reason).NotEmpty().MaximumLength(200);
     }
 }

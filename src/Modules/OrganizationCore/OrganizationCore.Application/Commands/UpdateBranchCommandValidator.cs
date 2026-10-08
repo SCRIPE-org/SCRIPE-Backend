@@ -9,9 +9,9 @@ public sealed class UpdateBranchCommandValidator : AbstractValidator<UpdateBranc
 {
     public UpdateBranchCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.BusinessUnitId).NotEmpty();
-            RuleFor(v => v.TimeZone).MaximumLength(200).When(v => v.TimeZone != null);
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.BusinessUnitId).NotEmpty();
+        RuleFor(v => v.TimeZone).MaximumLength(200).When(v => v.TimeZone != null);
     }
 }

@@ -9,7 +9,7 @@ public sealed class ProcessPayPalWebhookCommandValidator : AbstractValidator<Pro
 {
     public ProcessPayPalWebhookCommandValidator()
     {
-            RuleFor(v => v.Payload).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.SignatureHeaders).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Payload).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.SignatureHeaders).NotEmpty().MaximumLength(200);
     }
 }

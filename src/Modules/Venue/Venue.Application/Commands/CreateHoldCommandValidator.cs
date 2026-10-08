@@ -9,7 +9,7 @@ public sealed class CreateHoldCommandValidator : AbstractValidator<CreateHoldCom
 {
     public CreateHoldCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.ReservationId).NotEmpty();
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
     }
 }

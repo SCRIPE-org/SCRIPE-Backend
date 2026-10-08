@@ -9,7 +9,7 @@ public sealed class CheckInReservationCommandValidator : AbstractValidator<Check
 {
     public CheckInReservationCommandValidator()
     {
-            RuleFor(v => v.ReservationId).NotEmpty();
-            RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.ReservationId).NotEmpty();
+        RuleFor(v => v.IdempotencyKey).NotEmpty();
     }
 }

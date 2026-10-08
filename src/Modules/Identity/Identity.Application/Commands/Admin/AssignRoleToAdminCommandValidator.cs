@@ -9,7 +9,7 @@ public sealed class AssignRoleToAdminCommandValidator : AbstractValidator<Assign
 {
     public AssignRoleToAdminCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.RoleId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.RoleId).NotEmpty();
     }
 }

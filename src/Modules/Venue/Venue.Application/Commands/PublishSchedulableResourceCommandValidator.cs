@@ -9,6 +9,6 @@ public sealed class PublishSchedulableResourceCommandValidator : AbstractValidat
 {
     public PublishSchedulableResourceCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

@@ -9,7 +9,7 @@ public sealed class CreateEmploymentRecordCommandValidator : AbstractValidator<C
 {
     public CreateEmploymentRecordCommandValidator()
     {
-            RuleFor(v => v.StaffMemberId).NotEmpty();
-            RuleFor(v => v.EmploymentType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.StaffMemberId).NotEmpty();
+        RuleFor(v => v.EmploymentType).NotEmpty().MaximumLength(200);
     }
 }

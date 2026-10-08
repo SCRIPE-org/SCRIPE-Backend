@@ -9,6 +9,6 @@ public sealed class SetAdminActiveCommandValidator : AbstractValidator<SetAdminA
 {
     public SetAdminActiveCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

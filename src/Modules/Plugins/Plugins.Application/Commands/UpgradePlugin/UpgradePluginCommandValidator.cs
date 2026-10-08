@@ -9,8 +9,8 @@ public sealed class UpgradePluginCommandValidator : AbstractValidator<UpgradePlu
 {
     public UpgradePluginCommandValidator()
     {
-            RuleFor(v => v.InstallationId).NotEmpty();
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.NewVersionId).NotEmpty();
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.NewVersionId).NotEmpty();
     }
 }

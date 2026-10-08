@@ -9,6 +9,6 @@ public sealed class SendSignupOtpCommandValidator : AbstractValidator<SendSignup
 {
     public SendSignupOtpCommandValidator()
     {
-            RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
     }
 }

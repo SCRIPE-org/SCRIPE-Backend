@@ -9,9 +9,9 @@ public sealed class StartUploadSessionCommandValidator : AbstractValidator<Start
 {
     public StartUploadSessionCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.ContentType).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.OwnerEntityTypeKey).MaximumLength(200).When(v => v.OwnerEntityTypeKey != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ContentType).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.OwnerEntityTypeKey).MaximumLength(200).When(v => v.OwnerEntityTypeKey != null);
     }
 }

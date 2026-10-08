@@ -9,6 +9,6 @@ public sealed class PublishOptionSetVersionCommandValidator : AbstractValidator<
 {
     public PublishOptionSetVersionCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
     }
 }

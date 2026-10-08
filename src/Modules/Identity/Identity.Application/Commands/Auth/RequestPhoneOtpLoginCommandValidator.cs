@@ -9,6 +9,6 @@ public sealed class RequestPhoneOtpLoginCommandValidator : AbstractValidator<Req
 {
     public RequestPhoneOtpLoginCommandValidator()
     {
-            RuleFor(v => v.Identifier).NotEmpty();
+        RuleFor(v => v.Identifier).NotEmpty();
     }
 }

@@ -9,8 +9,8 @@ public sealed class ReviewDsrCommandValidator : AbstractValidator<ReviewDsrComma
 {
     public ReviewDsrCommandValidator()
     {
-            RuleFor(v => v.DsrId).NotEmpty();
-            RuleFor(v => v.ReviewingAdminId).NotEmpty();
-            RuleFor(v => v.Resolution).MaximumLength(200).When(v => v.Resolution != null);
+        RuleFor(v => v.DsrId).NotEmpty();
+        RuleFor(v => v.ReviewingAdminId).NotEmpty();
+        RuleFor(v => v.Resolution).MaximumLength(200).When(v => v.Resolution != null);
     }
 }

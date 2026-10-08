@@ -9,7 +9,7 @@ public sealed class CreateBillingPortalCommandValidator : AbstractValidator<Crea
 {
     public CreateBillingPortalCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.ReturnUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.ReturnUrl).NotEmpty().MaximumLength(200);
     }
 }

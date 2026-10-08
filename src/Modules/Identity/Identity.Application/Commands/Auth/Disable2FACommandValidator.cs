@@ -9,8 +9,8 @@ public sealed class Disable2FACommandValidator : AbstractValidator<Disable2FACom
 {
     public Disable2FACommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.TwoFactorCode).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TwoFactorCode).NotEmpty().MaximumLength(200);
     }
 }

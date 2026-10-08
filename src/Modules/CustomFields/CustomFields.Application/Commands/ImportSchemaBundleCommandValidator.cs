@@ -9,6 +9,6 @@ public sealed class ImportSchemaBundleCommandValidator : AbstractValidator<Impor
 {
     public ImportSchemaBundleCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

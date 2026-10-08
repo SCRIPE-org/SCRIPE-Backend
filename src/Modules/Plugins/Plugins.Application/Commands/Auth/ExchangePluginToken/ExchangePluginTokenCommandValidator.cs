@@ -9,7 +9,7 @@ public sealed class ExchangePluginTokenCommandValidator : AbstractValidator<Exch
 {
     public ExchangePluginTokenCommandValidator()
     {
-            RuleFor(v => v.ApiKey).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.ApiKey).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.InstallationId).NotEmpty();
     }
 }

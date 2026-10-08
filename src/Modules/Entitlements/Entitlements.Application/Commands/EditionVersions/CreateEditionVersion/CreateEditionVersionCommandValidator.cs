@@ -9,8 +9,8 @@ public sealed class CreateEditionVersionCommandValidator : AbstractValidator<Cre
 {
     public CreateEditionVersionCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.ChangeNotes).MaximumLength(2000).When(v => v.ChangeNotes != null);
-            RuleFor(v => v.FeatureValues).NotEmpty().When(v => v.FeatureValues != null);
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.ChangeNotes).MaximumLength(2000).When(v => v.ChangeNotes != null);
+        RuleFor(v => v.FeatureValues).NotEmpty().When(v => v.FeatureValues != null);
     }
 }

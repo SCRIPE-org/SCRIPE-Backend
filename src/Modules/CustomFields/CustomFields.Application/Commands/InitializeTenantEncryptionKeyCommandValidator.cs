@@ -9,6 +9,6 @@ public sealed class InitializeTenantEncryptionKeyCommandValidator : AbstractVali
 {
     public InitializeTenantEncryptionKeyCommandValidator()
     {
-            RuleFor(v => v.TenantCode).MaximumLength(200).When(v => v.TenantCode != null);
+        RuleFor(v => v.TenantCode).MaximumLength(200).When(v => v.TenantCode != null);
     }
 }

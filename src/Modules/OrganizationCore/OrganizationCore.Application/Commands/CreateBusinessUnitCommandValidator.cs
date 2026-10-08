@@ -9,7 +9,7 @@ public sealed class CreateBusinessUnitCommandValidator : AbstractValidator<Creat
 {
     public CreateBusinessUnitCommandValidator()
     {
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.LegalEntityId).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.LegalEntityId).NotEmpty();
     }
 }

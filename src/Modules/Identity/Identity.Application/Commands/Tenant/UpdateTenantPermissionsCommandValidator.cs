@@ -9,7 +9,7 @@ public sealed class UpdateTenantPermissionsCommandValidator : AbstractValidator<
 {
     public UpdateTenantPermissionsCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.PermissionIds).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.PermissionIds).NotEmpty();
     }
 }

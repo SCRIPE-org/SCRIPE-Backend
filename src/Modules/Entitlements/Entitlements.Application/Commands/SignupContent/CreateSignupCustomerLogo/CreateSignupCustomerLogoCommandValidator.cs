@@ -9,8 +9,8 @@ public sealed class CreateSignupCustomerLogoCommandValidator : AbstractValidator
 {
     public CreateSignupCustomerLogoCommandValidator()
     {
-            RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.AssetUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AssetUrl).NotEmpty().MaximumLength(200);
     }
 }

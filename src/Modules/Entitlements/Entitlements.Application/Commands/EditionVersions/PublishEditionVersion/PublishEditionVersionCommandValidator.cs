@@ -9,8 +9,8 @@ public sealed class PublishEditionVersionCommandValidator : AbstractValidator<Pu
 {
     public PublishEditionVersionCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.VersionId).NotEmpty();
-            RuleFor(v => v.RolloutStrategy).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.VersionId).NotEmpty();
+        RuleFor(v => v.RolloutStrategy).NotEmpty().MaximumLength(200);
     }
 }

@@ -9,6 +9,6 @@ public sealed class RotateTenantEncryptionKeyCommandValidator : AbstractValidato
 {
     public RotateTenantEncryptionKeyCommandValidator()
     {
-            RuleFor(v => v.TenantCode).MaximumLength(200).When(v => v.TenantCode != null);
+        RuleFor(v => v.TenantCode).MaximumLength(200).When(v => v.TenantCode != null);
     }
 }

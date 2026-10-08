@@ -9,6 +9,6 @@ public sealed class DiscardFieldVersionDraftCommandValidator : AbstractValidator
 {
     public DiscardFieldVersionDraftCommandValidator()
     {
-            RuleFor(v => v.FieldId).NotEmpty();
+        RuleFor(v => v.FieldId).NotEmpty();
     }
 }

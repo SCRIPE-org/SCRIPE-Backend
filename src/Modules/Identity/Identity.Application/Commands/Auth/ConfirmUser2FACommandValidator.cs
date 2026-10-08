@@ -9,7 +9,7 @@ public sealed class ConfirmUser2FACommandValidator : AbstractValidator<ConfirmUs
 {
     public ConfirmUser2FACommandValidator()
     {
-            RuleFor(v => v.UserId).NotEmpty();
-            RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
     }
 }

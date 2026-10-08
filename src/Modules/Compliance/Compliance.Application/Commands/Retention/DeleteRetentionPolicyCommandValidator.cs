@@ -9,7 +9,7 @@ public sealed class DeleteRetentionPolicyCommandValidator : AbstractValidator<De
 {
     public DeleteRetentionPolicyCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.PolicyId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.PolicyId).NotEmpty();
     }
 }

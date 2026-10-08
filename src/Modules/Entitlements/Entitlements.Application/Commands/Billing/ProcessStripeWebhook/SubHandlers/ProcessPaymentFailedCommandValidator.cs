@@ -9,6 +9,6 @@ public sealed class ProcessPaymentFailedCommandValidator : AbstractValidator<Pro
 {
     public ProcessPaymentFailedCommandValidator()
     {
-            // Specific rules were not generated
+        // Specific rules were not generated
     }
 }

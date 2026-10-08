@@ -9,6 +9,6 @@ public sealed class DeleteEditionPromotionCommandValidator : AbstractValidator<D
 {
     public DeleteEditionPromotionCommandValidator()
     {
-            RuleFor(v => v.PromotionId).NotEmpty();
+        RuleFor(v => v.PromotionId).NotEmpty();
     }
 }

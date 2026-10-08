@@ -9,6 +9,6 @@ public sealed class ToggleWorkspacePinCommandValidator : AbstractValidator<Toggl
 {
     public ToggleWorkspacePinCommandValidator()
     {
-            RuleFor(v => v.WorkspaceKey).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.WorkspaceKey).NotEmpty().MaximumLength(200);
     }
 }

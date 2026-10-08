@@ -15,10 +15,10 @@ public sealed class SubmitDsrCommandValidator : AbstractValidator<SubmitDsrComma
 {
     public SubmitDsrCommandValidator()
     {
-            RuleFor(v => v.SubjectId).NotEmpty();
-            RuleFor(v => v.SubjectEmail).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.RegulationCode).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.RequesterNotes).MaximumLength(2000).When(v => v.RequesterNotes != null);
+        RuleFor(v => v.SubjectId).NotEmpty();
+        RuleFor(v => v.SubjectEmail).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.RegulationCode).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.RequesterNotes).MaximumLength(2000).When(v => v.RequesterNotes != null);
     }
 }
 
@@ -29,9 +29,9 @@ public sealed class ReviewDsrCommandValidator : AbstractValidator<ReviewDsrComma
 {
     public ReviewDsrCommandValidator()
     {
-            RuleFor(v => v.DsrId).NotEmpty();
-            RuleFor(v => v.ReviewingAdminId).NotEmpty();
-            RuleFor(v => v.Resolution).MaximumLength(200).When(v => v.Resolution != null);
+        RuleFor(v => v.DsrId).NotEmpty();
+        RuleFor(v => v.ReviewingAdminId).NotEmpty();
+        RuleFor(v => v.Resolution).MaximumLength(200).When(v => v.Resolution != null);
     }
 }
 
@@ -42,9 +42,9 @@ public sealed class CancelDsrCommandValidator : AbstractValidator<CancelDsrComma
 {
     public CancelDsrCommandValidator()
     {
-            RuleFor(v => v.DsrId).NotEmpty();
-            RuleFor(v => v.CancelledByAdminId).NotEmpty();
-            RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
+        RuleFor(v => v.DsrId).NotEmpty();
+        RuleFor(v => v.CancelledByAdminId).NotEmpty();
+        RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }
 
@@ -55,7 +55,7 @@ public sealed class ConfirmErasureCommandValidator : AbstractValidator<ConfirmEr
 {
     public ConfirmErasureCommandValidator()
     {
-            RuleFor(v => v.DsrId).NotEmpty();
-            RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.DsrId).NotEmpty();
+        RuleFor(v => v.AdminId).NotEmpty();
     }
 }

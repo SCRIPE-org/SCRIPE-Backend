@@ -9,6 +9,6 @@ public sealed class DeleteDashboardPresetCommandValidator : AbstractValidator<De
 {
     public DeleteDashboardPresetCommandValidator()
     {
-            RuleFor(v => v.PresetId).NotEmpty();
+        RuleFor(v => v.PresetId).NotEmpty();
     }
 }

@@ -9,6 +9,6 @@ public sealed class ApplyDashboardPresetCommandValidator : AbstractValidator<App
 {
     public ApplyDashboardPresetCommandValidator()
     {
-            RuleFor(v => v.PresetId).NotEmpty();
+        RuleFor(v => v.PresetId).NotEmpty();
     }
 }

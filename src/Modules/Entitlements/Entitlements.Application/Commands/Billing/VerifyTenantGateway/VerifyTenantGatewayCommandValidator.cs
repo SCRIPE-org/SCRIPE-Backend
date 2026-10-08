@@ -9,6 +9,6 @@ public sealed class VerifyTenantGatewayCommandValidator : AbstractValidator<Veri
 {
     public VerifyTenantGatewayCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

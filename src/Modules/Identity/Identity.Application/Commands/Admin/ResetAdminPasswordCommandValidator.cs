@@ -9,7 +9,7 @@ public sealed class ResetAdminPasswordCommandValidator : AbstractValidator<Reset
 {
     public ResetAdminPasswordCommandValidator()
     {
-            RuleFor(v => v.AdminId).NotEmpty();
-            RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(200);
     }
 }

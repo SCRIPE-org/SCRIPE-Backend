@@ -9,10 +9,10 @@ public sealed class CreateApiKeyCommandValidator : AbstractValidator<CreateApiKe
 {
     public CreateApiKeyCommandValidator()
     {
-            RuleFor(v => v.TenantId).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Scopes).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
-            RuleFor(v => v.IpWhitelist).MaximumLength(200).When(v => v.IpWhitelist != null);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Scopes).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
+        RuleFor(v => v.IpWhitelist).MaximumLength(200).When(v => v.IpWhitelist != null);
     }
 }

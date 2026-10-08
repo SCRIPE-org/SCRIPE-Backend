@@ -9,8 +9,8 @@ public sealed class CreateCertificationCommandValidator : AbstractValidator<Crea
 {
     public CreateCertificationCommandValidator()
     {
-            RuleFor(v => v.StaffMemberId).NotEmpty();
-            RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
-            RuleFor(v => v.Issuer).MaximumLength(200).When(v => v.Issuer != null);
+        RuleFor(v => v.StaffMemberId).NotEmpty();
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Issuer).MaximumLength(200).When(v => v.Issuer != null);
     }
 }

@@ -9,7 +9,7 @@ public sealed class RemoveEditionFeatureCommandValidator : AbstractValidator<Rem
 {
     public RemoveEditionFeatureCommandValidator()
     {
-            RuleFor(v => v.EditionId).NotEmpty();
-            RuleFor(v => v.FeatureId).NotEmpty();
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.FeatureId).NotEmpty();
     }
 }

@@ -9,8 +9,8 @@ public sealed class UpdatePartyRelationshipCommandValidator : AbstractValidator<
 {
     public UpdatePartyRelationshipCommandValidator()
     {
-            RuleFor(v => v.Id).NotEmpty();
-            RuleFor(v => v.SourcePartyId).NotEmpty();
-            RuleFor(v => v.TargetPartyId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.SourcePartyId).NotEmpty();
+        RuleFor(v => v.TargetPartyId).NotEmpty();
     }
 }
