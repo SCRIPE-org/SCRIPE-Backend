@@ -70,11 +70,12 @@ public sealed class SessionDeviceInfoValidationTests
     [Fact]
     public void RefreshToken_DoesNotPersistIncompleteJsonMetadata()
     {
-        var oversizedJson = "{\\\"userAgent\\\":\\\"" + new string('X', 500) + "\\\"}";
+        var oversizedJson = System.Text.Json.JsonSerializer.Serialize(new { userAgent = new string('X', 500) });
         var token = new RefreshToken { DeviceInfo = oversizedJson };
 
         token.DeviceInfo.Should().BeNull();
-        token.DeviceInfo = "{\\\"userAgent\\\":\\\"Chrome\\\"}";
-        token.DeviceInfo.Should().Be("{\\\"userAgent\\\":\\\"Chrome\\\"}");
+        var normalJson = System.Text.Json.JsonSerializer.Serialize(new { userAgent = "Chrome" });
+        token.DeviceInfo = normalJson;
+        token.DeviceInfo.Should().Be(normalJson);
     }
 }
