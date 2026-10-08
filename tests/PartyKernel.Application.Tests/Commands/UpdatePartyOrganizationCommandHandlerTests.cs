@@ -110,6 +110,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         _partyRepository.GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
             .Returns(new Party { Id = newPartyId, Type = PartyType.Person });
         var command = new UpdatePartyOrganizationCommand("encrypted-id", newPartyId, "Sahara Sports Complex LLC", "EG-4471928");
+        existing.PartyId = newPartyId;
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -119,7 +120,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnConflict_WhenReassignedPartyAlreadyHasAnotherOrganizationRecord()
+    public async Task Handle_ShouldRejectReassignment_EvenWhenTargetHasAvailablePartyProfile()
     {
         var id = Guid.NewGuid();
         var existing = new Entity { Id = id, PartyId = Guid.NewGuid(), LegalName = "Old Legal Name" };
@@ -136,7 +137,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
     [Fact]
