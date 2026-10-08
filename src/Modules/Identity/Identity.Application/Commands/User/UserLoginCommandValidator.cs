@@ -11,7 +11,6 @@ public sealed class UserLoginCommandValidator : AbstractValidator<UserLoginComma
     {
         RuleFor(v => v.Username).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
-        RuleFor(v => v.DeviceInfo).MaximumLength(500).When(v => v.DeviceInfo != null);
         RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }
