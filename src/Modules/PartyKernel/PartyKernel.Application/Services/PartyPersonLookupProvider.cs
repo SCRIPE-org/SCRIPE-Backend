@@ -95,7 +95,9 @@ public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : I
     private static EntityLookupRow Project(PartyPerson person) => new(
         new EntityLookupItem(
             person.Id,
-            BuildDisplayName(person.FirstName, person.LastName, person.Id),
+            !string.IsNullOrWhiteSpace(person.FullName)
+                ? person.FullName
+                : BuildDisplayName(person.FirstName, person.LastName, person.Id),
             Secondary: null,
             // person.IsActive -- inherited unchanged from Entity&lt;TId&gt; (PartyPerson does not shadow
             // it the way StaffMember does), so it defaults true and is reported rather than hardcoded:

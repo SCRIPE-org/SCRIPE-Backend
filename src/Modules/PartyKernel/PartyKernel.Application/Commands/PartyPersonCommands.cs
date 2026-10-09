@@ -39,8 +39,8 @@ public sealed record UpdatePartyPersonCommand(
     public string[] CachePrefixesToInvalidate => ["PartyPeople:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "partypeople" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
+    /// FLS write-path enforcement resource key -- matches the canonical permission resource
+    /// <c>party-people</c> used by this controller and its permission definitions. Guards
     /// <c>FirstName</c>, <c>LastName</c>, <c>DateOfBirth</c>, and <c>IsMinor</c> -- youth-data/
     /// child-safety-adjacent fields, requiring rigorous access sensitivity enforcement.
     ///
@@ -60,7 +60,7 @@ public sealed record UpdatePartyPersonCommand(
     /// child-safety sensitivity.
     /// </para>
     /// </summary>
-    public string RestrictableResource => "partypeople";
+    public string RestrictableResource => "party-people";
 }
 
 /// <summary>

@@ -23,13 +23,14 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
 
     public async Task<Role?> GetWithPermissionsAsync(Guid id, CancellationToken ct = default)
     {
-        return await AsQueryable()
+        return await DbSet
+            .IgnoreQueryFilters()
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
-            .Include(r => r.RolePermissions)
-            .ThenInclude(rp => rp.Permission)
-            .Include(r => r.UserGroupRoles)
-            .ThenInclude(ugr => ugr.UserGroup)
-            .FirstOrDefaultAsync(r => r.Id == id, ct);
+            .Include(r => r.RolePermissions.Where(rp => !rp.IsDeleted))
+                .ThenInclude(rp => rp.Permission)
+            .Include(r => r.UserGroupRoles.Where(ugr => !ugr.IsDeleted))
+                .ThenInclude(ugr => ugr.UserGroup)
+            .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted, ct);
     }
 
     public async Task<IReadOnlyList<Role>> GetByTenantAsync(

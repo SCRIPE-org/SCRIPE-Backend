@@ -51,18 +51,18 @@ public sealed class GetPartyProfileByIdQueryHandler
 
         if (party.Type == PartyType.Person)
         {
-            var profiles = await _people.FindAsync(person => person.PartyId == party.Id, ct);
-            if (!profiles.Any(profile => profile.TenantId == party.TenantId))
+            var person = await _people.GetByPartyIdAsync(party.Id, ct);
+            if (person is null || person.TenantId != party.TenantId)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("partyProfile"));
             }
-
-            return new PartyProfileResponse(_idEncryption.Encrypt(party.Id), party.Type.ToString(), party.DisplayName, party.DisplayName, null);
+            return new PartyProfileResponse(
+                _idEncryption.Encrypt(party.Id), party.Type.ToString(), party.DisplayName,
+                person.FullName, null);
         }
 
-        var organizationProfiles = await _organizations.FindAsync(profile => profile.PartyId == party.Id, ct);
-        var organization = organizationProfiles.FirstOrDefault(profile => profile.TenantId == party.TenantId);
-        if (organization is null)
+        var organization = await _organizations.GetByPartyIdAsync(party.Id, ct);
+        if (organization is null || organization.TenantId != party.TenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("partyProfile"));
         }

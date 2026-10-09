@@ -18,7 +18,7 @@ using Entity = PartyKernel.Domain.Entities.PartyPerson;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyPersonCommand"/> ("partypeople" resource, restriction candidates:
+/// <see cref="UpdatePartyPersonCommand"/> ("party-people" resource, restriction candidates:
 /// <c>FirstName</c>, <c>LastName</c>, <c>DateOfBirth</c>, <c>IsMinor</c> -- youth-data/
 /// child-safety-adjacent fields, the highest individual sensitivity in
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1).
@@ -128,7 +128,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_FirstNameNotRestricted_RealValueSent_UpdatesFirstName()
     {
-        SetRestrictedFields("partypeople"); // nothing restricted for "partypeople"
+        SetRestrictedFields("party-people"); // no fields are restricted for the canonical resource
 
         var command = BaselineCommand(firstName: "Yusuf");
 
@@ -143,7 +143,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_FirstNameRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "FirstName");
+        SetRestrictedFields("party-people", "FirstName");
 
         var command = BaselineCommand(firstName: "Yusuf");
 
@@ -159,15 +159,15 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     }
 
     // (c) FirstName restricted, but the resolver's restriction is keyed on a DIFFERENT resource
-    // ("partyorganizations", not this handler's "partypeople") -> passes through unaffected,
+    // ("party-organizations", not this handler's "party-people") -> passes through unaffected,
     // proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_FirstNameRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("partyorganizations", "FirstName");
-        // "partypeople" itself has nothing restricted.
+        SetRestrictedFields("party-organizations", "FirstName");
+        // "party-people" itself has nothing restricted.
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("partypeople", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("party-people", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = BaselineCommand(firstName: "Yusuf");
@@ -184,7 +184,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_LastNameRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "LastName");
+        SetRestrictedFields("party-people", "LastName");
 
         var command = BaselineCommand(lastName: "Attacker");
 
@@ -200,7 +200,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_DateOfBirthRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "DateOfBirth");
+        SetRestrictedFields("party-people", "DateOfBirth");
 
         var command = BaselineCommand(dateOfBirth: new DateTime(1990, 1, 1));
 
@@ -219,7 +219,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_DateOfBirthRestricted_NullSent_PassesThrough_ButClearsDateOfBirth()
     {
-        SetRestrictedFields("partypeople", "DateOfBirth");
+        SetRestrictedFields("party-people", "DateOfBirth");
 
         // Constructed directly (not via BaselineCommand) -- BaselineCommand's `??` substitution
         // cannot express "explicitly send null" for a nullable optional parameter, since null
@@ -246,7 +246,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_IsMinorRestricted_TrueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "IsMinor");
+        SetRestrictedFields("party-people", "IsMinor");
 
         var command = BaselineCommand(isMinor: true);
 
@@ -268,7 +268,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     public async Task Handle_IsMinorRestricted_FalseSent_PassesThrough_ButClearsIsMinorFlag()
     {
         _entity.IsMinor = true; // currently flagged as a minor
-        SetRestrictedFields("partypeople", "IsMinor");
+        SetRestrictedFields("party-people", "IsMinor");
 
         var command = BaselineCommand(isMinor: false);
 

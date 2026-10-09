@@ -2,8 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Domain.Abstractions;
-using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Commands;
@@ -15,18 +13,15 @@ public sealed class DeletePartyOrganizationCommandHandler : IRequestHandler<Dele
 {
     private readonly IPartyOrganizationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public DeletePartyOrganizationCommandHandler(
         IPartyOrganizationRepository repository,
         IIdEncryptionService idEncryption,
-        IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer)
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _unitOfWork = unitOfWork;
         _l = localizer;
     }
 
@@ -47,9 +42,8 @@ public sealed class DeletePartyOrganizationCommandHandler : IRequestHandler<Dele
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyOrganization"));
         }
 
-        _repository.Delete(entity);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return Result.Success();
+        return Error.Conflict(
+            ErrorCodes.AlreadyExists,
+            "Delete the owning Party to retire this Organization identity without leaving an active Party without its required profile.");
     }
 }

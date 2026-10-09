@@ -8,6 +8,7 @@ namespace PartyKernel.Domain.Interfaces;
 /// </summary>
 public interface IPartyOrganizationRepository : IRepository<PartyOrganization, Guid>
 {
+    Task<PartyOrganization?> GetByPartyIdAsync(Guid partyId, CancellationToken ct = default);
     /// <summary>
     /// Get paginated list of partyOrganizations with optional search
     /// </summary>

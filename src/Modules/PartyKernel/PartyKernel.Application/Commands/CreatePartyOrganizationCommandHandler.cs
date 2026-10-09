@@ -45,13 +45,13 @@ public sealed class CreatePartyOrganizationCommandHandler : IRequestHandler<Crea
         // TenantId row as visible to every tenant, so skipping this turns a missing guard into
         // a live cross-tenant leak. Must run before any entity construction.
         var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
         var party = await _partyRepository.GetByIdAsync(request.PartyId, ct);
-        if (party == null || party.IsDeleted)
+        if (party == null || party.IsDeleted || party.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }

@@ -6,7 +6,6 @@ using NSubstitute;
 using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
-using PartyKernel.Application.Abstractions;
 
 namespace PartyKernel.Application.Tests.Commands;
 
@@ -16,17 +15,16 @@ public sealed class DeletePartyPersonCommandHandlerTests
 {
     private readonly IPartyPersonRepository _repository = Substitute.For<IPartyPersonRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeletePartyPersonCommandHandler _handler;
 
     public DeletePartyPersonCommandHandlerTests()
     {
-        _handler = new DeletePartyPersonCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeletePartyPersonCommandHandler(_repository, _idEncryption, _l);
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnSuccess_WhenEntityIsDeletedSuccessfully()
+    public async Task Handle_ShouldRejectIndependentSubtypeDeletion()
     {
         // Arrange
         var command = new DeletePartyPersonCommand("encrypted-id");
@@ -40,10 +38,10 @@ public sealed class DeletePartyPersonCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
-        _repository.Received(1).Delete(existingEntity);
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        result.Error.Message.Should().Contain("Delete the owning Party");
+        _repository.DidNotReceive().Delete(existingEntity);
     }
 
     [Fact]
@@ -61,7 +59,6 @@ public sealed class DeletePartyPersonCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
 
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -83,6 +80,5 @@ public sealed class DeletePartyPersonCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
 
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

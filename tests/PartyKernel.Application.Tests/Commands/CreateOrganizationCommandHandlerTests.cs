@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
@@ -14,6 +15,7 @@ public sealed class CreateOrganizationCommandHandlerTests
 {
     private readonly IPartyRepository _parties = Substitute.For<IPartyRepository>();
     private readonly IPartyOrganizationRepository _organizations = Substitute.For<IPartyOrganizationRepository>();
+    private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -24,8 +26,9 @@ public sealed class CreateOrganizationCommandHandlerTests
     {
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _partyUsage.TryReserveAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
         _handler = new CreateOrganizationCommandHandler(
-            _parties, _organizations, _unitOfWork, _idEncryption, _currentUser, _featureChecker);
+            _parties, _organizations, _partyUsage, _unitOfWork, _idEncryption, _currentUser, _featureChecker);
     }
 
     [Fact]
@@ -54,7 +57,7 @@ public sealed class CreateOrganizationCommandHandlerTests
         profile!.PartyId.Should().Be(party.Id);
         profile.TenantId.Should().Be(tenantId);
         profile.LegalName.Should().Be("الرياض الرياضي");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -86,7 +89,7 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _parties.DidNotReceive().AddAsync(Arg.Any<Party>(), Arg.Any<CancellationToken>());
         await _organizations.DidNotReceive().AddAsync(Arg.Any<PartyOrganization>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -94,16 +97,66 @@ public sealed class CreateOrganizationCommandHandlerTests
     {
         var tenantId = _currentUser.TenantId!.Value;
         _featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(0);
-        _parties.CountAsync(Arg.Any<System.Linq.Expressions.Expression<Func<Party, bool>>>(), Arg.Any<CancellationToken>()).Returns(0);
+        _partyUsage.TryReserveAsync(tenantId, 0, Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await _handler.Handle(
             new CreateOrganizationCommand("Al Ahly", null),
             CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
         await _parties.DidNotReceive().AddAsync(Arg.Any<Party>(), Arg.Any<CancellationToken>());
         await _organizations.DidNotReceive().AddAsync(Arg.Any<PartyOrganization>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectEmptyTenant_BeforeQuotaOrWrites()
+    {
+        _currentUser.TenantId.Returns(Guid.Empty);
+
+        var result = await _handler.Handle(
+            new CreateOrganizationCommand("Al Ahly", null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _parties.DidNotReceive().AddAsync(Arg.Any<Party>(), Arg.Any<CancellationToken>());
+        await _organizations.DidNotReceive().AddAsync(Arg.Any<PartyOrganization>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectPartyCreationWhenTenantQuotaIsAlreadyReached()
+    {
+        var tenantId = _currentUser.TenantId!.Value;
+        _featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(5);
+        _partyUsage.TryReserveAsync(tenantId, 5, Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await _handler.Handle(
+            new CreateOrganizationCommand("Al Ahly", null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
+        await _parties.DidNotReceive().AddAsync(Arg.Any<Party>(), Arg.Any<CancellationToken>());
+        await _organizations.DidNotReceive().AddAsync(Arg.Any<PartyOrganization>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_MapsConcurrentQuotaLossToStableBusinessError()
+    {
+        _unitOfWork.SavePartyCreateChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(PartyCreateSaveOutcome.QuotaChangedConcurrently);
+
+        var result = await _handler.Handle(
+            new CreateOrganizationCommand("Al Ahly", null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
+        result.Error.Type.Should().Be(Core.Application.Common.ErrorType.Validation);
     }
 }

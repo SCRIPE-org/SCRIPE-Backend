@@ -29,6 +29,8 @@ public abstract class PartyKernelDbContext : BaseDbContext
     // DbSets will be added here as entities are created
     // public DbSet<{Entity}> {Entities} => Set<{Entity}>();
     public DbSet<Party> Parties => Set<Party>();
+    public DbSet<PartyTenantUsage> PartyTenantUsages => Set<PartyTenantUsage>();
+    public DbSet<PartyPersonCreateReceipt> PartyPersonCreateReceipts => Set<PartyPersonCreateReceipt>();
     public DbSet<PartyPerson> PartyPeople => Set<PartyPerson>();
     public DbSet<PartyOrganization> PartyOrganizations => Set<PartyOrganization>();
     public DbSet<PartyRole> PartyRoles => Set<PartyRole>();

@@ -384,9 +384,11 @@ public static class DatabaseExtensions
             options.EnableDetailedErrors();
         }
 
-        // Suppress expected warnings about query filters on required child relationships
+        // Suppress expected warnings about query filters on required child relationships,
+        // and log pending model changes during runtime migration rather than throwing an exception.
         options.ConfigureWarnings(warnings =>
-            warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
+            warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)
+                    .Log(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 
 #if DEBUG
         options.EnableSensitiveDataLogging();

@@ -16,14 +16,37 @@ namespace PartyKernel.Domain.Entities;
 /// </summary>
 public class PartyPerson : AggregateRoot<Guid>, ITenantAwareEntity
 {
-    public Guid? TenantId { get; init; }
+    private Guid? _tenantId;
+
+    public Guid? TenantId
+    {
+        get => _tenantId;
+        init => _tenantId = value;
+    }
+
+    Guid? ITenantAwareEntity.TenantId
+    {
+        get => TenantId;
+        set
+        {
+            if (!_tenantId.HasValue)
+            {
+                _tenantId = value;
+            }
+        }
+    }
 
     public Guid PartyId { get; init; }
     public virtual Party PartyNavigation { get; set; } = null!;
-    public string FirstName { get; set; } =
-    null!;
-    public string LastName { get; set; } =
-    null!;
+    /// <summary>The exact full name entered by the user; not split or normalized.</summary>
+    public string? FullName { get; set; }
+    public string? GivenName { get; set; }
+    public string? MiddleNames { get; set; }
+    public string? FamilyName { get; set; }
+
+    /// <summary>Legacy structured fields retained without backfill for compatibility.</summary>
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
     public DateTime? DateOfBirth { get; set; }
     public bool IsMinor { get; set; }
 

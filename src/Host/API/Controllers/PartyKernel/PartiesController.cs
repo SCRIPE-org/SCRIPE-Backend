@@ -76,6 +76,17 @@ public class PartiesController : ControllerBase
     }
 
     /// <summary>
+    /// Read aggregate-only integrity counts for active Party/profile records in the caller's tenant.
+    /// </summary>
+    [HttpGet("integrity-audit")]
+    [PermissionRequired("parties.view")]
+    public async Task<IActionResult> GetIntegrityAudit(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetPartyIdentityAuditQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Create an Organization and its Party identity atomically.
     /// </summary>
     [HttpPost("organizations")]
@@ -97,6 +108,40 @@ public class PartiesController : ControllerBase
             type = "Organization",
             displayName,
             legalName = request.LegalName
+        });
+    }
+
+    /// <summary>
+    /// Atomically create a Person identity. Retry with the same Idempotency-Key to replay
+    /// the encrypted Party identifier after a lost response.
+    /// </summary>
+    [HttpPost("people")]
+    [PermissionRequired("parties.create")]
+    [PermissionRequired("party-people.create")]
+    public async Task<IActionResult> CreatePerson(
+        [FromBody] CreatePersonRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+        CancellationToken ct = default)
+    {
+        var command = new CreatePersonCommand(
+            request.FullName, request.DisplayName, request.GivenName,
+            request.MiddleNames, request.FamilyName, idempotencyKey ?? string.Empty);
+        var result = await _mediator.Send(command, ct);
+        if (!result.IsSuccess)
+        {
+            return this.ErrorResult(result.Error);
+        }
+
+        var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.FullName : request.DisplayName;
+        return CreatedAtAction(nameof(GetProfile), new { id = result.Value }, new
+        {
+            id = result.Value,
+            type = "Person",
+            displayName,
+            fullName = request.FullName,
+            givenName = string.IsNullOrWhiteSpace(request.GivenName) ? null : request.GivenName,
+            middleNames = string.IsNullOrWhiteSpace(request.MiddleNames) ? null : request.MiddleNames,
+            familyName = string.IsNullOrWhiteSpace(request.FamilyName) ? null : request.FamilyName
         });
     }
 

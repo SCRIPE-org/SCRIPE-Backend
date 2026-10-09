@@ -2782,7 +2782,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("PermissionId");
 
                     b.HasIndex("RoleId", "PermissionId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = 0");
 
                     b.ToTable("RolePermissions");
                 });

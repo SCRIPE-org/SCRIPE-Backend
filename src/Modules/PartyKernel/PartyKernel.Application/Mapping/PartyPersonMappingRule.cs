@@ -42,7 +42,8 @@ public sealed class PartyPersonMappingRule : IDeclaredObjectMappingRule
                 entity.FirstName,
                 entity.LastName,
                 entity.DateOfBirth,
-                entity.IsMinor
+                entity.IsMinor,
+                entity.FullName
             );
         }
 
@@ -56,7 +57,12 @@ public sealed class PartyPersonMappingRule : IDeclaredObjectMappingRule
                 entity.DateOfBirth,
                 entity.IsMinor,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                entity.FullName,
+                entity.GivenName,
+                entity.MiddleNames,
+                entity.FamilyName,
+                _ids.Encrypt(entity.PartyId));
         }
 
         throw new InvalidOperationException(

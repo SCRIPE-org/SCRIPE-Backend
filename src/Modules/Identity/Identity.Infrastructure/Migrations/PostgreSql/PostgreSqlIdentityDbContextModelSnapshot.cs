@@ -2777,7 +2777,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("PermissionId");
 
                     b.HasIndex("RoleId", "PermissionId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"is_deleted\" = false");
 
                     b.ToTable("role_permissions");
                 });

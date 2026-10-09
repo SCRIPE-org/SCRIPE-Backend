@@ -8,7 +8,25 @@ namespace PartyKernel.Domain.Entities;
 /// </summary>
 public class PartyOrganization : AuditableEntity<Guid>, ITenantAwareEntity
 {
-    public Guid? TenantId { get; init; }
+    private Guid? _tenantId;
+
+    public Guid? TenantId
+    {
+        get => _tenantId;
+        init => _tenantId = value;
+    }
+
+    Guid? ITenantAwareEntity.TenantId
+    {
+        get => TenantId;
+        set
+        {
+            if (!_tenantId.HasValue)
+            {
+                _tenantId = value;
+            }
+        }
+    }
 
     public Guid PartyId { get; init; }
     public virtual Party PartyNavigation { get; set; } = null!;

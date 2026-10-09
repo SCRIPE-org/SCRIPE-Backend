@@ -29,13 +29,14 @@ public sealed class CreatePartyOrganizationCommandHandlerTests
         // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the
         // null-tenant Unauthorized guard (Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext
         // below overrides this back to null to test that guard specifically).
-        _currentUser.TenantId.Returns(Guid.NewGuid());
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
         // Default: any queried party resolves as a valid, same-tenant, Type=Organization party
         // (matching the PartyOrganization/Organization type invariant) so existing happy-path
         // tests below (which use inline Guid.NewGuid() ids) keep passing. PartyIdExistsAsync is
         // left unconfigured, which NSubstitute resolves to false (no conflict) by default.
         _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>(), Type = PartyType.Organization });
+            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>(), TenantId = _currentUser.TenantId, Type = PartyType.Organization });
         _handler = new CreatePartyOrganizationCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l, _currentUser);
     }
 
@@ -111,9 +112,10 @@ public sealed class CreatePartyOrganizationCommandHandlerTests
         // Gap: nothing previously stopped a Type=Person party from acquiring a
         // PartyOrganization row, even though PartyType models the two as mutually exclusive.
         var partyId = Guid.NewGuid();
+        var tenantId = _currentUser.TenantId;
         var command = new CreatePartyOrganizationCommand(partyId, "Sahara Sports Complex LLC", "EG-4471928");
         _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
-            .Returns(new Party { Id = partyId, Type = PartyType.Person });
+            .Returns(new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Person });
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -158,5 +160,36 @@ public sealed class CreatePartyOrganizationCommandHandlerTests
         await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantOwner()
+    {
+        var partyId = Guid.NewGuid();
+        _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = partyId, TenantId = null, Type = PartyType.Organization });
+
+        var result = await _handler.Handle(
+            new CreatePartyOrganizationCommand(partyId, "Sahara Sports Complex LLC", null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectEmptyTenantContext()
+    {
+        _currentUser.TenantId.Returns(Guid.Empty);
+        var result = await _handler.Handle(
+            new CreatePartyOrganizationCommand(Guid.NewGuid(), "Sahara Sports Complex LLC", null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 }

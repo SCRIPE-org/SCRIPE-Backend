@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
@@ -16,6 +17,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
 {
     private readonly IPartyRepository _parties;
     private readonly IPartyOrganizationRepository _organizations;
+    private readonly IPartyTenantUsageStore _partyUsage;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
@@ -24,6 +26,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
     public CreateOrganizationCommandHandler(
         IPartyRepository parties,
         IPartyOrganizationRepository organizations,
+        IPartyTenantUsageStore partyUsage,
         IPartyKernelUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
@@ -31,6 +34,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
     {
         _parties = parties;
         _organizations = organizations;
+        _partyUsage = partyUsage;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
@@ -39,20 +43,16 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
 
     public async Task<Result<string>> Handle(CreateOrganizationCommand request, CancellationToken ct)
     {
-        if (!_currentUser.TenantId.HasValue)
+        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
         var tenantId = _currentUser.TenantId.Value;
         var maxParties = await _featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", ct);
-        if (maxParties >= 0)
+        if (!await _partyUsage.TryReserveAsync(tenantId, maxParties, ct))
         {
-            var currentCount = await _parties.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
-            if (currentCount >= maxParties)
-            {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum party profiles limit reached ({maxParties}).");
-            }
+            return Error.Validation(ErrorCodes.QuotaExceeded, $"Maximum party profiles limit reached ({maxParties}).");
         }
 
         var partyId = Guid.NewGuid();
@@ -72,7 +72,13 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
 
         await _parties.AddAsync(party, ct);
         await _organizations.AddAsync(organization, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        var saveOutcome = await _unitOfWork.SavePartyCreateChangesAsync(ct);
+        if (saveOutcome == PartyCreateSaveOutcome.QuotaChangedConcurrently)
+        {
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                "The maximum party profiles limit was reached by a concurrent create.");
+        }
 
         return _idEncryption.Encrypt(party.Id);
     }

@@ -6,10 +6,15 @@ namespace PartyKernel.Application.DTOs;
 public sealed record PartyPersonResponse(
 string Id,
 Guid PartyId,
-string FirstName,
-string LastName,
+string? FirstName,
+string? LastName,
 DateTime? DateOfBirth,
 bool IsMinor,
 DateTime CreatedAt,
-DateTime? ModifiedAt
+DateTime? ModifiedAt,
+string? FullName = null,
+string? GivenName = null,
+string? MiddleNames = null,
+string? FamilyName = null,
+string? EncryptedPartyId = null
 );

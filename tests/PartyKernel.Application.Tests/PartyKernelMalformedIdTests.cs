@@ -82,7 +82,8 @@ public sealed class PartyKernelMalformedIdTests
     {
         var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
         var handler = new DeletePartyCommandHandler(
-            Substitute.For<IPartyRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IPartyRepository>(), _realIdEncryption, unitOfWork, Localizer(),
+            Substitute.For<IPartyTenantUsageStore>(), Substitute.For<ICurrentUser>());
 
         var act = async () => await handler.Handle(new DeletePartyCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -130,16 +131,14 @@ public sealed class PartyKernelMalformedIdTests
     [MemberData(nameof(BadIds))]
     public async Task DeletePartyPerson_ReturnsInvalidId_AndDoesNotMutate(string badId)
     {
-        var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
         var handler = new DeletePartyPersonCommandHandler(
-            Substitute.For<IPartyPersonRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IPartyPersonRepository>(), _realIdEncryption, Localizer());
 
         var act = async () => await handler.Handle(new DeletePartyPersonCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(new DeletePartyPersonCommand(badId), CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // ---- PartyOrganization ----
@@ -180,16 +179,14 @@ public sealed class PartyKernelMalformedIdTests
     [MemberData(nameof(BadIds))]
     public async Task DeletePartyOrganization_ReturnsInvalidId_AndDoesNotMutate(string badId)
     {
-        var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
         var handler = new DeletePartyOrganizationCommandHandler(
-            Substitute.For<IPartyOrganizationRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IPartyOrganizationRepository>(), _realIdEncryption, Localizer());
 
         var act = async () => await handler.Handle(new DeletePartyOrganizationCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(new DeletePartyOrganizationCommand(badId), CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // ---- PartyRole ----

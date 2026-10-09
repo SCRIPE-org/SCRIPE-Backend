@@ -23,6 +23,7 @@ public sealed class CreatePartyCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
     private readonly CreatePartyCommandHandler _handler;
 
     public CreatePartyCommandHandlerTests()
@@ -34,8 +35,9 @@ public sealed class CreatePartyCommandHandlerTests
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _partyUsage.TryReserveAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
 
-        _handler = new CreatePartyCommandHandler(_repository, _idEncryption, _unitOfWork, _adminReader, _userReader, _l, _currentUser, _featureChecker);
+        _handler = new CreatePartyCommandHandler(_repository, _idEncryption, _unitOfWork, _adminReader, _userReader, _l, _currentUser, _featureChecker, _partyUsage);
     }
 
     [Fact]
@@ -53,7 +55,7 @@ public sealed class CreatePartyCommandHandlerTests
         result.Value.Should().Be("encrypted-id");
 
         await _repository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -125,7 +127,7 @@ public sealed class CreatePartyCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -148,7 +150,7 @@ public sealed class CreatePartyCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -170,6 +172,21 @@ public sealed class CreatePartyCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectEmptyTenantContext()
+    {
+        _currentUser.TenantId.Returns(Guid.Empty);
+        var command = new CreatePartyCommand(PartyType.Person, "Layla Haddad", null, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

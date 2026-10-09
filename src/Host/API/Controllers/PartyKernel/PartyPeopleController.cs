@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("PartyKernel")]
+[API.Filters.Resource("party-people")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class PartyPeopleController : ControllerBase

@@ -70,10 +70,13 @@ public static class DependencyInjection
         services.AddSingleton<IModuleFeatureProvider, PartyKernelFeatureProvider>();
 
         services.AddScoped<IPartyRepository, PartyRepository>();
+        services.AddScoped<IPartyTenantUsageStore, PartyTenantUsageStore>();
+        services.AddScoped<IPartyIdentityAuditReader, PartyIdentityAuditReader>();
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IPartyReader, PartyReader>();
         services.AddScoped<IPartyPersonRepository, PartyPersonRepository>();
+        services.AddScoped<IPartyPersonCreateReceiptRepository, PartyPersonCreateReceiptRepository>();
         services.AddScoped<IPartyOrganizationRepository, PartyOrganizationRepository>();
         services.AddScoped<IPartyRoleRepository, PartyRoleRepository>();
         services.AddScoped<IContactPointRepository, ContactPointRepository>();

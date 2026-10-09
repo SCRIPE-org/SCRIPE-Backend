@@ -22,6 +22,7 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IPartyTenantUsageStore _partyUsage;
 
     public CreatePartyCommandHandler(
         IPartyRepository repository,
@@ -31,7 +32,8 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
         IUserReader userReader,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker,
+        IPartyTenantUsageStore partyUsage)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -41,6 +43,7 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
         _l = localizer;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
+        _partyUsage = partyUsage;
     }
 
     public async Task<Result<string>> Handle(CreatePartyCommand request, CancellationToken ct)
@@ -52,20 +55,16 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
         // the quota-check bug below: the party-limit feature check for a no-tenant caller
         // previously fell back to Guid.Empty and always rejected on the feature's default
         // limit of 0 — that code is now unreachable for a no-tenant caller.
-        if (!_currentUser.TenantId.HasValue)
+        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var tenantId = _currentUser.TenantId.Value;
         var maxParties = await _featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", ct);
-        if (maxParties >= 0)
+        if (!await _partyUsage.TryReserveAsync(tenantId, maxParties, ct))
         {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
-            if (currentCount >= maxParties)
-            {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum party profiles limit reached ({maxParties}).");
-            }
+            return Error.Validation(ErrorCodes.QuotaExceeded, $"Maximum party profiles limit reached ({maxParties}).");
         }
         // Cross-module references: Admin/User live in Identity, which PartyKernel cannot
         // reference directly (rule 9). Validated via the read-only IAdminReader/IUserReader
@@ -99,7 +98,13 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
         };
 
         await _repository.AddAsync(entity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        var saveOutcome = await _unitOfWork.SavePartyCreateChangesAsync(ct);
+        if (saveOutcome == PartyCreateSaveOutcome.QuotaChangedConcurrently)
+        {
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                "The maximum party profiles limit was reached by a concurrent create.");
+        }
 
         return _idEncryption.Encrypt(entity.Id);
     }

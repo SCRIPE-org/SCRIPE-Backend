@@ -18,11 +18,13 @@ public sealed class DeletePartyCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeletePartyCommandHandler _handler;
 
     public DeletePartyCommandHandlerTests()
     {
-        _handler = new DeletePartyCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeletePartyCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _partyUsage, _currentUser);
     }
 
     [Fact]

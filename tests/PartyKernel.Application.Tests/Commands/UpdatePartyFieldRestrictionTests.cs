@@ -100,7 +100,7 @@ public sealed class UpdatePartyFieldRestrictionTests
     {
         SetRestrictedFields("parties"); // nothing restricted for "parties"
 
-        var command = new UpdatePartyCommand(EncryptedId, PartyType.Organization, "New Name", null, null);
+        var command = new UpdatePartyCommand(EncryptedId, PartyType.Person, "New Name", null, null);
 
         var result = await RunThroughBehavior(command);
 
@@ -115,7 +115,7 @@ public sealed class UpdatePartyFieldRestrictionTests
     {
         SetRestrictedFields("parties", "DisplayName");
 
-        var command = new UpdatePartyCommand(EncryptedId, PartyType.Organization, "Attacker Name", null, null);
+        var command = new UpdatePartyCommand(EncryptedId, PartyType.Person, "Attacker Name", null, null);
 
         var result = await RunThroughBehavior(command);
 
@@ -140,7 +140,7 @@ public sealed class UpdatePartyFieldRestrictionTests
             .GetRestrictedFieldsAsync("parties", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdatePartyCommand(EncryptedId, PartyType.Organization, "New Name", null, null);
+        var command = new UpdatePartyCommand(EncryptedId, PartyType.Person, "New Name", null, null);
 
         var result = await RunThroughBehavior(command);
 

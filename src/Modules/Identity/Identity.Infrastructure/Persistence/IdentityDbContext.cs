@@ -113,6 +113,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
         // Configure indexes
         ConfigureIndexes(modelBuilder);
+        ApplyProviderSpecificIndexFilters(modelBuilder);
 
         // Configure TenantSettings one-to-one relationship
         modelBuilder
@@ -506,6 +507,24 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public async Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default)
     {
         return await Admins.Where(a => !a.IsDeleted).Select(a => a.Id).ToListAsync(ct);
+    }
+
+    private void ApplyProviderSpecificIndexFilters(ModelBuilder modelBuilder)
+    {
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            modelBuilder.Entity<RolePermission>()
+                .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
+                .HasFilter("\"IsDeleted\" = 0")
+                .IsUnique();
+        }
+        else if (Provider == DatabaseProvider.PostgreSql)
+        {
+            modelBuilder.Entity<RolePermission>()
+                .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
+                .HasFilter("\"is_deleted\" = false")
+                .IsUnique();
+        }
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

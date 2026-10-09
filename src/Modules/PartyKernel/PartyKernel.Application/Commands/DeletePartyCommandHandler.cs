@@ -17,17 +17,23 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly IPartyTenantUsageStore _partyUsage;
+    private readonly ICurrentUser _currentUser;
 
     public DeletePartyCommandHandler(
         IPartyRepository repository,
         IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IPartyTenantUsageStore partyUsage,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _partyUsage = partyUsage;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeletePartyCommand request, CancellationToken ct)
@@ -45,6 +51,11 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
+        if (entity.TenantId.HasValue && _currentUser.TenantId == entity.TenantId)
+        {
+            await _partyUsage.ReleaseAsync(entity.TenantId.Value, ct);
         }
 
         _repository.Delete(entity);

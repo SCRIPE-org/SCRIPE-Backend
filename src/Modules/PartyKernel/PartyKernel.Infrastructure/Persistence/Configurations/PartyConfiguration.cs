@@ -22,6 +22,10 @@ public class PartyConfiguration : IEntityTypeConfiguration<Party>
             .IsRequired()
             .HasMaxLength(300);
 
+        // A Party can be soft-deleted once. This predicate also keeps its tenant quota usage
+        // release from being applied twice by concurrent delete requests.
+        builder.Property(e => e.IsDeleted).IsConcurrencyToken();
+
 
     }
 }
