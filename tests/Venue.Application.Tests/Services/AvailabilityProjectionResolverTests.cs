@@ -55,6 +55,32 @@ public sealed class AvailabilityProjectionResolverTests
     }
 
     [Fact]
+    public async Task MidnightBoundaryBooking_IsOpen_WhenWindowRunsToEndOfDay()
+    {
+        var resolver = CreateResolver(out _, out _, out _, out var windows);
+        windows.GetByCalendarIdAsync(CalendarId, Arg.Any<CancellationToken>())
+            .Returns([
+                new AvailabilityWindow
+                {
+                    Id = Guid.NewGuid(), ResourceId = ResourceId,
+                    AvailabilityCalendarId = CalendarId, DayOfWeek = DayOfWeek.Monday,
+                    StartLocal = new TimeOnly(0, 0), EndLocal = new TimeOnly(23, 59),
+                },
+            ]);
+
+        // Interval 23:00 to 00:00 (Tuesday midnight boundary)
+        var midnightInterval = new TimeInterval(
+            new DateTime(2026, 9, 7, 23, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 9, 8, 0, 0, 0, DateTimeKind.Utc));
+
+        var decision = await resolver.ResolveDecisionAsync(ResourceId, midnightInterval);
+        var projection = await resolver.ResolveAsync(ResourceId, midnightInterval);
+
+        decision.Value.Decision.Should().Be(AvailabilityDecision.Open);
+        projection.Value.OpenIntervals.Should().ContainSingle().Which.Should().Be(midnightInterval);
+    }
+
+    [Fact]
     public void DependencyInjection_UsesOneResolverInstanceForSearchAndHoldContracts()
     {
         var services = new ServiceCollection();
@@ -89,7 +115,7 @@ public sealed class AvailabilityProjectionResolverTests
         maintenance = Substitute.For<IMaintenanceBlockRepository>();
         var localizer = Substitute.For<ILocalizer>();
 
-        calendars.GetActiveForResourceAsync(ResourceId, Interval.StartUtc, Arg.Any<CancellationToken>())
+        calendars.GetActiveForResourceAsync(ResourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new AvailabilityCalendar
             {
                 Id = CalendarId, ResourceId = ResourceId, TimeZoneId = "UTC",

@@ -119,7 +119,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
             {
                 Id = Guid.NewGuid(), TenantId = tenantId.Value, ReservationId = reservation.Id,
                 FromStatus = source, ToStatus = ReservationStatus.Cancelled, TransitionCode = "T13",
-                ActorId = _currentUser.Id, Reason = reason, CorrelationId = correlationId,
+                ActorId = _currentUser.Id, ActorType = "Staff", Reason = reason, CorrelationId = correlationId,
             }, ct);
             var result = Result.Success(new ReservationLifecycleActionResult(
                 _idEncryption.Encrypt(reservation.Id), ReservationStatus.Cancelled.ToString()));
@@ -332,7 +332,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
             {
                 Id = Guid.NewGuid(), TenantId = tenantId.Value, ReservationId = reservation.Id,
                 FromStatus = ReservationStatus.Confirmed, ToStatus = ReservationStatus.Confirmed,
-                TransitionCode = transitionCode, ActorId = _currentUser.Id, CorrelationId = correlationId,
+                TransitionCode = transitionCode, ActorId = _currentUser.Id, ActorType = "Staff", CorrelationId = correlationId,
             }, ct);
             var result = Result.Success(new ReservationLifecycleActionResult(_ids.Encrypt(reservation.Id), ReservationStatus.Confirmed.ToString()));
             await _idempotency.AddAsync(BookingIdempotencyRecordMapper.ToRecord(tenantId.Value, operationName, idempotencyKey, result), ct);

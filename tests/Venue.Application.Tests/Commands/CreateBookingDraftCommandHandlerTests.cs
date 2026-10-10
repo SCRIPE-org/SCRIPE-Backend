@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.Abstractions;
@@ -37,7 +37,7 @@ public sealed class CreateBookingDraftCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-reservation-id");
 
         _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1" });
+            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1", PublicationStatus = PublicationStatus.Published });
 
         _partyReader.GetByIdAsync(_tenantId, _customerPartyId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new PartySummary(_customerPartyId, _tenantId, "Jane Customer")));
@@ -186,6 +186,19 @@ public sealed class CreateBookingDraftCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Range);
+        await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenResourceNotPublished()
+    {
+        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1", PublicationStatus = PublicationStatus.Draft });
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("resource.notPublished");
         await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 }

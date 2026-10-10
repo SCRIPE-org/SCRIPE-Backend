@@ -1,4 +1,4 @@
-﻿using Core.Application.Common;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Primitives;
 using Venue.Application.Abstractions;
@@ -89,6 +89,7 @@ public sealed partial class CreateHoldCommandHandler
             ToStatus = ReservationStatus.Held,
             TransitionCode = transitionCode,
             ActorId = _currentUser.Id,
+            ActorType = "Staff",
             CorrelationId = correlationId,
         }, ct);
 

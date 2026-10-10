@@ -1,4 +1,4 @@
-﻿using Venue.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -14,5 +14,5 @@ public class BookingIdempotencyRecordRepository : Repository<Entity, Guid>, IBoo
         : base(context) { }
 
     public async Task<Entity?> GetAsync(string operationName, string key, CancellationToken ct = default) =>
-        await AsNoTracking().FirstOrDefaultAsync(e => e.OperationName == operationName && e.Key == key, ct);
+        await AsNoTracking().IgnoreQueryFilters().FirstOrDefaultAsync(e => e.OperationName == operationName && e.Key == key, ct);
 }

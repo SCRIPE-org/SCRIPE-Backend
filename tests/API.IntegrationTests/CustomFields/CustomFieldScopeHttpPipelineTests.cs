@@ -443,6 +443,9 @@ public sealed class CustomFieldScopeHttpPipelineTests
         public Task<HashSet<string>> GetPermissionsAsync(Guid adminId, CancellationToken ct = default) =>
             Task.FromResult(new HashSet<string>(Granted));
 
+        public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
+            Task.FromResult<Guid?>(null);
+
         public Task<IReadOnlyList<string>> GetRolesAsync(Guid adminId, CancellationToken ct = default)
         {
             var superAdminHeader = contextAccessor.HttpContext?.Request.Headers["X-Test-SuperAdmin"].ToString();

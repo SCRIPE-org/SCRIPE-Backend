@@ -65,10 +65,32 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
+    private Guid? _guestTenantId;
+
+    public void SetGuestTenantContext(Guid tenantId)
+    {
+        _guestTenantId = tenantId;
+        if (_httpContextAccessor.HttpContext is not null)
+        {
+            _httpContextAccessor.HttpContext.Items["GuestTenantId"] = tenantId;
+        }
+    }
+
     public Guid? TenantId
     {
         get
         {
+            if (_guestTenantId.HasValue)
+            {
+                return _guestTenantId.Value;
+            }
+
+            if (_httpContextAccessor.HttpContext?.Items.TryGetValue("GuestTenantId", out var guestTenantObj) == true &&
+                guestTenantObj is Guid guestTenantId && guestTenantId != Guid.Empty)
+            {
+                return guestTenantId;
+            }
+
             // Auto-Scope: If we are in a "Context" (Drill Down), return that ID.
             // This makes all repositories naturally filter by the context tenant.
             if (ContextTenantId.HasValue)

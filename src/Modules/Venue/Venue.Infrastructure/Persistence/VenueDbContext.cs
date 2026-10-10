@@ -42,6 +42,7 @@ public abstract class VenueDbContext : BaseDbContext
     public DbSet<CapacityLedgerEntry> CapacityLedgerEntries => Set<CapacityLedgerEntry>();
     public DbSet<BookingStatusHistory> BookingStatusHistories => Set<BookingStatusHistory>();
     public DbSet<BookingIdempotencyRecord> BookingIdempotencyRecords => Set<BookingIdempotencyRecord>();
+    public DbSet<GuestReservationAccess> GuestReservationAccesses => Set<GuestReservationAccess>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

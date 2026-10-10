@@ -272,10 +272,17 @@ public sealed class FakeCurrentUser : ICurrentUser
     /// <inheritdoc />
     public Guid? ClaimTenantId { get; private set; }
 
+    private Guid? _guestTenantId;
+
+    public void SetGuestTenantContext(Guid tenantId)
+    {
+        _guestTenantId = tenantId;
+    }
+
     /// <summary>
     /// The drill-down context tenant when set and permitted, otherwise the home tenant.
     /// </summary>
-    public Guid? TenantId => ContextTenantId ?? ClaimTenantId;
+    public Guid? TenantId => _guestTenantId ?? ContextTenantId ?? ClaimTenantId;
 
     /// <inheritdoc />
     public string? TenantHierarchyPath { get; private set; }

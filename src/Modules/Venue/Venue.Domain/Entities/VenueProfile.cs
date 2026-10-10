@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Venue.Domain.Entities;
@@ -21,6 +21,12 @@ public class VenueProfile : AuditableEntity<Guid>, ITenantAwareEntity
     public string Name { get; set; } = null!;
 
     public string? Description { get; set; }
+
+    /// <summary>Whether the unauthenticated guest booking experience channel is enabled for this venue.</summary>
+    public bool EnableGuestExperience { get; set; } = false;
+
+    /// <summary>Whether the cancellation action is exposed to guests through the guest experience channel.</summary>
+    public bool ExposeCancellationToGuests { get; set; } = false;
 
     public virtual ICollection<Facility> Facilities { get; set; } = new List<Facility>();
 }

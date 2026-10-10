@@ -509,6 +509,7 @@ public static class EditionSeeder
         values["Venue.OnlinePayments.Enabled"] = "false";
         values["Venue.SplitBilling.Enabled"] = "false";
         values["Venue.CustomForms.Enabled"] = "false";
+        values["Venue.GuestExperience.Enabled"] = "true";
         values["Venue.MaxFacilities"] = "1";
         values["Venue.MaxBookableResources"] = "3";
         values["Venue.MaxReservationsPerMonth"] = "50";
@@ -548,6 +549,7 @@ public static class EditionSeeder
         values["Venue.OnlinePayments.Enabled"] = "true";
         values["Venue.SplitBilling.Enabled"] = "false";
         values["Venue.CustomForms.Enabled"] = "true";
+        values["Venue.GuestExperience.Enabled"] = "true";
         values["Venue.MaxFacilities"] = "3";
         values["Venue.MaxBookableResources"] = "15";
         values["Venue.MaxReservationsPerMonth"] = "500";
@@ -587,6 +589,7 @@ public static class EditionSeeder
         values["Venue.OnlinePayments.Enabled"] = "true";
         values["Venue.SplitBilling.Enabled"] = "true";
         values["Venue.CustomForms.Enabled"] = "true";
+        values["Venue.GuestExperience.Enabled"] = "true";
         values["Venue.MaxFacilities"] = "10";
         values["Venue.MaxBookableResources"] = "50";
         values["Venue.MaxReservationsPerMonth"] = "2500";
@@ -626,6 +629,7 @@ public static class EditionSeeder
         values["Venue.OnlinePayments.Enabled"] = "true";
         values["Venue.SplitBilling.Enabled"] = "true";
         values["Venue.CustomForms.Enabled"] = "true";
+        values["Venue.GuestExperience.Enabled"] = "true";
         values["Venue.MaxFacilities"] = "-1";
         values["Venue.MaxBookableResources"] = "-1";
         values["Venue.MaxReservationsPerMonth"] = "-1";

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -70,6 +70,16 @@ public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVen
         entity.Name = request.Name;
         entity.Description = request.Description;
         entity.IsActive = request.IsActive;
+
+        if (request.EnableGuestExperience.HasValue)
+        {
+            entity.EnableGuestExperience = request.EnableGuestExperience.Value;
+        }
+
+        if (request.ExposeCancellationToGuests.HasValue)
+        {
+            entity.ExposeCancellationToGuests = request.ExposeCancellationToGuests.Value;
+        }
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

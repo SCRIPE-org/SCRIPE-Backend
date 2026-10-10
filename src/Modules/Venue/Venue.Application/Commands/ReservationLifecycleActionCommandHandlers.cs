@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -246,6 +246,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 ToStatus = transition.ToStatus,
                 TransitionCode = transition.TransitionCode,
                 ActorId = _currentUser.Id,
+                ActorType = "Staff",
                 Reason = transition.RequiresReason ? normalizedReason : null,
                 CorrelationId = correlationId,
             }, ct);

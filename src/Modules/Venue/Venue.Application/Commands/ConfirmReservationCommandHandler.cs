@@ -277,6 +277,7 @@ public sealed class ConfirmReservationCommandHandler
                 ToStatus = ReservationStatus.Confirmed,
                 TransitionCode = "T06",
                 ActorId = _currentUser.Id,
+                ActorType = "Staff",
                 CorrelationId = Guid.NewGuid(),
             }, ct);
 

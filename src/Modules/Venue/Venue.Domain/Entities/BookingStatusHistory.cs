@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 
 namespace Venue.Domain.Entities;
 
@@ -22,8 +22,14 @@ public class BookingStatusHistory : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>The Decision Register D-01 transition code, e.g. "T01", "T03" — kept as a stable, human-traceable label independent of the enum's own naming.</summary>
     public string TransitionCode { get; set; } = null!;
 
-    /// <summary>The acting admin/operator, from <c>ICurrentUser.Id</c> at the time of the transition. Null for system-driven transitions.</summary>
+    /// <summary>The acting admin/operator, from <c>ICurrentUser.Id</c> at the time of the transition. Null for system-driven and guest transitions.</summary>
     public Guid? ActorId { get; set; }
+
+    /// <summary>Classification of the transitioning actor: "Staff" (Identity user), "System" (background worker), or "Guest" (unauthenticated portal).</summary>
+    public string? ActorType { get; set; }
+
+    /// <summary>When <see cref="ActorType"/> is "Guest", the specific <see cref="GuestReservationAccess"/> ID used to perform the action.</summary>
+    public Guid? GuestAccessId { get; set; }
 
     /// <summary>Operator-facing reason, required only for the transitions D-01 marks as requiring one; optional here at the column level.</summary>
     public string? Reason { get; set; }

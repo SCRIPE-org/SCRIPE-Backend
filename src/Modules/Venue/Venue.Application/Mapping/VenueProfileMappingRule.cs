@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mapper;
+using AstraFlow.Mapper;
 using Venue.Application.DTOs;
 
 namespace Venue.Application.Mapping;
@@ -45,7 +45,10 @@ public sealed class VenueProfileMappingRule : IDeclaredObjectMappingRule
                 entity.Description,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                null,
+                entity.EnableGuestExperience,
+                entity.ExposeCancellationToGuests);
         }
 
         if (destinationType == typeof(VenueProfileListResponse))
@@ -57,7 +60,10 @@ public sealed class VenueProfileMappingRule : IDeclaredObjectMappingRule
                 entity.Name,
                 entity.Description,
                 entity.IsActive,
-                entity.CreatedAt);
+                entity.CreatedAt,
+                null,
+                entity.EnableGuestExperience,
+                entity.ExposeCancellationToGuests);
         }
 
         throw new InvalidOperationException(

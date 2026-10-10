@@ -9,6 +9,8 @@ public sealed record VenueProfileListResponse(
     string? Description,
     bool IsActive,
     DateTime CreatedAt,
-    string? SiteName = null
+    string? SiteName = null,
+    bool EnableGuestExperience = false,
+    bool ExposeCancellationToGuests = false
 );
 

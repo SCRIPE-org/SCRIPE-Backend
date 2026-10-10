@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -114,6 +114,8 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
                 Name = request.Name,
                 Description = request.Description,
                 IsActive = true,
+                EnableGuestExperience = request.EnableGuestExperience ?? false,
+                ExposeCancellationToGuests = request.ExposeCancellationToGuests ?? false,
             };
 
             await _repository.AddAsync(entity, ct);

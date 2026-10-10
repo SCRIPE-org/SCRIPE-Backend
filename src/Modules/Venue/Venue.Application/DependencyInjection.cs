@@ -35,6 +35,7 @@ namespace Venue.Application
             services.AddScoped<ResourceBlockAuthoringService>();
             services.AddScoped<ISchedulableResourceReader, SchedulableResourceReader>();
             services.AddScoped<IBookingSlotPolicyValidator, BookingSlotPolicyValidator>();
+            services.AddScoped<GuestSessionTokenService>();
 
             return services;
         }

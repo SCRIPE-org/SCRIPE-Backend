@@ -90,6 +90,11 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
+        if (resource.ArchivedAtUtc.HasValue || resource.PublicationStatus != PublicationStatus.Published)
+        {
+            return Error.Validation("resource.notPublished", _l["booking.resourceNotPublished", "This court or space is not ready for bookings. Please complete setup first."]);
+        }
+
         if (request.Quantity < 1)
         {
             return Error.Validation(ErrorCodes.Range, _l["booking.quantityInvalid"]);
@@ -173,6 +178,7 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
             ToStatus = ReservationStatus.Draft,
             TransitionCode = "T01",
             ActorId = _currentUser.Id,
+            ActorType = "Staff",
             CorrelationId = Guid.NewGuid(),
         }, ct);
 
