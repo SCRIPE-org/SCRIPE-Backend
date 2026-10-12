@@ -16,6 +16,15 @@ public class ContactPointRepository : Repository<ContactPoint, Guid>, IContactPo
     public ContactPointRepository(PartyKernelDbContext context)
     : base(context) { }
 
+    public override Task<ContactPoint?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        DbSet.Where(contactPoint => !contactPoint.IsDeleted && !contactPoint.PartyNavigation.IsDeleted)
+            .FirstOrDefaultAsync(contactPoint => contactPoint.Id.Equals(id), ct);
+
+    public Task<ContactPoint?> GetByIdReadOnlyAsync(Guid id, CancellationToken ct = default) =>
+        AsNoTracking()
+            .Where(contactPoint => !contactPoint.IsDeleted && !contactPoint.PartyNavigation.IsDeleted)
+            .FirstOrDefaultAsync(contactPoint => contactPoint.Id.Equals(id), ct);
+
     public async Task<(IReadOnlyList<ContactPoint> Items, int TotalCount)> GetPagedAsync(
           int page,
           int pageSize,
@@ -28,7 +37,9 @@ public class ContactPointRepository : Repository<ContactPoint, Guid>, IContactPo
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<ContactPoint>());
+        var query = AsNoTracking()
+            .Where(contactPoint => !contactPoint.PartyNavigation.IsDeleted)
+            .Where(new NotDeletedSpec<ContactPoint>());
 
         if (!string.IsNullOrEmpty(search))
         {

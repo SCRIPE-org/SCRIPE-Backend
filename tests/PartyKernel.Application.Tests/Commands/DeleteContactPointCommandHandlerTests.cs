@@ -1,4 +1,3 @@
-using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -15,25 +14,23 @@ using Entity = PartyKernel.Domain.Entities.ContactPoint;
 public sealed class DeleteContactPointCommandHandlerTests
 {
     private readonly IContactPointRepository _repository = Substitute.For<IContactPointRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeleteContactPointCommandHandler _handler;
 
     public DeleteContactPointCommandHandlerTests()
     {
-        _handler = new DeleteContactPointCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeleteContactPointCommandHandler(_repository, _unitOfWork, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsDeletedSuccessfully()
     {
         // Arrange
-        var command = new DeleteContactPointCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var command = new DeleteContactPointCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
         // Act
@@ -47,31 +44,12 @@ public sealed class DeleteContactPointCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
-    {
-        // Arrange
-        var command = new DeleteContactPointCommand("invalid-id");
-        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
-
-        // Act
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-
-        _repository.DidNotReceive().Delete(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new DeleteContactPointCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var command = new DeleteContactPointCommand(decryptedGuid);
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

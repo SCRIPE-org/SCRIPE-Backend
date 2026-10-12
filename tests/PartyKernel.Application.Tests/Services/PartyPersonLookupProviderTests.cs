@@ -166,7 +166,7 @@ public class PartyPersonLookupProviderTests
     }
 
     [Fact]
-    public async Task A_row_with_no_usable_name_falls_back_to_its_id_rather_than_rendering_blank()
+    public async Task A_row_with_no_usable_name_uses_a_safe_label_without_exposing_its_id()
     {
         var person = new PartyPerson { Id = Guid.NewGuid(), PartyId = Guid.NewGuid(), FirstName = "", LastName = " " };
         Returns(person);
@@ -174,7 +174,9 @@ public class PartyPersonLookupProviderTests
         var page = await Provider().SearchAsync(
             new EntityLookupRequest(PartyPersonLookupProvider.PartyPersonKey, null, 1, 20), Scope, default);
 
-        page.Items.Should().ContainSingle().Which.Item.DisplayName.Should().Be(person.Id.ToString());
+        var label = page.Items.Should().ContainSingle().Which.Item.DisplayName;
+        label.Should().Be("Unnamed person");
+        label.Should().NotContain(person.Id.ToString());
     }
 
     [Fact]

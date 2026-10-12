@@ -16,34 +16,35 @@ using Entity = PartyKernel.Domain.Entities.PartyRelationship;
 public sealed class GetPartyRelationshipByIdQueryHandlerTests
 {
     private readonly IPartyRelationshipRepository _repository = Substitute.For<IPartyRelationshipRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetPartyRelationshipByIdQueryHandler _handler;
+    private readonly Guid _tenantId = Guid.NewGuid();
 
     public GetPartyRelationshipByIdQueryHandlerTests()
     {
-        _handler = new GetPartyRelationshipByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _currentUser.TenantId.Returns(_tenantId);
+        _handler = new GetPartyRelationshipByIdQueryHandler(_repository, _currentUser, _mapper, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnResponse_WhenEntityExists()
     {
         // Arrange
-        var query = new GetPartyRelationshipByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
         var expectedResponse = new PartyRelationshipResponse(
-            query.Id,
-            Guid.NewGuid(),
-            Guid.NewGuid(),
+            "encrypted-id",
+            "encrypted-source-party-id",
+            "encrypted-target-party-id",
             "Guardian",
             DateTime.UtcNow,
             null,
             DateTime.UtcNow,
             null);
 
-        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<PartyRelationshipResponse>(existingEntity).Returns(expectedResponse);
 
@@ -59,8 +60,7 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var query = new GetPartyRelationshipByIdQuery("invalid-id");
-        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
+        var query = new GetPartyRelationshipByIdQuery(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -74,10 +74,9 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var query = new GetPartyRelationshipByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
 
-        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

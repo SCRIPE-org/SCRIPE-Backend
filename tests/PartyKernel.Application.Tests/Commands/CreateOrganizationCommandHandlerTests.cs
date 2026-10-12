@@ -15,9 +15,9 @@ public sealed class CreateOrganizationCommandHandlerTests
 {
     private readonly IPartyRepository _parties = Substitute.For<IPartyRepository>();
     private readonly IPartyOrganizationRepository _organizations = Substitute.For<IPartyOrganizationRepository>();
+    private readonly IPartyOrganizationCreateReceiptRepository _receipts = Substitute.For<IPartyOrganizationCreateReceiptRepository>();
     private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly CreateOrganizationCommandHandler _handler;
@@ -28,7 +28,7 @@ public sealed class CreateOrganizationCommandHandlerTests
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
         _partyUsage.TryReserveAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
         _handler = new CreateOrganizationCommandHandler(
-            _parties, _organizations, _partyUsage, _unitOfWork, _idEncryption, _currentUser, _featureChecker);
+            _parties, _organizations, _receipts, _partyUsage, _unitOfWork, _currentUser, _featureChecker);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class CreateOrganizationCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-party-id");
+
         Party? party = null;
         PartyOrganization? profile = null;
         await _parties.AddAsync(Arg.Do<Party>(value => party = value), Arg.Any<CancellationToken>());
@@ -47,7 +47,7 @@ public sealed class CreateOrganizationCommandHandlerTests
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be("encrypted-party-id");
+        result.Value.Should().NotBe(Guid.Empty);
         party.Should().NotBeNull();
         profile.Should().NotBeNull();
         party!.Id.Should().NotBe(Guid.Empty);
@@ -63,7 +63,7 @@ public sealed class CreateOrganizationCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldDefaultDisplayNameToLegalName()
     {
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-party-id");
+
         Party? party = null;
         await _parties.AddAsync(Arg.Do<Party>(value => party = value), Arg.Any<CancellationToken>());
 
@@ -73,6 +73,51 @@ public sealed class CreateOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         party!.DisplayName.Should().Be("Al Ahly");
+    }
+
+    [Fact]
+    public async Task Handle_ReplaysSameIdempotencyKeyAndPayloadWithoutCreatingAnotherParty()
+    {
+        var tenantId = _currentUser.TenantId!.Value;
+        var partyId = Guid.NewGuid();
+        var command = new CreateOrganizationCommand("Al Ahly LLC", "Al Ahly", "org-create-key");
+        _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
+            .Returns(new PartyOrganizationCreateReceipt
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, KeyHash = command.KeyHash!,
+                RequestHash = command.RequestHash, PartyId = partyId
+            });
+
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(partyId);
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _parties.DidNotReceive().AddAsync(Arg.Any<Party>(), Arg.Any<CancellationToken>());
+        await _organizations.DidNotReceive().AddAsync(Arg.Any<PartyOrganization>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsSameIdempotencyKeyWithDifferentPayload()
+    {
+        var tenantId = _currentUser.TenantId!.Value;
+        var command = new CreateOrganizationCommand("Changed Legal Name", null, "org-create-key");
+        _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
+            .Returns(new PartyOrganizationCreateReceipt
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, KeyHash = command.KeyHash!,
+                RequestHash = "different-payload-hash", PartyId = Guid.NewGuid()
+            });
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        result.Error.Type.Should().Be(ErrorType.Conflict);
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

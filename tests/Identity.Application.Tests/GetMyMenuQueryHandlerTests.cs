@@ -108,4 +108,59 @@ public sealed class GetMyMenuQueryHandlerTests
         result.Value.MenuItems.Should().BeEmpty();
         result.Value.WorkspaceGroups.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task Handle_LocksTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    {
+        // When SuperAdmin is in platform context (no tenant), TenantOnly module workspaces
+        // (e.g. Venue, Academy, Football) must be returned in WorkspaceGroups with IsLocked = true
+        // so NexusAppLauncher displays them and allows clicking to select a tenant.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "venue",
+            NameEn = "Venue",
+            NameAr = "Venue",
+            Type = WorkspaceType.Module,
+            ContextScope = WorkspaceContextScope.TenantOnly,
+            SortOrder = 1,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyMenuQuery(WorkspaceKey: null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.WorkspaceGroups.Should().ContainSingle(g => g.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ExcludesTenantOnlyModuleWorkspace_WhenCallerCannotManageSubscriptions_AndHasNoTenantContext()
+    {
+        // When a non-superadmin operator lacks subscription management permissions and has no tenant context,
+        // TenantOnly module workspaces must NOT be shown.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "venue",
+            NameEn = "Venue",
+            NameAr = "Venue",
+            Type = WorkspaceType.Module,
+            ContextScope = WorkspaceContextScope.TenantOnly,
+            SortOrder = 1,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(new[] { "some.other.permission" });
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyMenuQuery(WorkspaceKey: null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.WorkspaceGroups.Should().NotContain(g => g.WorkspaceKey == workspace.Key);
+    }
 }

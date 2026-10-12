@@ -13,23 +13,24 @@ Guid TargetPartyId,
 PartyRelationshipType RelationshipType,
 DateTime ValidFrom,
 DateTime? ValidTo
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];
+    public string RestrictableResource => "partyrelationships";
 }
 
 /// <summary>
 /// Update an existing partyRelationship
 /// </summary>
 public sealed record UpdatePartyRelationshipCommand(
-    string Id,
+    Guid Id,
     Guid SourcePartyId,
     Guid TargetPartyId,
     PartyRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
@@ -39,10 +40,9 @@ public sealed record UpdatePartyRelationshipCommand(
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "partyrelationships" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
-    /// <c>RelationshipType</c>, which encodes real personal associations (who is related to
-    /// whom and how).
+    /// FLS write-path enforcement resource key -- matches the "partyrelationships" key. This
+    /// request replaces every relationship field, including nullable ValidTo, so any configured
+    /// field restriction blocks the whole write.
     /// </summary>
     public string RestrictableResource => "partyrelationships";
 }
@@ -50,7 +50,7 @@ public sealed record UpdatePartyRelationshipCommand(
 /// <summary>
 /// Delete a partyRelationship (soft delete)
 /// </summary>
-public sealed record DeletePartyRelationshipCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeletePartyRelationshipCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];

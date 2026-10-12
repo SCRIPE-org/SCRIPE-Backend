@@ -9,7 +9,7 @@ public sealed class CreatePartyPersonRequest
 {
     [Required]
 
-    public Guid PartyId { get; set; }
+    public string PartyId { get; set; } = string.Empty;
 
     [Required]
 

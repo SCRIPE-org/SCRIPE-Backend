@@ -18,7 +18,7 @@ string? Search = null
 /// <summary>
 /// Get partyRole by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetPartyRoleByIdQuery(string Id) : IQuery<Result<PartyRoleResponse>>, ICacheable
+public sealed record GetPartyRoleByIdQuery(Guid Id) : IQuery<Result<PartyRoleResponse>>, ICacheable
 {
     public string CacheKey => $"PartyRoles:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

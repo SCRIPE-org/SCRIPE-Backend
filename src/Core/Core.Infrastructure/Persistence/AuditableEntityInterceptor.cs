@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
@@ -88,7 +89,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
                     newValues = SerializeValues(
                         entry.CurrentValues.Properties.ToDictionary(
                             p => p.Name,
-                            p => entry.CurrentValues[p]
+                            p => GetAuditSafeValue(p, entry.CurrentValues[p])
                         )
                     );
                     break;
@@ -108,8 +109,8 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
                         if (!Equals(original, current))
                         {
-                            oldDict[prop.Name] = original;
-                            newDict[prop.Name] = current;
+                            oldDict[prop.Name] = GetAuditSafeValue(prop, original);
+                            newDict[prop.Name] = GetAuditSafeValue(prop, current);
                             changedList.Add(prop.Name);
                         }
                     }
@@ -134,7 +135,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
                     oldValues = SerializeValues(
                         entry.OriginalValues.Properties.ToDictionary(
                             p => p.Name,
-                            p => entry.OriginalValues[p]
+                            p => GetAuditSafeValue(p, entry.OriginalValues[p])
                         )
                     );
                     break;
@@ -187,6 +188,11 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         );
         return idProp?.GetValue(entity)?.ToString();
     }
+
+    private static object? GetAuditSafeValue(Microsoft.EntityFrameworkCore.Metadata.IProperty property, object? value) =>
+        property.PropertyInfo?.IsDefined(typeof(AuditRedactedAttribute), inherit: true) == true
+            ? "[REDACTED]"
+            : value;
 
     private string SerializeValues(object values)
     {

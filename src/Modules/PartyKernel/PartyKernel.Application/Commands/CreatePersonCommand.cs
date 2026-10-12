@@ -13,12 +13,15 @@ public sealed record CreatePersonCommand(
     string? GivenName,
     string? MiddleNames,
     string? FamilyName,
-    string IdempotencyKey) : ICommand<string>, IInvalidatesCache, IRequireFeature
+    string? IdempotencyKey = null,
+    Guid? LinkedAdminId = null,
+    Guid? LinkedUserId = null) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:", "PartyPeople:"];
+    public string RestrictableResource => "party-people";
 
-    public string KeyHash => Hash(IdempotencyKey);
+    public string? KeyHash => string.IsNullOrWhiteSpace(IdempotencyKey) ? null : Hash(IdempotencyKey);
 
     public string RequestHash => Hash(JsonSerializer.Serialize(new
     {
@@ -26,7 +29,9 @@ public sealed record CreatePersonCommand(
         DisplayName,
         GivenName,
         MiddleNames,
-        FamilyName
+        FamilyName,
+        LinkedAdminId,
+        LinkedUserId
     }));
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

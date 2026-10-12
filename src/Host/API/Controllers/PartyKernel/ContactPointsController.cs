@@ -1,7 +1,10 @@
 using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Authorization;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
@@ -20,15 +23,21 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("PartyKernel")]
+[Resource("contact-points")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class ContactPointsController : ControllerBase
 {
+    private const int MaxEncryptedReferenceLength = 128;
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _localizer;
 
-    public ContactPointsController(ISender mediator)
+    public ContactPointsController(ISender mediator, IIdEncryptionService idEncryption, ILocalizer localizer)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
+        _localizer = localizer;
     }
 
     /// <summary>
@@ -58,7 +67,12 @@ public class ContactPointsController : ControllerBase
     [PermissionRequired("contact-points.view")]
     public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
-        var query = new GetContactPointByIdQuery(id);
+        if (!TryDecryptRouteId(id, out var contactPointId))
+        {
+            return InvalidContactPointId();
+        }
+
+        var query = new GetContactPointByIdQuery(contactPointId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -71,13 +85,20 @@ public class ContactPointsController : ControllerBase
     [PermissionRequired("contact-points.create")]
     public async Task<IActionResult> Create(
           [FromBody] CreateContactPointRequest request,
+          [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
           CancellationToken ct = default)
     {
+        if (!TryDecryptPartyId(request.PartyId, out var partyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+        }
+
         var command = new CreateContactPointCommand(
-        request.PartyId,
+        partyId,
         request.Type,
         request.Value,
-        request.IsPrimary
+        request.IsPrimary,
+        idempotencyKey
         );
         var result = await _mediator.Send(command, ct);
 
@@ -86,7 +107,8 @@ public class ContactPointsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        var encryptedId = _idEncryption.Encrypt(result.Value);
+        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
     }
 
     /// <summary>
@@ -99,13 +121,26 @@ public class ContactPointsController : ControllerBase
           [FromBody] UpdateContactPointRequest request,
           CancellationToken ct = default)
     {
+        if (!TryDecryptRouteId(id, out var contactPointId))
+        {
+            return InvalidContactPointId();
+        }
+
+        if (!TryDecryptPartyId(request.PartyId, out var partyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+        }
+
         var command = new UpdateContactPointCommand(
-        id,
-        request.PartyId,
+        contactPointId,
+        partyId,
         request.Type,
         request.Value,
         request.IsPrimary
-        );
+        )
+        {
+            RowVersion = request.RowVersion
+        };
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -123,9 +158,36 @@ public class ContactPointsController : ControllerBase
     [PermissionRequired("contact-points.delete")]
     public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
     {
-        var command = new DeleteContactPointCommand(id);
+        if (!TryDecryptRouteId(id, out var contactPointId))
+        {
+            return InvalidContactPointId();
+        }
+
+        var command = new DeleteContactPointCommand(contactPointId);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
+    private bool TryDecryptPartyId(string? token, out Guid partyId)
+    {
+        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
+            ? null
+            : _idEncryption.TryDecrypt(token);
+        partyId = decrypted.GetValueOrDefault();
+        return decrypted.HasValue && partyId != Guid.Empty;
+    }
+
+    private bool TryDecryptRouteId(string? token, out Guid id)
+    {
+        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
+            ? null
+            : _idEncryption.TryDecrypt(token);
+        id = decrypted.GetValueOrDefault();
+        return decrypted.HasValue && id != Guid.Empty;
+    }
+
+    private IActionResult InvalidContactPointId() => this.ErrorResult(Error.NotFound(
+        ErrorCodes.InvalidId,
+        _localizer["entity.invalidId", new { entity = _localizer.Entity("contactPoint") }]));
 }

@@ -38,14 +38,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var localizer = Substitute.For<ILocalizer>();
 
         await using var context = database.CreateContext(tenantId);
-        var handler = new GetPartyProfileByIdQueryHandler(
-            new PartyRepository(context),
-            new PartyPersonRepository(context),
-            new PartyOrganizationRepository(context),
-            idEncryption,
-            localizer);
+        var handler = CreateProfileHandler(context, idEncryption, localizer, tenantId);
 
-        var result = await handler.Handle(new GetPartyProfileByIdQuery("encrypted-party-id"), CancellationToken.None);
+        var result = await handler.Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("encrypted-party-id", result.Value.Id);
@@ -69,14 +64,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var handler = new GetPartyProfileByIdQueryHandler(
-            new PartyRepository(context),
-            new PartyPersonRepository(context),
-            new PartyOrganizationRepository(context),
-            idEncryption,
-            localizer);
+        var handler = CreateProfileHandler(context, idEncryption, localizer, foreignTenantId);
 
-        var result = await handler.Handle(new GetPartyProfileByIdQuery("encrypted-party-id"), CancellationToken.None);
+        var result = await handler.Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotFound, result.Error.Code);
@@ -103,14 +93,14 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var handler = new CreateOrganizationCommandHandler(
             new PartyRepository(context),
             new PartyOrganizationRepository(context),
+            new PartyOrganizationCreateReceiptRepository(context),
             new PartyTenantUsageStore(context, currentUser, new PartyKernelUnitOfWork(context)),
             new PartyKernelUnitOfWork(context),
-            idEncryption,
             currentUser,
             featureChecker);
 
         var create = () => handler.Handle(
-            new CreateOrganizationCommand("Test Legal Name", "Test Display Name"),
+            new CreateOrganizationCommand("Test Legal Name", "Test Display Name", "org-failure-key"),
             CancellationToken.None);
 
         await Assert.ThrowsAsync<DbUpdateException>(create);
@@ -118,7 +108,89 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var verificationContext = database.CreateContext(tenantId);
         Assert.Equal(0, await verificationContext.Parties.IgnoreQueryFilters().CountAsync());
         Assert.Equal(0, await verificationContext.PartyOrganizations.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(0, await verificationContext.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync());
         Assert.Equal(0, (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+    }
+
+    [Fact]
+    public async Task CreateOrganization_SameKeyReplayReturnsOriginalEncryptedPartyAndCreatesNoSecondIdentity()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var database = new PartyKernelSqliteTestDatabase();
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
+        var features = Substitute.For<IFeatureChecker>();
+        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+            .Returns(-1);
+
+        async Task<Guid> CreateAsync()
+        {
+            await using var context = database.CreateContext(tenantId);
+            var currentUser = CreateCurrentUser(tenantId);
+            var unitOfWork = new PartyKernelUnitOfWork(context);
+            var handler = new CreateOrganizationCommandHandler(
+                new PartyRepository(context), new PartyOrganizationRepository(context),
+                new PartyOrganizationCreateReceiptRepository(context),
+                new PartyTenantUsageStore(context, currentUser, unitOfWork), unitOfWork, currentUser, features);
+            var result = await handler.Handle(
+                new CreateOrganizationCommand("Northstar LLC", "Northstar", "org-retry-key"), CancellationToken.None);
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+            return result.Value;
+        }
+
+        var first = await CreateAsync();
+        var replay = await CreateAsync();
+
+        Assert.Equal(first, replay);
+        Assert.NotEqual(Guid.Empty, replay);
+        await using var verification = database.CreateContext(tenantId);
+        Assert.Equal(1, await verification.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
+        Assert.Equal(1, await verification.PartyOrganizations.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
+        Assert.Equal(1, await verification.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(1, (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+    }
+
+    [Fact]
+    public async Task CreateOrganization_ConcurrentSameKeyCommitsOneRootProfileReceiptAndQuotaSlot()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var database = new PartyKernelSqliteTestDatabase();
+        await using (var seed = database.CreateContext(tenantId))
+        {
+            seed.PartyTenantUsages.Add(PartyTenantUsage.Initialize(tenantId, 0));
+            await seed.SaveChangesAsync();
+        }
+
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
+        var features = Substitute.For<IFeatureChecker>();
+        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+            .Returns(-1);
+        var saveBarrier = new CoordinatedSaves();
+
+        async Task<Guid> CreateAsync(bool firstWriter)
+        {
+            await using var context = database.CreateContext(tenantId);
+            var currentUser = CreateCurrentUser(tenantId);
+            var unitOfWork = new CoordinatedUnitOfWork(new PartyKernelUnitOfWork(context), saveBarrier, firstWriter);
+            var handler = new CreateOrganizationCommandHandler(
+                new PartyRepository(context), new PartyOrganizationRepository(context),
+                new PartyOrganizationCreateReceiptRepository(context),
+                new PartyTenantUsageStore(context, currentUser, unitOfWork), unitOfWork, currentUser, features);
+            var result = await handler.Handle(
+                new CreateOrganizationCommand("Northstar LLC", "Northstar", "org-concurrent-key"), CancellationToken.None);
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+            return result.Value;
+        }
+
+        var results = await Task.WhenAll(CreateAsync(firstWriter: true), CreateAsync(firstWriter: false));
+
+        Assert.Equal(results[0], results[1]);
+        await using var verification = database.CreateContext(tenantId);
+        Assert.Equal(1, await verification.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
+        Assert.Equal(1, await verification.PartyOrganizations.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
+        Assert.Equal(1, await verification.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(1, (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
     }
 
     [Fact]
@@ -139,7 +211,6 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             new PartyPersonCreateReceiptRepository(context),
             new PartyTenantUsageStore(context, currentUser, new PartyKernelUnitOfWork(context)),
             new PartyKernelUnitOfWork(context),
-            idEncryption,
             currentUser,
             featureChecker,
             Substitute.For<ILocalizer>());
@@ -152,6 +223,155 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Equal(0, await verificationContext.PartyPeople.IgnoreQueryFilters().CountAsync());
         Assert.Equal(0, await verificationContext.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync());
         Assert.Equal(0, (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+    }
+
+    [Fact]
+    public async Task CreatePartyPerson_ReturnsConflictWhenSoftDeletedSubtypeStillReservesPartyId()
+    {
+        var tenantId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        await using var database = new PartyKernelSqliteTestDatabase();
+        await using (var seed = database.CreateContext(tenantId))
+        {
+            seed.Parties.Add(new Party
+            {
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Person,
+                DisplayName = "Person with retained profile",
+            });
+            seed.PartyPeople.Add(new PartyPerson
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PartyId = partyId,
+                FullName = "Retained Person",
+                IsDeleted = true,
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        var currentUser = CreateCurrentUser(tenantId);
+        await using (var context = database.CreateContext(tenantId))
+        {
+            var handler = new CreatePartyPersonCommandHandler(
+                new PartyPersonRepository(context),
+                new PartyRepository(context),
+                new PartyKernelUnitOfWork(context),
+                Substitute.For<ILocalizer>(),
+                currentUser);
+
+            var result = await handler.Handle(
+                new CreatePartyPersonCommand(partyId, "New", "Profile", null, false),
+                CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(ErrorCodes.AlreadyExists, result.Error.Code);
+        }
+
+        await using var verification = database.CreateContext(tenantId);
+        Assert.Equal(1, await verification.PartyPeople.IgnoreQueryFilters()
+            .CountAsync(x => x.TenantId == tenantId && x.PartyId == partyId));
+
+        var foreignTenantId = Guid.NewGuid();
+        await using var foreignContext = database.CreateContext(foreignTenantId);
+        Assert.False(await new PartyPersonRepository(foreignContext)
+            .PartyIdExistsAsync(partyId, foreignTenantId));
+    }
+
+    [Fact]
+    public async Task CreatePartyOrganization_ReturnsConflictWhenSoftDeletedSubtypeStillReservesPartyId()
+    {
+        var tenantId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        await using var database = new PartyKernelSqliteTestDatabase();
+        await using (var seed = database.CreateContext(tenantId))
+        {
+            seed.Parties.Add(new Party
+            {
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Organization,
+                DisplayName = "Organization with retained profile",
+            });
+            seed.PartyOrganizations.Add(new PartyOrganization
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PartyId = partyId,
+                LegalName = "Retained Organization",
+                IsDeleted = true,
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        var currentUser = CreateCurrentUser(tenantId);
+        await using (var context = database.CreateContext(tenantId))
+        {
+            var handler = new CreatePartyOrganizationCommandHandler(
+                new PartyOrganizationRepository(context),
+                new PartyRepository(context),
+                new PartyKernelUnitOfWork(context),
+                Substitute.For<ILocalizer>(),
+                currentUser);
+
+            var result = await handler.Handle(
+                new CreatePartyOrganizationCommand(partyId, "New Legal Name", null),
+                CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(ErrorCodes.AlreadyExists, result.Error.Code);
+        }
+
+        await using var verification = database.CreateContext(tenantId);
+        Assert.Equal(1, await verification.PartyOrganizations.IgnoreQueryFilters()
+            .CountAsync(x => x.TenantId == tenantId && x.PartyId == partyId));
+
+        var foreignTenantId = Guid.NewGuid();
+        await using var foreignContext = database.CreateContext(foreignTenantId);
+        Assert.False(await new PartyOrganizationRepository(foreignContext)
+            .PartyIdExistsAsync(partyId, foreignTenantId));
+    }
+
+    [Fact]
+    public async Task CreateContactPoint_WhenReceiptInsertFails_RollsBackContactPoint()
+    {
+        var tenantId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        await using var database = new PartyKernelSqliteTestDatabase();
+        await using (var seed = database.CreateContext(tenantId))
+        {
+            seed.Parties.Add(new Party
+            {
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Person,
+                DisplayName = "ContactPoint atomicity fixture",
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        var currentUser = CreateCurrentUser(tenantId);
+        await using (var context = database.CreateContext(tenantId, new FailContactPointReceiptInsertInterceptor()))
+        {
+            var unitOfWork = new PartyKernelUnitOfWork(context);
+            var handler = new CreateContactPointCommandHandler(
+                new ContactPointRepository(context),
+                new ContactPointCreateReceiptRepository(context),
+                new PartyRepository(context),
+                unitOfWork,
+                Substitute.For<ILocalizer>(),
+                currentUser);
+
+            await Assert.ThrowsAsync<DbUpdateException>(() => handler.Handle(
+                new CreateContactPointCommand(partyId, ContactPointType.Phone, "+12025550142", false, "atomicity-key"),
+                CancellationToken.None));
+        }
+
+        await using var verificationContext = database.CreateContext(tenantId);
+        Assert.Equal(0, await verificationContext.ContactPoints.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(0, await verificationContext.ContactPointCreateReceipts.IgnoreQueryFilters().CountAsync());
+        Assert.Single(await verificationContext.Parties.IgnoreQueryFilters().ToListAsync());
     }
 
     [Fact]
@@ -178,11 +398,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.TryDecrypt("encrypted-party-id").Returns(partyId);
         ids.Encrypt(partyId).Returns("encrypted-party-id");
         await using var context = database.CreateContext(tenantId);
-        var handler = new GetPartyProfileByIdQueryHandler(
-            new PartyRepository(context), new PartyPersonRepository(context),
-            new PartyOrganizationRepository(context), ids, Substitute.For<ILocalizer>());
+        var handler = CreateProfileHandler(context, ids, Substitute.For<ILocalizer>(), tenantId);
 
-        var result = await handler.Handle(new GetPartyProfileByIdQuery("encrypted-party-id"), CancellationToken.None);
+        var result = await handler.Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Person", result.Value.Type);
@@ -216,11 +434,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         await using var context = database.CreateContext(foreignTenantId);
-        var handler = new GetPartyProfileByIdQueryHandler(
-            new PartyRepository(context), new PartyPersonRepository(context),
-            new PartyOrganizationRepository(context), ids, localizer);
+        var handler = CreateProfileHandler(context, ids, localizer, foreignTenantId);
 
-        var result = await handler.Handle(new GetPartyProfileByIdQuery("foreign-id"), CancellationToken.None);
+        var result = await handler.Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotFound, result.Error.Code);
@@ -254,12 +470,11 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         var handler = new GetPartyPersonByIdQueryHandler(
             new PartyPersonRepository(foreignContext),
-            idEncryption,
             Substitute.For<AstraFlow.Mapper.IMapper>(),
             localizer);
 
         var result = await handler.Handle(
-            new GetPartyPersonByIdQuery("encrypted-person-id"), CancellationToken.None);
+            new GetPartyPersonByIdQuery(personId), CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotFound, result.Error.Code);
@@ -276,7 +491,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
-        async Task<string> CreateAsync()
+        async Task<Guid> CreateAsync()
         {
             await using var context = database.CreateContext(tenantId);
             var currentUser = Substitute.For<ICurrentUser>();
@@ -285,8 +500,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new PartyRepository(context), new PartyPersonRepository(context),
                 new PartyPersonCreateReceiptRepository(context),
                 new PartyTenantUsageStore(context, currentUser, new PartyKernelUnitOfWork(context)),
-                new PartyKernelUnitOfWork(context),
-                ids, currentUser, featureChecker, Substitute.For<ILocalizer>());
+                new PartyKernelUnitOfWork(context), currentUser, featureChecker, Substitute.For<ILocalizer>());
             var result = await handler.Handle(
                 new CreatePersonCommand("أحمد", null, null, null, null, "stable-retry-key"),
                 CancellationToken.None);
@@ -316,7 +530,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
-        async Task<string> CreateAsync(string key)
+        async Task<Guid> CreateAsync(string key)
         {
             await using var context = database.CreateContext(tenantId);
             var currentUser = CreateCurrentUser(tenantId);
@@ -327,7 +541,6 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new PartyPersonCreateReceiptRepository(context),
                 new PartyTenantUsageStore(context, currentUser, unitOfWork),
                 unitOfWork,
-                ids,
                 currentUser,
                 features,
                 Substitute.For<ILocalizer>());
@@ -358,7 +571,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
-        async Task<Result<string>> CreateAsync(string fullName)
+        async Task<Result<Guid>> CreateAsync(string fullName)
         {
             await using var context = database.CreateContext(tenantId);
             var currentUser = CreateCurrentUser(tenantId);
@@ -369,7 +582,6 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new PartyPersonCreateReceiptRepository(context),
                 new PartyTenantUsageStore(context, currentUser, unitOfWork),
                 unitOfWork,
-                ids,
                 currentUser,
                 features,
                 Substitute.For<ILocalizer>());
@@ -452,7 +664,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             new PartyRepository(context), new PartyPersonRepository(context),
             new PartyPersonCreateReceiptRepository(context),
             new PartyTenantUsageStore(context, currentUser, unitOfWork),
-            unitOfWork, ids, currentUser, features, Substitute.For<ILocalizer>());
+            unitOfWork, currentUser, features, Substitute.For<ILocalizer>());
         var command = new CreatePersonCommand("Mariam", null, null, null, null, "quota-boundary-key");
 
         var created = await handler.Handle(command, CancellationToken.None);
@@ -550,7 +762,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             .Returns(-1);
         var saveBarrier = new CoordinatedSaves();
 
-        async Task<string> CreateAsync(bool firstWriter)
+        async Task<Guid> CreateAsync(bool firstWriter)
         {
             await using var context = database.CreateContext(tenantId);
             var currentUser = CreateCurrentUser(tenantId);
@@ -560,7 +772,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new PartyRepository(context), new PartyPersonRepository(context),
                 new PartyPersonCreateReceiptRepository(context),
                 new PartyTenantUsageStore(context, currentUser, unitOfWork),
-                unitOfWork, ids, currentUser, features, Substitute.For<ILocalizer>());
+                unitOfWork, currentUser, features, Substitute.For<ILocalizer>());
 
             var result = await handler.Handle(
                 new CreatePersonCommand("Same Concurrent Person", null, null, null, null, "concurrent-same-key"),
@@ -625,12 +837,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var ids = Substitute.For<IIdEncryptionService>();
             ids.TryDecrypt("party-id").Returns(partyId);
             var handler = new DeletePartyCommandHandler(
-                new PartyRepository(context), ids, new PartyKernelUnitOfWork(context),
+                new PartyRepository(context), new PartyKernelUnitOfWork(context),
                 Substitute.For<ILocalizer>(),
                 new PartyTenantUsageStore(context, CreateCurrentUser(tenantId), new PartyKernelUnitOfWork(context)),
                 CreateCurrentUser(tenantId));
 
-            var result = await handler.Handle(new DeletePartyCommand("party-id"), CancellationToken.None);
+            var result = await handler.Handle(new DeletePartyCommand(partyId), CancellationToken.None);
             Assert.True(result.IsSuccess);
         }
 
@@ -668,10 +880,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var currentUser = CreateCurrentUser(tenantId);
             var unitOfWork = new PartyKernelUnitOfWork(context);
             var handler = new DeletePartyCommandHandler(
-                new PartyRepository(context), ids, unitOfWork,
+                new PartyRepository(context), unitOfWork,
                 Substitute.For<ILocalizer>(),
                 new PartyTenantUsageStore(context, currentUser, unitOfWork), currentUser);
-            return await handler.Handle(new DeletePartyCommand("party-id"), CancellationToken.None);
+            return await handler.Handle(new DeletePartyCommand(partyId), CancellationToken.None);
         }
 
         var firstDelete = await DeleteAsync();
@@ -748,8 +960,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             new PartyRepository(context), new PartyPersonRepository(context),
             new PartyPersonCreateReceiptRepository(context),
             new PartyTenantUsageStore(context, currentUser, new PartyKernelUnitOfWork(context)),
-            new PartyKernelUnitOfWork(context),
-            ids, currentUser, featureChecker, Substitute.For<ILocalizer>());
+            new PartyKernelUnitOfWork(context), currentUser, featureChecker, Substitute.For<ILocalizer>());
 
         var result = await handler.Handle(
             new CreatePersonCommand(fullName, null, null, null, null, $"key-{Guid.NewGuid():N}"),
@@ -763,6 +974,30 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Null(person.FirstName);
         Assert.Null(person.LastName);
         Assert.Null(person.FamilyName);
+    }
+
+    private static GetPartyProfileByIdQueryHandler CreateProfileHandler(
+        PartyKernelDbContext context,
+        IIdEncryptionService ids,
+        ILocalizer localizer,
+        Guid tenantId)
+    {
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.HasPermissionForTenant("party-people.view", tenantId).Returns(true);
+        currentUser.HasPermissionForTenant("party-organizations.view", tenantId).Returns(true);
+        var restrictions = Substitute.For<IRestrictedFieldsResolver>();
+        restrictions.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+
+        return new GetPartyProfileByIdQueryHandler(
+            new PartyRepository(context),
+            new PartyPersonRepository(context),
+            new PartyOrganizationRepository(context),
+            ids,
+            currentUser,
+            restrictions,
+            localizer);
     }
 
     private static async Task<Guid> SeedOrganizationAsync(PartyKernelSqliteTestDatabase database, Guid tenantId)
@@ -1024,6 +1259,56 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 || command.CommandText.Contains("PartyPeople", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException("Injected Person profile insert failure.");
+            }
+        }
+    }
+
+    private sealed class FailContactPointReceiptInsertInterceptor : DbCommandInterceptor
+    {
+        public override InterceptionResult<DbDataReader> ReaderExecuting(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result)
+        {
+            ThrowForReceiptInsert(command);
+            return result;
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowForReceiptInsert(command);
+            return ValueTask.FromResult(result);
+        }
+
+        public override InterceptionResult<int> NonQueryExecuting(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result)
+        {
+            ThrowForReceiptInsert(command);
+            return result;
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowForReceiptInsert(command);
+            return ValueTask.FromResult(result);
+        }
+
+        private static void ThrowForReceiptInsert(DbCommand command)
+        {
+            if (command.CommandText.TrimStart().StartsWith("INSERT", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains("contact_point_create_receipts", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DbUpdateException("Injected ContactPoint receipt insert failure.");
             }
         }
     }

@@ -41,8 +41,8 @@ public sealed class PartyMappingRule : IDeclaredObjectMappingRule
                 _ids.Encrypt(entity.Id),
                 entity.Type.ToString(),
                 entity.DisplayName,
-                entity.LinkedAdminId,
-                entity.LinkedUserId
+                _ids.Encrypt(entity.LinkedAdminId),
+                _ids.Encrypt(entity.LinkedUserId)
             );
         }
 
@@ -52,8 +52,8 @@ public sealed class PartyMappingRule : IDeclaredObjectMappingRule
                 _ids.Encrypt(entity.Id),
                 entity.Type.ToString(),
                 entity.DisplayName,
-                entity.LinkedAdminId,
-                entity.LinkedUserId,
+                _ids.Encrypt(entity.LinkedAdminId),
+                _ids.Encrypt(entity.LinkedUserId),
                 entity.CreatedAt,
                 entity.ModifiedAt);
         }

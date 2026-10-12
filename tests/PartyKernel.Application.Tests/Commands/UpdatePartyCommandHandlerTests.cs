@@ -16,7 +16,6 @@ using Entity = PartyKernel.Domain.Entities.Party;
 public sealed class UpdatePartyCommandHandlerTests
 {
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
@@ -25,7 +24,7 @@ public sealed class UpdatePartyCommandHandlerTests
 
     public UpdatePartyCommandHandlerTests()
     {
-        _handler = new UpdatePartyCommandHandler(_repository, _idEncryption, _unitOfWork, _adminReader, _userReader, _l);
+        _handler = new UpdatePartyCommandHandler(_repository, _unitOfWork, _adminReader, _userReader, _l);
     }
 
     [Fact]
@@ -33,11 +32,12 @@ public sealed class UpdatePartyCommandHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        var existing = new Entity { Id = id, Type = PartyType.Person, DisplayName = "Old Name" };
-        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        var tenantId = Guid.NewGuid();
+        var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Old Name" };
+
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "New Name", null, null);
+        var command = new UpdatePartyCommand(id, PartyType.Person, "New Name", null, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -53,8 +53,8 @@ public sealed class UpdatePartyCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        _idEncryption.TryDecrypt("bad-id").Returns(Guid.Empty);
-        var command = new UpdatePartyCommand("bad-id", PartyType.Person, "Name", null, null);
+
+        var command = new UpdatePartyCommand(Guid.Empty, PartyType.Person, "Name", null, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -70,10 +70,10 @@ public sealed class UpdatePartyCommandHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "Name", null, null);
+        var command = new UpdatePartyCommand(id, PartyType.Person, "Name", null, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -92,12 +92,12 @@ public sealed class UpdatePartyCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
         var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Old Name" };
-        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _adminReader.GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "New Name", adminId, null);
+        var command = new UpdatePartyCommand(id, PartyType.Person, "New Name", adminId, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -116,13 +116,13 @@ public sealed class UpdatePartyCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var foreignAdminId = Guid.NewGuid();
         var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Old Name" };
-        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _adminReader.GetByIdAsync(tenantId, foreignAdminId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Organization, "New Name", foreignAdminId, null);
+        var command = new UpdatePartyCommand(id, PartyType.Organization, "New Name", foreignAdminId, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -142,13 +142,13 @@ public sealed class UpdatePartyCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var foreignUserId = Guid.NewGuid();
         var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Old Name" };
-        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _userReader.GetByIdAsync(tenantId, foreignUserId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Organization, "New Name", null, foreignUserId);
+        var command = new UpdatePartyCommand(id, PartyType.Organization, "New Name", null, foreignUserId);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -160,39 +160,68 @@ public sealed class UpdatePartyCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task Handle_ShouldSkipLinkedAdminValidation_WhenPartyHasNoTenant()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantAndLinkedIdentityIsRequested(bool linkAdmin)
     {
-        // Arrange — system-level party (TenantId null): no tenant context to validate
-        // the cross-module reference against, so the pre-existing behavior (unvalidated
-        // assignment) is preserved rather than inventing new rules for this edge case.
+        // The platform query scope can surface TenantId=null rows. The update
+        // command must not attach tenant-scoped identities without a tenant fence.
         var id = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var linkedId = Guid.NewGuid();
         var existing = new Entity { Id = id, TenantId = null, Type = PartyType.Person, DisplayName = "Old Name" };
-        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "New Name", adminId, null);
+        var command = new UpdatePartyCommand(id,
+            PartyType.Person,
+            "New Name",
+            linkAdmin ? linkedId : null,
+            linkAdmin ? null : linkedId);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        existing.LinkedAdminId.Should().Be(adminId);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existing.DisplayName.Should().Be("Old Name");
+        existing.LinkedAdminId.Should().BeNull();
+        existing.LinkedUserId.Should().BeNull();
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantEvenWithoutLinkedIdentities()
+    {
+        var id = Guid.NewGuid();
+        var existing = new Entity { Id = id, TenantId = null, Type = PartyType.Person, DisplayName = "Old Name" };
+
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var result = await _handler.Handle(
+            new UpdatePartyCommand(id, PartyType.Person, "Changed Name", null, null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existing.DisplayName.Should().Be("Old Name");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Handle_ShouldRejectTypeChange_WhenPartyAlreadyExists()
     {
         var id = Guid.NewGuid();
-        var existing = new Entity { Id = id, Type = PartyType.Person, DisplayName = "Original" };
-        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        var tenantId = Guid.NewGuid();
+        var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Original" };
+
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var result = await _handler.Handle(
-            new UpdatePartyCommand("encrypted-id", PartyType.Organization, "Changed", null, null),
+            new UpdatePartyCommand(id, PartyType.Organization, "Changed", null, null),
             CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();

@@ -31,6 +31,8 @@ public abstract class PartyKernelDbContext : BaseDbContext
     public DbSet<Party> Parties => Set<Party>();
     public DbSet<PartyTenantUsage> PartyTenantUsages => Set<PartyTenantUsage>();
     public DbSet<PartyPersonCreateReceipt> PartyPersonCreateReceipts => Set<PartyPersonCreateReceipt>();
+    public DbSet<PartyOrganizationCreateReceipt> PartyOrganizationCreateReceipts => Set<PartyOrganizationCreateReceipt>();
+    public DbSet<ContactPointCreateReceipt> ContactPointCreateReceipts => Set<ContactPointCreateReceipt>();
     public DbSet<PartyPerson> PartyPeople => Set<PartyPerson>();
     public DbSet<PartyOrganization> PartyOrganizations => Set<PartyOrganization>();
     public DbSet<PartyRole> PartyRoles => Set<PartyRole>();

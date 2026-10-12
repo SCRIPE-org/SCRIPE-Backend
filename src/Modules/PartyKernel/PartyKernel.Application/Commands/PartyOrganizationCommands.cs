@@ -11,21 +11,22 @@ public sealed record CreatePartyOrganizationCommand(
 Guid PartyId,
 string LegalName,
 string? TaxId
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];
+    public string RestrictableResource => "partyorganizations";
 }
 
 /// <summary>
 /// Update an existing partyOrganization
 /// </summary>
 public sealed record UpdatePartyOrganizationCommand(
-    string Id,
+    Guid Id,
     Guid PartyId,
     string LegalName,
     string? TaxId
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
@@ -35,13 +36,9 @@ public sealed record UpdatePartyOrganizationCommand(
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "partyorganizations" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
-    /// <c>LegalName</c> and <c>TaxId</c> (a tax/financial identifier). <c>TaxId</c> is nullable
-    /// and the handler assigns it unconditionally (no <c>!= null</c> guard) -- a caller
-    /// restricted on it can still send an explicit <c>null</c> to silently clear it, the same
-    /// accepted patch-safety trade-off <c>UpdateAdminCommandHandler</c> documents for its own
-    /// nullable fields.
+    /// FLS write-path enforcement resource key -- matches the "partyorganizations" key.
+    /// This full replacement includes nullable TaxId, whose null value is a meaningful clear.
+    /// Blanket enforcement avoids treating CLR defaults as proof that a restricted value was omitted.
     /// </summary>
     public string RestrictableResource => "partyorganizations";
 }
@@ -49,7 +46,7 @@ public sealed record UpdatePartyOrganizationCommand(
 /// <summary>
 /// Delete a partyOrganization (soft delete)
 /// </summary>
-public sealed record DeletePartyOrganizationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeletePartyOrganizationCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];

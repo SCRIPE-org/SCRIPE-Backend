@@ -39,7 +39,6 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
 {
     private readonly IMergeCandidateRepository _repository = Substitute.For<IMergeCandidateRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -52,7 +51,6 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
     private readonly Guid _entityId = Guid.NewGuid();
     private readonly Guid _primaryPartyId = Guid.NewGuid();
     private readonly Guid _duplicatePartyId = Guid.NewGuid();
-    private const string EncryptedId = "encrypted-merge-candidate-id";
     private const string OriginalReason = "Matching surname";
 
     public UpdateMergeCandidateFieldRestrictionTests()
@@ -60,7 +58,6 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_entityId);
 
         _entity = new Entity
         {
@@ -82,7 +79,6 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
         _handler = new UpdateMergeCandidateCommandHandler(
             _repository,
             _partyRepository,
-            _idEncryption,
             _unitOfWork,
             _l
         );
@@ -103,7 +99,7 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
 
     private UpdateMergeCandidateCommand BuildCommand(string? reason) =>
         new(
-            EncryptedId,
+            _entityId,
             _primaryPartyId,
             _duplicatePartyId,
             MergeCandidateStatus.Confirmed,

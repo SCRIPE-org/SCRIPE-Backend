@@ -33,7 +33,6 @@ using Entity = PartyKernel.Domain.Entities.Party;
 public sealed class UpdatePartyFieldRestrictionTests
 {
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
@@ -46,7 +45,7 @@ public sealed class UpdatePartyFieldRestrictionTests
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
-    private const string EncryptedId = "enc-party-id";
+    private readonly Guid _tenantId = Guid.NewGuid();
     private const string OriginalDisplayName = "Old Name";
 
     public UpdatePartyFieldRestrictionTests()
@@ -54,11 +53,12 @@ public sealed class UpdatePartyFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_id);
+
 
         _entity = new Entity
         {
             Id = _id,
+            TenantId = _tenantId,
             Type = PartyType.Person,
             DisplayName = OriginalDisplayName,
         };
@@ -66,7 +66,6 @@ public sealed class UpdatePartyFieldRestrictionTests
 
         _handler = new UpdatePartyCommandHandler(
             _repository,
-            _idEncryption,
             _unitOfWork,
             _adminReader,
             _userReader,
@@ -100,7 +99,7 @@ public sealed class UpdatePartyFieldRestrictionTests
     {
         SetRestrictedFields("parties"); // nothing restricted for "parties"
 
-        var command = new UpdatePartyCommand(EncryptedId, PartyType.Person, "New Name", null, null);
+        var command = new UpdatePartyCommand(_id, PartyType.Person, "New Name", null, null);
 
         var result = await RunThroughBehavior(command);
 
@@ -115,7 +114,7 @@ public sealed class UpdatePartyFieldRestrictionTests
     {
         SetRestrictedFields("parties", "DisplayName");
 
-        var command = new UpdatePartyCommand(EncryptedId, PartyType.Person, "Attacker Name", null, null);
+        var command = new UpdatePartyCommand(_id, PartyType.Person, "Attacker Name", null, null);
 
         var result = await RunThroughBehavior(command);
 
@@ -140,7 +139,7 @@ public sealed class UpdatePartyFieldRestrictionTests
             .GetRestrictedFieldsAsync("parties", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdatePartyCommand(EncryptedId, PartyType.Person, "New Name", null, null);
+        var command = new UpdatePartyCommand(_id, PartyType.Person, "New Name", null, null);
 
         var result = await RunThroughBehavior(command);
 

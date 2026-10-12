@@ -15,34 +15,30 @@ public sealed class UpdateMergeCandidateCommandHandler : IRequestHandler<UpdateM
 {
     private readonly IMergeCandidateRepository _repository;
     private readonly IPartyRepository _partyRepository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateMergeCandidateCommandHandler(
         IMergeCandidateRepository repository,
         IPartyRepository partyRepository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer)
     {
         _repository = repository;
         _partyRepository = partyRepository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
     }
 
     public async Task<Result> Handle(UpdateMergeCandidateCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("mergeCandidate") }]);
         }
-        var id = decrypted.Value;
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)

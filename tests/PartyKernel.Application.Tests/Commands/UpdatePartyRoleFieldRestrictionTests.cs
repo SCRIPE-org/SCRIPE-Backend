@@ -35,7 +35,6 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
 {
     private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -47,14 +46,12 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
 
     private readonly Guid _entityId = Guid.NewGuid();
     private readonly Guid _partyId = Guid.NewGuid();
-    private const string EncryptedId = "encrypted-role-id";
 
     public UpdatePartyRoleFieldRestrictionTests()
     {
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_entityId);
 
         _entity = new Entity
         {
@@ -72,7 +69,6 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
         _handler = new UpdatePartyRoleCommandHandler(
             _repository,
             _partyRepository,
-            _idEncryption,
             _unitOfWork,
             _l
         );
@@ -92,7 +88,7 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
     }
 
     private UpdatePartyRoleCommand BuildCommand(PartyRoleType roleType) =>
-        new(EncryptedId, _partyId, roleType, DateTime.UtcNow, null);
+        new(_entityId, _partyId, roleType, DateTime.UtcNow, null);
 
     private Task<Result> RunThroughBehavior(UpdatePartyRoleCommand command) =>
         _behavior.Handle(

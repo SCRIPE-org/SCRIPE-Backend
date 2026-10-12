@@ -39,9 +39,12 @@ public sealed class PartyRelationshipMappingRule : IDeclaredObjectMappingRule
         {
             return new PartyRelationshipListResponse(
                 _ids.Encrypt(entity.Id),
+                _ids.Encrypt(entity.SourcePartyId),
+                _ids.Encrypt(entity.TargetPartyId),
                 entity.RelationshipType.ToString(),
                 entity.ValidFrom,
-                entity.ValidTo
+                entity.ValidTo,
+                entity.CreatedAt
             );
         }
 
@@ -49,8 +52,8 @@ public sealed class PartyRelationshipMappingRule : IDeclaredObjectMappingRule
         {
             return new PartyRelationshipResponse(
                 _ids.Encrypt(entity.Id),
-                entity.SourcePartyId,
-                entity.TargetPartyId,
+                _ids.Encrypt(entity.SourcePartyId),
+                _ids.Encrypt(entity.TargetPartyId),
                 entity.RelationshipType.ToString(),
                 entity.ValidFrom,
                 entity.ValidTo,

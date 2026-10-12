@@ -70,10 +70,16 @@ public sealed class GetMyWorkspacesQueryHandler
         var adminPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // ── Gate 2: Context Scope Filtering ────────────────────────────────────────────
+        // Can this admin manage subscriptions? (determines locked workspace visibility)
+        var canManageSubscriptions = isSuperAdmin
+            || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
+
         var contextFiltered = workspaces.Where(w =>
             w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
             (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
-            (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly)
+            (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly) ||
+            (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
+                && w.Type == Identity.Domain.Entities.WorkspaceType.Module && canManageSubscriptions)
         ).ToList();
 
         // ── Gate 3 prep: Pre-compute module unlock status ──────────────────────────────
@@ -102,10 +108,6 @@ public sealed class GetMyWorkspacesQueryHandler
         // non-SuperAdmin needs it for visibility checks.
         IReadOnlyList<Identity.Domain.Entities.MenuItem> allMenuItems =
             await _menuItemRepository.GetAllActiveAsync(ct);
-
-        // Can this admin manage subscriptions? (determines locked workspace visibility)
-        var canManageSubscriptions = isSuperAdmin
-            || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
 
         // ── Fetch Pins ────────────────────────────────────────────────────────────────
         IReadOnlyList<Identity.Domain.Entities.AdminWorkspacePin> pins =

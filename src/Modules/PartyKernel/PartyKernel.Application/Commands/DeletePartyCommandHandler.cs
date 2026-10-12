@@ -14,7 +14,6 @@ namespace PartyKernel.Application.Commands;
 public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyCommand, Result>
 {
     private readonly IPartyRepository _repository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly IPartyTenantUsageStore _partyUsage;
@@ -22,14 +21,12 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
 
     public DeletePartyCommandHandler(
         IPartyRepository repository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
         IPartyTenantUsageStore partyUsage,
         ICurrentUser currentUser)
     {
         _repository = repository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _partyUsage = partyUsage;
@@ -38,14 +35,13 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
 
     public async Task<Result> Handle(DeletePartyCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("party") }]);
         }
-        var id = decrypted.Value;
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)

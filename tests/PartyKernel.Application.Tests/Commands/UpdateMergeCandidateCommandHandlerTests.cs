@@ -17,14 +17,13 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
 {
     private readonly IMergeCandidateRepository _repository = Substitute.For<IMergeCandidateRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdateMergeCandidateCommandHandler _handler;
 
     public UpdateMergeCandidateCommandHandlerTests()
     {
-        _handler = new UpdateMergeCandidateCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateMergeCandidateCommandHandler(_repository, _partyRepository, _unitOfWork, _l);
     }
 
     [Fact]
@@ -32,8 +31,8 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
     {
         var primaryPartyId = Guid.NewGuid();
         var duplicatePartyId = Guid.NewGuid();
-        var command = new UpdateMergeCandidateCommand("encrypted-id", primaryPartyId, duplicatePartyId, MergeCandidateStatus.Confirmed, 95.5m, "Confirmed by data steward");
         var decryptedGuid = Guid.NewGuid();
+        var command = new UpdateMergeCandidateCommand(decryptedGuid, primaryPartyId, duplicatePartyId, MergeCandidateStatus.Confirmed, 95.5m, "Confirmed by data steward");
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
@@ -44,7 +43,6 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
             Reason = "Matching surname"
         };
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _partyRepository.GetByIdAsync(primaryPartyId, Arg.Any<CancellationToken>()).Returns(new Party { Id = primaryPartyId });
         _partyRepository.GetByIdAsync(duplicatePartyId, Arg.Any<CancellationToken>()).Returns(new Party { Id = duplicatePartyId });
@@ -64,8 +62,7 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
-        var command = new UpdateMergeCandidateCommand("invalid-id", Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Rejected, 40.0m, "Rejected on review");
-        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
+        var command = new UpdateMergeCandidateCommand(Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Rejected, 40.0m, "Rejected on review");
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -78,10 +75,9 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
-        var command = new UpdateMergeCandidateCommand("encrypted-id", Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Merged, 99.0m, "Merged into primary record");
         var decryptedGuid = Guid.NewGuid();
+        var command = new UpdateMergeCandidateCommand(decryptedGuid, Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Merged, 99.0m, "Merged into primary record");
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -99,10 +95,9 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
         // Arrange -- recovery: PrimaryPartyId/DuplicatePartyId were previously assigned with
         // zero existence/tenant check.
         var decryptedGuid = Guid.NewGuid();
-        var command = new UpdateMergeCandidateCommand("encrypted-id", Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Pending, 50.0m, null);
+        var command = new UpdateMergeCandidateCommand(decryptedGuid, Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Pending, 50.0m, null);
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _partyRepository.GetByIdAsync(command.PrimaryPartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -120,10 +115,9 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new UpdateMergeCandidateCommand("encrypted-id", Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Pending, 50.0m, null);
+        var command = new UpdateMergeCandidateCommand(decryptedGuid, Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Pending, 50.0m, null);
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _partyRepository.GetByIdAsync(command.PrimaryPartyId, Arg.Any<CancellationToken>())
             .Returns(new Party { Id = command.PrimaryPartyId });
@@ -143,12 +137,11 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
     {
         // Gap: nothing previously stopped a party from being recorded as its own merge
         // duplicate.
-        var decryptedGuid = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        var command = new UpdateMergeCandidateCommand("encrypted-id", partyId, partyId, MergeCandidateStatus.Confirmed, 95.5m, "Confirmed by data steward");
+        var decryptedGuid = Guid.NewGuid();
+        var command = new UpdateMergeCandidateCommand(decryptedGuid, partyId, partyId, MergeCandidateStatus.Confirmed, 95.5m, "Confirmed by data steward");
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
         var result = await _handler.Handle(command, CancellationToken.None);

@@ -1,5 +1,7 @@
 # Party P1 backend integrity follow-up
 
+> **Execution update (2026-10-11):** This report records the earlier source-only checkpoint. The later authorized local continuation added Organization create receipts and the PostgreSQL/SQL Server/Oracle migration files, then verified authenticated persisted HTTP behavior on isolated PostgreSQL `SCRIPE_PARTY_E2E_20261011_RUN2`. Its current pass/fail/NOT_RUN matrix is in `CONTACTS_REAL_API_E2E_RESULTS.md`; do not use the older scope/build/database statements below as current status.
+
 ## Scope and pre-existing state
 
 This is a local, uncommitted follow-up on `codex/partykernel-p1-atomic-identity-2026-10-08`, starting at `50a906470819aab9d034be80e799694c971dc83a`. The checkout already had 105 modified/untracked entries at the start of this turn, including the earlier PartyKernel P1 implementation and unrelated Identity/Integrations edits. Those changes were preserved. No remote Git operation, branch switch, commit, schema migration, seeder, or database connection was used.
@@ -18,7 +20,8 @@ This is a local, uncommitted follow-up on `codex/partykernel-p1-atomic-identity-
 - Person and Organization repositories require an active Party parent across ID, Party-ID, paged, generic collection, predicate, and specification read paths. Soft deletion still affects only the root; child data and audit history remain intact, and restoring the root makes its profile visible again.
 - Person detail now includes additive `encryptedPartyId`, produced through the existing `SecureIdMapper`. Legacy raw `partyId` and existing DOB/minor fields remain for compatibility and are subject to configured FLS.
 - SQLite relational coverage now verifies quota conflict translation and rollback, unrelated concurrency propagation, same-key replay at full quota, and Person/Organization visibility after root soft-delete and restore.
-- API integration coverage exercises auth, quota status mapping, and the canonical safe profile projection through the real API host pipeline. A probe of the legacy Person detail route returned an empty 404, so that response's conditional FLS projection remains unverified over HTTP; see `PARTY_P1_SECURITY_AND_INTEGRITY_RESULTS.md`.
+- API integration coverage now exercises anonymous/permission denials, unrestricted and restricted Person detail responses, foreign-tenant NotFound mapping, encrypted Party ID, and the safe profile through the real host pipeline. The prior 404 came from using `/PartyPeople/`; the app-wide route token transformer serves `/party-people/`. The controller FLS resource is explicitly aligned with the permission key.
+- Independent Person/Organization subtype DELETE now returns a conflict and does not mutate the child; retiring the identity must go through the Party root so an active root cannot lose its required profile. Root deletion hides the retained child and releases tenant quota once; repeated delete returns NotFound.
 
 ## Atomicity and persistence
 

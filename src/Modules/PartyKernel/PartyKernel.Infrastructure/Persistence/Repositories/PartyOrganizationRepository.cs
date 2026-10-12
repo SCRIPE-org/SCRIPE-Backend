@@ -21,6 +21,11 @@ public class PartyOrganizationRepository : Repository<PartyOrganization, Guid>, 
     public Task<PartyOrganization?> GetByPartyIdAsync(Guid partyId, CancellationToken ct = default) =>
         AsNoTracking().Where(HasActiveParty()).FirstOrDefaultAsync(organization => organization.PartyId == partyId && !organization.IsDeleted, ct);
 
+    public Task<PartyOrganization?> GetLookupByIdAsync(Guid id, CancellationToken ct = default) =>
+        DbSet.AsNoTracking()
+            .Where(HasCoherentActiveParty())
+            .FirstOrDefaultAsync(organization => organization.Id == id, ct);
+
     public override async Task<PartyOrganization?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         await DbSet.Where(organization => !organization.IsDeleted && !organization.PartyNavigation.IsDeleted)
             .FirstOrDefaultAsync(organization => organization.Id.Equals(id), ct);
@@ -109,19 +114,58 @@ public class PartyOrganizationRepository : Repository<PartyOrganization, Guid>, 
         return (items, totalCount);
     }
 
+    public async Task<(IReadOnlyList<PartyOrganization> Items, int TotalCount)> GetLookupPagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 1;
+        if (pageSize > 100) pageSize = 100;
+
+        var query = DbSet.AsNoTracking()
+            .Where(HasCoherentActiveParty())
+            .Where(new NotDeletedSpec<PartyOrganization>());
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(new PartyOrganizationSearchSpec(search.Trim()));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(organization => organization.CreatedAt)
+            .ThenBy(organization => organization.PartyId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+        return (items, totalCount);
+    }
+
     private static Expression<Func<PartyOrganization, bool>> HasActiveParty() =>
         organization => organization.PartyNavigation != null && !organization.PartyNavigation.IsDeleted;
 
-    public async Task<bool> PartyIdExistsAsync(Guid partyId, Guid? excludeId = null, CancellationToken ct = default)
+    private static Expression<Func<PartyOrganization, bool>> HasCoherentActiveParty() =>
+        organization => organization.PartyNavigation != null &&
+                        !organization.PartyNavigation.IsDeleted &&
+                        organization.IsActive &&
+                        organization.PartyNavigation.IsActive &&
+                        organization.PartyNavigation.Type == PartyKernel.Domain.Enums.PartyType.Organization &&
+                        organization.PartyNavigation.TenantId == organization.TenantId;
+
+    public async Task<bool> PartyIdExistsAsync(
+        Guid partyId,
+        Guid tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default)
     {
-        // NOTE: this intentionally does NOT filter out soft-deleted rows. The DB unique index
-        // on PartyId (PartyOrganizationConfiguration.cs: HasIndex(e => e.PartyId).IsUnique(),
-        // no filter) still contains soft-deleted rows, so excluding them here would let the
-        // app-level check pass while SaveChanges then throws a unique-constraint violation
-        // (unhandled 500). Counting soft-deleted rows keeps this check consistent with the DB
-        // constraint and returns a clean Conflict. The PartyId frees up once the soft-delete
-        // cleanup job purges the row.
-        return await AsNoTracking()
-            .AnyAsync(e => e.PartyId == partyId && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
+        // The DB unique index reserves soft-deleted PartyIds until purge. Ignore repository and
+        // tenant query filters only for this existence probe, then apply the authenticated tenant
+        // explicitly so a soft-deleted row produces a clean Conflict without widening reads.
+        return await DbSet.IgnoreQueryFilters()
+            .AnyAsync(e => e.TenantId == tenantId
+                && e.PartyId == partyId
+                && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
     }
 }

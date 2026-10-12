@@ -14,32 +14,28 @@ namespace PartyKernel.Application.Commands;
 public sealed class DeletePartyRoleCommandHandler : IRequestHandler<DeletePartyRoleCommand, Result>
 {
     private readonly IPartyRoleRepository _repository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public DeletePartyRoleCommandHandler(
         IPartyRoleRepository repository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer)
     {
         _repository = repository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
     }
 
     public async Task<Result> Handle(DeletePartyRoleCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("partyRole") }]);
         }
-        var id = decrypted.Value;
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)

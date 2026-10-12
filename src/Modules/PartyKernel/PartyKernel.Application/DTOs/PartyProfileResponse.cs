@@ -7,6 +7,6 @@ namespace PartyKernel.Application.DTOs;
 public sealed record PartyProfileResponse(
     string Id,
     string Type,
-    string DisplayName,
+    string? DisplayName,
     string? FullName,
     string? LegalName);

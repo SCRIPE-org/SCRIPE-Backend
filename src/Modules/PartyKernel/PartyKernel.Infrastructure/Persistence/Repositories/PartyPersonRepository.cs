@@ -112,16 +112,18 @@ public class PartyPersonRepository : Repository<PartyPerson, Guid>, IPartyPerson
     private static Expression<Func<PartyPerson, bool>> HasActiveParty() =>
         person => person.PartyNavigation != null && !person.PartyNavigation.IsDeleted;
 
-    public async Task<bool> PartyIdExistsAsync(Guid partyId, Guid? excludeId = null, CancellationToken ct = default)
+    public async Task<bool> PartyIdExistsAsync(
+        Guid partyId,
+        Guid tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default)
     {
-        // NOTE: this intentionally does NOT filter out soft-deleted rows. The DB unique index
-        // on PartyId (PartyPersonConfiguration.cs: HasIndex(e => e.PartyId).IsUnique(), no
-        // filter) still contains soft-deleted rows, so excluding them here would let the
-        // app-level check pass while SaveChanges then throws a unique-constraint violation
-        // (unhandled 500). Counting soft-deleted rows keeps this check consistent with the DB
-        // constraint and returns a clean Conflict. The PartyId frees up once the soft-delete
-        // cleanup job purges the row.
-        return await AsNoTracking()
-            .AnyAsync(e => e.PartyId == partyId && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
+        // The DB unique index reserves soft-deleted PartyIds until purge. Ignore repository and
+        // tenant query filters only for this existence probe, then apply the authenticated tenant
+        // explicitly so a soft-deleted row produces a clean Conflict without widening reads.
+        return await DbSet.IgnoreQueryFilters()
+            .AnyAsync(e => e.TenantId == tenantId
+                && e.PartyId == partyId
+                && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
     }
 }

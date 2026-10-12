@@ -2,6 +2,8 @@ using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
+using Core.Application.Abstractions;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
@@ -25,10 +27,12 @@ namespace API.Controllers;
 public class PartyRelationshipsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public PartyRelationshipsController(ISender mediator)
+    public PartyRelationshipsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -58,7 +62,12 @@ public class PartyRelationshipsController : ControllerBase
     [PermissionRequired("party-relationships.view")]
     public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
-        var query = new GetPartyRelationshipByIdQuery(id);
+        if (!TryDecryptId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "PartyRelationship ID is invalid."));
+        }
+
+        var query = new GetPartyRelationshipByIdQuery(entityId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -73,9 +82,19 @@ public class PartyRelationshipsController : ControllerBase
           [FromBody] CreatePartyRelationshipRequest request,
           CancellationToken ct = default)
     {
+        if (!TryDecryptId(request.SourcePartyId, out var sourcePartyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Source Party ID is invalid."));
+        }
+
+        if (!TryDecryptId(request.TargetPartyId, out var targetPartyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Target Party ID is invalid."));
+        }
+
         var command = new CreatePartyRelationshipCommand(
-        request.SourcePartyId,
-        request.TargetPartyId,
+        sourcePartyId,
+        targetPartyId,
         request.RelationshipType,
         request.ValidFrom,
         request.ValidTo
@@ -87,7 +106,8 @@ public class PartyRelationshipsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        var encryptedId = _idEncryption.Encrypt(result.Value);
+        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
     }
 
     /// <summary>
@@ -100,14 +120,32 @@ public class PartyRelationshipsController : ControllerBase
           [FromBody] UpdatePartyRelationshipRequest request,
           CancellationToken ct = default)
     {
+        if (!TryDecryptId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "PartyRelationship ID is invalid."));
+        }
+
+        if (!TryDecryptId(request.SourcePartyId, out var sourcePartyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Source Party ID is invalid."));
+        }
+
+        if (!TryDecryptId(request.TargetPartyId, out var targetPartyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Target Party ID is invalid."));
+        }
+
         var command = new UpdatePartyRelationshipCommand(
-        id,
-        request.SourcePartyId,
-        request.TargetPartyId,
+        entityId,
+        sourcePartyId,
+        targetPartyId,
         request.RelationshipType,
         request.ValidFrom,
         request.ValidTo
-        );
+        )
+        {
+            RowVersion = request.RowVersion
+        };
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -125,9 +163,23 @@ public class PartyRelationshipsController : ControllerBase
     [PermissionRequired("party-relationships.delete")]
     public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
     {
-        var command = new DeletePartyRelationshipCommand(id);
+        if (!TryDecryptId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "PartyRelationship ID is invalid."));
+        }
+
+        var command = new DeletePartyRelationshipCommand(entityId);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    private bool TryDecryptId(string? token, out Guid partyId)
+    {
+        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > 2048 || Guid.TryParse(token, out _)
+            ? null
+            : _idEncryption.TryDecrypt(token);
+        partyId = decrypted.GetValueOrDefault();
+        return decrypted.HasValue && partyId != Guid.Empty;
     }
 }

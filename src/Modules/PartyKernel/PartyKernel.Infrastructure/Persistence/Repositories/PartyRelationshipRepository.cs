@@ -17,6 +17,7 @@ public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, 
     : base(context) { }
 
     public async Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+          Guid tenantId,
           int page,
           int pageSize,
           string? search = null,
@@ -28,7 +29,9 @@ public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, 
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<PartyRelationship>());
+        var query = AsNoTracking()
+            .Where(new NotDeletedSpec<PartyRelationship>())
+            .Where(relationship => relationship.TenantId == tenantId);
 
         if (!string.IsNullOrEmpty(search))
         {

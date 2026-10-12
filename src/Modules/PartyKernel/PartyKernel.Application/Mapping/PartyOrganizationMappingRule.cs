@@ -39,8 +39,10 @@ public sealed class PartyOrganizationMappingRule : IDeclaredObjectMappingRule
         {
             return new PartyOrganizationListResponse(
                 _ids.Encrypt(entity.Id),
+                _ids.Encrypt(entity.PartyId),
                 entity.LegalName,
-                entity.TaxId
+                entity.TaxId,
+                entity.CreatedAt
             );
         }
 
@@ -48,7 +50,7 @@ public sealed class PartyOrganizationMappingRule : IDeclaredObjectMappingRule
         {
             return new PartyOrganizationResponse(
                 _ids.Encrypt(entity.Id),
-                entity.PartyId,
+                _ids.Encrypt(entity.PartyId),
                 entity.LegalName,
                 entity.TaxId,
                 entity.CreatedAt,

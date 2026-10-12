@@ -1,5 +1,6 @@
 using API.Extensions;
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Authorization;
 using AstraFlow.Mediator;
@@ -26,10 +27,12 @@ namespace API.Controllers;
 public class PartyPeopleController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public PartyPeopleController(ISender mediator)
+    public PartyPeopleController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -59,7 +62,12 @@ public class PartyPeopleController : ControllerBase
     [PermissionRequired("party-people.view")]
     public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
-        var query = new GetPartyPersonByIdQuery(id);
+        if (!TryDecryptRouteId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid."));
+        }
+
+        var query = new GetPartyPersonByIdQuery(entityId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -74,8 +82,13 @@ public class PartyPeopleController : ControllerBase
           [FromBody] CreatePartyPersonRequest request,
           CancellationToken ct = default)
     {
+        if (!TryDecryptPartyId(request.PartyId, out var partyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+        }
+
         var command = new CreatePartyPersonCommand(
-        request.PartyId,
+        partyId,
         request.FirstName,
         request.LastName,
         request.DateOfBirth,
@@ -88,7 +101,8 @@ public class PartyPeopleController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        var encryptedId = _idEncryption.Encrypt(result.Value);
+        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
     }
 
     /// <summary>
@@ -101,14 +115,27 @@ public class PartyPeopleController : ControllerBase
           [FromBody] UpdatePartyPersonRequest request,
           CancellationToken ct = default)
     {
+        if (!TryDecryptRouteId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid."));
+        }
+
+        if (!TryDecryptPartyId(request.PartyId, out var partyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+        }
+
         var command = new UpdatePartyPersonCommand(
-        id,
-        request.PartyId,
+        entityId,
+        partyId,
         request.FirstName,
         request.LastName,
         request.DateOfBirth,
         request.IsMinor
-        );
+        )
+        {
+            RowVersion = request.RowVersion
+        };
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -126,9 +153,35 @@ public class PartyPeopleController : ControllerBase
     [PermissionRequired("party-people.delete")]
     public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
     {
-        var command = new DeletePartyPersonCommand(id);
+        if (!TryDecryptRouteId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid."));
+        }
+
+        var command = new DeletePartyPersonCommand(entityId);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+    private bool TryDecryptRouteId(string? token, out Guid id)
+    {
+        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > 128
+            ? null
+            : _idEncryption.TryDecrypt(token);
+        id = decrypted.GetValueOrDefault();
+        return decrypted.HasValue && id != Guid.Empty;
+    }
+
+    private bool TryDecryptPartyId(string? token, out Guid partyId)
+    {
+        var decrypted = string.IsNullOrWhiteSpace(token) ? null : _idEncryption.TryDecrypt(token);
+        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+        {
+            partyId = decrypted.Value;
+            return true;
+        }
+
+        partyId = Guid.Empty;
+        return false;
     }
 }

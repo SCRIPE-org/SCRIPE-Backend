@@ -11,17 +11,18 @@ using PartyKernel.Domain.Interfaces;
 namespace PartyKernel.Application.Commands;
 
 /// <summary>Atomically creates a tenant-owned Party, Person profile, and idempotency receipt.</summary>
-public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCommand, Result<string>>
+public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCommand, Result<Guid>>
 {
     private readonly IPartyRepository _parties;
     private readonly IPartyPersonRepository _people;
     private readonly IPartyPersonCreateReceiptRepository _receipts;
     private readonly IPartyTenantUsageStore _partyUsage;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _localizer;
+    private readonly IAdminReader? _adminReader;
+    private readonly IUserReader? _userReader;
 
     public CreatePersonCommandHandler(
         IPartyRepository parties,
@@ -29,23 +30,25 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         IPartyPersonCreateReceiptRepository receipts,
         IPartyTenantUsageStore partyUsage,
         IPartyKernelUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IAdminReader? adminReader = null,
+        IUserReader? userReader = null)
     {
         _parties = parties;
         _people = people;
         _receipts = receipts;
         _partyUsage = partyUsage;
         _unitOfWork = unitOfWork;
-        _idEncryption = idEncryption;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
         _localizer = localizer;
+        _adminReader = adminReader;
+        _userReader = userReader;
     }
 
-    public async Task<Result<string>> Handle(CreatePersonCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(CreatePersonCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
@@ -53,12 +56,27 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        var existing = await _receipts.FindAsync(tenantId.Value, request.KeyHash, ct);
-        if (existing is not null)
+        if (request.KeyHash is not null)
         {
-            return existing.RequestHash == request.RequestHash
-                ? _idEncryption.Encrypt(existing.PartyId)
-                : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+            var existing = await _receipts.FindAsync(tenantId.Value, request.KeyHash, ct);
+            if (existing is not null)
+            {
+                return existing.RequestHash == request.RequestHash
+                    ? existing.PartyId
+                    : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+            }
+        }
+
+        var linkedAdminError = await ValidateLinkedAdminAsync(tenantId.Value, request.LinkedAdminId, ct);
+        if (linkedAdminError is not null)
+        {
+            return linkedAdminError;
+        }
+
+        var linkedUserError = await ValidateLinkedUserAsync(tenantId.Value, request.LinkedUserId, ct);
+        if (linkedUserError is not null)
+        {
+            return linkedUserError;
         }
 
         var maxParties = await _featureChecker.GetLimitAsync(
@@ -76,7 +94,9 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             Id = partyId,
             TenantId = tenantId.Value,
             Type = PartyType.Person,
-            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.FullName : request.DisplayName
+            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.FullName : request.DisplayName,
+            LinkedAdminId = request.LinkedAdminId,
+            LinkedUserId = request.LinkedUserId
         };
         var person = new PartyPerson
         {
@@ -87,17 +107,18 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             MiddleNames = NullIfWhiteSpace(request.MiddleNames),
             FamilyName = NullIfWhiteSpace(request.FamilyName)
         };
-        var receipt = new PartyPersonCreateReceipt
-        {
-            TenantId = tenantId.Value,
-            KeyHash = request.KeyHash,
-            RequestHash = request.RequestHash,
-            PartyId = partyId
-        };
-
         await _parties.AddAsync(party, ct);
         await _people.AddAsync(person, ct);
-        await _receipts.AddAsync(receipt, ct);
+        if (request.KeyHash is not null)
+        {
+            await _receipts.AddAsync(new PartyPersonCreateReceipt
+            {
+                TenantId = tenantId.Value,
+                KeyHash = request.KeyHash,
+                RequestHash = request.RequestHash,
+                PartyId = partyId
+            }, ct);
+        }
         // All repositories use the same scoped PartyKernelDbContext. One SaveChanges call is
         // wrapped in EF Core's relational transaction, so root, child and receipt commit together.
         PartyCreateSaveOutcome saveOutcome;
@@ -110,13 +131,13 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             // A concurrent same-key winner may have committed while this SaveChanges lost the
             // unique-key race. Resolve only from the durable tenant-scoped receipt; unrelated
             // database failures still propagate without logging request PII.
-            if (!ct.IsCancellationRequested)
+            if (request.KeyHash is not null && !ct.IsCancellationRequested)
             {
                 var winner = await _receipts.FindAsync(tenantId.Value, request.KeyHash, CancellationToken.None);
                 if (winner is not null)
                 {
                     return winner.RequestHash == request.RequestHash
-                        ? _idEncryption.Encrypt(winner.PartyId)
+                        ? winner.PartyId
                         : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
                 }
             }
@@ -128,12 +149,15 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         {
             // A same-key winner takes precedence over quota exhaustion: a client retry after a
             // lost response must replay the durable result even when the winner used the last slot.
-            var winner = await _receipts.FindAsync(tenantId.Value, request.KeyHash, ct);
-            if (winner is not null)
+            if (request.KeyHash is not null)
             {
-                return winner.RequestHash == request.RequestHash
-                    ? _idEncryption.Encrypt(winner.PartyId)
-                    : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+                var winner = await _receipts.FindAsync(tenantId.Value, request.KeyHash, ct);
+                if (winner is not null)
+                {
+                    return winner.RequestHash == request.RequestHash
+                        ? winner.PartyId
+                        : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+                }
             }
 
             return Error.Validation(
@@ -141,9 +165,41 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
                 "The maximum party profiles limit was reached by a concurrent create.");
         }
 
-        return _idEncryption.Encrypt(partyId);
+        return partyId;
     }
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private async Task<Error?> ValidateLinkedAdminAsync(Guid tenantId, Guid? adminId, CancellationToken ct)
+    {
+        if (!adminId.HasValue)
+        {
+            return null;
+        }
+
+        if (_adminReader is null)
+        {
+            return Error.Problem("Linked Admin references are unavailable.");
+        }
+
+        var result = await _adminReader.GetByIdAsync(tenantId, adminId.Value, ct);
+        return result.IsSuccess ? null : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("admin"));
+    }
+
+    private async Task<Error?> ValidateLinkedUserAsync(Guid tenantId, Guid? userId, CancellationToken ct)
+    {
+        if (!userId.HasValue)
+        {
+            return null;
+        }
+
+        if (_userReader is null)
+        {
+            return Error.Problem("Linked User references are unavailable.");
+        }
+
+        var result = await _userReader.GetByIdAsync(tenantId, userId.Value, ct);
+        return result.IsSuccess ? null : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("user"));
+    }
 }

@@ -18,7 +18,7 @@ string? Search = null
 /// <summary>
 /// Get mergeCandidate by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetMergeCandidateByIdQuery(string Id) : IQuery<Result<MergeCandidateResponse>>, ICacheable
+public sealed record GetMergeCandidateByIdQuery(Guid Id) : IQuery<Result<MergeCandidateResponse>>, ICacheable
 {
     public string CacheKey => $"MergeCandidates:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

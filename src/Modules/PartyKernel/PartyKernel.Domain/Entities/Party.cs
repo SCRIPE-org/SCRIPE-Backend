@@ -31,6 +31,7 @@ public class Party : AuditableEntity<Guid>, ITenantAwareEntity
     }
 
     public PartyType Type { get; init; }
+    [AuditRedacted]
     public string DisplayName { get; set; } =
     null!;
     public Guid? LinkedAdminId { get; set; }

@@ -19,10 +19,13 @@ public interface IPartyPersonRepository : IRepository<PartyPerson, Guid>
           CancellationToken ct = default);
 
     /// <summary>
-    /// Whether a PartyPerson already exists for this PartyId, optionally excluding one row
-    /// (for Update). Matches the DB's own unfiltered unique index on PartyId exactly
-    /// (PartyPersonConfiguration.cs) -- deliberately not scoped to non-deleted rows only, see
-    /// the implementation for why.
+    /// Whether a PartyPerson row exists for this tenant and PartyId, optionally excluding one
+    /// row for Update. Includes soft-deleted rows because the database's unique PartyId index
+    /// also reserves them until purge.
     /// </summary>
-    Task<bool> PartyIdExistsAsync(Guid partyId, Guid? excludeId = null, CancellationToken ct = default);
+    Task<bool> PartyIdExistsAsync(
+        Guid partyId,
+        Guid tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default);
 }

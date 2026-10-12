@@ -15,25 +15,23 @@ using Entity = PartyKernel.Domain.Entities.MergeCandidate;
 public sealed class DeleteMergeCandidateCommandHandlerTests
 {
     private readonly IMergeCandidateRepository _repository = Substitute.For<IMergeCandidateRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeleteMergeCandidateCommandHandler _handler;
 
     public DeleteMergeCandidateCommandHandlerTests()
     {
-        _handler = new DeleteMergeCandidateCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeleteMergeCandidateCommandHandler(_repository, _unitOfWork, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsDeletedSuccessfully()
     {
         // Arrange
-        var command = new DeleteMergeCandidateCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var command = new DeleteMergeCandidateCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
         // Act
@@ -50,8 +48,7 @@ public sealed class DeleteMergeCandidateCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeleteMergeCandidateCommand("invalid-id");
-        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
+        var command = new DeleteMergeCandidateCommand(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -68,10 +65,9 @@ public sealed class DeleteMergeCandidateCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new DeleteMergeCandidateCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var command = new DeleteMergeCandidateCommand(decryptedGuid);
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

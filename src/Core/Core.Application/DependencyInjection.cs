@@ -49,11 +49,6 @@ public static class ApplicationServiceExtensions
         // ── AstraFlow Mediator (v1.6.0 builder-based registration) ────────────
         // ORDERING IS SECURITY-CRITICAL. Post-handler unwinds in reverse.
         // DO NOT reorder without a full security review.
-        var allAssemblyMarkerTypes = new List<Type>(handlerAssemblyMarkerTypes)
-        {
-            typeof(ApplicationServiceExtensions)
-        };
-
         services.AddAstraFlowMediator(
             builder =>
             {

@@ -12,6 +12,7 @@ public interface IPartyRelationshipRepository : IRepository<PartyRelationship, G
     /// Get paginated list of partyRelationships with optional search
     /// </summary>
     Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+          Guid tenantId,
           int page,
           int pageSize,
           string? search = null,

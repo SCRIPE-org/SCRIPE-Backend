@@ -16,34 +16,30 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
 {
     private readonly IPartyPersonRepository _repository;
     private readonly IPartyRepository _partyRepository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdatePartyPersonCommandHandler(
         IPartyPersonRepository repository,
         IPartyRepository partyRepository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer)
     {
         _repository = repository;
         _partyRepository = partyRepository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
     }
 
     public async Task<Result> Handle(UpdatePartyPersonCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("partyPerson") }]);
         }
-        var id = decrypted.Value;
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
@@ -75,7 +71,11 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
         // Pre-empt the DB's real unique index on PartyId (PartyPersonConfiguration.cs) with a
         // clean Conflict instead of an unhandled DbUpdateException at SaveChanges. Excludes
         // this entity's own id so re-saving the same PartyId isn't a false conflict.
-        if (await _repository.PartyIdExistsAsync(request.PartyId, entity.Id, ct))
+        if (await _repository.PartyIdExistsAsync(
+                request.PartyId,
+                entity.TenantId ?? Guid.Empty,
+                entity.Id,
+                ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyPerson"));
         }

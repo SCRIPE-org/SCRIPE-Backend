@@ -1,4 +1,4 @@
-// FILE-EXCEPTION: file length
+﻿// FILE-EXCEPTION: file length
 using Bogus;
 using Core.Domain.Entities;
 using Core.Domain.Enums;

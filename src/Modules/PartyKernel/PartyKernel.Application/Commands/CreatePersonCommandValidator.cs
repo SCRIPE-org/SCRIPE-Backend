@@ -11,6 +11,7 @@ public sealed class CreatePersonCommandValidator : AbstractValidator<CreatePerso
         RuleFor(x => x.GivenName).MaximumLength(150);
         RuleFor(x => x.MiddleNames).MaximumLength(300);
         RuleFor(x => x.FamilyName).MaximumLength(150);
-        RuleFor(x => x.IdempotencyKey).NotEmpty().MaximumLength(200);
+        When(x => !string.IsNullOrWhiteSpace(x.IdempotencyKey), () =>
+            RuleFor(x => x.IdempotencyKey).MaximumLength(200));
     }
 }

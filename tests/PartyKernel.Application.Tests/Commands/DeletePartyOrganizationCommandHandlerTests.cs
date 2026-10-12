@@ -14,24 +14,23 @@ using Entity = PartyKernel.Domain.Entities.PartyOrganization;
 public sealed class DeletePartyOrganizationCommandHandlerTests
 {
     private readonly IPartyOrganizationRepository _repository = Substitute.For<IPartyOrganizationRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeletePartyOrganizationCommandHandler _handler;
 
     public DeletePartyOrganizationCommandHandlerTests()
     {
-        _handler = new DeletePartyOrganizationCommandHandler(_repository, _idEncryption, _l);
+        _handler = new DeletePartyOrganizationCommandHandler(_repository, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldRejectIndependentSubtypeDeletion()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand("encrypted-id");
-        var decryptedGuid = Guid.NewGuid();
+        var command = new DeletePartyOrganizationCommand(Guid.NewGuid());
+        var decryptedGuid = command.Id;
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
         // Act
@@ -48,8 +47,8 @@ public sealed class DeletePartyOrganizationCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand("invalid-id");
-        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
+        var command = new DeletePartyOrganizationCommand(Guid.Empty);
+
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -65,10 +64,10 @@ public sealed class DeletePartyOrganizationCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand("encrypted-id");
-        var decryptedGuid = Guid.NewGuid();
+        var command = new DeletePartyOrganizationCommand(Guid.NewGuid());
+        var decryptedGuid = command.Id;
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

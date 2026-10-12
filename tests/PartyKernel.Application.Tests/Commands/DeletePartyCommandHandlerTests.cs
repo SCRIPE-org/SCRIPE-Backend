@@ -15,7 +15,6 @@ using Entity = PartyKernel.Domain.Entities.Party;
 public sealed class DeletePartyCommandHandlerTests
 {
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
@@ -24,18 +23,27 @@ public sealed class DeletePartyCommandHandlerTests
 
     public DeletePartyCommandHandlerTests()
     {
-        _handler = new DeletePartyCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _partyUsage, _currentUser);
+        _handler = new DeletePartyCommandHandler(_repository, _unitOfWork, _l, _partyUsage, _currentUser);
+    }
+
+    [Fact]
+    public void Delete_command_invalidates_party_and_contact_point_read_caches()
+    {
+        var command = new DeletePartyCommand(Guid.NewGuid());
+
+        command.CachePrefixesToInvalidate.Should().Contain("Parties:");
+        command.CachePrefixesToInvalidate.Should().Contain("ContactPoints:");
     }
 
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsDeletedSuccessfully()
     {
         // Arrange
-        var command = new DeletePartyCommand("encrypted-id");
-        var decryptedGuid = Guid.NewGuid();
+        var command = new DeletePartyCommand(Guid.NewGuid());
+        var decryptedGuid = command.Id;
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
         // Act
@@ -52,8 +60,8 @@ public sealed class DeletePartyCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeletePartyCommand("invalid-id");
-        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
+        var command = new DeletePartyCommand(Guid.Empty);
+
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -70,10 +78,10 @@ public sealed class DeletePartyCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new DeletePartyCommand("encrypted-id");
-        var decryptedGuid = Guid.NewGuid();
+        var command = new DeletePartyCommand(Guid.NewGuid());
+        var decryptedGuid = command.Id;
 
-        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

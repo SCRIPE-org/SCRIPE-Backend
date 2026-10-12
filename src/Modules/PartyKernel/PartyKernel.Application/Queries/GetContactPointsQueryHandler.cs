@@ -1,8 +1,10 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -15,19 +17,45 @@ public sealed class GetContactPointsQueryHandler
 {
     private readonly IContactPointRepository _repository;
     private readonly IMapper _mapper;
+    private readonly ICurrentUser _currentUser;
+    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
 
     public GetContactPointsQueryHandler(
         IContactPointRepository repository,
-        IMapper mapper)
+        IMapper mapper,
+        ICurrentUser currentUser,
+        IRestrictedFieldsResolver restrictedFieldsResolver)
     {
         _repository = repository;
         _mapper = mapper;
+        _currentUser = currentUser;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<ContactPointListResponse>>> Handle(
         GetContactPointsQuery request,
         CancellationToken ct)
     {
+        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        if (request.Page < 1 || request.PageSize is < 1 or > PagedResult<ContactPointListResponse>.MaxPageSize ||
+            (long)(request.Page - 1) > int.MaxValue / request.PageSize || request.Search?.Length > 300)
+        {
+            return Error.Validation(ErrorCodes.ValidationFailed, "Invalid contact point paging or search value.");
+        }
+
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("contact-points", ct);
+        var valueRestricted = restrictedFields.Contains(nameof(ContactPoint.Value));
+        if (valueRestricted && !string.IsNullOrWhiteSpace(request.Search))
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Contact point search is unavailable because the contact value field is restricted.");
+        }
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
@@ -35,6 +63,11 @@ public sealed class GetContactPointsQueryHandler
             ct);
 
         var dtos = _mapper.Map<List<ContactPointListResponse>>(items);
+        if (valueRestricted)
+        {
+            dtos = dtos.Select(item => item with { Value = null }).ToList();
+        }
+
         return new PagedResult<ContactPointListResponse>(
             dtos,
             totalCount,

@@ -18,7 +18,7 @@ string? Search = null
 /// <summary>
 /// Get contactPoint by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetContactPointByIdQuery(string Id) : IQuery<Result<ContactPointResponse>>, ICacheable
+public sealed record GetContactPointByIdQuery(Guid Id) : IQuery<Result<ContactPointResponse>>, ICacheable
 {
     public string CacheKey => $"ContactPoints:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
