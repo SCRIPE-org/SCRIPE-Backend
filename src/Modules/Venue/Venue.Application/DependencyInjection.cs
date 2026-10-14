@@ -18,6 +18,7 @@ namespace Venue.Application
         public static IServiceCollection AddVenueApplication(this IServiceCollection services)
         {
             // ── Entity-Type Registries ────────────
+            services.AddSingleton<IEntityTypeCatalog, VenueEntityTypeCatalog>();
             services.AddSingleton<IEntityTypeCatalog, FacilityOperationsEntityTypeCatalog>();
             services.AddScoped<IEntityExistenceChecker, FacilityOperationsEntityExistenceChecker>();
             services.AddScoped<FacilityOperationalScopeGuard>();

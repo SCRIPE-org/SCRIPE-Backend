@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
@@ -28,5 +28,8 @@ public class VenueProfileConfiguration : IEntityTypeConfiguration<VenueProfile>
         builder.HasIndex(e => new { e.TenantId, e.Name }).IsUnique();
 
         builder.Property(e => e.Description).HasMaxLength(1000);
+
+        builder.Property(e => e.RowVersion)
+            .IsRowVersion();
     }
 }

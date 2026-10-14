@@ -25,5 +25,6 @@ public sealed record SchedulableResourceResponse(
     string CommercialReadinessNote,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    BookingSlotPolicyResponse? SlotPolicy = null
+    BookingSlotPolicyResponse? SlotPolicy = null,
+    byte[]? RowVersion = null
 );

@@ -1,4 +1,4 @@
-﻿namespace Venue.Application.DTOs;
+namespace Venue.Application.DTOs;
 
 /// <summary>FacilityResourceProfile detail response DTO.</summary>
 public sealed record FacilityResourceProfileResponse(
@@ -11,5 +11,6 @@ public sealed record FacilityResourceProfileResponse(
     OperatingPolicyResponse? OperatingPolicy,
     IReadOnlyList<UsageTypeInput> UsageTypes,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    byte[]? RowVersion = null
 );

@@ -8,9 +8,12 @@ namespace Venue.Domain.Entities;
 /// <see cref="SiteId"/>, validated via <c>ISiteReader</c> — no cross-module FK). Root of the
 /// FacilityOperations aggregate chain: a venue owns one or more <see cref="Facility"/>.
 /// </summary>
-public class VenueProfile : AuditableEntity<Guid>, ITenantAwareEntity
+public class VenueProfile : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVersion
 {
     public Guid? TenantId { get; set; }
+
+    /// <summary>Optimistic concurrency token.</summary>
+    public byte[] RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
     /// <summary>The OrganizationCore Site this venue operates at (cross-module id, no FK).</summary>
     public Guid SiteId { get; set; }

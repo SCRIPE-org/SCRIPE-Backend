@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
@@ -49,5 +49,8 @@ public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<Fac
             ut.Property(x => x.Label).IsRequired().HasMaxLength(200);
             ut.HasIndex("FacilityResourceProfileId", nameof(FacilityResourceUsageType.Code)).IsUnique();
         });
+
+        builder.Property(e => e.RowVersion)
+            .IsRowVersion();
     }
 }

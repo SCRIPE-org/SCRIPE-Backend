@@ -56,7 +56,8 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
                 entity.Description,
                 entity.CreatedAt,
                 entity.ModifiedAt,
-                entity.VenueProfileNavigation?.Name);
+                entity.VenueProfileNavigation?.Name,
+                entity.RowVersion);
         }
 
         throw new InvalidOperationException(

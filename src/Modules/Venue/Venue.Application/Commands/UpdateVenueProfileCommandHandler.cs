@@ -16,14 +16,14 @@ public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVen
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IFacilityOperationsUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
     public UpdateVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
-        IFacilityOperationsUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         FacilityOperationalScopeGuard scopeGuard)
     {
@@ -55,6 +55,15 @@ public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVen
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
+        if (request.RowVersion is not null && request.RowVersion.Length > 0)
+        {
+            if (entity.RowVersion is not null && entity.RowVersion.Length > 0 && !entity.RowVersion.SequenceEqual(request.RowVersion))
+            {
+                return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
+            }
+            _unitOfWork.SetOriginalRowVersion(entity, request.RowVersion);
+        }
+
         if (await _repository.CodeExistsAsync(request.Code, id, ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("venueProfile"));
@@ -81,7 +90,15 @@ public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVen
             entity.ExposeCancellationToGuests = request.ExposeCancellationToGuests.Value;
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
+        }
+
         return Result.Success();
     }
 }

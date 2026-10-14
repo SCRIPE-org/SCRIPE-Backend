@@ -9,6 +9,7 @@ public sealed record FacilityResponse(
     string? Description,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    string? VenueProfileName = null
+    string? VenueProfileName = null,
+    byte[]? RowVersion = null
 );
 

@@ -10,9 +10,12 @@ namespace Venue.Domain.Entities;
 /// which belongs to FacilityOperations' <see cref="FacilityResourceProfileId"/> (cross-module id,
 /// no FK — validated fail-closed via <c>IFacilityResourceProfileReader</c>).
 /// </summary>
-public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity
+public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVersion
 {
     public Guid? TenantId { get; set; }
+
+    /// <summary>Optimistic concurrency token.</summary>
+    public byte[] RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
     /// <summary>The FacilityOperations resource profile this schedules against (cross-module id, no FK).</summary>
     public Guid FacilityResourceProfileId { get; set; }

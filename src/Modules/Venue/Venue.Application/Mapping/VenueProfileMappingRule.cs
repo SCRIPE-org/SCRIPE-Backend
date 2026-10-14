@@ -48,7 +48,8 @@ public sealed class VenueProfileMappingRule : IDeclaredObjectMappingRule
                 entity.ModifiedAt,
                 null,
                 entity.EnableGuestExperience,
-                entity.ExposeCancellationToGuests);
+                entity.ExposeCancellationToGuests,
+                entity.RowVersion);
         }
 
         if (destinationType == typeof(VenueProfileListResponse))
