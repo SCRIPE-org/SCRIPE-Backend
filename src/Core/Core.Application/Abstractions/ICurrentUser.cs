@@ -45,12 +45,6 @@ public interface ICurrentUser
     Guid? TenantId { get; }
 
     /// <summary>
-    /// Sets a temporary guest tenant context for unauthenticated guest session operations.
-    /// Default implementation is a no-op so test mocks and alternative implementations are not broken.
-    /// </summary>
-    void SetGuestTenantContext(Guid tenantId) { }
-
-    /// <summary>
     /// Admin's raw tenant ID from JWT claim (immutable "Home" tenant).
     /// Use this for structural operations like creating tenants or viewing hierarchy.
     /// </summary>

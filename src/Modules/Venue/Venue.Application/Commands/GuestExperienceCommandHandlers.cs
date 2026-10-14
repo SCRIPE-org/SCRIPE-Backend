@@ -32,7 +32,7 @@ public sealed class ExchangeGuestSessionCommandHandler
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILogger<ExchangeGuestSessionCommandHandler> _logger;
     private readonly ILocalizer _l;
-    private readonly ICurrentUser? _currentUser;
+    private readonly Microsoft.AspNetCore.Http.IHttpContextAccessor? _httpContextAccessor;
 
     public ExchangeGuestSessionCommandHandler(
         IGuestReservationAccessRepository accessRepository,
@@ -48,7 +48,7 @@ public sealed class ExchangeGuestSessionCommandHandler
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILogger<ExchangeGuestSessionCommandHandler> logger,
         ILocalizer localizer,
-        ICurrentUser? currentUser = null)
+        Microsoft.AspNetCore.Http.IHttpContextAccessor? httpContextAccessor = null)
     {
         _accessRepository = accessRepository;
         _reservationRepository = reservationRepository;
@@ -63,7 +63,7 @@ public sealed class ExchangeGuestSessionCommandHandler
         _unitOfWork = unitOfWork;
         _logger = logger;
         _l = localizer;
-        _currentUser = currentUser;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<Result<ExchangeGuestSessionResponse>> Handle(
@@ -93,7 +93,10 @@ public sealed class ExchangeGuestSessionCommandHandler
         }
 
         // Establish scoped tenant context for subsequent query evaluation
-        _currentUser?.SetGuestTenantContext(tenantId.Value);
+        if (_httpContextAccessor?.HttpContext is not null)
+        {
+            _httpContextAccessor.HttpContext.Items["GuestTenantId"] = tenantId.Value;
+        }
 
         // Verify commercial feature entitlement for this tenant
         var isFeatureEnabled = await _featureChecker.IsEnabledAsync(tenantId.Value, "Venue.GuestExperience.Enabled", ct);
@@ -212,7 +215,6 @@ public sealed class CancelGuestReservationCommandHandler
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILogger<CancelGuestReservationCommandHandler> _logger;
     private readonly ILocalizer _l;
-    private readonly ICurrentUser? _currentUser;
 
     public CancelGuestReservationCommandHandler(
         IGuestReservationAccessRepository accessRepository,
@@ -229,8 +231,7 @@ public sealed class CancelGuestReservationCommandHandler
         IQuotaCounterService quota,
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILogger<CancelGuestReservationCommandHandler> logger,
-        ILocalizer localizer,
-        ICurrentUser? currentUser = null)
+        ILocalizer localizer)
     {
         _accessRepository = accessRepository;
         _reservationRepository = reservationRepository;
@@ -247,7 +248,6 @@ public sealed class CancelGuestReservationCommandHandler
         _unitOfWork = unitOfWork;
         _logger = logger;
         _l = localizer;
-        _currentUser = currentUser;
     }
 
     public async Task<Result<CancelGuestReservationResponse>> Handle(
@@ -256,8 +256,6 @@ public sealed class CancelGuestReservationCommandHandler
     {
         var session = request.Session;
         var nowUtc = DateTime.UtcNow;
-
-        _currentUser?.SetGuestTenantContext(session.TenantId);
 
         var access = await _accessRepository.GetByIdAsync(session.GuestAccessId, ct);
         if (access is null || !access.IsValid(nowUtc) || access.TenantId != session.TenantId || access.ReservationId != session.ReservationId)

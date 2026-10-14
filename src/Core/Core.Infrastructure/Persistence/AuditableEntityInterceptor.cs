@@ -48,12 +48,9 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         InterceptionResult<int> result
     )
     {
-        if (eventData.Context is not null)
-        {
-            WriteAuditLogsAsync(eventData.Context).GetAwaiter().GetResult();
-        }
-
-        return base.SavingChanges(eventData, result);
+        throw new NotSupportedException(
+            "Synchronous SaveChanges() is not supported in SCRIPE to prevent threadpool starvation. Always use SaveChangesAsync()."
+        );
     }
 
     /// <summary>

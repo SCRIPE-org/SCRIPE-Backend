@@ -32,18 +32,15 @@ public class GuestBookingsController : ControllerBase
     private readonly ISender _mediator;
     private readonly IWebHostEnvironment _env;
     private readonly GuestSessionTokenService _sessionService;
-    private readonly ICurrentUser? _currentUser;
 
     public GuestBookingsController(
         ISender mediator,
         IWebHostEnvironment env,
-        GuestSessionTokenService sessionService,
-        ICurrentUser? currentUser = null)
+        GuestSessionTokenService sessionService)
     {
         _mediator = mediator;
         _env = env;
         _sessionService = sessionService;
-        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -168,7 +165,6 @@ public class GuestBookingsController : ControllerBase
         var session = _sessionService.TryValidateSessionToken(token, DateTime.UtcNow);
         if (session is not null)
         {
-            _currentUser?.SetGuestTenantContext(session.TenantId);
             HttpContext.Items["GuestTenantId"] = session.TenantId;
         }
 

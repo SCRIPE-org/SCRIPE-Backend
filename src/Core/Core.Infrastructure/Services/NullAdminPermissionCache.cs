@@ -45,6 +45,30 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     ) => Task.FromResult<Guid?>(null);
 
+    public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+    {
+        permissions = null;
+        return false;
+    }
+
+    public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+    {
+        roles = null;
+        return false;
+    }
+
+    public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+    {
+        isSystemProtected = false;
+        return false;
+    }
+
+    public bool TryGetCachedDefaultTenantId(out Guid? tenantId)
+    {
+        tenantId = null;
+        return false;
+    }
+
     public void PrimeCache(
         Guid adminId,
         IReadOnlyList<string> roles,

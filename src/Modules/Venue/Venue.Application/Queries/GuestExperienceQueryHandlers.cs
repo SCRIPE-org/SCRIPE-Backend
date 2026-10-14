@@ -22,7 +22,6 @@ public sealed class GetGuestReservationViewQueryHandler
     private readonly IFinanceReservationSummaryReader _financeReader;
     private readonly ILogger<GetGuestReservationViewQueryHandler> _logger;
     private readonly ILocalizer _l;
-    private readonly ICurrentUser? _currentUser;
 
     public GetGuestReservationViewQueryHandler(
         IGuestReservationAccessRepository accessRepository,
@@ -34,8 +33,7 @@ public sealed class GetGuestReservationViewQueryHandler
         IPartyReader partyReader,
         IFinanceReservationSummaryReader financeReader,
         ILogger<GetGuestReservationViewQueryHandler> logger,
-        ILocalizer localizer,
-        ICurrentUser? currentUser = null)
+        ILocalizer localizer)
     {
         _accessRepository = accessRepository;
         _reservationRepository = reservationRepository;
@@ -47,7 +45,6 @@ public sealed class GetGuestReservationViewQueryHandler
         _financeReader = financeReader;
         _logger = logger;
         _l = localizer;
-        _currentUser = currentUser;
     }
 
     public async Task<Result<GuestReservationResponse>> Handle(
@@ -56,8 +53,6 @@ public sealed class GetGuestReservationViewQueryHandler
     {
         var session = request.Session;
         var nowUtc = DateTime.UtcNow;
-
-        _currentUser?.SetGuestTenantContext(session.TenantId);
 
         var access = await _accessRepository.GetByIdAsync(session.GuestAccessId, ct);
         if (access is null || !access.IsValid(nowUtc) || access.TenantId != session.TenantId || access.ReservationId != session.ReservationId)

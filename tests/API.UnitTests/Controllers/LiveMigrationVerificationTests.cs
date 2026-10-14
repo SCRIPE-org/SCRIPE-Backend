@@ -17,58 +17,50 @@ public sealed class LiveMigrationVerificationTests
             .AddJsonFile("appsettings.local.json", optional: true)
             .Build();
 
-        _connectionString = config.GetSection("Database:ConnectionString").Value
-            ?? "Host=aws-1-eu-west-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.bgfhcgxhtupgzlqpmibo;Password=Scripe@2026;SSL Mode=Prefer;Trust Server Certificate=true;Timeout=60;Command Timeout=180;";
+        // Safety fence: Never read the primary application connection string (Database:ConnectionString)
+        // Live integration tests must only execute against an explicitly designated test database
+        _connectionString = Environment.GetEnvironmentVariable("SCRIPE_TEST_DATABASE_CONNECTION_STRING")
+            ?? config.GetSection("Database:TestConnectionString").Value
+            ?? string.Empty;
+    }
+
+    private static bool IsProhibitedHost(string connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString)) return false;
+        var lower = connectionString.ToLowerInvariant();
+        return lower.Contains("supabase.com") ||
+               lower.Contains("supabase.co") ||
+               lower.Contains("amazonaws.com") ||
+               lower.Contains("azure.com") ||
+               lower.Contains("database.windows.net") ||
+               lower.Contains("neon.tech") ||
+               lower.Contains("render.com") ||
+               lower.Contains("railway.app") ||
+               lower.Contains("cloud.google.com") ||
+               lower.Contains("scripe.org") ||
+               lower.Contains("scripe.pro") ||
+               lower.Contains("scripe.io");
     }
 
     [Fact]
     public async Task LiveDatabase_PostgreSql_VerifyLayer1SchemaAndPersistence()
     {
+        var runLive = string.Equals(Environment.GetEnvironmentVariable("SCRIPE_RUN_LIVE_TESTS"), "true", StringComparison.OrdinalIgnoreCase);
+        if (!runLive || string.IsNullOrWhiteSpace(_connectionString))
+        {
+            // Verification test requires SCRIPE_RUN_LIVE_TESTS=true and an explicitly configured test database connection string
+            return;
+        }
+
+        if (IsProhibitedHost(_connectionString))
+        {
+            throw new InvalidOperationException("Safety violation: Live integration tests are forbidden from executing against shared cloud pooler or production databases.");
+        }
+
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync();
 
-        // Step 1: Apply Layer 1 DDL statements idempotently (safe DDL execution)
-        var ddlCommands = new[]
-        {
-            "ALTER TABLE venue_profiles ADD COLUMN IF NOT EXISTS enable_guest_experience boolean NOT NULL DEFAULT FALSE;",
-            "ALTER TABLE venue_profiles ADD COLUMN IF NOT EXISTS expose_cancellation_to_guests boolean NOT NULL DEFAULT FALSE;",
-            "ALTER TABLE booking_status_histories ADD COLUMN IF NOT EXISTS actor_type character varying(20);",
-            "ALTER TABLE booking_status_histories ADD COLUMN IF NOT EXISTS guest_access_id uuid;",
-            @"CREATE TABLE IF NOT EXISTS guest_reservation_accesses (
-                id uuid NOT NULL,
-                tenant_id uuid,
-                reservation_id uuid NOT NULL,
-                token_hash character varying(64) NOT NULL,
-                expires_at_utc timestamp with time zone NOT NULL,
-                is_revoked boolean NOT NULL,
-                revoked_at_utc timestamp with time zone,
-                revoked_reason character varying(500),
-                allowed_actions character varying(256) NOT NULL,
-                last_accessed_at_utc timestamp with time zone,
-                access_count integer NOT NULL,
-                is_deleted boolean NOT NULL,
-                is_active boolean NOT NULL,
-                deleted_at timestamp with time zone,
-                deleted_by uuid,
-                notes character varying(500),
-                created_at timestamp with time zone NOT NULL,
-                created_by uuid,
-                modified_at timestamp with time zone,
-                modified_by uuid,
-                CONSTRAINT ""PK_guest_reservation_accesses"" PRIMARY KEY (id)
-            );",
-            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_guest_reservation_accesses_token_hash"" ON guest_reservation_accesses (token_hash);",
-            @"CREATE INDEX IF NOT EXISTS ""IX_guest_reservation_accesses_expires_at_utc_is_revoked"" ON guest_reservation_accesses (expires_at_utc, is_revoked);",
-            @"CREATE INDEX IF NOT EXISTS ""IX_guest_reservation_accesses_reservation_id"" ON guest_reservation_accesses (reservation_id);",
-            @"CREATE INDEX IF NOT EXISTS ""IX_guest_reservation_accesses_tenant_id"" ON guest_reservation_accesses (tenant_id);",
-            @"CREATE INDEX IF NOT EXISTS ""IX_guest_reservation_accesses_tenant_id_reservation_id"" ON guest_reservation_accesses (tenant_id, reservation_id);"
-        };
-
-        foreach (var sql in ddlCommands)
-        {
-            await using var cmd = new NpgsqlCommand(sql, conn);
-            await cmd.ExecuteNonQueryAsync();
-        }
+        // Step 2: Verify columns on venue_profiles
 
         // Step 2: Verify columns on venue_profiles
         await using (var checkCmd = new NpgsqlCommand(

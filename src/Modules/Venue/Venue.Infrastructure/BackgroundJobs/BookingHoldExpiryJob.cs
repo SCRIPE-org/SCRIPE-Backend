@@ -37,7 +37,7 @@ namespace Venue.Infrastructure.BackgroundJobs;
 /// <c>ConfirmReservationCommand</c>, composite/named-unit capacity, <c>Domain/Availability</c> and
 /// <c>Domain/ConflictEngine</c>.
 /// </summary>
-[JobOwnership("ResourceSchedulingBooking")]
+[JobOwnership("Venue", "ResourceSchedulingBooking")]
 public class BookingHoldExpiryJob(
     IBookingHoldRepository bookingHoldRepository,
     IResourceCapacityBucketRepository bucketRepository,

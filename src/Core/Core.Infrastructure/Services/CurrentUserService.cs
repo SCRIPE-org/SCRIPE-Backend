@@ -65,32 +65,10 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
-    private Guid? _guestTenantId;
-
-    public void SetGuestTenantContext(Guid tenantId)
-    {
-        _guestTenantId = tenantId;
-        if (_httpContextAccessor.HttpContext is not null)
-        {
-            _httpContextAccessor.HttpContext.Items["GuestTenantId"] = tenantId;
-        }
-    }
-
     public Guid? TenantId
     {
         get
         {
-            if (_guestTenantId.HasValue)
-            {
-                return _guestTenantId.Value;
-            }
-
-            if (_httpContextAccessor.HttpContext?.Items.TryGetValue("GuestTenantId", out var guestTenantObj) == true &&
-                guestTenantObj is Guid guestTenantId && guestTenantId != Guid.Empty)
-            {
-                return guestTenantId;
-            }
-
             // Auto-Scope: If we are in a "Context" (Drill Down), return that ID.
             // This makes all repositories naturally filter by the context tenant.
             if (ContextTenantId.HasValue)
@@ -103,15 +81,12 @@ public class CurrentUserService : ICurrentUser
                 return _claimTenantId.Value;
             }
 
-            // Platform superadmin fallback: automatically use the active tenant
-            // so tenant-scoped operations (Sites, Facilities, Resources) succeed
-            if (IsSuperAdmin || IsSystemProtectedAdmin || string.Equals(Username, "superadmin", StringComparison.OrdinalIgnoreCase))
+            // Guest Experience: Scoped to the verified reservation's tenant ONLY for unauthenticated anonymous callers
+            if (!IsAuthenticated &&
+                _httpContextAccessor.HttpContext?.Items.TryGetValue("GuestTenantId", out var guestTenantObj) == true &&
+                guestTenantObj is Guid guestTenantId && guestTenantId != Guid.Empty)
             {
-                var defaultTenant = _permissionCache.GetDefaultTenantIdAsync().GetAwaiter().GetResult();
-                if (defaultTenant.HasValue)
-                {
-                    return defaultTenant.Value;
-                }
+                return guestTenantId;
             }
 
             return null;
@@ -152,20 +127,15 @@ public class CurrentUserService : ICurrentUser
         get
         {
             if (!Id.HasValue) return false;
-            if (_isResolvingPermissions) return false;
-            _isResolvingPermissions = true;
-            try
+            if (_cachedIsSystemProtected.HasValue) return _cachedIsSystemProtected.Value;
+
+            if (_permissionCache.TryGetCachedIsSystemProtectedAdmin(Id.Value, out var isProtected))
             {
-                _cachedIsSystemProtected ??= _permissionCache
-                    .GetIsSystemProtectedAdminAsync(Id.Value)
-                    .GetAwaiter()
-                    .GetResult();
-                return _cachedIsSystemProtected.Value;
+                _cachedIsSystemProtected = isProtected;
+                return isProtected;
             }
-            finally
-            {
-                _isResolvingPermissions = false;
-            }
+
+            return false;
         }
     }
 
@@ -208,18 +178,16 @@ public class CurrentUserService : ICurrentUser
         {
             if (!Id.HasValue)
                 return [];
-            if (_isResolvingPermissions)
-                return [];
-            _isResolvingPermissions = true;
-            try
+            if (_cachedRoles != null)
+                return _cachedRoles;
+
+            if (_permissionCache.TryGetCachedRoles(Id.Value, out var roles) && roles != null)
             {
-                _cachedRoles ??= _permissionCache.GetRolesAsync(Id.Value).GetAwaiter().GetResult();
+                _cachedRoles = roles;
                 return _cachedRoles;
             }
-            finally
-            {
-                _isResolvingPermissions = false;
-            }
+
+            return [];
         }
     }
 
@@ -229,21 +197,16 @@ public class CurrentUserService : ICurrentUser
         {
             if (!Id.HasValue)
                 return [];
-            if (_isResolvingPermissions)
-                return [];
-            _isResolvingPermissions = true;
-            try
+            if (_cachedPermissions != null)
+                return _cachedPermissions;
+
+            if (_permissionCache.TryGetCachedPermissions(Id.Value, out var permissions) && permissions != null)
             {
-                _cachedPermissions ??= _permissionCache
-                    .GetPermissionsAsync(Id.Value)
-                    .GetAwaiter()
-                    .GetResult();
+                _cachedPermissions = permissions;
                 return _cachedPermissions;
             }
-            finally
-            {
-                _isResolvingPermissions = false;
-            }
+
+            return [];
         }
     }
 
@@ -251,24 +214,16 @@ public class CurrentUserService : ICurrentUser
     {
         if (!Id.HasValue)
             return false;
-        if (_isResolvingPermissions)
+        if (_cachedPermissions != null)
+            return _cachedPermissions.Contains(permission);
+
+        if (_permissionCache.TryGetCachedPermissions(Id.Value, out var permissions) && permissions != null)
         {
-            _logger.LogWarning("Recursion detected in CurrentUserService.HasPermission for permission: {Permission}. Returning false to break recursion loop.", permission);
-            return false;
-        }
-        _isResolvingPermissions = true;
-        try
-        {
-            _cachedPermissions ??= _permissionCache
-                .GetPermissionsAsync(Id.Value)
-                .GetAwaiter()
-                .GetResult();
+            _cachedPermissions = permissions;
             return _cachedPermissions.Contains(permission);
         }
-        finally
-        {
-            _isResolvingPermissions = false;
-        }
+
+        return false;
     }
 
     public bool HasPermissionForTenant(string permission, Guid? targetTenantId)
