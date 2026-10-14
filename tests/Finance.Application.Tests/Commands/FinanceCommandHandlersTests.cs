@@ -299,9 +299,14 @@ public sealed class FinanceCommandHandlersTests
 
         _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>()).Returns(captured);
         var replay = await CreateReceiptHandler().Handle(
-            new IssuePaymentReceiptCommand("payment", "receipt-key", "ignored"), CancellationToken.None);
+            new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"), CancellationToken.None);
         replay.IsSuccess.Should().BeTrue();
         replay.Value.WasIdempotentReplay.Should().BeTrue();
+
+        var changedPayload = await CreateReceiptHandler().Handle(
+            new IssuePaymentReceiptCommand("payment", "receipt-key", "different notes"), CancellationToken.None);
+        changedPayload.IsSuccess.Should().BeFalse();
+        changedPayload.Error.Code.Should().Be(ErrorCodes.OperationConflict);
     }
 
     [Fact]

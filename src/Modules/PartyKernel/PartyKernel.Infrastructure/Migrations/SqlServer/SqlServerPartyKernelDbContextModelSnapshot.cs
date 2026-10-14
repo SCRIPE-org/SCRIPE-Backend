@@ -383,6 +383,12 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("varbinary(16)")
+                        .HasColumnName("RowVersion");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");

@@ -47,7 +47,58 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         existingEntity.LastName.Should().Be(command.LastName);
         existingEntity.DateOfBirth.Should().Be(command.DateOfBirth);
         existingEntity.IsMinor.Should().Be(command.IsMinor);
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsLegacyUpdateForCanonicalPersonWithoutChangingFullName()
+    {
+        var tenantId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var command = new UpdatePartyPersonCommand(Guid.NewGuid(), partyId, "Yusuf", "Karim", null, false);
+        var existing = new Entity
+        {
+            Id = command.Id, TenantId = tenantId, PartyId = partyId,
+            FullName = "مريم", FirstName = "Mariam", LastName = "Legacy"
+        };
+        _repository.GetByIdAsync(command.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Person });
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        existing.FullName.Should().Be("مريم");
+        existing.FirstName.Should().Be("Mariam");
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_AllowsDemographicUpdateForCanonicalPersonWithoutLegacyNameFields()
+    {
+        var tenantId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var command = new UpdatePartyPersonCommand(
+            Guid.NewGuid(), partyId, null, null, new DateTime(2010, 4, 3), true);
+        var existing = new Entity
+        {
+            Id = command.Id, TenantId = tenantId, PartyId = partyId,
+            FullName = "مريم", FirstName = null, LastName = null
+        };
+        _repository.GetByIdAsync(command.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Person });
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.FullName.Should().Be("مريم");
+        existing.FirstName.Should().BeNull();
+        existing.LastName.Should().BeNull();
+        existing.DateOfBirth.Should().Be(command.DateOfBirth);
+        existing.IsMinor.Should().BeTrue();
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -60,7 +111,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -77,7 +128,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -97,7 +148,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -116,7 +167,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -138,7 +189,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
     [Fact]
     public async Task Handle_ShouldRejectPartyIdReassignment()
@@ -158,7 +209,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         existing.PartyId.Should().Be(originalPartyId);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
 }

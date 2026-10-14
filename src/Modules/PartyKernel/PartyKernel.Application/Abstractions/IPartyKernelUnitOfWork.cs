@@ -14,6 +14,9 @@ public interface IPartyKernelUnitOfWork : IUnitOfWork
     /// persistence failures continue to propagate.
     /// </summary>
     Task<PartyCreateSaveOutcome> SavePartyCreateChangesAsync(CancellationToken ct = default);
+
+    /// <summary>Persists an identity/profile update and translates a Party token race to a Result outcome.</summary>
+    Task<PartyUpdateSaveOutcome> SavePartyUpdateChangesAsync(CancellationToken ct = default);
 }
 
 /// <summary>Provider-neutral result for quota-aware Party create persistence.</summary>
@@ -21,4 +24,11 @@ public enum PartyCreateSaveOutcome
 {
     Saved = 0,
     QuotaChangedConcurrently = 1
+}
+
+/// <summary>Provider-neutral outcome for an optimistic concurrency race on a Party identity aggregate.</summary>
+public enum PartyUpdateSaveOutcome
+{
+    Saved = 0,
+    ConcurrencyConflict = 1
 }

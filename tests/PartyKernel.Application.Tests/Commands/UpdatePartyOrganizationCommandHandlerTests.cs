@@ -46,7 +46,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         existing.PartyId.Should().Be(existingPartyId);
         existing.LegalName.Should().Be("Sahara Sports Complex LLC");
         existing.TaxId.Should().Be("EG-4471928");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
     [Fact]
     public async Task Handle_ShouldRejectPartyIdReassignment()
@@ -160,7 +160,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         existing.PartyId.Should().Be(originalPartyId);
         existing.LegalName.Should().Be("Original LLC");
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
 }

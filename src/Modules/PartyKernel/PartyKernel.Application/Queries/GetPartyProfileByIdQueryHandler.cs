@@ -87,7 +87,7 @@ public sealed class GetPartyProfileByIdQueryHandler
             }
             return new PartyProfileResponse(
                 _idEncryption.Encrypt(party.Id), party.Type.ToString(), displayName,
-                fullName, null);
+                fullName, null, party.RowVersion);
         }
 
         if (party.Type != PartyType.Organization ||
@@ -109,6 +109,7 @@ public sealed class GetPartyProfileByIdQueryHandler
             displayName = null;
         }
 
-        return new PartyProfileResponse(_idEncryption.Encrypt(party.Id), party.Type.ToString(), displayName, null, legalName);
+        return new PartyProfileResponse(
+            _idEncryption.Encrypt(party.Id), party.Type.ToString(), displayName, null, legalName, party.RowVersion);
     }
 }

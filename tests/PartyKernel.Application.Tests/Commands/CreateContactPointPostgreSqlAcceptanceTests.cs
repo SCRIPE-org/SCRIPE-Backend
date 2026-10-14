@@ -3,6 +3,7 @@ using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
@@ -21,6 +22,14 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
     public async Task Create_replays_same_key_scopes_reads_by_tenant_and_rolls_back_receipt_failure()
     {
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable)!;
+        var databaseName = new NpgsqlConnectionStringBuilder(connectionString).Database;
+        if (string.IsNullOrWhiteSpace(databaseName) ||
+            !databaseName.StartsWith("SCRIPE_PARTY_E2E_", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "PartyKernel PostgreSQL acceptance tests must target an isolated SCRIPE_PARTY_E2E_ database.");
+        }
+
         var ownerTenantId = Guid.NewGuid();
         var rollbackTenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
@@ -31,6 +40,12 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
             "contact.point.pg.acceptance@example.test",
             true,
             "contact-point-postgres-retry");
+        var phoneCommand = new CreateContactPointCommand(
+            partyId,
+            ContactPointType.Phone,
+            "+1-202-555-0185",
+            false,
+            "contact-point-postgres-phone");
 
         try
         {
@@ -49,19 +64,35 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
 
             Assert.Equal(firstId, createResults[1]);
             Assert.NotEqual(Guid.Empty, firstId);
+            var phoneId = await CreateAsync(connectionString, ownerTenantId, phoneCommand);
+            Assert.NotEqual(Guid.Empty, phoneId);
 
             await using (var ownerRead = CreateContext(connectionString, ownerTenantId))
             {
-                Assert.NotNull(await new ContactPointRepository(ownerRead).GetByIdReadOnlyAsync(firstId));
-                Assert.Equal(1, await ownerRead.ContactPoints.IgnoreQueryFilters()
+                var repository = new ContactPointRepository(ownerRead);
+                var email = await repository.GetByIdReadOnlyAsync(firstId);
+                var phone = await repository.GetByIdReadOnlyAsync(phoneId);
+
+                Assert.NotNull(email);
+                Assert.Equal(partyId, email.PartyId);
+                Assert.Equal(ContactPointType.Email, email.Type);
+                Assert.Equal("contact.point.pg.acceptance@example.test", email.Value);
+                Assert.True(email.IsPrimary);
+                Assert.NotNull(phone);
+                Assert.Equal(partyId, phone.PartyId);
+                Assert.Equal(ContactPointType.Phone, phone.Type);
+                Assert.Equal("+1-202-555-0185", phone.Value);
+                Assert.False(phone.IsPrimary);
+                Assert.Equal(2, await ownerRead.ContactPoints.IgnoreQueryFilters()
                     .CountAsync(item => item.TenantId == ownerTenantId));
-                Assert.Equal(1, await ownerRead.ContactPointCreateReceipts.IgnoreQueryFilters()
+                Assert.Equal(2, await ownerRead.ContactPointCreateReceipts.IgnoreQueryFilters()
                     .CountAsync(receipt => receipt.TenantId == ownerTenantId));
             }
 
             await using (var foreignRead = CreateContext(connectionString, Guid.NewGuid()))
             {
                 Assert.Null(await new ContactPointRepository(foreignRead).GetByIdReadOnlyAsync(firstId));
+                Assert.Null(await new ContactPointRepository(foreignRead).GetByIdReadOnlyAsync(phoneId));
             }
 
             await using (var seed = CreateContext(connectionString, rollbackTenantId))

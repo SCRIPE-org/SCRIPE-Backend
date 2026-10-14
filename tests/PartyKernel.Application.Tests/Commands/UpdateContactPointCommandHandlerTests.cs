@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
 using AwesomeAssertions;
 using NSubstitute;
@@ -18,11 +19,41 @@ public sealed class UpdateContactPointCommandHandlerTests
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateContactPointCommandHandler _handler;
 
     public UpdateContactPointCommandHandlerTests()
     {
-        _handler = new UpdateContactPointCommandHandler(_repository, _partyRepository, _unitOfWork, _l);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _handler = new UpdateContactPointCommandHandler(_repository, _partyRepository, _unitOfWork, _l, _currentUser);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReject_WhenTenantContextIsMissing()
+    {
+        _currentUser.TenantId.Returns((Guid?)null);
+        var command = new UpdateContactPointCommand(Guid.NewGuid(), Guid.NewGuid(), ContactPointType.Email, "contact@example.test", true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReject_WhenTenantContextIsEmpty()
+    {
+        _currentUser.TenantId.Returns(Guid.Empty);
+        var command = new UpdateContactPointCommand(Guid.NewGuid(), Guid.NewGuid(), ContactPointType.Email, "contact@example.test", true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

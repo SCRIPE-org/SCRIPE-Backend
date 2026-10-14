@@ -108,7 +108,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
 
         result.ShouldBeSuccess();
         _entity.LegalName.Should().Be("New Legal Name");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (a) LegalName restricted, real value sent -> Forbidden, entity left unchanged.
@@ -128,7 +128,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         _entity.LegalName.Should().Be(OriginalLegalName);
         _entity.TaxId.Should().Be(OriginalTaxId);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) LegalName restricted, but the resolver's restriction is keyed on a DIFFERENT resource
@@ -149,7 +149,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
 
         result.ShouldBeSuccess();
         _entity.LegalName.Should().Be("New Legal Name");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // TaxId restricted, real (non-default) value sent -> Forbidden, entity left unchanged.
@@ -167,7 +167,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.TaxId.Should().Be(OriginalTaxId);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // A restricted nullable TaxId sent as null must not be cleared through the CLR-default gap.
@@ -183,6 +183,6 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.TaxId.Should().Be(OriginalTaxId);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

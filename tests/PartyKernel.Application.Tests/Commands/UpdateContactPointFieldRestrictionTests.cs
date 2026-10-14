@@ -35,6 +35,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private readonly UpdateContactPointCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<UpdateContactPointCommand, Result> _behavior;
@@ -67,8 +68,11 @@ public sealed class UpdateContactPointFieldRestrictionTests
             _repository,
             _partyRepository,
             _unitOfWork,
-            _localizer
+            _localizer,
+            _currentUser
         );
+
+        _currentUser.TenantId.Returns(Guid.NewGuid());
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateContactPointCommand, Result>(
             _restrictedFieldsResolver,

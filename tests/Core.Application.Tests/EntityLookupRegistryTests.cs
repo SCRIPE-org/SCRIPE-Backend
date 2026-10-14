@@ -211,6 +211,39 @@ public class EntityLookupRegistryTests
         provider.LastRequest.PageSize.Should().Be(25);
     }
 
+    [Theory]
+    [InlineData(0, 0, 1, 1)]
+    [InlineData(-4, -10, 1, 1)]
+    [InlineData(2, 500, 2, 100)]
+    public async Task Paging_is_normalized_before_the_provider_query(
+        int requestedPage, int requestedPageSize, int expectedPage, int expectedPageSize)
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var provider = new FakeProvider(StaffKey);
+        var registry = Build(provider);
+
+        var result = await registry.SearchAsync(
+            new EntityLookupRequest(StaffKey, "ahm", requestedPage, requestedPageSize), default);
+
+        result.IsSuccess.Should().BeTrue();
+        provider.LastRequest!.Page.Should().Be(expectedPage);
+        provider.LastRequest.PageSize.Should().Be(expectedPageSize);
+    }
+
+    [Fact]
+    public async Task Paging_that_would_overflow_provider_offsets_is_rejected_before_the_query()
+    {
+        var provider = new FakeProvider(StaffKey);
+        var registry = Build(provider);
+
+        var result = await registry.SearchAsync(
+            new EntityLookupRequest(StaffKey, null, int.MaxValue, 100), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        provider.CallCount.Should().Be(0);
+    }
+
     [Fact]
     public async Task The_provider_total_count_is_preserved_so_paging_is_not_capped()
     {
@@ -221,6 +254,20 @@ public class EntityLookupRegistryTests
         var result = await registry.SearchAsync(Request(), default);
 
         result.Value!.TotalCount.Should().Be(137);
+    }
+
+    [Fact]
+    public async Task A_provider_without_query_level_scope_enforcement_is_not_called()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var provider = new FakeProvider(StaffKey) { EnforcesScopeInSearchQuery = false };
+        var registry = Build(provider);
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.LookupScopeUnavailable);
+        provider.CallCount.Should().Be(0);
     }
 
     // ── SCOPE: the gate this seam shipped without ────────────────────────────────────────────
@@ -247,7 +294,7 @@ public class EntityLookupRegistryTests
     }
 
     [Fact]
-    public async Task A_narrowed_scope_actually_narrows_the_picker()
+    public async Task An_out_of_scope_tenant_row_rejects_the_page_without_exposing_its_count()
     {
         // THE BYPASS TEST. The caller holds staff-members.view, so the permission gate opens. Their
         // scope resolves to one tenant. The provider -- reading through a DbSet whose ambient filter is
@@ -257,16 +304,17 @@ public class EntityLookupRegistryTests
         var registry = Build(new FakeProvider(
             StaffKey,
             Owned(Item("Mine")),
-            new EntityLookupRow(Item("Someone else's"), ForeignTenant)));
+            new EntityLookupRow(Item("Someone else's"), ForeignTenant)) { TotalCount = 137 });
 
         var result = await registry.SearchAsync(Request(), default);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value!.Items.Select(i => i.DisplayName).Should().BeEquivalentTo(["Mine"]);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.LookupScopeUnavailable);
+        result.Error.Message.Should().NotContain("137");
     }
 
     [Fact]
-    public async Task A_platform_owned_row_is_not_returned_to_a_tenant_caller()
+    public async Task A_platform_row_rejects_the_page_for_a_tenant_caller()
     {
         // The second half of the defect. StaffMember.TenantId and PartyPerson.TenantId are nullable,
         // and BaseDbContext's filter is "TenantId == null OR TenantId == CurrentTenantId" -- its own
@@ -281,8 +329,8 @@ public class EntityLookupRegistryTests
 
         var result = await registry.SearchAsync(Request(), default);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value!.Items.Select(i => i.DisplayName).Should().BeEquivalentTo(["Tenant staff"]);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.LookupScopeUnavailable);
     }
 
     [Fact]
@@ -302,7 +350,7 @@ public class EntityLookupRegistryTests
     }
 
     [Fact]
-    public async Task A_drilled_in_operator_sees_the_context_tenants_rows_but_not_the_platforms()
+    public async Task A_drilled_in_operator_sees_the_context_tenants_rows()
     {
         // Drill-down (X-Tenant-Context, gated behind tenants.drill_down in CurrentUserService) is the
         // one scope IDataScopeService gives top priority, and it must keep working: an operator inside
@@ -312,8 +360,7 @@ public class EntityLookupRegistryTests
         ScopedTo(DataScope.ContextTenant, ForeignTenant);
         var registry = Build(new FakeProvider(
             StaffKey,
-            new EntityLookupRow(Item("Drilled-into tenant staff"), ForeignTenant),
-            Platform(Item("Platform staff"))));
+            new EntityLookupRow(Item("Drilled-into tenant staff"), ForeignTenant)));
 
         var result = await registry.SearchAsync(Request(), default);
 
@@ -648,14 +695,15 @@ public class EntityLookupRegistryTests
         }
 
         public IReadOnlyList<string> HandledKeys { get; }
+        public bool EnforcesScopeInSearchQuery { get; set; } = true;
         public int CallCount { get; private set; }
         public int ResolveCallCount { get; private set; }
         public EntityLookupRequest? LastRequest { get; private set; }
         public EntityLookupScope? LastScope { get; private set; }
 
         /// <summary>
-        /// Overridable so a test can pin that the registry preserves the repository's total rather than
-        /// recomputing it from the rows that survived the scope filter. Defaults to the row count.
+        /// Overridable so a test can pin that the registry preserves the query's total after the
+        /// provider has enforced the resolved scope.
         /// </summary>
         public int? TotalCount { get; set; }
 
@@ -666,10 +714,9 @@ public class EntityLookupRegistryTests
             LastRequest = request;
             LastScope = scope;
 
-            // Deliberately returns EVERY row regardless of the scope it was handed. A fake that
-            // pre-filtered would make the registry's own check untestable -- and the registry's check
-            // is the one that has to hold when a real provider cannot push the scope into its query,
-            // which is the case for two of the three shipped providers.
+            // Deliberately returns every configured row regardless of the scope. This lets tests prove
+            // that a provider claiming query-level enforcement is rejected if its returned page
+            // contradicts the resolved scope.
             return Task.FromResult(new PagedResult<EntityLookupRow>(
                 _rows, TotalCount ?? _rows.Length, request.Page, request.PageSize));
         }

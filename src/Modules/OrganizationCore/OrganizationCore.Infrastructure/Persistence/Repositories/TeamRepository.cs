@@ -16,11 +16,29 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
     public TeamRepository(OrganizationCoreDbContext context)
     : base(context) { }
 
-    public async Task<(IReadOnlyList<Team> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<Team> Items, int TotalCount)> GetPagedAsync(
           int page,
           int pageSize,
           string? search = null,
-          CancellationToken ct = default)
+          CancellationToken ct = default) =>
+        GetPagedCoreAsync(page, pageSize, search, tenantIds: null, includePlatformRows: true, ct);
+
+    public Task<(IReadOnlyList<Team> Items, int TotalCount)> GetLookupPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyList<Guid>? tenantIds,
+        bool includePlatformRows,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(page, pageSize, search, tenantIds, includePlatformRows, ct);
+
+    private async Task<(IReadOnlyList<Team> Items, int TotalCount)> GetPagedCoreAsync(
+          int page,
+          int pageSize,
+          string? search,
+          IReadOnlyList<Guid>? tenantIds,
+          bool includePlatformRows,
+          CancellationToken ct)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
@@ -29,6 +47,15 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
         if (pageSize < 1) pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<Team>());
+
+        if (tenantIds is not null)
+        {
+            query = query.Where(team => team.TenantId.HasValue && tenantIds.Contains(team.TenantId.Value));
+        }
+        else if (!includePlatformRows)
+        {
+            query = query.Where(team => team.TenantId.HasValue);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {

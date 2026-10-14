@@ -21,6 +21,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly CreateMergeCandidateCommandHandler _handler;
+    private readonly Guid _tenantId = Guid.NewGuid();
 
     public CreateMergeCandidateCommandHandlerTests()
     {
@@ -28,11 +29,11 @@ public sealed class CreateMergeCandidateCommandHandlerTests
         // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the
         // null-tenant Unauthorized guard (Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext
         // below overrides this back to null to test that guard specifically).
-        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _currentUser.TenantId.Returns(_tenantId);
         // Default: any queried party resolves as a valid, same-tenant party so existing
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
         _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>() });
+            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>(), TenantId = _tenantId });
         _handler = new CreateMergeCandidateCommandHandler(_repository, _partyRepository, _unitOfWork, _l, _currentUser);
     }
 
@@ -57,7 +58,13 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        var command = new CreateMergeCandidateCommand(Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Confirmed, 92.1m, "Identical email and national ID");
+        var primaryPartyId = Guid.NewGuid();
+        var duplicatePartyId = Guid.NewGuid();
+        _partyRepository.GetByIdAsync(primaryPartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = primaryPartyId, TenantId = tenantId });
+        _partyRepository.GetByIdAsync(duplicatePartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = duplicatePartyId, TenantId = tenantId });
+        var command = new CreateMergeCandidateCommand(primaryPartyId, duplicatePartyId, MergeCandidateStatus.Confirmed, 92.1m, "Identical email and national ID");
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
@@ -139,6 +146,27 @@ public sealed class CreateMergeCandidateCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectPartyReference_WhenRepositoryReturnsDifferentTenantRow()
+    {
+        var primaryPartyId = Guid.NewGuid();
+        var duplicatePartyId = Guid.NewGuid();
+        _partyRepository.GetByIdAsync(primaryPartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = primaryPartyId, TenantId = Guid.NewGuid() });
+        _partyRepository.GetByIdAsync(duplicatePartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = duplicatePartyId, TenantId = _tenantId });
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(
+            new CreateMergeCandidateCommand(primaryPartyId, duplicatePartyId, MergeCandidateStatus.Pending, 50m, null),
+            CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);

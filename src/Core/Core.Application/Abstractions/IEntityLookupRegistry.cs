@@ -70,8 +70,8 @@ public sealed record EntityLookupRow(EntityLookupItem Item, Guid? TenantId);
 /// </summary>
 /// <param name="EntityTypeKey">A key registered in <see cref="IEntityTypeRegistry"/>, e.g. "hrms.staff-member".</param>
 /// <param name="Search">Free-text filter, provider-defined which columns it matches. Null or blank means unfiltered.</param>
-/// <param name="Page">1-based. Values below 1 are clamped by <see cref="PagedResult{T}"/>.</param>
-/// <param name="PageSize">Clamped to <see cref="PagedResult{T}.MaxPageSize"/> by <see cref="PagedResult{T}"/>.</param>
+/// <param name="Page">1-based. Values below 1 are normalized before the provider query.</param>
+/// <param name="PageSize">Normalized to 1 through <see cref="PagedResult{T}.MaxPageSize"/> before the provider query.</param>
 /// <summary>
 /// Represents the EntityLookupRequest type.
 /// </summary>
@@ -94,19 +94,19 @@ public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, i
 /// NOR DOES A PROVIDER GET THE FINAL SAY ON TENANCY. Every method receives the
 /// <see cref="EntityLookupScope"/> the registry resolved from the target type's view permission, and
 /// every row a provider returns is re-checked against that scope by the registry before the caller
-/// sees it. The two halves do different jobs and both are needed:
+/// sees it. Paged search also requires the owning provider to apply scope before count and pagination;
+/// a row-level recheck cannot repair an over-broad count. The two halves do different jobs and both
+/// are needed:
 /// </para>
 ///
 /// <list type="number">
-///   <item><b>Push down where you can.</b> A provider whose repository accepts a tenant list should
-///         pass <see cref="EntityLookupScope.TenantIds"/> into it, so the page and the total count are
-///         computed in SQL over the right set. A provider whose repository takes no such parameter
-///         cannot, and should say so in a comment rather than leave a reader wondering.</item>
-///   <item><b>The registry enforces regardless.</b> Rows outside the scope are dropped centrally, so a
-///         provider that pushes nothing down is still SAFE — it is only less accurate about
-///         <c>TotalCount</c>, which can then over-report by the number of out-of-scope rows the
-///         module's own filters admitted. Over-reporting is the harmless direction: a paginator offers
-///         a page that comes back short, rather than hiding rows.</item>
+///   <item><b>Apply scope inside the owning query.</b> Tenant and row-visibility predicates must be
+///         applied before search matching, candidate ranking, count, ordering and pagination. The
+///         provider must set <see cref="EnforcesScopeInSearchQuery"/> only when that is true.</item>
+///   <item><b>The registry fails closed.</b> Providers that have not opted into query-level scope are
+///         not queried. If a provider claims scope enforcement but returns an out-of-scope row, the
+///         registry rejects the whole page so neither those rows nor a potentially over-broad count
+///         reaches the caller.</item>
 /// </list>
 ///
 /// Registered per module as <c>AddScoped&lt;IEntityLookupProvider, XLookupProvider&gt;()</c>, the same
@@ -116,6 +116,15 @@ public interface IEntityLookupProvider
 {
     /// <summary>The entity-type key(s) this provider can answer for. Must be keys registered via <see cref="IEntityTypeCatalog"/>.</summary>
     IReadOnlyList<string> HandledKeys { get; }
+
+    /// <summary>
+    /// Declares that every search predicate derived from the resolved caller scope is applied by the
+    /// owning query before matching, count, ranking, ordering and pagination. The secure default is
+    /// false: a provider must opt in only after its repository path and tests prove this contract.
+    /// This property applies to paged search; single-record resolution is independently checked by
+    /// the registry and does not expose aggregate counts.
+    /// </summary>
+    bool EnforcesScopeInSearchQuery => false;
 
     /// <summary>
     /// One page of selectable rows. Ordering must be stable across calls — an unstable order makes

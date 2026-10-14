@@ -41,6 +41,13 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("party") }]);
         }
+
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
@@ -49,10 +56,12 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
 
-        if (entity.TenantId.HasValue && _currentUser.TenantId == entity.TenantId)
+        if (!entity.TenantId.HasValue || entity.TenantId.Value != tenantId.Value)
         {
-            await _partyUsage.ReleaseAsync(entity.TenantId.Value, ct);
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
+
+        await _partyUsage.ReleaseAsync(tenantId.Value, ct);
 
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);

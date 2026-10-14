@@ -39,11 +39,10 @@ namespace Identity.Application.Services;
 /// accuracy optimisation it is for <see cref="IdentityUserLookupProvider"/>, it is the only tenant
 /// predicate the paged query has. Passing null where a tenant list belongs would hand the SQL every
 /// admin in every tenant. That would still not LEAK — every row carries its real <c>TenantId</c> and
-/// <see cref="IEntityLookupRegistry"/> drops the ones the caller's scope forbids, which is precisely
-/// why the seam re-checks centrally instead of trusting providers — but it would produce a wildly
-/// over-reported <c>TotalCount</c> and a picker that renders one row per page. The push-down is
-/// therefore pinned by a test, and so is the registry's independent refusal, because a guarantee that
-/// rests on one of the two is worth less than one that rests on either.
+/// <see cref="IEntityLookupProvider.EnforcesScopeInSearchQuery"/> is enabled only because this
+/// repository receives the resolved tenant ids before counting and paging. The registry also rejects
+/// an out-of-scope returned row as defense in depth, but that post-query check cannot repair an
+/// over-broad aggregate count.
 /// </para>
 ///
 /// <para>
@@ -105,6 +104,7 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
     public const string AdminKey = "identity.admin";
 
     public IReadOnlyList<string> HandledKeys { get; } = [AdminKey];
+    public bool EnforcesScopeInSearchQuery => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)

@@ -121,6 +121,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
         var body = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.Created, body);
+        response.Headers.GetValues("Deprecation").Should().ContainSingle().Which.Should().Be("true");
         using var json = System.Text.Json.JsonDocument.Parse(body);
         ids.TryDecrypt(json.RootElement.GetProperty("id").GetString()!)
             .Should().Be(_factory.DispatchState.CreatedPartyId);
@@ -132,6 +133,25 @@ public sealed class PartyIdentityAuthorizationHttpTests
         typed.FullName.Should().Be("مريم");
         typed.DisplayName.Should().Be("مريم");
         typed.IdempotencyKey.Should().Be("legacy-person-stable-key");
+    }
+
+    [Fact]
+    public async Task LegacyPartyCreate_RequiresExplicitTypeAndDoesNotDefaultToPerson()
+    {
+        var callsBefore = _factory.DispatchState.Calls;
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/Parties",
+            "parties.create",
+            "party-people.create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Content = JsonContent.Create(new { displayName = "Missing Type" });
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, body);
+        _factory.DispatchState.Calls.Should().Be(callsBefore);
     }
 
     [Fact]
@@ -162,6 +182,52 @@ public sealed class PartyIdentityAuthorizationHttpTests
         using var response = await _client.SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task UpdatePerson_RequiresBothPartyAndPersonPermissionsBeforeDispatch()
+    {
+        var callsBefore = _factory.DispatchState.Calls;
+        using var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            "/api/v1/Parties/people/opaque-encrypted-person-id",
+            "parties.update");
+        request.Content = JsonContent.Create(new { fullName = "مريم" });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        _factory.DispatchState.Calls.Should().Be(callsBefore);
+    }
+
+    [Fact]
+    public async Task UpdatePerson_WithBothPermissionsDispatchesCanonicalCommand()
+    {
+        var encryptedPartyId = _factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId);
+        using var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            $"/api/v1/Parties/people/{encryptedPartyId}",
+            "parties.update",
+            "party-people.update");
+        request.Headers.Add("X-Test-Dispatch", "person-update");
+        request.Content = JsonContent.Create(new
+        {
+            fullName = "مريم أحمد",
+            displayName = "Mariam",
+            givenName = "مريم",
+            familyName = "أحمد",
+            rowVersion = new byte[16]
+        });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var command = Assert.IsType<UpdatePersonCommand>(_factory.DispatchState.LastCommand);
+        command.PartyId.Should().Be(PersonPartyId);
+        command.FullName.Should().Be("مريم أحمد");
+        command.DisplayName.Should().Be("Mariam");
+        command.GivenName.Should().Be("مريم");
+        command.FamilyName.Should().Be("أحمد");
     }
 
     [Fact]
@@ -306,7 +372,9 @@ public sealed class PartyIdentityAuthorizationHttpTests
         using var response = await _client.SendAsync(request);
         var body = await response.Content.ReadAsStringAsync();
 
-        response.StatusCode.Should().Be(HttpStatusCode.Created, "response body: {0}", body);
+        Assert.True(
+            response.StatusCode == HttpStatusCode.Created,
+            $"Expected 201 Created, got {(int)response.StatusCode}: {body}");
         using var json = System.Text.Json.JsonDocument.Parse(body);
         var encryptedContactPointId = json.RootElement.GetProperty("id").GetString();
         encryptedContactPointId.Should().NotBeNullOrWhiteSpace();
@@ -701,11 +769,13 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 services.RemoveAll<IHostedService>();
                 services.RemoveAll<ISender>();
                 services.RemoveAll<IAdminPermissionCache>();
+                services.RemoveAll<IAuditService>();
 
                 services.AddSingleton(DispatchState);
                 services.AddSingleton<PartyHttpUnusedSender>();
                 services.AddScoped<ISender>(sp => sp.GetRequiredService<PartyHttpUnusedSender>());
                 services.AddScoped<IAdminPermissionCache, PartyHttpPermissionCache>();
+                services.AddSingleton<IAuditService, PartyHttpNullAuditService>();
 
                 services.AddAuthentication(options =>
                     {
@@ -845,6 +915,12 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 return Task.FromResult((TResponse)(object)Result.Success(state.CreatedPartyId));
             }
 
+            if (testDispatch == "person-update" && request is UpdatePersonCommand personUpdate)
+            {
+                state.LastCommand = personUpdate;
+                return Task.FromResult((TResponse)(object)Result.Success());
+            }
+
             if (testDispatch == "legacy-party-create" && request is CreatePartyCommand legacyCreate)
             {
                 state.LastCommand = legacyCreate;
@@ -956,5 +1032,22 @@ public sealed class PartyIdentityAuthorizationHttpTests
 
         public Task<object?> Send(object request, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("Authorization refusal must prevent mediator dispatch.");
+    }
+
+    private sealed class PartyHttpNullAuditService : IAuditService
+    {
+        public Task LogRequestAsync(string httpMethod, string endpoint, int statusCode, long durationMs,
+            string? correlationId = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogLoginAttemptAsync(string username, bool isSuccess, bool isAdmin,
+            string? errorMessage = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogEntityChangeAsync(string eventType, string entityType, string? entityId,
+            string? oldValues, string? newValues, string? changedProperties = null,
+            CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogSecurityEventAsync(string eventType, string? details = null,
+            CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogErrorAsync(string endpoint, string errorMessage, string? correlationId = null,
+            CancellationToken ct = default) => Task.CompletedTask;
+        public Task WriteLogAsync(Core.Domain.Entities.AuditLog log, CancellationToken ct = default) =>
+            Task.CompletedTask;
     }
 }

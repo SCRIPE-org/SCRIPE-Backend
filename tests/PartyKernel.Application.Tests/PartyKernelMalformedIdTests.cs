@@ -206,7 +206,7 @@ public sealed class PartyKernelMalformedIdTests
         var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
         var handler = new UpdatePartyRoleCommandHandler(
             Substitute.For<IPartyRoleRepository>(), Substitute.For<IPartyRepository>(),
-            unitOfWork, Localizer());
+            unitOfWork, Localizer(), CurrentUserWithTenant());
         var command = new UpdatePartyRoleCommand(Guid.Empty, Guid.NewGuid(), PartyRoleType.Customer, DateTime.UtcNow, null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -222,7 +222,7 @@ public sealed class PartyKernelMalformedIdTests
     {
         var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
         var handler = new DeletePartyRoleCommandHandler(
-            Substitute.For<IPartyRoleRepository>(), unitOfWork, Localizer());
+            Substitute.For<IPartyRoleRepository>(), unitOfWork, Localizer(), CurrentUserWithTenant());
 
         var act = async () => await handler.Handle(new DeletePartyRoleCommand(Guid.Empty), CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -303,9 +303,11 @@ public sealed class PartyKernelMalformedIdTests
     public async Task UpdateMergeCandidate_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(Guid.NewGuid());
         var handler = new UpdateMergeCandidateCommandHandler(
             Substitute.For<IMergeCandidateRepository>(), Substitute.For<IPartyRepository>(),
-            unitOfWork, Localizer());
+            unitOfWork, Localizer(), currentUser);
         var command = new UpdateMergeCandidateCommand(
             Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), MergeCandidateStatus.Pending, 0.9m, null);
 
@@ -321,8 +323,10 @@ public sealed class PartyKernelMalformedIdTests
     public async Task DeleteMergeCandidate_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(Guid.NewGuid());
         var handler = new DeleteMergeCandidateCommandHandler(
-            Substitute.For<IMergeCandidateRepository>(), unitOfWork, Localizer());
+            Substitute.For<IMergeCandidateRepository>(), unitOfWork, Localizer(), currentUser);
 
         var act = async () => await handler.Handle(new DeleteMergeCandidateCommand(Guid.Empty), CancellationToken.None);
         await act.Should().NotThrowAsync();

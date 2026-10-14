@@ -17,7 +17,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -42,7 +42,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
+                    b.ToTable("InboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
+                    b.ToTable("OutboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -142,10 +142,19 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("Name");
 
+                    b.Property<string>("NormalizedSearchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("NormalizedSearchName");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
+
+                    b.Property<int?>("SearchProfileVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("SearchProfileVersion");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
@@ -162,7 +171,9 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Branches", (string)null);
+                    b.HasIndex("TenantId", "SearchProfileVersion", "NormalizedSearchName");
+
+                    b.ToTable("Branches");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.BusinessUnit", b =>
@@ -235,7 +246,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("BusinessUnits", (string)null);
+                    b.ToTable("BusinessUnits");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Department", b =>
@@ -308,7 +319,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Departments", (string)null);
+                    b.ToTable("Departments");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.LegalEntity", b =>
@@ -385,7 +396,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("LegalEntities", (string)null);
+                    b.ToTable("LegalEntities");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Site", b =>
@@ -462,7 +473,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Sites", (string)null);
+                    b.ToTable("Sites");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Team", b =>
@@ -529,7 +540,33 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Teams", (string)null);
+                    b.ToTable("Teams");
+                });
+
+            modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
+                {
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
+
+                    b.Property<int>("ProfileVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("ProfileVersion");
+
+                    b.Property<string>("Term")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("Term");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("BranchId", "ProfileVersion", "Term");
+
+                    b.HasIndex("TenantId", "ProfileVersion", "Term", "BranchId");
+
+                    b.ToTable("BranchSearchTerms", (string)null);
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Branch", b =>
@@ -599,6 +636,15 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                         .IsRequired();
 
                     b.Navigation("DepartmentNavigation");
+                });
+
+            modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
+                {
+                    b.HasOne("OrganizationCore.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

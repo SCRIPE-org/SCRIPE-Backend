@@ -46,7 +46,7 @@ public sealed class UpdatePartyCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         existing.Type.Should().Be(PartyType.Person);
         existing.DisplayName.Should().Be("New Name");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class UpdatePartyCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class UpdatePartyCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class UpdatePartyCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         existing.LinkedAdminId.Should().Be(adminId);
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed class UpdatePartyCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         existing.LinkedAdminId.Should().BeNull();
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class UpdatePartyCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         existing.LinkedUserId.Should().BeNull();
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -190,7 +190,7 @@ public sealed class UpdatePartyCommandHandlerTests
         existing.LinkedUserId.Should().BeNull();
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public sealed class UpdatePartyCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         existing.DisplayName.Should().Be("Old Name");
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public sealed class UpdatePartyCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         existing.Type.Should().Be(PartyType.Person);
         existing.DisplayName.Should().Be("Original");
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
 }

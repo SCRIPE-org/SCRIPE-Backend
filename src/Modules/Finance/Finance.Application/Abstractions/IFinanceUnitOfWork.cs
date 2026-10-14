@@ -1,4 +1,5 @@
 using Core.Domain.Abstractions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Application.Abstractions;
 
@@ -8,4 +9,6 @@ namespace Finance.Application.Abstractions;
 /// </summary>
 public interface IFinanceUnitOfWork : IUnitOfWork
 {
+    /// <summary>Returns true only for a provider-confirmed unique-key violation.</summary>
+    bool IsUniqueConstraintViolation(DbUpdateException exception);
 }

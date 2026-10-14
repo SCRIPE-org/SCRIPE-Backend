@@ -7,10 +7,10 @@ namespace PartyKernel.Application.DTOs;
 /// </summary>
 public sealed class CreatePartyRequest
 {
-    [Required]
-    [EnumDataType(typeof(PartyType))]
-
-    public PartyType Type { get; set; }
+    // Nullable so an omitted JSON property cannot silently bind to Person (enum value 0).
+    // PartiesController validates that a supported type was explicitly supplied and returns
+    // the standard Result validation error for both missing and unsupported values.
+    public PartyType? Type { get; set; }
 
     [Required]
 

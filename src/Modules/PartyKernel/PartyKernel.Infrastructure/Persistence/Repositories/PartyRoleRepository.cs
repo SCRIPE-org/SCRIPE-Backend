@@ -13,8 +13,22 @@ namespace PartyKernel.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class PartyRoleRepository : Repository<PartyRole, Guid>, IPartyRoleRepository
 {
+    /// <summary>
+    /// Creates a repository for tenant-scoped Party role persistence.
+    /// </summary>
+    /// <param name="context">The scoped PartyKernel persistence context.</param>
     public PartyRoleRepository(PartyKernelDbContext context)
     : base(context) { }
+
+    /// <summary>
+    /// Finds a role only while both the role and its owning Party remain visible.
+    /// </summary>
+    /// <param name="id">The role identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The visible role, or null when it is absent or its Party is deleted.</returns>
+    public override Task<PartyRole?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        DbSet.Where(role => !role.IsDeleted && !role.PartyNavigation.IsDeleted)
+            .FirstOrDefaultAsync(role => role.Id == id, ct);
 
     public async Task<(IReadOnlyList<PartyRole> Items, int TotalCount)> GetPagedAsync(
           int page,
@@ -28,7 +42,9 @@ public class PartyRoleRepository : Repository<PartyRole, Guid>, IPartyRoleReposi
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<PartyRole>());
+        var query = AsNoTracking()
+            .Where(new NotDeletedSpec<PartyRole>())
+            .Where(role => !role.PartyNavigation.IsDeleted);
 
         if (!string.IsNullOrEmpty(search))
         {

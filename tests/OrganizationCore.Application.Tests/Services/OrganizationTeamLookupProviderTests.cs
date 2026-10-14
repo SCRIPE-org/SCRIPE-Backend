@@ -105,8 +105,9 @@ public class OrganizationTeamLookupProviderTests
     private void Paged(params Team[] items) => Paged(items.Length, items);
 
     private void Paged(int totalCount, params Team[] items) =>
-        _teams.GetPagedAsync(
-                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _teams.GetLookupPagedAsync(
+                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Team>)items, totalCount));
 
     // ── The provider's own contract ───────────────────────────────────────────────────────────
@@ -121,7 +122,7 @@ public class OrganizationTeamLookupProviderTests
     }
 
     [Fact]
-    public async Task It_reads_through_the_repository_the_teams_list_screen_uses()
+    public async Task It_pushes_the_authorized_tenant_scope_into_the_repository_query()
     {
         // The same ITeamRepository.GetPagedAsync call GetTeamsQueryHandler makes, with the caller's own
         // page, size and search passed straight through. One query means the picker cannot drift wider
@@ -130,7 +131,9 @@ public class OrganizationTeamLookupProviderTests
 
         await Provider().SearchAsync(new EntityLookupRequest(TeamKey, "und", 2, 15), TenantScope, default);
 
-        await _teams.Received(1).GetPagedAsync(2, 15, "und", Arg.Any<CancellationToken>());
+        await _teams.Received(1).GetLookupPagedAsync(
+            2, 15, "und", Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { CallerTenant })),
+            false, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -180,8 +183,9 @@ public class OrganizationTeamLookupProviderTests
             new EntityLookupRequest("organization.branch", null, 1, 20), TenantScope, default);
 
         page.Items.Should().BeEmpty();
-        await _teams.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _teams.DidNotReceive().GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -396,8 +400,9 @@ public class OrganizationTeamLookupProviderTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _teams.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _teams.DidNotReceive().GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

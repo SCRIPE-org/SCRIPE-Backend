@@ -26,8 +26,8 @@ bool IsMinor
 public sealed record UpdatePartyPersonCommand(
     Guid Id,
     Guid PartyId,
-    string FirstName,
-    string LastName,
+    string? FirstName,
+    string? LastName,
     DateTime? DateOfBirth,
     bool IsMinor
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
@@ -46,6 +46,23 @@ public sealed record UpdatePartyPersonCommand(
     /// Per-property reflection cannot distinguish either from an omitted/default value, so the
     /// blanket marker rejects the entire update whenever any field on this resource is restricted.
     /// </summary>
+    public string RestrictableResource => "party-people";
+}
+
+/// <summary>Update the canonical name fields on an existing Party and its Person profile.</summary>
+public sealed record UpdatePersonCommand(
+    Guid PartyId,
+    string FullName,
+    string? DisplayName,
+    string? GivenName,
+    string? MiddleNames,
+    string? FamilyName
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+{
+    /// <summary>Optional base64 transport token from the canonical Party profile response.</summary>
+    public byte[]? RowVersion { get; init; }
+    public string RequiredFeatureName => "PartyKernel.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Parties:", "PartyPeople:"];
     public string RestrictableResource => "party-people";
 }
 

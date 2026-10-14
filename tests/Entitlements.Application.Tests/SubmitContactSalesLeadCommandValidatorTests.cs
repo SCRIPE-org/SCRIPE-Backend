@@ -53,7 +53,7 @@ public sealed class SubmitContactSalesLeadCommandValidatorTests
     [Fact]
     public void ContactName_TooLong_Fails()
     {
-        HasErrorFor(Valid() with { ContactName = new string('B', 101) }, nameof(SubmitContactSalesLeadCommand.ContactName))
+        HasErrorFor(Valid() with { ContactName = new string('B', 201) }, nameof(SubmitContactSalesLeadCommand.ContactName))
             .Should().BeTrue();
     }
 

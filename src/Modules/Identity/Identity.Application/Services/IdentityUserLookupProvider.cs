@@ -49,7 +49,7 @@ namespace Identity.Application.Services;
 /// </para>
 ///
 /// <para>
-/// THIS PROVIDER PUSHES THE SCOPE DOWN, unlike the Hrms and PartyKernel ones, because
+/// THIS PROVIDER PUSHES THE SCOPE DOWN because
 /// <see cref="IUserRepository.GetPagedAsync"/> already takes an <c>accessibleTenantIds</c> list — the
 /// same parameter <c>GetUsersQueryHandler</c> fills from <c>IDataScopeService</c>. Passing
 /// <see cref="EntityLookupScope.TenantIds"/> there costs nothing and buys an exact
@@ -65,6 +65,7 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
     public const string UserKey = "identity.user";
 
     public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
+    public bool EnforcesScopeInSearchQuery => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)

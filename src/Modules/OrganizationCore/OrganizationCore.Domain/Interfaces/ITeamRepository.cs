@@ -16,4 +16,13 @@ public interface ITeamRepository : IRepository<Team, Guid>
           int pageSize,
           string? search = null,
           CancellationToken ct = default);
+
+    /// <summary>Lookup-specific page whose tenant predicate is applied before count and pagination.</summary>
+    Task<(IReadOnlyList<Team> Items, int TotalCount)> GetLookupPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyList<Guid>? tenantIds,
+        bool includePlatformRows,
+        CancellationToken ct = default);
 }

@@ -5,6 +5,7 @@ using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
+using System;
 
 namespace PartyKernel.Application.Commands;
 
@@ -86,11 +87,24 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
             return Error.Conflict(ErrorCodes.AlreadyExists, "Party type is immutable after creation.");
         }
 
+        if (!MatchesCurrentVersion(entity.RowVersion, request.RowVersion))
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict,
+                "The Party was changed after it was read. Reload the profile and retry the update.");
+        }
+
         entity.DisplayName = request.DisplayName;
         entity.LinkedAdminId = request.LinkedAdminId;
         entity.LinkedUserId = request.LinkedUserId;
+        entity.AdvanceRowVersion();
 
-        await _unitOfWork.SaveChangesAsync(ct);
-        return Result.Success();
+        var outcome = await _unitOfWork.SavePartyUpdateChangesAsync(ct);
+        return outcome == PartyUpdateSaveOutcome.Saved
+            ? Result.Success()
+            : Error.Conflict(ErrorCodes.ConcurrencyConflict,
+                "The Party was changed by another update. Reload the profile and retry.");
     }
+
+    private static bool MatchesCurrentVersion(byte[]? current, byte[]? requested) =>
+        requested is null || current is not null && current.AsSpan().SequenceEqual(requested);
 }

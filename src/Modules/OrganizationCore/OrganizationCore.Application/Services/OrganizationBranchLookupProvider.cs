@@ -9,21 +9,17 @@ namespace OrganizationCore.Application.Services;
 /// Makes OrganizationCore branches selectable from another module's picker, and resolvable by
 /// id so a stored <c>EntityReference</c> to a branch can render a name.
 ///
-/// Reads through <see cref="IBranchRepository.GetPagedAsync"/> — the identical call
-/// <c>GetBranchesQueryHandler</c> makes for the branches list screen, and
+/// Reads through the owning repository's scoped, bounded fuzzy lookup query, and
 /// <c>IReadRepository.GetByIdAsync</c> for the single row, which is what
 /// <c>GetBranchByIdQueryHandler</c> uses. Nothing here reaches around the repository, and nothing here
 /// checks permissions — <see cref="IEntityLookupRegistry"/> has already required <c>branches.view</c>
 /// before dispatching.
 ///
 /// <para>
-/// THE SCOPE IS RECEIVED BUT CANNOT BE PUSHED DOWN, and the platform-row hazard is live:
-/// <c>Branch.TenantId</c> is nullable and <c>Branch</c> is <c>ITenantAwareEntity</c>, so the ambient EF
-/// filter (<c>TenantId == null || TenantId == CurrentTenantId</c>) admits a platform-owned branch to
-/// every tenant's DbSet. <see cref="IBranchRepository.GetPagedAsync"/> takes no tenant list, so the row
-/// is reported upward with its real <c>TenantId</c> and the registry drops it for a tenant caller. See
-/// <c>OrganizationTeamLookupProvider</c> for the note about the branches SCREEN not resolving a data
-/// scope either, and why the picker being narrower than it is the permitted direction.
+/// The effective tenant scope is pushed into the owning repository's lookup query before match,
+/// count, sort, and pagination. The repository keeps the normal ambient tenant and soft-delete filters;
+/// this additional predicate excludes platform-owned rows from tenant-scoped pages and counts. The
+/// registry still rechecks returned rows as defense in depth.
 /// </para>
 ///
 /// <para>
@@ -54,6 +50,7 @@ public sealed class OrganizationBranchLookupProvider(IBranchRepository branches)
     public const string BranchKey = "organization.branch";
 
     public IReadOnlyList<string> HandledKeys { get; } = [BranchKey];
+    public bool EnforcesScopeInSearchQuery => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
@@ -69,8 +66,13 @@ public sealed class OrganizationBranchLookupProvider(IBranchRepository branches)
         // No sort argument to pass -- this repository orders by CreatedAt descending internally, which
         // is stable across calls, so page 2 of a picker cannot repeat page 1's rows. Same situation as
         // OrganizationTeamLookupProvider.
-        var (items, totalCount) = await branches.GetPagedAsync(
-            request.Page, request.PageSize, request.Search, ct);
+        var (items, totalCount) = await branches.GetFuzzyLookupPagedAsync(
+            request.Page,
+            request.PageSize,
+            request.Search,
+            scope.TenantIds,
+            scope.AllowsPlatformRows,
+            ct);
 
         var projected = items.Select(Project).ToList();
 

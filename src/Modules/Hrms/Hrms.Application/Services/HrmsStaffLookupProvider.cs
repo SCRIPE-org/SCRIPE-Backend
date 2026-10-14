@@ -16,16 +16,10 @@ namespace Hrms.Application.Services;
 /// <c>staff-members.view</c> before dispatching.
 ///
 /// <para>
-/// THE SCOPE IS RECEIVED BUT CANNOT BE PUSHED DOWN, and that is worth stating rather than leaving as
-/// an apparently-ignored parameter. <see cref="IStaffMemberRepository.GetPagedAsync"/> takes page,
-/// size, search and sort — no tenant list — because it exists to serve the staff list SCREEN, whose
-/// tenancy is entirely the ambient EF filter's job. Adding a tenant parameter to it would change the
-/// module's own list contract from inside a picker, which is the wrong direction of dependency. So
-/// this provider reports each row's <c>TenantId</c> and lets
-/// <see cref="IEntityLookupRegistry"/> drop what the caller's scope forbids. The security guarantee is
-/// unaffected — the registry's check is the one that decides — and the only cost is that
-/// <c>TotalCount</c> can over-report by the number of PLATFORM-OWNED staff rows in the deployment,
-/// since <c>StaffMember.TenantId</c> is nullable and the ambient filter admits nulls to every tenant.
+/// The resolved tenant scope is pushed into <see cref="IStaffMemberRepository.GetLookupPagedAsync"/>
+/// before search, count, sort and pagination. The module's own list API keeps its existing repository
+/// method; the lookup path uses a separate scope-aware repository method so page totals are computed
+/// only over authorized rows. The registry rechecks returned rows as defense in depth.
 /// </para>
 ///
 /// Only <c>hrms.staff-member</c> is handled. The other six Hrms entity types in
@@ -38,6 +32,7 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
     public const string StaffMemberKey = "hrms.staff-member";
 
     public IReadOnlyList<string> HandledKeys { get; } = [StaffMemberKey];
+    public bool EnforcesScopeInSearchQuery => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
@@ -52,12 +47,14 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
 
         // Sort explicitly rather than relying on the repository's default: an unstable order makes
         // page 2 of a picker repeat rows the caller already saw on page 1.
-        var (items, totalCount) = await staffMembers.GetPagedAsync(
+        var (items, totalCount) = await staffMembers.GetLookupPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             sortBy: "FirstName",
             sortDirection: "asc",
+            tenantIds: scope.TenantIds,
+            includePlatformRows: scope.AllowsPlatformRows,
             ct);
 
         var projected = items.Select(Project).ToList();

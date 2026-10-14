@@ -127,7 +127,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
 
         result.ShouldBeSuccess();
         _entity.FirstName.Should().Be("Yusuf");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (a) FirstName restricted, real value sent -> Forbidden, entity left unchanged.
@@ -146,7 +146,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         error.Message.Should().NotContain("FirstName");
         _entity.FirstName.Should().Be(OriginalFirstName);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) FirstName restricted, but the resolver's restriction is keyed on a DIFFERENT resource
@@ -167,7 +167,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
 
         result.ShouldBeSuccess();
         _entity.FirstName.Should().Be("Yusuf");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // LastName restricted, real value sent -> Forbidden, entity left unchanged. Same shape as
@@ -184,7 +184,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.LastName.Should().Be(OriginalLastName);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // DateOfBirth restricted, real (non-default) value sent -> Forbidden, entity left unchanged.
@@ -200,7 +200,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.DateOfBirth.Should().Be(OriginalDateOfBirth);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // A restricted nullable field sent as null must not be cleared through the CLR-default gap.
@@ -225,7 +225,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.DateOfBirth.Should().Be(OriginalDateOfBirth);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // IsMinor restricted, true (non-default) sent -> Forbidden, entity left unchanged. IsMinor
@@ -243,7 +243,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.IsMinor.Should().Be(OriginalIsMinor);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // A restricted bool sent as its CLR default must not clear the protected flag.
@@ -260,6 +260,6 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.IsMinor.Should().BeTrue();
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

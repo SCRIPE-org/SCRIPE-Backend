@@ -16,13 +16,36 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
     public StaffMemberRepository(HrmsDbContext context)
     : base(context) { }
 
-    public async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetPagedAsync(
           int page,
           int pageSize,
           string? search = null,
           string? sortBy = null,
           string? sortDirection = null,
-          CancellationToken ct = default)
+          CancellationToken ct = default) =>
+        GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection,
+            tenantIds: null, includePlatformRows: true, ct);
+
+    public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetLookupPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        IReadOnlyList<Guid>? tenantIds,
+        bool includePlatformRows,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection, tenantIds, includePlatformRows, ct);
+
+    private async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetPagedCoreAsync(
+          int page,
+          int pageSize,
+          string? search,
+          string? sortBy,
+          string? sortDirection,
+          IReadOnlyList<Guid>? tenantIds,
+          bool includePlatformRows,
+          CancellationToken ct)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
@@ -31,6 +54,15 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         if (pageSize < 1) pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<StaffMember>());
+
+        if (tenantIds is not null)
+        {
+            query = query.Where(staff => staff.TenantId.HasValue && tenantIds.Contains(staff.TenantId.Value));
+        }
+        else if (!includePlatformRows)
+        {
+            query = query.Where(staff => staff.TenantId.HasValue);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -45,11 +77,11 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
         query = sortBy?.ToLowerInvariant() switch
         {
-            "firstname" => descending ? query.OrderByDescending(e => e.FirstName) : query.OrderBy(e => e.FirstName),
-            "lastname" => descending ? query.OrderByDescending(e => e.LastName) : query.OrderBy(e => e.LastName),
-            "email" => descending ? query.OrderByDescending(e => e.Email) : query.OrderBy(e => e.Email),
-            "jobtitle" => descending ? query.OrderByDescending(e => e.JobTitle) : query.OrderBy(e => e.JobTitle),
-            _ => query.OrderByDescending(e => e.CreatedAt),
+            "firstname" => descending ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id) : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
+            "lastname" => descending ? query.OrderByDescending(e => e.LastName).ThenBy(e => e.Id) : query.OrderBy(e => e.LastName).ThenBy(e => e.Id),
+            "email" => descending ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id) : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
+            "jobtitle" => descending ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id) : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
+            _ => query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id),
         };
 
         var items = await query

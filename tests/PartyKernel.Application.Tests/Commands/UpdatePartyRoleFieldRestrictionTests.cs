@@ -37,6 +37,7 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -46,9 +47,11 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
 
     private readonly Guid _entityId = Guid.NewGuid();
     private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _tenantId = Guid.NewGuid();
 
     public UpdatePartyRoleFieldRestrictionTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -64,13 +67,15 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
         _repository.GetByIdAsync(_entityId, Arg.Any<CancellationToken>()).Returns(_entity);
         _partyRepository
             .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
-            .Returns(new Party { Id = _partyId });
+            .Returns(new Party { Id = _partyId, TenantId = _tenantId });
+        _entity.TenantId = _tenantId;
 
         _handler = new UpdatePartyRoleCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
-            _l
+            _l,
+            _currentUser
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyRoleCommand, Result>(

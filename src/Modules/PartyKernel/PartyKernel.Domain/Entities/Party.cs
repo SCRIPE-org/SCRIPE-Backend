@@ -36,4 +36,13 @@ public class Party : AuditableEntity<Guid>, ITenantAwareEntity
     null!;
     public Guid? LinkedAdminId { get; set; }
     public Guid? LinkedUserId { get; set; }
+
+    /// <summary>
+    /// Application-managed optimistic concurrency token for the Party identity aggregate.
+    /// Nullable only to support additive deployment over existing rows; new Parties always
+    /// receive a token and the first successful update upgrades legacy null-token rows.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

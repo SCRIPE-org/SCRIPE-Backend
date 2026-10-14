@@ -76,6 +76,86 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
         Assert.False(retainedChild.IsDeleted);
     }
 
+    [Fact]
+    public async Task Party_roles_and_relationships_for_soft_deleted_parties_are_hidden_without_deleting_children()
+    {
+        var tenantId = Guid.NewGuid();
+        var foreignTenantId = Guid.NewGuid();
+        await using var database = new SqliteTestDatabase();
+        Guid deletedParentId;
+        Guid deletedRoleId;
+        Guid activeRoleId;
+        Guid deletedSourceRelationshipId;
+        Guid deletedTargetRelationshipId;
+        Guid activeRelationshipId;
+        Guid foreignRelationshipId;
+
+        await using (var seed = database.CreateContext(tenantId))
+        {
+            var deletedParent = Party(tenantId, "Deleted parent");
+            var activeParent = Party(tenantId, "Active parent");
+            var activeTarget = Party(tenantId, "Active target");
+            var foreignSource = Party(foreignTenantId, "Foreign source");
+            var foreignTarget = Party(foreignTenantId, "Foreign target");
+            deletedParentId = deletedParent.Id;
+
+            var deletedRole = Role(tenantId, deletedParent.Id);
+            var activeRole = Role(tenantId, activeParent.Id);
+            deletedRoleId = deletedRole.Id;
+            activeRoleId = activeRole.Id;
+
+            var deletedSourceRelationship = Relationship(tenantId, deletedParent.Id, activeTarget.Id);
+            var deletedTargetRelationship = Relationship(tenantId, activeParent.Id, deletedParent.Id);
+            var activeRelationship = Relationship(tenantId, activeParent.Id, activeTarget.Id);
+            var foreignRelationship = Relationship(foreignTenantId, foreignSource.Id, foreignTarget.Id);
+            deletedSourceRelationshipId = deletedSourceRelationship.Id;
+            deletedTargetRelationshipId = deletedTargetRelationship.Id;
+            activeRelationshipId = activeRelationship.Id;
+            foreignRelationshipId = foreignRelationship.Id;
+
+            seed.Parties.AddRange(deletedParent, activeParent, activeTarget, foreignSource, foreignTarget);
+            await seed.SaveChangesAsync();
+            seed.PartyRoles.AddRange(deletedRole, activeRole);
+            seed.PartyRelationships.AddRange(
+                deletedSourceRelationship,
+                deletedTargetRelationship,
+                activeRelationship,
+                foreignRelationship);
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var softDelete = database.CreateContext(tenantId))
+        {
+            var parent = await softDelete.Parties.SingleAsync(party => party.Id == deletedParentId);
+            parent.IsDeleted = true;
+            await softDelete.SaveChangesAsync();
+        }
+
+        await using var queryContext = database.CreateContext(tenantId);
+        var roleRepository = new PartyRoleRepository(queryContext);
+        var (roles, roleCount) = await roleRepository.GetPagedAsync(1, 20);
+        Assert.Equal(1, roleCount);
+        Assert.Equal(activeRoleId, Assert.Single(roles).Id);
+        Assert.NotNull(await roleRepository.GetByIdAsync(activeRoleId));
+        Assert.Null(await roleRepository.GetByIdAsync(deletedRoleId));
+
+        var relationshipRepository = new PartyRelationshipRepository(queryContext);
+        var (relationships, relationshipCount) = await relationshipRepository.GetPagedAsync(tenantId, 1, 20);
+        Assert.Equal(1, relationshipCount);
+        Assert.Equal(activeRelationshipId, Assert.Single(relationships).Id);
+        Assert.NotNull(await relationshipRepository.GetByIdAsync(activeRelationshipId));
+        Assert.Null(await relationshipRepository.GetByIdAsync(deletedSourceRelationshipId));
+        Assert.Null(await relationshipRepository.GetByIdAsync(deletedTargetRelationshipId));
+        Assert.Null(await relationshipRepository.GetByIdAsync(foreignRelationshipId));
+
+        Assert.False((await queryContext.PartyRoles.IgnoreQueryFilters()
+            .SingleAsync(role => role.Id == deletedRoleId)).IsDeleted);
+        Assert.False((await queryContext.PartyRelationships.IgnoreQueryFilters()
+            .SingleAsync(relationship => relationship.Id == deletedSourceRelationshipId)).IsDeleted);
+        Assert.False((await queryContext.PartyRelationships.IgnoreQueryFilters()
+            .SingleAsync(relationship => relationship.Id == deletedTargetRelationshipId)).IsDeleted);
+    }
+
     private static Party Party(Guid tenantId, string displayName) => new()
     {
         Id = Guid.NewGuid(),
@@ -91,6 +171,25 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
         PartyId = partyId,
         Type = ContactPointType.Email,
         Value = value,
+    };
+
+    private static PartyRole Role(Guid tenantId, Guid partyId) => new()
+    {
+        Id = Guid.NewGuid(),
+        TenantId = tenantId,
+        PartyId = partyId,
+        RoleType = PartyRoleType.Customer,
+        ValidFrom = DateTime.UtcNow,
+    };
+
+    private static PartyRelationship Relationship(Guid tenantId, Guid sourcePartyId, Guid targetPartyId) => new()
+    {
+        Id = Guid.NewGuid(),
+        TenantId = tenantId,
+        SourcePartyId = sourcePartyId,
+        TargetPartyId = targetPartyId,
+        RelationshipType = PartyRelationshipType.Guardian,
+        ValidFrom = DateTime.UtcNow,
     };
 
     private sealed class SqliteTestDatabase : IAsyncDisposable

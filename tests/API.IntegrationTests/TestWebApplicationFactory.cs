@@ -12,24 +12,43 @@ using Plugins.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence;
 using WorkManagement.Infrastructure.Persistence;
+using Communication.Infrastructure.Persistence;
+using Npgsql;
 
 namespace API.IntegrationTests;
 
 /// <summary>
-/// Custom WebApplicationFactory that runs PostgreSQL via Docker Testcontainers
-/// for real integration testing.
+/// Custom WebApplicationFactory that uses a disposable PostgreSQL container by default or an
+/// explicitly supplied loopback scratch database for local integration testing.
 /// </summary>
 public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder("postgres:16-alpine")
-        .WithDatabase("scripe_test")
-        .Build();
+    public const string ConnectionVariable = "SCRIPE_API_TEST_POSTGRESQL";
+    private const string ApprovedDatabasePrefix = "SCRIPE_SHARED_SF_API_";
+    private readonly string? _externalConnectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
+    private readonly PostgreSqlContainer? _dbContainer = CreateContainer();
 
-    public string ConnectionString => _dbContainer.GetConnectionString();
+    public TestWebApplicationFactory()
+    {
+        // API startup validates production credentials before WebApplicationFactory applies its
+        // Testing environment. Force the test runner's prefixed configuration to use the local
+        // no-send email adapter and disable asynchronous jobs before the host is constructed.
+        Environment.SetEnvironmentVariable("SCRIPE_Email__Mode", "Dev");
+        Environment.SetEnvironmentVariable("SCRIPE_Email__Provider", "Dev");
+        Environment.SetEnvironmentVariable("SCRIPE_BackgroundJobs__Enabled", "false");
+    }
+
+    public string ConnectionString => _externalConnectionString ?? _dbContainer!.GetConnectionString();
 
     public async Task InitializeAsync()
     {
-        await _dbContainer.StartAsync();
+        if (_externalConnectionString is null)
+        {
+            await _dbContainer!.StartAsync();
+            return;
+        }
+
+        ValidateExternalConnection(_externalConnectionString);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -45,7 +64,8 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
                 typeof(PluginsDbContext), typeof(SqlServerPluginsDbContext), typeof(OraclePluginsDbContext), typeof(PostgreSqlPluginsDbContext),
                 typeof(CustomFieldsDbContext), typeof(SqlServerCustomFieldsDbContext), typeof(OracleCustomFieldsDbContext), typeof(PostgreSqlCustomFieldsDbContext),
                 typeof(HrmsDbContext), typeof(SqlServerHrmsDbContext), typeof(OracleHrmsDbContext), typeof(PostgreSqlHrmsDbContext),
-                typeof(WorkManagementDbContext), typeof(SqlServerWorkManagementDbContext), typeof(OracleWorkManagementDbContext), typeof(PostgreSqlWorkManagementDbContext)
+                typeof(WorkManagementDbContext), typeof(SqlServerWorkManagementDbContext), typeof(OracleWorkManagementDbContext), typeof(PostgreSqlWorkManagementDbContext),
+                typeof(CommunicationDbContext), typeof(SqlServerCommunicationDbContext), typeof(OracleCommunicationDbContext), typeof(PostgreSqlCommunicationDbContext)
             };
 
             var toRemove = services.Where(d =>
@@ -59,7 +79,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
                 services.Remove(descriptor);
             }
 
-            var connStr = _dbContainer.GetConnectionString();
+            var connStr = ConnectionString;
 
             // Override the DatabaseOptions registration (both keyed and non-keyed)
             var optionsDescriptors = services.Where(d =>
@@ -80,7 +100,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             };
             services.AddSingleton(testDbOptions);
 
-            var modules = new[] { "Identity", "Entitlements", "Compliance", "Marketplace", "Plugins", "CustomFields", "Hrms", "WorkManagement" };
+            var modules = new[] { "Identity", "Entitlements", "Compliance", "Marketplace", "Plugins", "CustomFields", "Hrms", "WorkManagement", "Communication" };
             foreach (var module in modules)
             {
                 services.AddKeyedSingleton<DatabaseOptions>(module, testDbOptions);
@@ -109,6 +129,9 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
 
             services.AddDbContext<PostgreSqlWorkManagementDbContext>(opt => opt.UseNpgsql(connStr));
             services.AddScoped<WorkManagementDbContext>(sp => sp.GetRequiredService<PostgreSqlWorkManagementDbContext>());
+
+            services.AddDbContext<PostgreSqlCommunicationDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<CommunicationDbContext>(sp => sp.GetRequiredService<PostgreSqlCommunicationDbContext>());
 
             // Ensure database is created and seeded
             var sp = services.BuildServiceProvider();
@@ -144,6 +167,40 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
 
     public new async Task DisposeAsync()
     {
-        await _dbContainer.DisposeAsync().AsTask();
+        if (_dbContainer is not null)
+        {
+            await _dbContainer.DisposeAsync().AsTask();
+        }
+    }
+
+    private static PostgreSqlContainer? CreateContainer()
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ConnectionVariable)))
+        {
+            return null;
+        }
+
+        return new PostgreSqlBuilder("postgres:16-alpine")
+            .WithDatabase("scripe_test")
+            .Build();
+    }
+
+    private static void ValidateExternalConnection(string connectionString)
+    {
+        var parsed = new NpgsqlConnectionStringBuilder(connectionString);
+        var host = parsed.Host ?? string.Empty;
+        var database = parsed.Database ?? string.Empty;
+        var hostIsLoopback = host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("::1", StringComparison.OrdinalIgnoreCase);
+        var databaseIsApprovedScratch = database.StartsWith(
+                ApprovedDatabasePrefix, StringComparison.OrdinalIgnoreCase)
+            && database.EndsWith("_TEST", StringComparison.OrdinalIgnoreCase);
+
+        if (!hostIsLoopback || !databaseIsApprovedScratch)
+        {
+            throw new InvalidOperationException(
+                $"{ConnectionVariable} must target loopback and an {ApprovedDatabasePrefix}*_TEST database.");
+        }
     }
 }

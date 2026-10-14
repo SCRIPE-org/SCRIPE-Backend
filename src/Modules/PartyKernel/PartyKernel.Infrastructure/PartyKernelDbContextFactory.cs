@@ -50,6 +50,13 @@ public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbC
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        // Keep design-time migration configuration aligned with HostConfiguration:
+        // local process overrides (for example SCRIPE_Database__ConnectionString)
+        // must win over appsettings and .env files so SCRIPE CLI can target an
+        // explicitly isolated database without editing environment files.
+        var fileConfiguration = builder.Build();
+        var environmentPrefix = fileConfiguration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
+        builder.AddEnvironmentVariables(environmentPrefix);
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();

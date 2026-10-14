@@ -17,7 +17,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -142,10 +142,19 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("NAME");
 
+                    b.Property<string>("NormalizedSearchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("VARCHAR2(256)")
+                        .HasColumnName("NORMALIZED_SEARCH_NAME");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<int?>("SearchProfileVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SEARCH_PROFILE_VERSION");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
@@ -161,6 +170,8 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                     b.HasIndex("BusinessUnitId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "SearchProfileVersion", "NormalizedSearchName");
 
                     b.ToTable("BRANCHES");
                 });
@@ -532,6 +543,32 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                     b.ToTable("TEAMS");
                 });
 
+            modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
+                {
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
+                    b.Property<int>("ProfileVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PROFILE_VERSION");
+
+                    b.Property<string>("Term")
+                        .HasMaxLength(12)
+                        .HasColumnType("VARCHAR2(12)")
+                        .HasColumnName("TERM");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("BranchId", "ProfileVersion", "Term");
+
+                    b.HasIndex("TenantId", "ProfileVersion", "Term", "BranchId");
+
+                    b.ToTable("BranchSearchTerms", (string)null);
+                });
+
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Branch", b =>
                 {
                     b.HasOne("OrganizationCore.Domain.Entities.BusinessUnit", "BusinessUnitNavigation")
@@ -599,6 +636,15 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("DepartmentNavigation");
+                });
+
+            modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
+                {
+                    b.HasOne("OrganizationCore.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -19,11 +19,14 @@ public sealed class UpdatePartyRoleCommandHandlerTests
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdatePartyRoleCommandHandler _handler;
+    private readonly Guid _tenantId = Guid.NewGuid();
 
     public UpdatePartyRoleCommandHandlerTests()
     {
-        _handler = new UpdatePartyRoleCommandHandler(_repository, _partyRepository, _unitOfWork, _l);
+        _currentUser.TenantId.Returns(_tenantId);
+        _handler = new UpdatePartyRoleCommandHandler(_repository, _partyRepository, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
@@ -34,11 +37,11 @@ public sealed class UpdatePartyRoleCommandHandlerTests
         var newValidTo = DateTime.UtcNow.AddYears(2);
         var decryptedGuid = Guid.NewGuid();
         var command = new UpdatePartyRoleCommand(decryptedGuid, newPartyId, PartyRoleType.Vendor, newValidFrom, newValidTo);
-        var existingEntity = new Entity { Id = decryptedGuid, PartyId = Guid.NewGuid(), RoleType = PartyRoleType.Customer, ValidFrom = DateTime.UtcNow.AddYears(-1), ValidTo = null };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId, PartyId = Guid.NewGuid(), RoleType = PartyRoleType.Customer, ValidFrom = DateTime.UtcNow.AddYears(-1), ValidTo = null };
 
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _partyRepository.GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
-            .Returns(new PartyKernel.Domain.Entities.Party { Id = newPartyId });
+            .Returns(new PartyKernel.Domain.Entities.Party { Id = newPartyId, TenantId = _tenantId });
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -84,7 +87,7 @@ public sealed class UpdatePartyRoleCommandHandlerTests
         // Arrange -- recovery: PartyId was previously assigned with zero existence/tenant check.
         var decryptedGuid = Guid.NewGuid();
         var command = new UpdatePartyRoleCommand(decryptedGuid, Guid.NewGuid(), PartyRoleType.Customer, DateTime.UtcNow, null);
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _partyRepository.GetByIdAsync(command.PartyId, Arg.Any<CancellationToken>())
@@ -92,6 +95,58 @@ public sealed class UpdatePartyRoleCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsMissingTenantContextBeforeRepositoryAccess()
+    {
+        _currentUser.TenantId.Returns((Guid?)null);
+        var command = new UpdatePartyRoleCommand(Guid.NewGuid(), Guid.NewGuid(), PartyRoleType.Customer, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.Unauthorized);
+        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsRoleFromAnotherTenant()
+    {
+        var roleId = Guid.NewGuid();
+        _repository.GetByIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(new Entity { Id = roleId, TenantId = Guid.NewGuid() });
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(
+            new UpdatePartyRoleCommand(roleId, Guid.NewGuid(), PartyRoleType.Customer, DateTime.UtcNow, null),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsPartyFromAnotherTenant()
+    {
+        var roleId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        _repository.GetByIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(new Entity { Id = roleId, TenantId = _tenantId });
+        _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new PartyKernel.Domain.Entities.Party { Id = partyId, TenantId = Guid.NewGuid() });
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(
+            new UpdatePartyRoleCommand(roleId, partyId, PartyRoleType.Customer, DateTime.UtcNow, null),
+            CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);

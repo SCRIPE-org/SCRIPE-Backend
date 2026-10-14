@@ -73,6 +73,67 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     }
 
     [Fact]
+    public async Task UpdatePerson_PersistsCanonicalAndStructuredUnicodeNamesWithPartyDisplayAtomically()
+    {
+        var tenantId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var personId = Guid.NewGuid();
+        await using var database = new PartyKernelSqliteTestDatabase();
+        await using (var seed = database.CreateContext(tenantId))
+        {
+            seed.Parties.Add(new Party
+            {
+                Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "مريم"
+            });
+            seed.PartyPeople.Add(new PartyPerson
+            {
+                Id = personId, TenantId = tenantId, PartyId = partyId, FullName = "مريم"
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var updateContext = database.CreateContext(tenantId))
+        {
+            var currentUser = CreateCurrentUser(tenantId);
+            var handler = new UpdatePersonCommandHandler(
+                new PartyRepository(updateContext), new PartyPersonRepository(updateContext),
+                new PartyKernelUnitOfWork(updateContext), currentUser, Substitute.For<ILocalizer>());
+
+            var currentVersion = await updateContext.Parties.AsNoTracking()
+                .Where(party => party.Id == partyId)
+                .Select(party => party.RowVersion)
+                .SingleAsync();
+            var result = await handler.Handle(
+                new UpdatePersonCommand(partyId, "مريم أحمد", null, "مريم", null, "أحمد")
+                {
+                    RowVersion = currentVersion
+                },
+                CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+        }
+
+        await using var verify = database.CreateContext(tenantId);
+        var persistedPerson = await verify.PartyPeople.AsNoTracking().SingleAsync(x => x.Id == personId);
+        var persistedParty = await verify.Parties.AsNoTracking().SingleAsync(x => x.Id == partyId);
+        Assert.Equal("مريم أحمد", persistedPerson.FullName);
+        Assert.Equal("مريم", persistedPerson.GivenName);
+        Assert.Equal("أحمد", persistedPerson.FamilyName);
+        Assert.Equal("مريم أحمد", persistedParty.DisplayName);
+        Assert.Null(persistedPerson.FirstName);
+        Assert.Null(persistedPerson.LastName);
+
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.Encrypt(partyId).Returns("canonical-person-party-id");
+        var profile = await CreateProfileHandler(
+                verify, ids, Substitute.For<ILocalizer>(), tenantId)
+            .Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
+        Assert.True(profile.IsSuccess);
+        Assert.Equal("مريم أحمد", profile.Value.FullName);
+        Assert.Equal("مريم أحمد", profile.Value.DisplayName);
+    }
+
+    [Fact]
     public async Task Handle_WhenOrganizationInsertFails_RollsBackPartyInsert()
     {
         var tenantId = Guid.NewGuid();
@@ -1076,6 +1137,22 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             try
             {
                 return await inner.SavePartyCreateChangesAsync(ct);
+            }
+            finally
+            {
+                if (firstWriter)
+                {
+                    coordination.FirstWriterSaved();
+                }
+            }
+        }
+
+        public async Task<PartyUpdateSaveOutcome> SavePartyUpdateChangesAsync(CancellationToken ct = default)
+        {
+            await coordination.WaitUntilBothReadyAsync(firstWriter, ct);
+            try
+            {
+                return await inner.SavePartyUpdateChangesAsync(ct);
             }
             finally
             {

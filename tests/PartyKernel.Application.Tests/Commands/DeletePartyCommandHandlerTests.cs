@@ -7,6 +7,7 @@ using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
 using PartyKernel.Application.Abstractions;
+using TestCommon.Helpers;
 
 namespace PartyKernel.Application.Tests.Commands;
 
@@ -20,9 +21,11 @@ public sealed class DeletePartyCommandHandlerTests
     private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeletePartyCommandHandler _handler;
+    private readonly Guid _tenantId = Guid.NewGuid();
 
     public DeletePartyCommandHandlerTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
         _handler = new DeletePartyCommandHandler(_repository, _unitOfWork, _l, _partyUsage, _currentUser);
     }
 
@@ -41,7 +44,7 @@ public sealed class DeletePartyCommandHandlerTests
         // Arrange
         var command = new DeletePartyCommand(Guid.NewGuid());
         var decryptedGuid = command.Id;
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
 
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -54,6 +57,7 @@ public sealed class DeletePartyCommandHandlerTests
 
         _repository.Received(1).Delete(existingEntity);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _partyUsage.Received(1).ReleaseAsync(_tenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -94,5 +98,38 @@ public sealed class DeletePartyCommandHandlerTests
 
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectMissingTenantContextBeforeRepositoryAccess()
+    {
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new DeletePartyCommand(Guid.NewGuid()), CancellationToken.None);
+
+        result.ShouldBeFailure(ErrorCodes.NotAuthenticated).Type.Should().Be(ErrorType.Unauthorized);
+        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _repository.DidNotReceive().Delete(Arg.Any<Entity>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _partyUsage.DidNotReceive().ReleaseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldHidePartyOwnedByAnotherTenant()
+    {
+        var partyId = Guid.NewGuid();
+        _repository.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(new Entity
+        {
+            Id = partyId,
+            TenantId = Guid.NewGuid(),
+        });
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(new DeletePartyCommand(partyId), CancellationToken.None);
+
+        result.ShouldBeFailure(ErrorCodes.NotFound).Type.Should().Be(ErrorType.NotFound);
+        _repository.DidNotReceive().Delete(Arg.Any<Entity>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _partyUsage.DidNotReceive().ReleaseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

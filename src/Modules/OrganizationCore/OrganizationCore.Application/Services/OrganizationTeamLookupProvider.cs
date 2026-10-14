@@ -17,14 +17,10 @@ namespace OrganizationCore.Application.Services;
 /// before dispatching.
 ///
 /// <para>
-/// THE SCOPE IS RECEIVED BUT CANNOT BE PUSHED DOWN, exactly as in <c>HrmsStaffLookupProvider</c> and
-/// <c>PartyPersonLookupProvider</c>: <see cref="ITeamRepository.GetPagedAsync"/> takes page, size and
-/// search and nothing about tenancy, because the teams list screen leaves that to the ambient EF
-/// filter. So this provider reports each row's <c>TenantId</c> and the registry drops what the caller's
-/// scope forbids. That matters concretely here — <c>Team.TenantId</c> is nullable and <c>Team</c> is
-/// <c>ITenantAwareEntity</c>, so the ambient filter (<c>TenantId == null || TenantId ==
-/// CurrentTenantId</c>) admits a platform-owned team to every tenant's DbSet, and the registry's check
-/// is the only thing standing between that row and a tenant admin's dropdown.
+/// The effective tenant scope is pushed into the owning repository's lookup query before match,
+/// count, sort, and pagination. The repository keeps the normal ambient tenant and soft-delete filters;
+/// this additional predicate excludes platform-owned rows from tenant-scoped pages and counts. The
+/// registry still rechecks returned rows as defense in depth.
 /// </para>
 ///
 /// <para>
@@ -64,6 +60,7 @@ public sealed class OrganizationTeamLookupProvider(ITeamRepository teams) : IEnt
     public const string TeamKey = "organization.team";
 
     public IReadOnlyList<string> HandledKeys { get; } = [TeamKey];
+    public bool EnforcesScopeInSearchQuery => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
@@ -81,8 +78,13 @@ public sealed class OrganizationTeamLookupProvider(ITeamRepository teams) : IEnt
         // descending internally, which is stable across calls -- the property a paged picker needs, so
         // that page 2 does not repeat rows from page 1. Where HrmsStaffLookupProvider passes an explicit
         // sort for exactly this reason, here the repository already settles it.
-        var (items, totalCount) = await teams.GetPagedAsync(
-            request.Page, request.PageSize, request.Search, ct);
+        var (items, totalCount) = await teams.GetLookupPagedAsync(
+            request.Page,
+            request.PageSize,
+            request.Search,
+            scope.TenantIds,
+            scope.AllowsPlatformRows,
+            ct);
 
         var projected = items.Select(Project).ToList();
 

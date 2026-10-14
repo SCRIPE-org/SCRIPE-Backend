@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
@@ -6,187 +7,204 @@ using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Persistence;
 
 /// <summary>
-/// EF Core interceptor that writes entity change events to the centralized AuditLogs table.
-///
-/// IMPORTANT ARCHITECTURE NOTES:
-/// - Registered as SINGLETON — compatible with AddDbContextPool (which resolves from root provider).
-/// - Resolves IAuditService (scoped) lazily per invocation via IServiceScopeFactory.
-/// - This interceptor is auto-wired to ALL module DbContexts via DatabaseExtensions.
-/// - It ONLY writes to AuditLogs (via IAuditService). It does NOT set entity timestamps.
-/// - Entity timestamps (CreatedAt, ModifiedAt, etc.) are handled by BaseDbContext.HandleAuditableEntities().
-/// - AuditLogs are always written to Identity's DB (IAuditDbContext → IdentityDbContext).
-/// - If IAuditDbContext is not registered (e.g., microservice without Identity), audit writes are silently skipped.
+/// Captures entity changes before persistence and writes their audit records only after the owning
+/// context has committed successfully. Failed saves retain one replaceable snapshot per tracked
+/// entity, so a retry records the latest attempted state once and never audits a failed mutation.
 /// </summary>
 public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 {
+    private static readonly JsonSerializerOptions AuditJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ConditionalWeakTable<DbContext, PendingAuditBatch> _pendingByContext = new();
 
     public AuditableEntityInterceptor(IServiceScopeFactory scopeFactory)
     {
         _scopeFactory = scopeFactory;
     }
 
-    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
-        CancellationToken cancellationToken = default
-    )
+        CancellationToken cancellationToken = default)
     {
         if (eventData.Context is not null)
-        {
-            await WriteAuditLogsAsync(eventData.Context, cancellationToken);
-        }
+            CapturePendingChanges(eventData.Context);
 
-        return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
-        InterceptionResult<int> result
-    )
+        InterceptionResult<int> result)
     {
         if (eventData.Context is not null)
-        {
-            WriteAuditLogsAsync(eventData.Context).GetAwaiter().GetResult();
-        }
+            CapturePendingChanges(eventData.Context);
 
         return base.SavingChanges(eventData, result);
     }
 
-    /// <summary>
-    /// Capture entity changes from the ChangeTracker and write AuditLog entries.
-    /// Creates a DI scope per invocation to resolve scoped IAuditService.
-    /// This does NOT modify entity timestamps — that's BaseDbContext's responsibility.
-    /// </summary>
-    private async Task WriteAuditLogsAsync(DbContext context, CancellationToken ct = default)
+    public override async ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData,
+        int result,
+        CancellationToken cancellationToken = default)
     {
-        // Create a scope to resolve scoped services (IAuditService depends on scoped IAuditDbContext)
-        using var scope = _scopeFactory.CreateScope();
-        var auditService = scope.ServiceProvider.GetService<IAuditService>();
-        if (auditService is null)
-            return; // IAuditService not registered (microservice mode)
-        var entries = context.ChangeTracker.Entries<IAuditable>().ToList();
+        if (eventData.Context is not null && eventData.Context.Database.CurrentTransaction is null)
+            await WriteCommittedAuditLogsAsync(eventData.Context, cancellationToken);
 
-        foreach (var entry in entries)
-        {
-            // Skip AuditLog entities to prevent infinite recursion
-            if (entry.Entity is AuditLog)
-                continue;
+        return await base.SavedChangesAsync(eventData, result, cancellationToken);
+    }
 
-            string eventType = "";
-            string? oldValues = null;
-            string? newValues = null;
-            string? changedProps = null;
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        if (eventData.Context is not null && eventData.Context.Database.CurrentTransaction is null)
+            WriteCommittedAuditLogsAsync(eventData.Context).GetAwaiter().GetResult();
 
-            switch (entry.State)
-            {
-                case EntityState.Added:
-                    eventType = AuditEventTypes.Create;
-                    newValues = SerializeValues(
-                        entry.CurrentValues.Properties.ToDictionary(
-                            p => p.Name,
-                            p => GetAuditSafeValue(p, entry.CurrentValues[p])
-                        )
-                    );
-                    break;
+        return base.SavedChanges(eventData, result);
+    }
 
-                case EntityState.Modified:
-                    eventType = AuditEventTypes.Update;
+    internal Task FlushCommittedChangesAsync(DbContext context, CancellationToken cancellationToken = default) =>
+        WriteCommittedAuditLogsAsync(context, cancellationToken);
 
-                    var properties = entry.OriginalValues.Properties;
-                    var oldDict = new Dictionary<string, object?>();
-                    var newDict = new Dictionary<string, object?>();
-                    var changedList = new List<string>();
+    internal void DiscardPendingChanges(DbContext context) => _pendingByContext.Remove(context);
 
-                    foreach (var prop in properties)
-                    {
-                        var original = entry.OriginalValues[prop];
-                        var current = entry.CurrentValues[prop];
-
-                        if (!Equals(original, current))
-                        {
-                            oldDict[prop.Name] = GetAuditSafeValue(prop, original);
-                            newDict[prop.Name] = GetAuditSafeValue(prop, current);
-                            changedList.Add(prop.Name);
-                        }
-                    }
-
-                    if (changedList.Any())
-                    {
-                        oldValues = SerializeValues(oldDict);
-                        newValues = SerializeValues(newDict);
-                        changedProps = string.Join(", ", changedList);
-                    }
-                    else
-                    {
-                        // No actual changes detected — skip audit log
-                        continue;
-                    }
-                    break;
-
-                case EntityState.Deleted:
-                    // Note: Soft deletes are converted to Modified state by BaseDbContext.
-                    // This handles hard deletes only (rare, but captured).
-                    eventType = AuditEventTypes.Delete;
-                    oldValues = SerializeValues(
-                        entry.OriginalValues.Properties.ToDictionary(
-                            p => p.Name,
-                            p => GetAuditSafeValue(p, entry.OriginalValues[p])
-                        )
-                    );
-                    break;
-
-                default:
-                    continue;
-            }
-
-            if (!string.IsNullOrEmpty(eventType))
-            {
-                await auditService.LogEntityChangeAsync(
-                    eventType,
-                    entry.Entity.GetType().Name,
-                    GetEntityId(entry.Entity),
-                    oldValues,
-                    newValues,
-                    changedProps,
-                    ct
-                );
-            }
-        }
-
-        // Handle soft deletes — these are entities that BaseDbContext converts from
-        // EntityState.Deleted to EntityState.Modified with IsDeleted = true.
-        // We need to capture them BEFORE BaseDbContext processes them (interceptor runs first).
-        var softDeleteEntries = context
-            .ChangeTracker.Entries<ISoftDeletable>()
-            .Where(e => e.State == EntityState.Deleted)
+    private void CapturePendingChanges(DbContext context)
+    {
+        var changes = context.ChangeTracker
+            .Entries<IAuditable>()
+            .Where(entry => entry.Entity is not AuditLog &&
+                            entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToList();
+        var activeEntities = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var batch = _pendingByContext.GetValue(context, static _ => new PendingAuditBatch());
 
-        foreach (var entry in softDeleteEntries)
+        lock (batch)
         {
-            await auditService.LogEntityChangeAsync(
-                AuditEventTypes.Delete,
-                entry.Entity.GetType().Name,
-                GetEntityId(entry.Entity),
-                "Soft Deleted",
-                null,
-                "IsDeleted",
-                ct
-            );
+            foreach (var entry in changes)
+            {
+                activeEntities.Add(entry.Entity);
+                var auditChange = CreateAuditChange(entry);
+                if (auditChange is not null)
+                    batch.Changes[entry.Entity] = auditChange;
+                else
+                    batch.Changes.Remove(entry.Entity);
+            }
+
+            // A caller may detach or undo an entry after a failed attempt. Do not emit its stale
+            // snapshot if a later retry no longer includes that entity in the database operation.
+            foreach (var entity in batch.Changes.Keys.Where(entity => !activeEntities.Contains(entity)).ToArray())
+                batch.Changes.Remove(entity);
         }
     }
 
-    private string? GetEntityId(object entity)
+    private async Task WriteCommittedAuditLogsAsync(DbContext context, CancellationToken cancellationToken = default)
     {
-        var props = entity.GetType().GetProperties();
-        var idProp = props.FirstOrDefault(p =>
-            p.Name.Equals("Id", StringComparison.OrdinalIgnoreCase)
-        );
-        return idProp?.GetValue(entity)?.ToString();
+        if (!_pendingByContext.TryGetValue(context, out var batch))
+            return;
+
+        AuditChange[] committedChanges;
+        lock (batch)
+        {
+            committedChanges = batch.Changes.Values.ToArray();
+            batch.Changes.Clear();
+        }
+
+        if (committedChanges.Length == 0)
+            return;
+
+        using var scope = _scopeFactory.CreateScope();
+        var auditService = scope.ServiceProvider.GetService<IAuditService>();
+        if (auditService is null)
+            return;
+
+        var logger = scope.ServiceProvider.GetService<ILogger<AuditableEntityInterceptor>>();
+        foreach (var change in committedChanges)
+        {
+            try
+            {
+                await auditService.LogEntityChangeAsync(
+                    change.EventType,
+                    change.EntityType,
+                    change.EntityId,
+                    change.OldValues,
+                    change.NewValues,
+                    change.ChangedProperties,
+                    cancellationToken);
+            }
+            catch (Exception exception)
+            {
+                // The owning business transaction has already committed. Keep audit delivery
+                // failures from turning a successful write into an apparent failed-save retry.
+                logger?.LogError(
+                    exception,
+                    "Failed to write committed entity audit record for {EntityType} {EntityId}",
+                    change.EntityType,
+                    change.EntityId);
+            }
+        }
+    }
+
+    private static AuditChange? CreateAuditChange(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<IAuditable> entry)
+    {
+        var entity = entry.Entity;
+        var entityType = entity.GetType().Name;
+        var entityId = GetEntityId(entity);
+
+        if (entry.State == EntityState.Added)
+        {
+            var newValues = entry.CurrentValues.Properties.ToDictionary(
+                property => property.Name,
+                property => GetAuditSafeValue(property, entry.CurrentValues[property]));
+            return new AuditChange(AuditEventTypes.Create, entityType, entityId, null, SerializeValues(newValues), null);
+        }
+
+        if (entry.State == EntityState.Deleted)
+        {
+            var oldValues = entry.OriginalValues.Properties.ToDictionary(
+                property => property.Name,
+                property => GetAuditSafeValue(property, entry.OriginalValues[property]));
+            return new AuditChange(AuditEventTypes.Delete, entityType, entityId, SerializeValues(oldValues), null, null);
+        }
+
+        if (entry.State != EntityState.Modified)
+            return null;
+
+        if (entity is ISoftDeletable softDeletable && softDeletable.IsDeleted &&
+            entry.OriginalValues.Properties.Any(property =>
+                property.Name == nameof(ISoftDeletable.IsDeleted) &&
+                Equals(entry.OriginalValues[property], false)))
+        {
+            return new AuditChange(AuditEventTypes.Delete, entityType, entityId, "Soft Deleted", null, nameof(ISoftDeletable.IsDeleted));
+        }
+
+        var oldValuesForUpdate = new Dictionary<string, object?>();
+        var newValuesForUpdate = new Dictionary<string, object?>();
+        var changedProperties = new List<string>();
+        foreach (var property in entry.OriginalValues.Properties)
+        {
+            var original = entry.OriginalValues[property];
+            var current = entry.CurrentValues[property];
+            if (Equals(original, current))
+                continue;
+
+            oldValuesForUpdate[property.Name] = GetAuditSafeValue(property, original);
+            newValuesForUpdate[property.Name] = GetAuditSafeValue(property, current);
+            changedProperties.Add(property.Name);
+        }
+
+        return changedProperties.Count == 0
+            ? null
+            : new AuditChange(
+                AuditEventTypes.Update,
+                entityType,
+                entityId,
+                SerializeValues(oldValuesForUpdate),
+                SerializeValues(newValuesForUpdate),
+                string.Join(", ", changedProperties));
     }
 
     private static object? GetAuditSafeValue(Microsoft.EntityFrameworkCore.Metadata.IProperty property, object? value) =>
@@ -194,15 +212,35 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
             ? "[REDACTED]"
             : value;
 
-    private string SerializeValues(object values)
+    private static string SerializeValues(object values)
     {
         try
         {
-            return JsonSerializer.Serialize(values);
+            return JsonSerializer.Serialize(values, AuditJsonOptions);
         }
         catch
         {
             return "{}";
         }
     }
+
+    private static string? GetEntityId(object entity)
+    {
+        var idProperty = entity.GetType().GetProperties()
+            .FirstOrDefault(property => property.Name.Equals("Id", StringComparison.OrdinalIgnoreCase));
+        return idProperty?.GetValue(entity)?.ToString();
+    }
+
+    private sealed class PendingAuditBatch
+    {
+        public Dictionary<object, AuditChange> Changes { get; } = new(ReferenceEqualityComparer.Instance);
+    }
+
+    private sealed record AuditChange(
+        string EventType,
+        string EntityType,
+        string? EntityId,
+        string? OldValues,
+        string? NewValues,
+        string? ChangedProperties);
 }

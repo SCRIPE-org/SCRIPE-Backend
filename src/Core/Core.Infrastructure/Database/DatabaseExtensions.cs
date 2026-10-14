@@ -54,7 +54,9 @@ public static class DatabaseExtensions
 
                 // Wire AuditableEntityInterceptor so ALL entity changes are tracked
                 // and written to the centralized AuditLogs table (in Identity DB)
-                dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
+                dbOptions.AddInterceptors(
+                    sp.GetRequiredService<AuditableEntityInterceptor>(),
+                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>());
             }
         );
 
@@ -120,7 +122,9 @@ public static class DatabaseExtensions
 
                 // Wire AuditableEntityInterceptor so ALL entity changes are tracked
                 // and written to the centralized AuditLogs table (in Identity DB)
-                dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
+                dbOptions.AddInterceptors(
+                    sp.GetRequiredService<AuditableEntityInterceptor>(),
+                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>());
             }
         );
 
@@ -287,7 +291,8 @@ public static class DatabaseExtensions
                             migrationAssembly ?? typeof(TSqlServer).Assembly.GetName().Name
                         );
                         dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                            sp.GetRequiredService<AuditableEntityInterceptor>(),
+                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );
@@ -303,7 +308,8 @@ public static class DatabaseExtensions
                             migrationAssembly ?? typeof(TOracle).Assembly.GetName().Name
                         );
                         dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                            sp.GetRequiredService<AuditableEntityInterceptor>(),
+                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );
@@ -319,7 +325,8 @@ public static class DatabaseExtensions
                             migrationAssembly ?? typeof(TPostgres).Assembly.GetName().Name
                         );
                         dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                            sp.GetRequiredService<AuditableEntityInterceptor>(),
+                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );

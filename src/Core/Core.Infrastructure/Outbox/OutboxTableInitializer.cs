@@ -40,6 +40,18 @@ public class OutboxTableInitializer : IHostedService
             {
                 using var scope = _scopeFactory.CreateScope();
                 var dbContext = (BaseDbContext)scope.ServiceProvider.GetRequiredService(contextType);
+
+                // In Single mode, Identity's EF migrations own these shared tables. In Multi
+                // mode, the owning Identity context still creates them through migrations;
+                // this initializer only provisions the non-owning module databases.
+                if (dbContext.UsesSingleDatabaseMode || dbContext.OwnsOutboxMigrations)
+                {
+                    _logger.LogDebug(
+                        "Skipping outbox table initialization for {ContextType}; schema is migration-owned.",
+                        contextType.Name);
+                    continue;
+                }
+
                 await EnsureTablesAsync(dbContext, contextType.Name, cancellationToken);
             }
             catch (Exception ex)

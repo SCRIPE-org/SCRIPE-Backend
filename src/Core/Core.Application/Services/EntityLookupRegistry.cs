@@ -40,6 +40,20 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     public async Task<Result<PagedResult<EntityLookupItem>>> SearchAsync(
         EntityLookupRequest request, CancellationToken ct)
     {
+        // Normalize paging before it reaches a module provider. PagedResult clamps response metadata,
+        // but doing that after the query is too late: providers commonly calculate Skip offsets from
+        // these values, and a negative or overflowing offset can fail in the database layer.
+        var normalizedPage = Math.Max(1, request.Page);
+        var pageSize = Math.Clamp(request.PageSize, 1, PagedResult<EntityLookupItem>.MaxPageSize);
+        if ((long)(normalizedPage - 1) * pageSize > int.MaxValue)
+        {
+            return Result.Failure<PagedResult<EntityLookupItem>>(Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "The requested page is too large."));
+        }
+
+        request = request with { Page = normalizedPage, PageSize = pageSize };
+
         // Registered, permitted, provider-backed, in-scope -- the identical four gates ResolveAsync
         // runs, shared through ResolveGatesAsync rather than duplicated, so the paged path and the
         // single-row path cannot end up enforcing different things. The one behavioural change from the
@@ -53,14 +67,24 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
             return Result.Failure<PagedResult<EntityLookupItem>>(failure);
         }
 
+        if (!provider!.EnforcesScopeInSearchQuery)
+        {
+            _logger.LogError(
+                "Entity lookup provider for {EntityTypeKey} has not opted into query-level scope enforcement.",
+                entityType!.Key);
+
+            return Result.Failure<PagedResult<EntityLookupItem>>(Error.Problem(
+                ErrorCodes.LookupScopeUnavailable,
+                "This lookup is temporarily unavailable."));
+        }
+
         // Tenant scoping and soft-delete filtering are ALSO applied inside the provider, by the owning
         // module's own repository, which is the only place that can get the module's own filters right.
-        // The scope goes down with the request so a provider whose repository accepts a tenant list can
-        // narrow in SQL; the check below is what makes the guarantee independent of whether it did.
-        var page = await provider!.SearchAsync(request with { EntityTypeKey = entityType!.Key }, scope!, ct);
+        // The explicit provider opt-in above prevents a page or aggregate count from being queried
+        // before that authorization predicate is applied.
+        var page = await provider.SearchAsync(request with { EntityTypeKey = entityType!.Key }, scope!, ct);
 
-        return Result.Success(
-            ApplyScopeToPage(page, scope!, entityType.Key, ScopePermissionFor(entityType)));
+        return ApplyScopeToPage(page, scope!, entityType.Key, ScopePermissionFor(entityType));
     }
 
     /// <summary>
@@ -124,27 +148,17 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     }
 
     /// <summary>
-    /// Drops every row the caller's scope does not permit, and leaves <c>TotalCount</c> alone.
+    /// Rechecks the provider's query-level scope claim for each returned row. A contradiction fails
+    /// the whole page so a buggy provider cannot leak either a row or its untrusted total count.
     ///
     /// <para>
-    /// WHY THE COUNT IS NOT ADJUSTED. The true total is a database question -- how many in-scope rows
-    /// match this search -- and the only honest way to answer it is in the same query that produced the
-    /// page, which is inside the owning module's repository. A provider that can push
-    /// <see cref="EntityLookupScope.TenantIds"/> down gets an exact count for free and nothing is
-    /// dropped here at all. A provider that cannot leaves this count over-reporting by however many
-    /// out-of-scope rows its module's ambient filter admitted -- which, for the three providers shipped
-    /// today, is the number of PLATFORM-OWNED people rows in the deployment, normally zero.
-    /// </para>
-    ///
-    /// <para>
-    /// Over-reporting is the safe direction and under-reporting is not: a paginator that believes there
-    /// is one more page offers a page that comes back short, whereas one that believes there is one
-    /// fewer hides rows the caller is entitled to see. Subtracting the rows dropped from THIS page
-    /// would also make the total move as the caller pages, which is worse than being stably slightly
-    /// high.
+    /// The owning module must compute the count with the same authorized query predicates as the page.
+    /// If the registry detects any returned row outside that scope, it cannot repair the provider's
+    /// count or page boundaries, so it refuses the entire result instead of returning an inaccurate
+    /// count or a short page.
     /// </para>
     /// </summary>
-    private PagedResult<EntityLookupItem> ApplyScopeToPage(
+    private Result<PagedResult<EntityLookupItem>> ApplyScopeToPage(
         PagedResult<EntityLookupRow> page,
         EntityLookupScope scope,
         string entityTypeKey,
@@ -167,18 +181,18 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
 
         if (dropped > 0)
         {
-            // Worth a warning rather than a debug line: either the deployment really does hold
-            // platform-owned records of a tenant-facing type, which is a data-hygiene problem an
-            // operator should know about, or a provider is not reporting the tenant it read the row
-            // from, which is a bug that would otherwise present only as "the picker looks short".
-            _logger.LogWarning(
-                "Entity lookup for {EntityTypeKey} dropped {DroppedCount} of {PageCount} rows that " +
-                "fell outside the caller's scope for permission {Permission}.",
-                entityTypeKey, dropped, page.Items.Count, permission);
+            _logger.LogError(
+                "Entity lookup provider for {EntityTypeKey} returned {DroppedCount} rows outside " +
+                "the resolved scope for permission {Permission}; the page was rejected.",
+                entityTypeKey, dropped, permission);
+
+            return Result.Failure<PagedResult<EntityLookupItem>>(Error.Problem(
+                ErrorCodes.LookupScopeUnavailable,
+                "This lookup is temporarily unavailable."));
         }
 
-        return new PagedResult<EntityLookupItem>(
-            permitted, page.TotalCount, page.PageNumber, page.PageSize);
+        return Result.Success(new PagedResult<EntityLookupItem>(
+            permitted, page.TotalCount, page.PageNumber, page.PageSize));
     }
 
     /// <summary>

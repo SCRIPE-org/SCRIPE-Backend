@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
@@ -16,21 +17,29 @@ public sealed class UpdateContactPointCommandHandler : IRequestHandler<UpdateCon
     private readonly IPartyRepository _partyRepository;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateContactPointCommandHandler(
         IContactPointRepository repository,
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _partyRepository = partyRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateContactPointCommand request, CancellationToken ct)
     {
+        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var entity = await _repository.GetByIdAsync(request.Id, ct);
         if (entity == null || entity.IsDeleted)
         {

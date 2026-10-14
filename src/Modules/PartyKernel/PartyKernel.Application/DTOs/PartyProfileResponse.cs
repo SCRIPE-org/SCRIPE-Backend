@@ -9,4 +9,5 @@ public sealed record PartyProfileResponse(
     string Type,
     string? DisplayName,
     string? FullName,
-    string? LegalName);
+    string? LegalName,
+    byte[]? RowVersion = null);

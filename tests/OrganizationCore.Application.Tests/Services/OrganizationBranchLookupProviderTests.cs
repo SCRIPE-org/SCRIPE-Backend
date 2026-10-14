@@ -104,8 +104,9 @@ public class OrganizationBranchLookupProviderTests
     private void Paged(params Branch[] items) => Paged(items.Length, items);
 
     private void Paged(int totalCount, params Branch[] items) =>
-        _branches.GetPagedAsync(
-                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _branches.GetFuzzyLookupPagedAsync(
+                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Branch>)items, totalCount));
 
     // ── The provider's own contract ───────────────────────────────────────────────────────────
@@ -118,14 +119,16 @@ public class OrganizationBranchLookupProviderTests
     }
 
     [Fact]
-    public async Task It_reads_through_the_repository_the_branches_list_screen_uses()
+    public async Task It_pushes_the_authorized_tenant_scope_into_the_repository_query()
     {
-        // The same IBranchRepository.GetPagedAsync call GetBranchesQueryHandler makes.
+        // Scope is carried to the owner repository before bounded candidate retrieval and ranking.
         Paged(MakeBranch());
 
         await Provider().SearchAsync(new EntityLookupRequest(BranchKey, "maa", 2, 15), TenantScope, default);
 
-        await _branches.Received(1).GetPagedAsync(2, 15, "maa", Arg.Any<CancellationToken>());
+        await _branches.Received(1).GetFuzzyLookupPagedAsync(
+            2, 15, "maa", Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { CallerTenant })),
+            false, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -173,8 +176,9 @@ public class OrganizationBranchLookupProviderTests
             new EntityLookupRequest("organization.team", null, 1, 20), TenantScope, default);
 
         page.Items.Should().BeEmpty();
-        await _branches.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _branches.DidNotReceive().GetFuzzyLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -394,8 +398,9 @@ public class OrganizationBranchLookupProviderTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _branches.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _branches.DidNotReceive().GetFuzzyLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

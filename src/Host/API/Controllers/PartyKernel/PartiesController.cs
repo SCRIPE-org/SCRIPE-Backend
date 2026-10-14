@@ -206,6 +206,31 @@ public class PartiesController : ControllerBase
         });
     }
 
+    /// <summary>Update a Person's canonical name and optional structured name components.</summary>
+    [HttpPut("people/{id}")]
+    [API.Filters.Resource("party-people")]
+    [PermissionRequired("parties.update")]
+    [PermissionRequired("party-people.update")]
+    public async Task<IActionResult> UpdatePerson(
+        string id,
+        [FromBody] UpdatePersonRequest request,
+        CancellationToken ct = default)
+    {
+        if (!TryDecryptRouteId(id, out var partyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+        }
+
+        var command = new UpdatePersonCommand(
+            partyId, request.FullName, request.DisplayName,
+            request.GivenName, request.MiddleNames, request.FamilyName)
+        {
+            RowVersion = request.RowVersion
+        };
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
     /// <summary>
     /// Compatibility adapter for the legacy create contract. New clients should use the typed
     /// Person or Organization routes; successful legacy requests are still persisted atomically
@@ -218,18 +243,21 @@ public class PartiesController : ControllerBase
           [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
           CancellationToken ct = default)
     {
-        var createPermission = request.Type switch
-        {
-            PartyKernel.Domain.Enums.PartyType.Person => "party-people.create",
-            PartyKernel.Domain.Enums.PartyType.Organization => "party-organizations.create",
-            _ => null
-        };
-        if (createPermission is null)
+        // Keep this route available for external compatibility while making its status explicit.
+        // ASP.NET request metrics already record the POST route and result for a measured cutover.
+        Response.Headers["Deprecation"] = "true";
+
+        if (request.Type is not (PartyKernel.Domain.Enums.PartyType.Person or PartyKernel.Domain.Enums.PartyType.Organization))
         {
             return this.ErrorResult(Error.Validation(
                 ErrorCodes.ValidationFailed,
                 "A supported Party type is required."));
         }
+
+        var partyType = request.Type.Value;
+        var createPermission = partyType == PartyKernel.Domain.Enums.PartyType.Person
+            ? "party-people.create"
+            : "party-organizations.create";
 
         if (!_currentUser.HasPermission(createPermission))
         {
@@ -247,7 +275,7 @@ public class PartiesController : ControllerBase
         }
 
         var command = new CreatePartyCommand(
-        request.Type,
+        partyType,
         request.DisplayName,
         linkedAdminId,
             linkedUserId,
@@ -295,7 +323,10 @@ public class PartiesController : ControllerBase
         request.DisplayName,
         linkedAdminId,
         linkedUserId
-        );
+        )
+        {
+            RowVersion = request.RowVersion
+        };
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

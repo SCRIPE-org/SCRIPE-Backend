@@ -34,4 +34,19 @@ public sealed class PartyKernelUnitOfWork : UnitOfWork, IPartyKernelUnitOfWork
             return PartyCreateSaveOutcome.QuotaChangedConcurrently;
         }
     }
+
+    public async Task<PartyUpdateSaveOutcome> SavePartyUpdateChangesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+            return PartyUpdateSaveOutcome.Saved;
+        }
+        catch (DbUpdateConcurrencyException exception)
+            when (exception.Entries.Any(entry => entry.Entity is Party))
+        {
+            // EF's relational save transaction rolls back the Party and subtype changes together.
+            return PartyUpdateSaveOutcome.ConcurrencyConflict;
+        }
+    }
 }

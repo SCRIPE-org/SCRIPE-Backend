@@ -17,7 +17,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -142,10 +142,19 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NormalizedSearchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("normalized_search_name");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<int?>("SearchProfileVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("search_profile_version");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
@@ -161,6 +170,8 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("BusinessUnitId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "SearchProfileVersion", "NormalizedSearchName");
 
                     b.ToTable("branches");
                 });
@@ -532,6 +543,32 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                     b.ToTable("teams");
                 });
 
+            modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
+                {
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<int>("ProfileVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("profile_version");
+
+                    b.Property<string>("Term")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("term");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("BranchId", "ProfileVersion", "Term");
+
+                    b.HasIndex("TenantId", "ProfileVersion", "Term", "BranchId");
+
+                    b.ToTable("BranchSearchTerms", (string)null);
+                });
+
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Branch", b =>
                 {
                     b.HasOne("OrganizationCore.Domain.Entities.BusinessUnit", "BusinessUnitNavigation")
@@ -599,6 +636,15 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                         .IsRequired();
 
                     b.Navigation("DepartmentNavigation");
+                });
+
+            modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
+                {
+                    b.HasOne("OrganizationCore.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

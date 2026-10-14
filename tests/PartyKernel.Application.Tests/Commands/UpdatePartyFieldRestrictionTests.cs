@@ -105,7 +105,7 @@ public sealed class UpdatePartyFieldRestrictionTests
 
         result.ShouldBeSuccess();
         _entity.DisplayName.Should().Be("New Name");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (a) DisplayName restricted, real value sent -> Forbidden, entity left unchanged.
@@ -124,7 +124,7 @@ public sealed class UpdatePartyFieldRestrictionTests
         error.Message.Should().NotContain("DisplayName");
         _entity.DisplayName.Should().Be(OriginalDisplayName);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) DisplayName restricted, but the resolver's restriction is keyed on a DIFFERENT
@@ -145,6 +145,6 @@ public sealed class UpdatePartyFieldRestrictionTests
 
         result.ShouldBeSuccess();
         _entity.DisplayName.Should().Be("New Name");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -9,6 +9,8 @@ namespace PartyKernel.Domain.Interfaces;
 public interface IPartyPersonRepository : IRepository<PartyPerson, Guid>
 {
     Task<PartyPerson?> GetByPartyIdAsync(Guid partyId, CancellationToken ct = default);
+    /// <summary>Returns the active profile tracked for a canonical identity update.</summary>
+    Task<PartyPerson?> GetByPartyIdForUpdateAsync(Guid partyId, CancellationToken ct = default);
     /// <summary>
     /// Get paginated list of partyPeople with optional search
     /// </summary>

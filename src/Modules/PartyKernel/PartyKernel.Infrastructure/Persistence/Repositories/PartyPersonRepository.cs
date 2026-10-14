@@ -21,6 +21,9 @@ public class PartyPersonRepository : Repository<PartyPerson, Guid>, IPartyPerson
     public Task<PartyPerson?> GetByPartyIdAsync(Guid partyId, CancellationToken ct = default) =>
         AsNoTracking().Where(HasActiveParty()).FirstOrDefaultAsync(person => person.PartyId == partyId && !person.IsDeleted, ct);
 
+    public Task<PartyPerson?> GetByPartyIdForUpdateAsync(Guid partyId, CancellationToken ct = default) =>
+        DbSet.Where(HasActiveParty()).FirstOrDefaultAsync(person => person.PartyId == partyId && !person.IsDeleted, ct);
+
     public override async Task<PartyPerson?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         await DbSet.Where(person => !person.IsDeleted && !person.PartyNavigation.IsDeleted)
             .FirstOrDefaultAsync(person => person.Id.Equals(id), ct);

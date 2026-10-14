@@ -63,6 +63,17 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     protected virtual bool IncludeOutboxInMigrations => false;
 
+    /// <summary>
+    /// Whether this context uses the shared database mode. The outbox initializer must not
+    /// create shared tables before the owning module's migrations run.
+    /// </summary>
+    internal bool UsesSingleDatabaseMode => _databaseOptions.IsSingleDatabase;
+
+    /// <summary>
+    /// Whether this context owns the outbox/inbox table migrations.
+    /// </summary>
+    internal bool OwnsOutboxMigrations => IncludeOutboxInMigrations;
+
     // ══════════════════════════════════════════════════════════════
     // Provider & Schema Detection
     // ══════════════════════════════════════════════════════════════

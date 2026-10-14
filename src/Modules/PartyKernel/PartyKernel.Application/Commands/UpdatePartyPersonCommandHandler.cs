@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
+using System;
 
 namespace PartyKernel.Application.Commands;
 
@@ -68,6 +69,33 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
             return Error.Conflict(ErrorCodes.AlreadyExists, "A Person profile cannot be reassigned to another Party.");
         }
 
+        if (!MatchesCurrentVersion(party.RowVersion, request.RowVersion))
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict,
+                "The Party was changed after it was read. Reload the profile and retry the update.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(entity.FullName))
+        {
+            // The legacy contract may still update demographic fields, but cannot silently
+            // diverge the legacy structured names from the canonical FullName. Blank values
+            // are treated as omitted here so older clients can update DOB/minor status for
+            // profiles created without legacy FirstName/LastName values.
+            if ((!string.IsNullOrWhiteSpace(request.FirstName) && request.FirstName != entity.FirstName) ||
+                (!string.IsNullOrWhiteSpace(request.LastName) && request.LastName != entity.LastName))
+            {
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    "Canonical Person names must be updated through PUT /api/v1/Parties/people/{partyId}.");
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "FirstName and LastName are required for a legacy Person profile.");
+        }
+
         // Pre-empt the DB's real unique index on PartyId (PartyPersonConfiguration.cs) with a
         // clean Conflict instead of an unhandled DbUpdateException at SaveChanges. Excludes
         // this entity's own id so re-saving the same PartyId isn't a false conflict.
@@ -80,12 +108,22 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyPerson"));
         }
 
-        entity.FirstName = request.FirstName;
-        entity.LastName = request.LastName;
+        if (string.IsNullOrWhiteSpace(entity.FullName))
+        {
+            entity.FirstName = request.FirstName;
+            entity.LastName = request.LastName;
+        }
         entity.DateOfBirth = request.DateOfBirth;
         entity.IsMinor = request.IsMinor;
+        party.AdvanceRowVersion();
 
-        await _unitOfWork.SaveChangesAsync(ct);
-        return Result.Success();
+        var outcome = await _unitOfWork.SavePartyUpdateChangesAsync(ct);
+        return outcome == PartyUpdateSaveOutcome.Saved
+            ? Result.Success()
+            : Error.Conflict(ErrorCodes.ConcurrencyConflict,
+                "The Party was changed by another update. Reload the profile and retry.");
     }
+
+    private static bool MatchesCurrentVersion(byte[]? current, byte[]? requested) =>
+        requested is null || current is not null && current.AsSpan().SequenceEqual(requested);
 }

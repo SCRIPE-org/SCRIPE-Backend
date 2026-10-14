@@ -49,6 +49,7 @@ public static class DependencyInjection
         // Register AuditableEntityInterceptor as SINGLETON
         // Safe because it resolves scoped IAuditService lazily via IServiceScopeFactory per invocation
         services.AddSingleton<AuditableEntityInterceptor>();
+        services.AddSingleton<AuditableEntityTransactionInterceptor>();
 
         // Register ID Encryption Service
         services.Configure<IdEncryptionOptions>(

@@ -58,13 +58,13 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
         }
 
         var primaryParty = await _partyRepository.GetByIdAsync(request.PrimaryPartyId, ct);
-        if (primaryParty == null || primaryParty.IsDeleted)
+        if (primaryParty == null || primaryParty.IsDeleted || primaryParty.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
 
         var duplicateParty = await _partyRepository.GetByIdAsync(request.DuplicatePartyId, ct);
-        if (duplicateParty == null || duplicateParty.IsDeleted)
+        if (duplicateParty == null || duplicateParty.IsDeleted || duplicateParty.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }

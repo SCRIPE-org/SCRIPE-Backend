@@ -11,17 +11,11 @@ public sealed class UpdatePartyPersonRequest
 
     public string PartyId { get; set; } = string.Empty;
 
-    [Required]
+    [MaxLength(150)]
+    public string? FirstName { get; set; }
 
     [MaxLength(150)]
-
-    public string FirstName { get; set; } = null!;
-
-    [Required]
-
-    [MaxLength(150)]
-
-    public string LastName { get; set; } = null!;
+    public string? LastName { get; set; }
 
 
     public DateTime? DateOfBirth { get; set; }

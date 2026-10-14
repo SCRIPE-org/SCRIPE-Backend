@@ -13,8 +13,25 @@ namespace PartyKernel.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, IPartyRelationshipRepository
 {
+    /// <summary>
+    /// Creates a repository for tenant-scoped Party relationship persistence.
+    /// </summary>
+    /// <param name="context">The scoped PartyKernel persistence context.</param>
     public PartyRelationshipRepository(PartyKernelDbContext context)
     : base(context) { }
+
+    /// <summary>
+    /// Finds a relationship only while the relationship and both endpoint Parties remain visible.
+    /// </summary>
+    /// <param name="id">The relationship identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The visible relationship, or null when absent or either Party is deleted.</returns>
+    public override Task<PartyRelationship?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        DbSet.Where(relationship =>
+                !relationship.IsDeleted &&
+                !relationship.SourcePartyNavigation.IsDeleted &&
+                !relationship.TargetPartyNavigation.IsDeleted)
+            .FirstOrDefaultAsync(relationship => relationship.Id == id, ct);
 
     public async Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
           Guid tenantId,
@@ -31,7 +48,10 @@ public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, 
 
         var query = AsNoTracking()
             .Where(new NotDeletedSpec<PartyRelationship>())
-            .Where(relationship => relationship.TenantId == tenantId);
+            .Where(relationship => relationship.TenantId == tenantId)
+            .Where(relationship =>
+                !relationship.SourcePartyNavigation.IsDeleted &&
+                !relationship.TargetPartyNavigation.IsDeleted);
 
         if (!string.IsNullOrEmpty(search))
         {

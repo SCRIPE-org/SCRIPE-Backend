@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
+using System;
 
 namespace PartyKernel.Application.Commands;
 
@@ -68,6 +69,12 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
             return Error.Conflict(ErrorCodes.AlreadyExists, "An Organization profile cannot be reassigned to another Party.");
         }
 
+        if (!MatchesCurrentVersion(party.RowVersion, request.RowVersion))
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict,
+                "The Party was changed after it was read. Reload the profile and retry the update.");
+        }
+
         // Pre-empt the DB's real unique index on PartyId (PartyOrganizationConfiguration.cs)
         // with a clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         // Excludes this entity's own id so re-saving the same PartyId isn't a false conflict.
@@ -82,8 +89,15 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
 
         entity.LegalName = request.LegalName;
         entity.TaxId = request.TaxId;
+        party.AdvanceRowVersion();
 
-        await _unitOfWork.SaveChangesAsync(ct);
-        return Result.Success();
+        var outcome = await _unitOfWork.SavePartyUpdateChangesAsync(ct);
+        return outcome == PartyUpdateSaveOutcome.Saved
+            ? Result.Success()
+            : Error.Conflict(ErrorCodes.ConcurrencyConflict,
+                "The Party was changed by another update. Reload the profile and retry.");
     }
+
+    private static bool MatchesCurrentVersion(byte[]? current, byte[]? requested) =>
+        requested is null || current is not null && current.AsSpan().SequenceEqual(requested);
 }
