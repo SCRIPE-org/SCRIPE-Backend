@@ -108,4 +108,86 @@ public sealed class GetMyMenuQueryHandlerTests
         result.Value.MenuItems.Should().BeEmpty();
         result.Value.WorkspaceGroups.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task Handle_IncludesPlatformContextItems_WhenSuperAdminHasNoTenantContext()
+    {
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+
+        var platformItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspace.Id,
+            Slug = "platform-health",
+            NameEn = "Health",
+            NameAr = "الحالة",
+            Href = "/platform-health",
+            Order = 1,
+            RequiresPlatformContext = true,
+            RequiresTenantContext = false,
+        };
+
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { platformItem });
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        _currentUser.ClaimTenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "platform-health");
+    }
+
+    [Fact]
+    public async Task Handle_ExcludesPlatformContextItems_WhenSuperAdminDrillsDownIntoTenant()
+    {
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+
+        var platformItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspace.Id,
+            Slug = "platform-health",
+            NameEn = "Health",
+            NameAr = "الحالة",
+            Href = "/platform-health",
+            Order = 1,
+            RequiresPlatformContext = true,
+            RequiresTenantContext = false,
+        };
+
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { platformItem });
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.ContextTenantId.Returns(Guid.NewGuid());
+
+        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MenuItems.Should().BeEmpty();
+    }
 }
+

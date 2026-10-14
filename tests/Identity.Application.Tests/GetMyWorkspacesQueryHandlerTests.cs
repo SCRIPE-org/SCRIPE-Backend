@@ -113,7 +113,9 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.TenantId.Returns(Guid.NewGuid());
+        var tenantId = Guid.NewGuid();
+        _currentUser.ContextTenantId.Returns(tenantId);
+        _currentUser.TenantId.Returns(tenantId);
 
         var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
 
