@@ -270,6 +270,20 @@ public class EntityLookupRegistryTests
         provider.CallCount.Should().Be(0);
     }
 
+    [Fact]
+    public async Task A_provider_without_field_safe_resolution_is_not_called()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var provider = new FakeProvider(StaffKey) { EnforcesFieldVisibilityForResolution = false };
+        var registry = Build(provider);
+
+        var result = await registry.ResolveAsync(StaffKey, Guid.NewGuid(), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.LookupScopeUnavailable);
+        provider.ResolveCallCount.Should().Be(0);
+    }
+
     // ── SCOPE: the gate this seam shipped without ────────────────────────────────────────────
     //
     // Every list handler in Identity resolves its scope through IDataScopeService before querying.
@@ -696,6 +710,7 @@ public class EntityLookupRegistryTests
 
         public IReadOnlyList<string> HandledKeys { get; }
         public bool EnforcesScopeInSearchQuery { get; set; } = true;
+        public bool EnforcesFieldVisibilityForResolution { get; set; } = true;
         public int CallCount { get; private set; }
         public int ResolveCallCount { get; private set; }
         public EntityLookupRequest? LastRequest { get; private set; }

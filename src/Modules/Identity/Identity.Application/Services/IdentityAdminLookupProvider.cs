@@ -105,6 +105,7 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
 
     public IReadOnlyList<string> HandledKeys { get; } = [AdminKey];
     public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)

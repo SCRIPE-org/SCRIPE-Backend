@@ -13,8 +13,17 @@ namespace Finance.Infrastructure.Persistence;
 /// </summary>
 public sealed class FinanceUnitOfWork : UnitOfWork, IFinanceUnitOfWork
 {
+    private readonly FinanceDbContext _context;
+
     public FinanceUnitOfWork(FinanceDbContext context) : base(context)
     {
+        _context = context;
+    }
+
+    /// <inheritdoc />
+    public void DiscardTrackedChangesAfterFailedSave()
+    {
+        _context.ChangeTracker.Clear();
     }
 
     public bool IsUniqueConstraintViolation(DbUpdateException exception)

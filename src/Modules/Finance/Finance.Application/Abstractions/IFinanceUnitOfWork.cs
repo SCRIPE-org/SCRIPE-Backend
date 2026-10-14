@@ -11,4 +11,10 @@ public interface IFinanceUnitOfWork : IUnitOfWork
 {
     /// <summary>Returns true only for a provider-confirmed unique-key violation.</summary>
     bool IsUniqueConstraintViolation(DbUpdateException exception);
+
+    /// <summary>
+    /// Detaches pending entities after a failed save so a replay result cannot leave stale
+    /// financial mutations available to a later save in the same scoped context.
+    /// </summary>
+    void DiscardTrackedChangesAfterFailedSave();
 }

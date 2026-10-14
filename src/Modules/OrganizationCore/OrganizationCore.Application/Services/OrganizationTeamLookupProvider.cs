@@ -61,6 +61,7 @@ public sealed class OrganizationTeamLookupProvider(ITeamRepository teams) : IEnt
 
     public IReadOnlyList<string> HandledKeys { get; } = [TeamKey];
     public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)

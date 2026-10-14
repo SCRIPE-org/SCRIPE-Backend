@@ -1,5 +1,6 @@
 using System.Net;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
 using Core.Infrastructure.Database;
@@ -12,6 +13,9 @@ using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Venue.Application.Commands;
+using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
+using Venue.Application.Services;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.Persistence;
@@ -28,6 +32,172 @@ public sealed class VenuePostgreSqlAcceptanceTests
     public const string ConnectionVariable = "SCRIPE_VENUE_POSTGRESQL_TEST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_VENUE_TEST";
     private const string EncryptedReservationId = "venue-postgresql-acceptance-reservation";
+
+    [VenuePostgreSqlFact]
+    public async Task Create_draft_same_key_concurrency_and_payload_conflict_are_atomic()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var resourceId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var key = $"pg-draft-{Guid.NewGuid():N}";
+        await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await using (var seed = CreateContext(connectionString, tenantId, actorId))
+            {
+                seed.SchedulableResources.Add(new SchedulableResource
+                {
+                    Id = resourceId,
+                    TenantId = tenantId,
+                    FacilityResourceProfileId = Guid.NewGuid(),
+                    Name = "Synthetic idempotency draft resource",
+                });
+                await seed.SaveChangesAsync();
+            }
+
+            var saveBarrier = new TwoSaveBarrierInterceptor();
+            var command = new CreateBookingDraftCommand(
+                "encrypted-resource",
+                "encrypted-party",
+                null,
+                null,
+                new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc),
+                1,
+                key);
+
+            var firstTask = ExecuteDraftAsync(connectionString, tenantId, actorId, resourceId, partyId, command, saveBarrier);
+            var secondTask = ExecuteDraftAsync(connectionString, tenantId, actorId, resourceId, partyId, command, saveBarrier);
+            var results = await Task.WhenAll(firstTask, secondTask);
+
+            Assert.All(results, result => Assert.True(result.IsSuccess));
+            Assert.Equal(results[0].Value, results[1].Value);
+
+            await using (var verification = CreateContext(connectionString, tenantId, actorId))
+            {
+                var reservations = await verification.Reservations.AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
+                    .ToListAsync();
+                Assert.Single(reservations);
+                Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.ReservationId == reservations[0].Id && row.TransitionCode == "T01")
+                    .ToListAsync());
+                Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft" && row.Key == key)
+                    .ToListAsync());
+            }
+
+            var changedPayload = command with { Quantity = 2 };
+            var conflict = await ExecuteDraftAsync(
+                connectionString, tenantId, actorId, resourceId, partyId, changedPayload);
+            Assert.False(conflict.IsSuccess);
+            Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
+        }
+        finally
+        {
+            await RemoveDraftRowsAsync(connectionString, tenantId, resourceId, key);
+        }
+    }
+
+    private static async Task<Core.Application.Common.Result<string>> ExecuteDraftAsync(
+        string connectionString,
+        Guid tenantId,
+        Guid actorId,
+        Guid resourceId,
+        Guid partyId,
+        CreateBookingDraftCommand command,
+        IInterceptor? interceptor = null)
+    {
+        await using var context = CreateContext(
+            connectionString,
+            tenantId,
+            actorId,
+            interceptor is null ? [] : [interceptor]);
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        currentUser.Id.Returns(actorId);
+        currentUser.HasPermission("reservations.create").Returns(true);
+
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.TryDecrypt("encrypted-resource").Returns(resourceId);
+        ids.TryDecrypt("encrypted-party").Returns(partyId);
+        ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
+
+        var partyReader = Substitute.For<IPartyReader>();
+        partyReader.GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new PartySummary(partyId, tenantId, "Synthetic customer")));
+
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns(call => call.Arg<string>());
+        localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
+
+        var handler = new CreateBookingDraftCommandHandler(
+            new ReservationRepository(context),
+            new SchedulableResourceRepository(context),
+            new BookingStatusHistoryRepository(context),
+            partyReader,
+            ids,
+            new VenueUnitOfWork(context),
+            localizer,
+            currentUser,
+            VenueOperationalScopeGuardTestDouble.Allow(),
+            featureChecker,
+            new BookingIdempotencyRecordRepository(context));
+
+        return await handler.Handle(command, CancellationToken.None);
+    }
+
+    private static async Task RemoveDraftRowsAsync(
+        string connectionString,
+        Guid tenantId,
+        Guid resourceId,
+        string key)
+    {
+        await using var context = CreateContext(connectionString, tenantId, Guid.NewGuid());
+        var reservationIds = await context.Reservations.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
+            .Select(row => row.Id)
+            .ToListAsync();
+        await context.BookingIdempotencyRecords.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft" && row.Key == key)
+            .ExecuteDeleteAsync();
+        await context.BookingStatusHistories.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId))
+            .ExecuteDeleteAsync();
+        await context.Reservations.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.Id))
+            .ExecuteDeleteAsync();
+        await context.SchedulableResources.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && row.Id == resourceId)
+            .ExecuteDeleteAsync();
+    }
+
+    private sealed class TwoSaveBarrierInterceptor : SaveChangesInterceptor
+    {
+        private int _arrivals;
+        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _arrivals) == 2)
+                _bothArrived.TrySetResult();
+
+            await _bothArrived.Task.WaitAsync(cancellationToken);
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
 
     [VenuePostgreSqlFact]
     public async Task CheckIn_commits_status_history_and_receipt_once_and_rolls_back_post_CAS_failure()

@@ -51,6 +51,7 @@ public sealed class OrganizationBranchLookupProvider(IBranchRepository branches)
 
     public IReadOnlyList<string> HandledKeys { get; } = [BranchKey];
     public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)

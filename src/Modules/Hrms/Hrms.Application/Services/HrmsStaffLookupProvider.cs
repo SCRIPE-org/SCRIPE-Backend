@@ -33,6 +33,7 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
 
     public IReadOnlyList<string> HandledKeys { get; } = [StaffMemberKey];
     public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)

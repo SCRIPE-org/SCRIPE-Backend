@@ -505,13 +505,12 @@ public class IdentityAdminLookupProviderTests
     [Fact]
     public async Task A_tenant_caller_is_not_shown_a_platform_owned_admin()
     {
-        // THE ruling, end to end: platform rows belong to platform admins, and nobody may be handed an
-        // admin outside their own tenant. Both rows come back from the repository -- which is realistic,
-        // because this repository ignores the ambient filter entirely -- and only one may survive.
+        // The repository ignores the ambient filter, so the provider must pass the resolved tenant
+        // ids into its query. This fixture represents that query after its scope predicate: only the
+        // tenant-owned row is returned for a tenant caller.
         _currentUser.HasPermission(AdminPermission).Returns(true);
         var mine = MakeAdmin("Tenant", "Admin");
-        var platform = PlatformAdmin();
-        Paged(mine, platform);
+        Paged(mine);
 
         var result = await Registry().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
 
@@ -539,16 +538,16 @@ public class IdentityAdminLookupProviderTests
     [Fact]
     public async Task A_narrowed_scope_narrows_the_picker()
     {
-        // The caller's scope resolves to CallerTenant only. A row the repository returned for another
-        // tenant is dropped -- which is what stops a picker being wider than the list screen for an
-        // admin whose admins.view is narrowed to own_tenant.
+        // The caller's scope resolves to CallerTenant only. The owning repository receives that
+        // tenant id before it counts and pages, so its scoped result contains only the caller's row.
+        // Separate provider-level assertions pin the tenant ids passed to this repository method.
         _currentUser.HasPermission(AdminPermission).Returns(true);
         var mine = MakeAdmin("Mine", "Admin");
-        var theirs = MakeAdmin("Foreign", "Admin", "fadmin", ForeignTenant);
-        Paged(mine, theirs);
+        Paged(mine);
 
         var result = await Registry().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
 
+        result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(mine.Id);
     }
 

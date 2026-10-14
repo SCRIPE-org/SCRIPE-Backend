@@ -310,14 +310,23 @@ public sealed class RecordExternalPaymentCommandHandler
         }
         catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
         {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _payments.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
-            if (replay is not null && FinanceHandlerSupport.PaymentIntentMatches(
+            if (replay is null)
+                throw;
+
+            if (!FinanceHandlerSupport.PaymentIntentMatches(
                     replay, payer.Value, references.Value.ReservationId,
                     references.Value.SchedulableResourceId, references.Value.FacilityResourceProfileId,
                     request.Method, currency.Value, request.Amount, externalReference, reason))
-                return FinanceResponseMapper.ToPayment(replay, _ids, wasIdempotentReplay: true);
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.paymentIdempotencyConflict"]);
 
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.paymentIdempotencyConflict"]);
+            return FinanceResponseMapper.ToPayment(replay, _ids, wasIdempotentReplay: true);
+        }
+        catch (Exception)
+        {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
+            throw;
         }
 
         _logger.LogInformation(
@@ -449,16 +458,38 @@ public sealed class AllocatePaymentCommandHandler
         }
         catch (DbUpdateConcurrencyException)
         {
+            // A concurrent request with the same business key may have committed the allocation
+            // before the payment/invoice row-version update lost. Resolve that winner using the
+            // same complete payload comparison as the pre-save and unique-index replay paths.
+            // SaveChanges leaves failed entities tracked, so clear this request's pending state
+            // before returning a replay or allowing the scoped Finance context to be reused.
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
+            var replay = await _allocations.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
+            if (replay is not null)
+            {
+                if (replay.PaymentId == payment.Id && replay.InvoiceId == invoice.Id &&
+                    replay.Amount == request.Amount)
+                    return FinanceResponseMapper.ToAllocation(replay, _ids, wasIdempotentReplay: true);
+
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.allocationConflict"]);
+            }
+
             return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["finance.allocationStale"]);
         }
         catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
         {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _allocations.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
             if (replay is not null && replay.PaymentId == payment.Id &&
                 replay.InvoiceId == invoice.Id && replay.Amount == request.Amount)
                 return FinanceResponseMapper.ToAllocation(replay, _ids, wasIdempotentReplay: true);
 
             return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.allocationConflict"]);
+        }
+        catch (Exception)
+        {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
+            throw;
         }
 
         _logger.LogInformation(
@@ -565,12 +596,21 @@ public sealed class IssuePaymentReceiptCommandHandler
         }
         catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
         {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _receipts.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
-            if (replay is not null && replay.RecordedPaymentId == payment.Id &&
-                string.Equals(replay.AcknowledgementNotes, notes, StringComparison.Ordinal))
-                return FinanceResponseMapper.ToReceipt(replay, _ids, wasIdempotentReplay: true);
+            if (replay is null)
+                throw;
 
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.receiptIdempotencyConflict"]);
+            if (replay.RecordedPaymentId != payment.Id ||
+                !string.Equals(replay.AcknowledgementNotes, notes, StringComparison.Ordinal))
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.receiptIdempotencyConflict"]);
+
+            return FinanceResponseMapper.ToReceipt(replay, _ids, wasIdempotentReplay: true);
+        }
+        catch (Exception)
+        {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
+            throw;
         }
 
         _logger.LogInformation(
@@ -722,18 +762,40 @@ public sealed class RefundPaymentCommandHandler
         }
         catch (DbUpdateConcurrencyException)
         {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
+            var replay = await _refunds.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
+            if (replay is not null)
+            {
+                if (replay.RecordedPaymentId == payment.Id && replay.CustomerInvoiceId == invoice.Id &&
+                    replay.Amount == request.Amount &&
+                    string.Equals(replay.Reason, reason, StringComparison.Ordinal) &&
+                    string.Equals(replay.ExternalReference, externalReference, StringComparison.Ordinal))
+                    return FinanceResponseMapper.ToRefund(replay, _ids, wasIdempotentReplay: true);
+
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.refundIdempotencyConflict"]);
+            }
+
             return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["finance.refundStale"]);
         }
         catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
         {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _refunds.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
-            if (replay is not null && replay.RecordedPaymentId == payment.Id &&
-                replay.CustomerInvoiceId == invoice.Id && replay.Amount == request.Amount &&
-                string.Equals(replay.Reason, reason, StringComparison.Ordinal) &&
-                string.Equals(replay.ExternalReference, externalReference, StringComparison.Ordinal))
-                return FinanceResponseMapper.ToRefund(replay, _ids, wasIdempotentReplay: true);
+            if (replay is null)
+                throw;
 
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.refundConflict"]);
+            if (replay.RecordedPaymentId != payment.Id || replay.CustomerInvoiceId != invoice.Id ||
+                replay.Amount != request.Amount ||
+                !string.Equals(replay.Reason, reason, StringComparison.Ordinal) ||
+                !string.Equals(replay.ExternalReference, externalReference, StringComparison.Ordinal))
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.refundConflict"]);
+
+            return FinanceResponseMapper.ToRefund(replay, _ids, wasIdempotentReplay: true);
+        }
+        catch (Exception)
+        {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
+            throw;
         }
 
         _logger.LogInformation(

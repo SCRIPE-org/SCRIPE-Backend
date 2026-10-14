@@ -104,7 +104,7 @@ public sealed class BookingSlotPolicyLifecycleTests
         var handler = new CreateBookingDraftCommandHandler(
             _reservationRepo, _resourceRepo, _historyRepo, _partyReader,
             _ids, _uow, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(),
-            _features, _slotValidator);
+            _features, _idempotencyRepo, _slotValidator);
 
         var startUtc = new DateTime(2026, 10, 10, 13, 0, 0, DateTimeKind.Utc);
         var endUtc = new DateTime(2026, 10, 10, 14, 0, 0, DateTimeKind.Utc);
@@ -121,7 +121,7 @@ public sealed class BookingSlotPolicyLifecycleTests
         var handler = new CreateBookingDraftCommandHandler(
             _reservationRepo, _resourceRepo, _historyRepo, _partyReader,
             _ids, _uow, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(),
-            _features, _slotValidator);
+            _features, _idempotencyRepo, _slotValidator);
 
         // 13:15 is unaligned for a 60-min start grid
         var startUtc = new DateTime(2026, 10, 10, 13, 15, 0, DateTimeKind.Utc);
@@ -140,7 +140,7 @@ public sealed class BookingSlotPolicyLifecycleTests
         var handler = new CreateBookingDraftCommandHandler(
             _reservationRepo, _resourceRepo, _historyRepo, _partyReader,
             _ids, _uow, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(),
-            _features, _slotValidator);
+            _features, _idempotencyRepo, _slotValidator);
 
         // 90 minutes requested on single-slot 60m resource
         var startUtc = new DateTime(2026, 10, 10, 13, 0, 0, DateTimeKind.Utc);

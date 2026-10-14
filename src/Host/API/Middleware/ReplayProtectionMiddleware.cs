@@ -139,11 +139,12 @@ public sealed class ReplayProtectionMiddleware
             return;
         }
 
-        // Validate nonce uniqueness
+        // Atomically claim the nonce before invoking the endpoint. A read-then-write sequence
+        // admits concurrent requests carrying the same nonce on both single- and multi-host paths.
         var cacheKey = $"replay-nonce:{nonceHeader}";
-        var existingNonce = await cache.GetAsync<string>(cacheKey);
+        var claimed = await cache.TryAddAsync(cacheKey, "1", NonceCacheTtl, context.RequestAborted);
 
-        if (existingNonce is not null)
+        if (!claimed)
         {
             _logger.LogWarning(
                 "Replay protection: duplicate nonce {Nonce} for {Method} {Path}",
@@ -159,9 +160,6 @@ public sealed class ReplayProtectionMiddleware
             );
             return;
         }
-
-        // Store nonce in cache to prevent future replays
-        await cache.SetAsync(cacheKey, "1", NonceCacheTtl);
 
         await _next(context);
     }

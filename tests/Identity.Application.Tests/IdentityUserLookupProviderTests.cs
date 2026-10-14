@@ -107,10 +107,8 @@ public class IdentityUserLookupProviderTests
     [Fact]
     public async Task It_pushes_the_scopes_tenant_ids_into_the_repository()
     {
-        // The accuracy half of the seam's contract. The registry would drop out-of-scope rows anyway,
-        // but a page trimmed after the fact carries a TotalCount computed over the wrong set. This
-        // provider can avoid that, so it must: it is the same parameter GetUsersQueryHandler fills from
-        // IDataScopeService, which is exactly why the picker and the users screen now agree.
+        // The repository-level scope protects count and page boundaries. The registry rejects a
+        // contradictory out-of-scope page rather than returning its untrusted count.
         Paged(MakeUser("Sara", "Nabil"));
 
         await Provider().SearchAsync(

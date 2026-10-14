@@ -56,8 +56,10 @@ public sealed record IdempotencyKey
     }
 
     /// <summary>
-    /// Stable identity string a persistence-backed implementation can index on
-    /// (e.g. as a unique `(TenantId, OperationName, Key)` database constraint in Slice B).
+    /// Stable, collision-free identity string for consumers that need a single storage key.
+    /// Escaping keeps the separator inside operation names and caller keys unambiguous while
+    /// preserving the existing representation for values that contain no reserved characters.
     /// </summary>
-    public string ToStorageKey() => $"{TenantId:D}:{OperationName}:{Key}";
+    public string ToStorageKey() =>
+        $"{TenantId:D}:{Uri.EscapeDataString(OperationName)}:{Uri.EscapeDataString(Key)}";
 }

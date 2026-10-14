@@ -23,6 +23,18 @@ public interface ICacheService
         where T : class;
 
     /// <summary>
+    /// Atomically adds a value only when the key is absent. Returns false when another caller
+    /// already claimed the key. Implementations must preserve this guarantee within their scope.
+    /// </summary>
+    Task<bool> TryAddAsync<T>(
+        string key,
+        T value,
+        TimeSpan? expiration = null,
+        CancellationToken ct = default
+    )
+        where T : class;
+
+    /// <summary>
     /// Remove a value from cache.
     /// </summary>
     Task RemoveAsync(string key, CancellationToken ct = default);

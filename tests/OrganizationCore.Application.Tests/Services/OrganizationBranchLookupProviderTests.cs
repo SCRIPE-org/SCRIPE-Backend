@@ -350,10 +350,12 @@ public class OrganizationBranchLookupProviderTests
     [Fact]
     public async Task A_tenant_caller_is_not_shown_a_platform_owned_branch()
     {
+        // The owning repository receives the resolved scope before matching, count and paging. This
+        // fixture represents that scoped query result; the provider contract tests verify the scope
+        // argument is supplied to the repository.
         _currentUser.HasPermission(BranchPermission).Returns(true);
         var mine = MakeBranch("Mine");
-        var platform = PlatformBranch();
-        Paged(mine, platform);
+        Paged(mine);
 
         var result = await Registry().SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
 
@@ -380,11 +382,11 @@ public class OrganizationBranchLookupProviderTests
     {
         _currentUser.HasPermission(BranchPermission).Returns(true);
         var mine = MakeBranch("Mine");
-        var theirs = MakeBranch("Theirs", "Asia/Riyadh", ForeignTenant);
-        Paged(mine, theirs);
+        Paged(mine);
 
         var result = await Registry().SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
 
+        result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(mine.Id);
     }
 

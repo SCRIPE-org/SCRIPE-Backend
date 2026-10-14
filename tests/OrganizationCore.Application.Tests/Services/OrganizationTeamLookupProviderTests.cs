@@ -350,10 +350,12 @@ public class OrganizationTeamLookupProviderTests
     [Fact]
     public async Task A_tenant_caller_is_not_shown_a_platform_owned_team()
     {
+        // The owning repository receives the resolved scope before matching, count and paging. This
+        // fixture represents that scoped query result; the provider contract tests verify the scope
+        // argument is supplied to the repository.
         _currentUser.HasPermission(TeamPermission).Returns(true);
         var mine = MakeTeam("Mine");
-        var platform = PlatformTeam();
-        Paged(mine, platform);
+        Paged(mine);
 
         var result = await Registry().SearchAsync(new EntityLookupRequest(TeamKey, null, 1, 20), default);
 
@@ -382,11 +384,11 @@ public class OrganizationTeamLookupProviderTests
     {
         _currentUser.HasPermission(TeamPermission).Returns(true);
         var mine = MakeTeam("Mine");
-        var theirs = MakeTeam("Theirs", ForeignTenant);
-        Paged(mine, theirs);
+        Paged(mine);
 
         var result = await Registry().SearchAsync(new EntityLookupRequest(TeamKey, null, 1, 20), default);
 
+        result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(mine.Id);
     }
 

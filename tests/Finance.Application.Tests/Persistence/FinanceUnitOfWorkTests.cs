@@ -1,0 +1,57 @@
+using Core.Infrastructure.Database;
+using Finance.Domain.Entities;
+using Finance.Infrastructure.Persistence;
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Finance.Application.Tests.Persistence;
+
+/// <summary>Verifies Finance discards failed tracked writes before a scoped context is reused.</summary>
+public sealed class FinanceUnitOfWorkTests
+{
+    [Theory]
+    [InlineData(PostgresErrorCodes.UniqueViolation, true)]
+    [InlineData(PostgresErrorCodes.ForeignKeyViolation, false)]
+    public void IsUniqueConstraintViolation_UsesPostgreSqlSqlState(string sqlState, bool expected)
+    {
+        var options = new DbContextOptionsBuilder<TestFinanceDbContext>()
+            .UseNpgsql("Host=localhost;Database=unused;Username=unused;Password=unused")
+            .Options;
+        using var context = new TestFinanceDbContext(options);
+        var unitOfWork = new FinanceUnitOfWork(context);
+        var providerException = new PostgresException(
+            "Synthetic provider failure.", "ERROR", "ERROR", sqlState);
+        var updateException = new DbUpdateException("Provider rejected the update.", providerException);
+
+        unitOfWork.IsUniqueConstraintViolation(updateException).Should().Be(expected);
+    }
+
+    [Fact]
+    public void DiscardTrackedChangesAfterFailedSave_ClearsTrackedFinancialEntities()
+    {
+        var options = new DbContextOptionsBuilder<TestFinanceDbContext>()
+            .UseNpgsql("Host=localhost;Database=unused;Username=unused;Password=unused")
+            .Options;
+        using var context = new TestFinanceDbContext(options);
+        context.PaymentAllocations.Add(new PaymentAllocation
+        {
+            Id = Guid.NewGuid(),
+            PaymentId = Guid.NewGuid(),
+            InvoiceId = Guid.NewGuid(),
+            Amount = 10m,
+            AllocatedAtUtc = DateTime.UtcNow,
+            IdempotencyKey = "failed-allocation",
+        });
+
+        var unitOfWork = new FinanceUnitOfWork(context);
+        context.ChangeTracker.Entries().Should().NotBeEmpty();
+
+        unitOfWork.DiscardTrackedChangesAfterFailedSave();
+
+        context.ChangeTracker.Entries().Should().BeEmpty();
+    }
+
+    private sealed class TestFinanceDbContext(DbContextOptions options)
+        : FinanceDbContext(options, new DatabaseOptions());
+}

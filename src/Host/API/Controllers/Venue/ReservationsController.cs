@@ -110,7 +110,8 @@ public class ReservationsController : ControllerBase
         request.PayerPartyId,
         request.RequestedStartUtc,
         request.RequestedEndUtc,
-        request.Quantity
+        request.Quantity,
+        request.IdempotencyKey
         );
 
         var result = await _mediator.Send(command, ct);

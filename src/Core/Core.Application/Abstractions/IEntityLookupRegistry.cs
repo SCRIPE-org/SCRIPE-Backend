@@ -127,6 +127,14 @@ public interface IEntityLookupProvider
     bool EnforcesScopeInSearchQuery => false;
 
     /// <summary>
+    /// Declares that the projection returned by <see cref="ResolveAsync"/> contains only fields the
+    /// target module permits this caller to see. The secure default is false; providers that expose
+    /// caller-restricted fields must remain unavailable until they enforce those restrictions.
+    /// Tenant scope is still checked centrally on the returned row.
+    /// </summary>
+    bool EnforcesFieldVisibilityForResolution => false;
+
+    /// <summary>
     /// One page of selectable rows. Ordering must be stable across calls — an unstable order makes
     /// page 2 of a paged picker return rows the caller already saw on page 1.
     /// </summary>

@@ -145,7 +145,13 @@ public sealed class PartyApiIdBoundaryTests
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("party-people.create").Returns(true);
-        return new PartiesController(sender, _ids, currentUser)
-            .Create(new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Name" });
+        var controller = new PartiesController(sender, _ids, currentUser)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext(),
+            },
+        };
+        return controller.Create(new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Name" });
     }
 }

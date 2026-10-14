@@ -120,7 +120,18 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
             return Result.Failure<EntityLookupItem>(failure);
         }
 
-        var row = await provider!.ResolveAsync(entityType!.Key, entityId, scope!, ct);
+        if (!provider!.EnforcesFieldVisibilityForResolution)
+        {
+            _logger.LogError(
+                "Entity lookup provider for {EntityTypeKey} has not opted into field-safe resolution.",
+                entityType!.Key);
+
+            return Result.Failure<EntityLookupItem>(Error.Problem(
+                ErrorCodes.LookupScopeUnavailable,
+                "This lookup is temporarily unavailable."));
+        }
+
+        var row = await provider.ResolveAsync(entityType!.Key, entityId, scope!, ct);
 
         if (row is not null && !scope!.Permits(row.TenantId))
         {

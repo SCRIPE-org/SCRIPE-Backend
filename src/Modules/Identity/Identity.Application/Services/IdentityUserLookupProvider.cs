@@ -57,7 +57,8 @@ namespace Identity.Application.Services;
 /// rather than on the page afterwards. It cannot widen anything: that method does not call
 /// <c>IgnoreQueryFilters</c>, so the ambient tenant filter still caps the result and an explicit list
 /// can only narrow within it. The registry re-checks every row regardless — this is the accuracy half
-/// of the contract, not the security half.
+/// of the contract. The registry rejects a contradictory out-of-scope page, while query-level scope
+/// protects count and page boundaries.
 /// </para>
 /// </summary>
 public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityLookupProvider
@@ -66,6 +67,7 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
 
     public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
     public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
