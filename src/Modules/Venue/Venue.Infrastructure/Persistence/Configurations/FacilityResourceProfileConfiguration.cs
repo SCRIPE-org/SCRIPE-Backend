@@ -50,7 +50,6 @@ public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<Fac
             ut.HasIndex("FacilityResourceProfileId", nameof(FacilityResourceUsageType.Code)).IsUnique();
         });
 
-        builder.Property(e => e.RowVersion)
-            .IsRowVersion();
+        builder.Property(e => e.RowVersion);
     }
 }

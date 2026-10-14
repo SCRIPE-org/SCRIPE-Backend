@@ -25,7 +25,6 @@ public class FacilityConfiguration : IEntityTypeConfiguration<Facility>
             .HasForeignKey(e => e.VenueProfileId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Property(e => e.RowVersion)
-            .IsRowVersion();
+        builder.Property(e => e.RowVersion);
     }
 }

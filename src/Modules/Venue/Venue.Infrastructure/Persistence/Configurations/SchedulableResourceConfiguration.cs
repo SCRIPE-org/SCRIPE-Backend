@@ -43,7 +43,6 @@ public class SchedulableResourceConfiguration : IEntityTypeConfiguration<Schedul
             sp.Property(x => x.TimeZoneId).HasMaxLength(100);
         });
 
-        builder.Property(e => e.RowVersion)
-            .IsRowVersion();
+        builder.Property(e => e.RowVersion);
     }
 }

@@ -53,7 +53,14 @@ public abstract class VenueDbContext : BaseDbContext
         // On SQL Server, native rowversion is database-managed.
         // On PostgreSQL and Oracle, byte[] row_version has no database generator,
         // so it must be application-managed to prevent null constraint violations.
-        if (Provider != DatabaseProvider.SqlServer)
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            modelBuilder.Entity<VenueProfile>().Property(e => e.RowVersion).IsRowVersion();
+            modelBuilder.Entity<Facility>().Property(e => e.RowVersion).IsRowVersion();
+            modelBuilder.Entity<FacilityResourceProfile>().Property(e => e.RowVersion).IsRowVersion();
+            modelBuilder.Entity<SchedulableResource>().Property(e => e.RowVersion).IsRowVersion();
+        }
+        else
         {
             modelBuilder.Entity<VenueProfile>()
                 .Property(e => e.RowVersion)

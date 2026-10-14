@@ -29,7 +29,6 @@ public class VenueProfileConfiguration : IEntityTypeConfiguration<VenueProfile>
 
         builder.Property(e => e.Description).HasMaxLength(1000);
 
-        builder.Property(e => e.RowVersion)
-            .IsRowVersion();
+        builder.Property(e => e.RowVersion);
     }
 }
