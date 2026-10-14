@@ -104,10 +104,10 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                 defaultValue: new byte[0]);
 
             // Backfill existing records with unique 16-byte hashes to ensure non-empty concurrency tokens
-            migrationBuilder.Sql("UPDATE venue_profiles SET row_version = decode(md5(random()::text || id::text), 'hex') WHERE row_version = '\\x'::bytea;");
-            migrationBuilder.Sql("UPDATE schedulable_resources SET row_version = decode(md5(random()::text || id::text), 'hex') WHERE row_version = '\\x'::bytea;");
-            migrationBuilder.Sql("UPDATE facility_resource_profiles SET row_version = decode(md5(random()::text || id::text), 'hex') WHERE row_version = '\\x'::bytea;");
-            migrationBuilder.Sql("UPDATE facilities SET row_version = decode(md5(random()::text || id::text), 'hex') WHERE row_version = '\\x'::bytea;");
+            migrationBuilder.Sql("UPDATE venue_profiles SET row_version = decode(md5(random()::text || id::text), 'hex') WHERE octet_length(row_version) = 0;");
+            migrationBuilder.Sql("UPDATE schedulable_resources SET row_version = decode(md5(random()::text || id::text), 'hex') WHERE octet_length(row_version) = 0;");
+            migrationBuilder.Sql("UPDATE facility_resource_profiles SET row_version = decode(md5(random()::text || id::text), 'hex') WHERE octet_length(row_version) = 0;");
+            migrationBuilder.Sql("UPDATE facilities SET row_version = decode(md5(random()::text || id::text), 'hex') WHERE octet_length(row_version) = 0;");
         }
 
         /// <inheritdoc />
