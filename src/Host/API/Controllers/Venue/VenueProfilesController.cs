@@ -119,7 +119,10 @@ public class VenueProfilesController : ControllerBase
             request.IsActive ?? true,
             request.EnableGuestExperience,
             request.ExposeCancellationToGuests
-        );
+        )
+        {
+            RowVersion = request.RowVersion
+        };
 
         var result = await _mediator.Send(command, ct);
 
