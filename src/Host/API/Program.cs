@@ -25,6 +25,7 @@ builder.RegisterAdditionalServices();
 var app = builder.Build();
 
 app.InitializePostBuild();
+await app.InitializeDatabaseSchemasAsync();
 
 if (await app.ExecuteCliSeedModeAsync(args))
 {

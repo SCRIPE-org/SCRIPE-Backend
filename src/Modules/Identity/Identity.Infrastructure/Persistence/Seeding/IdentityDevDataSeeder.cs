@@ -158,6 +158,39 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             auditorAdminId = existingAuditor.Id;
         }
 
+        var existingSupport = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(
+            a => a.Id == DevSeedConstants.PlatformSupportAdminId || a.Username == "platformsupport", ct);
+        Guid supportAdminId;
+        if (existingSupport == null)
+        {
+            var supportAdmin = new Admin
+            {
+                Id = DevSeedConstants.PlatformSupportAdminId,
+                Username = "platformsupport",
+                Email = "platform.support@scripe-dev.local",
+                FirstName = "Layla",
+                LastName = "Tarek",
+                PhoneNumber = "+201000000004",
+                PasswordHash = hashedPassword,
+                TenantId = null,
+                IsSuperAdmin = false,
+                IsProtected = false,
+                IsActive = true,
+                IsAccountActivated = true,
+                CreatedAt = DateTime.UtcNow.AddMonths(-3)
+            };
+            await context.Admins.AddAsync(supportAdmin, ct);
+            supportAdminId = supportAdmin.Id;
+            logger.LogInformation("Seeded Platform Support Specialist (platform.support@scripe-dev.local)");
+        }
+        else
+        {
+            existingSupport.PasswordHash = hashedPassword;
+            existingSupport.IsActive = true;
+            existingSupport.IsAccountActivated = true;
+            supportAdminId = existingSupport.Id;
+        }
+
         await context.SaveChangesAsync(ct);
 
         // Platform Roles
@@ -209,6 +242,69 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     CreatedAt = DateTime.UtcNow.AddMonths(-3)
                 }, ct);
             }
+        }
+
+        // Platform Support Role (Read-only cross-tenant customer assistance and telemetry)
+        var supportRole = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == "PLATFORM_SUPPORT", ct);
+        if (supportRole == null)
+        {
+            supportRole = new Role
+            {
+                Id = DevSeedConstants.PlatformSupportRoleId,
+                NameEn = "Platform Support Specialist",
+                NameAr = "أخصائي الدعم الفني للمنصة",
+                Code = "PLATFORM_SUPPORT",
+                DescriptionEn = "Cross-tenant customer service and diagnostics with read-only access",
+                DescriptionAr = "خدمة العملاء والدعم الفني للمستأجرين بصلاحيات قراءة فقط",
+                TenantId = null,
+                IsSystem = true,
+                IsDeletable = false,
+                IsActive = true,
+                Priority = 200,
+                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            };
+            await context.Roles.AddAsync(supportRole, ct);
+            await context.SaveChangesAsync(ct);
+
+            var allPerms = await context.Permissions.AsNoTracking().ToListAsync(ct);
+            var supportPermCandidates = allPerms
+                .Where(p => p.Action == "view" || p.Action == "view_details")
+                .Where(p => p.Resource == "admins" || p.Resource == "tenants" || p.Resource == "parties" || p.Resource == "facilities" || p.Resource == "reservations" || p.Resource == "subscriptions" || p.Resource == "invoices" || p.Resource == "audit-logs" || p.Resource == "compliance_dashboard")
+                .GroupBy(p => p.Id)
+                .Select(g => g.First())
+                .ToList();
+
+            var supportRolePerms = supportPermCandidates.Select(p => new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = supportRole.Id,
+                PermissionId = p.Id,
+                ScopeOverride = "global",
+                RestrictedFieldsJson = "[]",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            }).ToList();
+
+            if (supportRolePerms.Count > 0)
+            {
+                await context.RolePermissions.AddRangeAsync(supportRolePerms, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        if (!await context.AdminRoles.IgnoreQueryFilters().AnyAsync(ar => ar.AdminId == supportAdminId && ar.RoleId == supportRole.Id, ct))
+        {
+            await context.AdminRoles.AddAsync(new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = supportAdminId,
+                RoleId = supportRole.Id,
+                TenantId = null,
+                InheritToChildren = true,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow.AddMonths(-3)
+            }, ct);
+            await context.SaveChangesAsync(ct);
         }
 
         // Platform User Groups
@@ -816,6 +912,404 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     }, ct);
                     await context.SaveChangesAsync(ct);
                 }
+            }
+
+            // ── 5. Enterprise Departmental Role Personas (Segregation of Duties) ──
+            await SeedDepartmentalPersonasForTenantAsync(context, tc.TenantId, tc.Code, hashedPassword, tenantEligiblePerms, logger, ct);
+        }
+    }
+
+    private sealed record DepartmentalPersona(
+        Guid AdminId,
+        Guid RoleId,
+        string RoleSuffix,
+        string RoleNameEn,
+        string RoleNameAr,
+        string RoleDescEn,
+        string RoleDescAr,
+        string Username,
+        string Email,
+        string FirstName,
+        string LastName,
+        string PhoneNumber,
+        Func<Permission, bool> PermissionSelector,
+        bool IsSuspended = false
+    );
+
+    private static async Task SeedDepartmentalPersonasForTenantAsync(
+        IdentityDbContext context,
+        Guid tenantId,
+        string tenantCode,
+        string hashedPassword,
+        List<Permission> tenantEligiblePerms,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var personas = new List<DepartmentalPersona>();
+
+        // 1. Booking & Venue Operations Coordinator (All 4 operational tenants)
+        var bookingIds = tenantCode switch
+        {
+            "AHLY" => (DevSeedConstants.AhlyBookingCoordinatorAdminId, DevSeedConstants.AhlyBookingCoordinatorRoleId, "Tamer", "Hosny", "+201011113331"),
+            "CITY" => (DevSeedConstants.CityBookingCoordinatorAdminId, DevSeedConstants.CityBookingCoordinatorRoleId, "Jack", "Grealish", "+447911122201"),
+            "FALCON" => (DevSeedConstants.FalconBookingCoordinatorAdminId, DevSeedConstants.FalconBookingCoordinatorRoleId, "Tariq", "Mansour", "+971501112201"),
+            "APEX" => (DevSeedConstants.ApexBookingCoordinatorAdminId, DevSeedConstants.ApexBookingCoordinatorRoleId, "Liam", "Miller", "+15125550101"),
+            _ => default
+        };
+
+        if (bookingIds != default)
+        {
+            personas.Add(new DepartmentalPersona(
+                bookingIds.Item1,
+                bookingIds.Item2,
+                "BOOKING",
+                "Booking & Venue Coordinator",
+                "منسق الحجوزات والملاعب",
+                "Schedules facilities, manages booking lifecycle, and views contact directory without financial authority",
+                "تنسيق الملاعب والحجوزات وإدارة الجداول ودليل الاتصال بدون صلاحيات مالية",
+                $"{tenantCode.ToLower()}booking",
+                $"{tenantCode.ToLower()}.booking@scripe-dev.local",
+                bookingIds.Item3,
+                bookingIds.Item4,
+                bookingIds.Item5,
+                p => ((p.Resource.Contains("venue", StringComparison.OrdinalIgnoreCase)
+                    || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase)
+                    || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase)
+                    || p.Resource.Contains("schedul", StringComparison.OrdinalIgnoreCase)
+                    || p.Resource.Contains("booking", StringComparison.OrdinalIgnoreCase))
+                    && !p.Action.Equals("delete", StringComparison.OrdinalIgnoreCase))
+                    || ((p.Resource == "parties" || p.Resource == "contact-points" || p.Resource == "party-people" || p.Resource == "party-organizations")
+                        && (p.Action == "view" || p.Action == "create" || p.Action == "update"))
+            ));
+        }
+
+        // 2. Finance & Billing Officer (All 4 operational tenants)
+        var financeIds = tenantCode switch
+        {
+            "AHLY" => (DevSeedConstants.AhlyFinanceOfficerAdminId, DevSeedConstants.AhlyFinanceOfficerRoleId, "Sherif", "Ikrami", "+201011113332"),
+            "CITY" => (DevSeedConstants.CityFinanceOfficerAdminId, DevSeedConstants.CityFinanceOfficerRoleId, "Kevin", "DeBruyne", "+447911122202"),
+            "FALCON" => (DevSeedConstants.FalconFinanceOfficerAdminId, DevSeedConstants.FalconFinanceOfficerRoleId, "Saeed", "Al-Ghaithi", "+971501112202"),
+            "APEX" => (DevSeedConstants.ApexFinanceOfficerAdminId, DevSeedConstants.ApexFinanceOfficerRoleId, "Chloe", "Davis", "+15125550102"),
+            _ => default
+        };
+
+        if (financeIds != default)
+        {
+            personas.Add(new DepartmentalPersona(
+                financeIds.Item1,
+                financeIds.Item2,
+                "FINANCE",
+                "Finance & Billing Officer",
+                "مسؤول الحسابات والمالية",
+                "Manages receivables, payment entries, invoices, and catalog pricing without facility mutations",
+                "إدارة المستحقات وسندات القبض والفواتير وعروض الأسعار دون تعديل المنشآت",
+                $"{tenantCode.ToLower()}finance",
+                $"{tenantCode.ToLower()}.finance@scripe-dev.local",
+                financeIds.Item3,
+                financeIds.Item4,
+                financeIds.Item5,
+                p => p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase)
+                  || p.Resource.StartsWith("catalog-pricing.", StringComparison.OrdinalIgnoreCase)
+                  || p.Resource == "invoices"
+                  || p.Resource == "transactions"
+                  || ((p.Resource == "parties" || p.Resource == "party-organizations" || p.Resource == "contact-points") && p.Action == "view")
+            ));
+        }
+
+        // 3. Front Desk Receptionist (AHLY & FALCON)
+        var frontDeskIds = tenantCode switch
+        {
+            "AHLY" => (DevSeedConstants.AhlyFrontDeskAdminId, DevSeedConstants.AhlyFrontDeskRoleId, "Mariam", "Nour", "+201011113333"),
+            "FALCON" => (DevSeedConstants.FalconFrontDeskAdminId, DevSeedConstants.FalconFrontDeskRoleId, "Fatima", "Al-Zahra", "+971501112203"),
+            _ => default
+        };
+
+        if (frontDeskIds != default)
+        {
+            personas.Add(new DepartmentalPersona(
+                frontDeskIds.Item1,
+                frontDeskIds.Item2,
+                "FRONT_DESK",
+                "Front Desk Receptionist",
+                "موظف الاستقبال وخدمة العملاء",
+                "Welcomes athletes, registers contacts, and processes daily check-ins without delete or refund authority",
+                "استقبال الزوار واللاعبين وتسجيل جهات الاتصال وإجراءات الحضور اليومي دون صلاحيات الحذف أو الاسترداد",
+                $"{tenantCode.ToLower()}reception",
+                $"{tenantCode.ToLower()}.reception@scripe-dev.local",
+                frontDeskIds.Item3,
+                frontDeskIds.Item4,
+                frontDeskIds.Item5,
+                p => ((p.Resource == "parties" || p.Resource == "party-people" || p.Resource == "contact-points")
+                        && (p.Action == "view" || p.Action == "create" || p.Action == "update"))
+                  || (p.Resource == "venue-dashboard" && p.Action == "view")
+                  || (p.Resource == "facilities" && p.Action == "view")
+                  || (p.Resource == "reservations" && (p.Action == "view" || p.Action == "create" || p.Action == "checkin"))
+            ));
+        }
+
+        // 4. Head Coach & Technical Evaluator (AHLY & CITY)
+        var coachIds = tenantCode switch
+        {
+            "AHLY" => (DevSeedConstants.AhlyHeadCoachAdminId, DevSeedConstants.AhlyHeadCoachRoleId, "Hossam", "El-Badry", "+201011113334"),
+            "CITY" => (DevSeedConstants.CityHeadCoachAdminId, DevSeedConstants.CityHeadCoachRoleId, "Pep", "Guardiola", "+447911122204"),
+            _ => default
+        };
+
+        if (coachIds != default)
+        {
+            personas.Add(new DepartmentalPersona(
+                coachIds.Item1,
+                coachIds.Item2,
+                "COACH",
+                "Head Coach & Technical Evaluator",
+                "المدير الفني ومدرب الأكاديمية",
+                "Evaluates player competencies, manages guardian contacts, and checks training pitch availability",
+                "تقييم المهارات الفنية للاعبين والاطلاع على بيانات أولياء الأمور وجداول تدريب الملاعب",
+                $"{tenantCode.ToLower()}coach",
+                $"{tenantCode.ToLower()}.coach@scripe-dev.local",
+                coachIds.Item3,
+                coachIds.Item4,
+                coachIds.Item5,
+                p => (p.Resource == "staff-members" && p.Action == "view")
+                  || p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase)
+                  || p.Resource.Contains("availability", StringComparison.OrdinalIgnoreCase)
+                  || ((p.Resource == "parties" || p.Resource == "party-people") && (p.Action == "view" || p.Action == "update"))
+                  || p.Resource.Contains("relationship", StringComparison.OrdinalIgnoreCase)
+                  || (p.Resource == "venue-dashboard" && p.Action == "view")
+                  || (p.Resource == "facilities" && p.Action == "view")
+                  || (p.Resource == "reservations" && p.Action == "view")
+            ));
+        }
+
+        // 5. Data Protection & Compliance Officer (AHLY & FALCON)
+        var complianceIds = tenantCode switch
+        {
+            "AHLY" => (DevSeedConstants.AhlyComplianceOfficerAdminId, DevSeedConstants.AhlyComplianceOfficerRoleId, "Nader", "Shawky", "+201011113335"),
+            "FALCON" => (DevSeedConstants.FalconComplianceOfficerAdminId, DevSeedConstants.FalconComplianceOfficerRoleId, "Omar", "Al-Futtaim", "+971501112205"),
+            _ => default
+        };
+
+        if (complianceIds != default)
+        {
+            personas.Add(new DepartmentalPersona(
+                complianceIds.Item1,
+                complianceIds.Item2,
+                "DPO",
+                "Data Protection & Compliance Officer",
+                "مسؤول حماية البيانات والامتثال",
+                "Audits data subject requests, consent logs, retention policies, and regulatory compliance",
+                "مراجعة طلبات أصحاب البيانات وسجلات الموافقة وسياسات الاستبقاء وتقارير الامتثال",
+                $"{tenantCode.ToLower()}compliance",
+                $"{tenantCode.ToLower()}.compliance@scripe-dev.local",
+                complianceIds.Item3,
+                complianceIds.Item4,
+                complianceIds.Item5,
+                p => p.Resource.StartsWith("compliance_", StringComparison.OrdinalIgnoreCase)
+                  || p.Resource.Contains("audit", StringComparison.OrdinalIgnoreCase)
+                  || ((p.Resource == "parties" || p.Resource == "contact-points") && p.Action == "view")
+            ));
+        }
+
+        // 6. Single-Page Read-Only Auditor (AHLY strictly)
+        if (tenantCode == "AHLY")
+        {
+            personas.Add(new DepartmentalPersona(
+                DevSeedConstants.AhlyReadonlyAuditorAdminId,
+                DevSeedConstants.AhlyReadonlyAuditorRoleId,
+                "AUDITOR",
+                "Read-Only Quality Auditor",
+                "مدقق الجودة والامتثال (قراءة فقط)",
+                "Strict read-only single-page inspection across Venue Dashboard and Contacts with zero mutation access",
+                "فحص وتدقيق قراءة فقط للوحة تحكم الملاعب وجهات الاتصال بدون أي صلاحية تعديل",
+                "ahlyauditor",
+                "ahly.auditor@scripe-dev.local",
+                "Tarek",
+                "Yehia",
+                "+201011113336",
+                p => (p.Resource == "venue-dashboard" && p.Action == "view")
+                  || (p.Resource == "parties" && p.Action == "view")
+            ));
+        }
+
+        // Seed each persona role, role-permissions, admin, and admin-role
+        foreach (var persona in personas)
+        {
+            var roleCode = $"T_{tenantCode}_{persona.RoleSuffix}";
+            var role = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == roleCode && r.TenantId == tenantId, ct);
+            if (role == null)
+            {
+                role = new Role
+                {
+                    Id = persona.RoleId,
+                    NameEn = $"{persona.RoleNameEn} - {tenantCode}",
+                    NameAr = $"{persona.RoleNameAr} - {tenantCode}",
+                    Code = roleCode,
+                    DescriptionEn = persona.RoleDescEn,
+                    DescriptionAr = persona.RoleDescAr,
+                    TenantId = tenantId,
+                    IsSystem = false,
+                    IsDeletable = true,
+                    IsActive = true,
+                    Priority = 150,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                };
+                await context.Roles.AddAsync(role, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            var eligible = tenantEligiblePerms.Where(persona.PermissionSelector).GroupBy(x => x.Id).Select(g => g.First()).ToList();
+            var existingRolePermIds = await context.RolePermissions
+                .IgnoreQueryFilters()
+                .Where(rp => rp.RoleId == role.Id)
+                .Select(rp => rp.PermissionId)
+                .ToListAsync(ct);
+            var existingPermSet = existingRolePermIds.ToHashSet();
+
+            var missingPerms = eligible
+                .Where(x => !existingPermSet.Contains(x.Id))
+                .Select(x => new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    RoleId = role.Id,
+                    PermissionId = x.Id,
+                    ScopeOverride = "own_tenant",
+                    RestrictedFieldsJson = "[]",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                })
+                .ToList();
+
+            if (missingPerms.Count > 0)
+            {
+                await context.RolePermissions.AddRangeAsync(missingPerms, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            var existingAdmin = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(
+                a => a.Id == persona.AdminId || a.Username == persona.Username || (a.TenantId == tenantId && a.Email == persona.Email), ct);
+
+            Guid adminId;
+            if (existingAdmin == null)
+            {
+                var admin = new Admin
+                {
+                    Id = persona.AdminId,
+                    Username = persona.Username,
+                    Email = persona.Email,
+                    FirstName = persona.FirstName,
+                    LastName = persona.LastName,
+                    PhoneNumber = persona.PhoneNumber,
+                    PasswordHash = hashedPassword,
+                    TenantId = tenantId,
+                    IsSuperAdmin = false,
+                    IsProtected = false,
+                    IsActive = true,
+                    IsAccountActivated = true,
+                    FailedLoginAttempts = 0,
+                    LastLoginAt = DateTime.UtcNow.AddHours(-12),
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                };
+                await context.Admins.AddAsync(admin, ct);
+                await context.SaveChangesAsync(ct);
+                adminId = admin.Id;
+                logger.LogInformation("Seeded Departmental Persona: {Email} ({RoleName}) with password 'P@ssw0rd'", persona.Email, persona.RoleNameEn);
+            }
+            else
+            {
+                existingAdmin.PasswordHash = hashedPassword;
+                existingAdmin.IsActive = true;
+                existingAdmin.IsAccountActivated = true;
+                existingAdmin.FailedLoginAttempts = 0;
+                await context.SaveChangesAsync(ct);
+                adminId = existingAdmin.Id;
+            }
+
+            if (!await context.AdminRoles.IgnoreQueryFilters().AnyAsync(ar => ar.AdminId == adminId && ar.RoleId == role.Id, ct))
+            {
+                await context.AdminRoles.AddAsync(new AdminRole
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    RoleId = role.Id,
+                    TenantId = tenantId,
+                    InheritToChildren = false,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                }, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        // 7. Suspended Staff Account (Security lockout & deactivation testing)
+        var suspendedInfo = tenantCode switch
+        {
+            "AHLY" => (DevSeedConstants.AhlySuspendedAdminId, "Mostafa", "Fathy", "+201088887771", DevSeedConstants.AhlyBookingCoordinatorRoleId),
+            "CITY" => (DevSeedConstants.CitySuspendedAdminId, "Phil", "Jones", "+447911122233", DevSeedConstants.CityBookingCoordinatorRoleId),
+            "FALCON" => (DevSeedConstants.FalconSuspendedAdminId, "Khalid", "Al-Qasimi", "+971501112233", DevSeedConstants.FalconBookingCoordinatorRoleId),
+            _ => default
+        };
+
+        if (suspendedInfo != default)
+        {
+            var suspUsername = $"{tenantCode.ToLower()}suspended";
+            var suspEmail = $"{tenantCode.ToLower()}.suspended@scripe-dev.local";
+
+            var existingSusp = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(
+                a => a.Id == suspendedInfo.Item1 || a.Username == suspUsername || (a.TenantId == tenantId && a.Email == suspEmail), ct);
+
+            Guid suspAdminId;
+            if (existingSusp == null)
+            {
+                var suspAdmin = new Admin
+                {
+                    Id = suspendedInfo.Item1,
+                    Username = suspUsername,
+                    Email = suspEmail,
+                    FirstName = suspendedInfo.Item2,
+                    LastName = suspendedInfo.Item3,
+                    PhoneNumber = suspendedInfo.Item4,
+                    PasswordHash = hashedPassword,
+                    TenantId = tenantId,
+                    IsSuperAdmin = false,
+                    IsProtected = false,
+                    IsActive = false,
+                    IsAccountActivated = false,
+                    FailedLoginAttempts = 5,
+                    LockoutEnd = DateTime.UtcNow.AddYears(1),
+                    DeactivationReason = "Administrative Security Hold",
+                    CreatedAt = DateTime.UtcNow.AddMonths(-6)
+                };
+                await context.Admins.AddAsync(suspAdmin, ct);
+                await context.SaveChangesAsync(ct);
+                suspAdminId = suspAdmin.Id;
+                logger.LogInformation("Seeded Suspended Staff Account: {Email} (Deactivated, Locked Out)", suspEmail);
+            }
+            else
+            {
+                existingSusp.PasswordHash = hashedPassword;
+                existingSusp.IsActive = false;
+                existingSusp.IsAccountActivated = false;
+                existingSusp.FailedLoginAttempts = 5;
+                existingSusp.LockoutEnd = DateTime.UtcNow.AddYears(1);
+                existingSusp.DeactivationReason = "Administrative Security Hold";
+                await context.SaveChangesAsync(ct);
+                suspAdminId = existingSusp.Id;
+            }
+
+            if (!await context.AdminRoles.IgnoreQueryFilters().AnyAsync(ar => ar.AdminId == suspAdminId && ar.RoleId == suspendedInfo.Item5, ct))
+            {
+                await context.AdminRoles.AddAsync(new AdminRole
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = suspAdminId,
+                    RoleId = suspendedInfo.Item5,
+                    TenantId = tenantId,
+                    InheritToChildren = false,
+                    IsActive = false,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-6)
+                }, ct);
+                await context.SaveChangesAsync(ct);
             }
         }
     }

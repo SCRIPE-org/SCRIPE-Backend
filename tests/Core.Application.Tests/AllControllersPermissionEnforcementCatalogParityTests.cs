@@ -70,7 +70,9 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.sln")))
+        while (dir is not null
+            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.sln"))
+            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx")))
         {
             dir = dir.Parent;
         }
@@ -78,7 +80,7 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
         if (dir is null)
         {
             throw new InvalidOperationException(
-                "Could not locate SCRIPE-Backend.sln by walking up from the test assembly's "
+                "Could not locate SCRIPE-Backend.sln or SCRIPE-Backend.slnx by walking up from the test assembly's "
                     + $"base directory ({AppContext.BaseDirectory})."
             );
         }

@@ -63,6 +63,9 @@ public class DatabaseSeeder : IHostedService
 
         var menuProviders = scope.ServiceProvider.GetServices<IModuleMenuProvider>().ToList();
 
+        // Ensure dedicated schema exists before applying migrations
+        await context.EnsureSchemaCreatedAsync(cancellationToken);
+
         // Apply pending migrations safely
         try
         {

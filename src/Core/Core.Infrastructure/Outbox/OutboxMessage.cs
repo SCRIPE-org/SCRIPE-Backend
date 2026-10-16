@@ -22,12 +22,13 @@ public class OutboxMessage
     public string Content { get; set; } = string.Empty;
 
     /// <summary>
-    /// When the event originally occurred
+    /// When the event originally occurred, represented as UTC. PostgreSQL persistence uses
+    /// <c>timestamp with time zone</c> to match the Npgsql DateTime mapping.
     /// </summary>
     public DateTime OccurredOn { get; set; }
 
     /// <summary>
-    /// When the message was successfully published (null = not yet processed)
+    /// When the message was successfully published (null = not yet processed), represented as UTC.
     /// </summary>
     public DateTime? ProcessedOn { get; set; }
 

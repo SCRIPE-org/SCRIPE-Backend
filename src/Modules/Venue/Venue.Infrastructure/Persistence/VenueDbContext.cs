@@ -19,7 +19,15 @@ public abstract class VenueDbContext : BaseDbContext
     {
     }
 
-    protected override string? Schema => null;
+    /// <summary>
+    /// The logical module name used for schema and connection resolution.
+    /// </summary>
+    protected override string? ModuleName => "Venue";
+
+    /// <summary>
+    /// Dedicated schema for the Venue module (default: "venue").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "venue";
 
     // ── Physical Facilities & Venues ──
     public DbSet<VenueProfile> VenueProfiles => Set<VenueProfile>();

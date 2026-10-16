@@ -160,10 +160,10 @@ public class HrmsStaffLookupProviderTests
             asciiEmail,
             "FirstName",
             "asc",
-            Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual([TenantId])),
+            Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { TenantId })),
             false,
-            Arg.Is<IReadOnlyList<string>?>(aliases => aliases is not null &&
-                aliases.SequenceEqual([asciiEmail, "amina@bücher.de"])),
+            Arg.Is<IReadOnlyList<string>?>(aliases => aliases != null &&
+                aliases.SequenceEqual(new[] { asciiEmail, "amina@bücher.de" })),
             Arg.Any<CancellationToken>());
     }
 

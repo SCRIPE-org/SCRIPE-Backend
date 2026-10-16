@@ -56,16 +56,19 @@ public abstract class BaseDbContext : DbContext
     public DbSet<InboxMessage> InboxMessages { get; set; } = null!;
 
     /// <summary>
-    /// Override in module DbContext to include outbox/inbox tables in that module's EF migrations.
-    /// Default is <c>false</c> — tables are excluded from migrations (uses ExcludeFromMigrations).
-    /// Set to <c>true</c> in the "platform host" module (Identity) so it owns the table creation.
-    /// In Multi-mode deployments, <see cref="OutboxTableInitializer"/> ensures tables exist per-DB.
+    /// The logical name of the module owning this DbContext (e.g., "Analytics", "Identity").
+    /// Used for resolving module-specific options and schema defaults.
+    /// </summary>
+    protected virtual string? ModuleName => null;
+
+    /// <summary>
+    /// Whether EF migrations for this context create the outbox and inbox tables.
+    /// The default is false because <see cref="OutboxTableInitializer"/> provisions these tables.
     /// </summary>
     protected virtual bool IncludeOutboxInMigrations => false;
 
     /// <summary>
-    /// Whether this context uses the shared database mode. The outbox initializer must not
-    /// create shared tables before the owning module's migrations run.
+    /// Whether this context uses the shared database mode.
     /// </summary>
     internal bool UsesSingleDatabaseMode => _databaseOptions.IsSingleDatabase;
 
@@ -114,19 +117,36 @@ public abstract class BaseDbContext : DbContext
         }
     }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+        optionsBuilder.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // In Single-DB mode with default schema, all module tables reside in the database's default schema (public in PostgreSQL, dbo in SQL Server).
+        // Only apply HasDefaultSchema if an explicit global schema was configured or in Multi-DB mode.
+        var effectiveSchema = (UsesSingleDatabaseMode && string.IsNullOrWhiteSpace(_databaseOptions.Schema))
+            ? null
+            : Schema;
+
+        if (!string.IsNullOrWhiteSpace(effectiveSchema))
+        {
+            modelBuilder.HasDefaultSchema(effectiveSchema);
+        }
 
         // Apply entity configurations from the derived module's assembly
         ApplyConfigurations(modelBuilder);
 
         // Apply outbox/inbox entity configurations (from Core, not module assembly)
-        ApplyOutboxConfigurations(modelBuilder);
+        ApplyOutboxConfigurations(modelBuilder, effectiveSchema);
 
         // Apply database-specific conventions (handles Guid/DateTime/String naming)
         // Uses DetectProvider() which reads the ACTUAL EF provider, not shared config
-        DatabaseConventions.ApplyConventions(modelBuilder, Provider, Schema);
+        DatabaseConventions.ApplyConventions(modelBuilder, Provider, effectiveSchema);
 
         // NOTE: Global query filters for IsDeleted are intentionally NOT applied here.
         // The Oracle EF Core provider has issues with boolean handling in query filters.
@@ -138,41 +158,40 @@ public abstract class BaseDbContext : DbContext
 
     /// <summary>
     /// Configure OutboxMessage and InboxMessage entities.
-    /// Uses <see cref="IncludeOutboxInMigrations"/> to conditionally exclude from EF migrations.
-    /// Only the "platform host" module (Identity) includes these in migrations;
-    /// other modules use the tables but don't generate migration steps for them.
+    /// Each module maps outbox/inbox to its own isolated schema (e.g., identity.outbox_messages, analytics.outbox_messages),
+    /// allowing independent migrations without table collisions across modules.
     /// </summary>
-    private void ApplyOutboxConfigurations(ModelBuilder modelBuilder)
+    private void ApplyOutboxConfigurations(ModelBuilder modelBuilder, string? schema)
     {
-        var includeInMigrations = IncludeOutboxInMigrations;
-
         modelBuilder.Entity<OutboxMessage>(entity =>
         {
-            if (!includeInMigrations)
+            entity.ToTable("outbox_messages", schema, table =>
             {
-                entity.ToTable(t => t.ExcludeFromMigrations());
-            }
+                if (!IncludeOutboxInMigrations)
+                    table.ExcludeFromMigrations();
+            });
 
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Type).IsRequired().HasMaxLength(500);
             entity.Property(x => x.Content).IsRequired();
             entity.Property(x => x.OccurredOn).IsRequired();
             entity.HasIndex(x => x.ProcessedOn)
-                .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                .HasDatabaseName($"IX_{schema ?? "shared"}_OutboxMessages_ProcessedOn");
         });
 
         modelBuilder.Entity<InboxMessage>(entity =>
         {
-            if (!includeInMigrations)
+            entity.ToTable("inbox_messages", schema, table =>
             {
-                entity.ToTable(t => t.ExcludeFromMigrations());
-            }
+                if (!IncludeOutboxInMigrations)
+                    table.ExcludeFromMigrations();
+            });
 
             entity.HasKey(x => new { x.EventId, x.HandlerName });
             entity.Property(x => x.HandlerName).IsRequired().HasMaxLength(500);
             entity.Property(x => x.ProcessedOn).IsRequired();
             entity.HasIndex(x => x.ProcessedOn)
-                .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                .HasDatabaseName($"IX_{schema ?? "shared"}_InboxMessages_ProcessedOn");
         });
     }
 
@@ -264,12 +283,39 @@ public abstract class BaseDbContext : DbContext
     }
 
     /// <summary>
-    /// Detect the schema. Module DbContexts should override this property
-    /// if they need a different schema than the shared one.
+    /// Detect the schema. Uses module-specific schema resolution from DatabaseOptions.
     /// </summary>
     private string? DetectSchema()
     {
-        return _databaseOptions.Schema;
+        return _databaseOptions.GetSchema(ModuleName);
+    }
+
+    /// <summary>
+    /// Ensure the dedicated schema for this DbContext exists in the database.
+    /// Supports PostgreSQL (CREATE SCHEMA IF NOT EXISTS) and SQL Server.
+    /// </summary>
+    public async Task EnsureSchemaCreatedAsync(CancellationToken cancellationToken = default)
+    {
+        var schema = (UsesSingleDatabaseMode && string.IsNullOrWhiteSpace(_databaseOptions.Schema))
+            ? null
+            : Schema;
+
+        if (string.IsNullOrWhiteSpace(schema))
+            return;
+
+        if (Provider == DatabaseProvider.PostgreSql)
+        {
+            await Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS \"{schema}\";", cancellationToken);
+        }
+        else if (Provider == DatabaseProvider.SqlServer)
+        {
+            await Database.ExecuteSqlRawAsync($"""
+                IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = '{schema}')
+                BEGIN
+                    EXEC('CREATE SCHEMA [{schema}]')
+                END
+                """, cancellationToken);
+        }
     }
 
     /// <summary>

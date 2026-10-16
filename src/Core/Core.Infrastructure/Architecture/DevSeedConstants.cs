@@ -31,6 +31,8 @@ public static class DevSeedConstants
     public static readonly Guid PlatformSuperAdminId = new("baffe2a7-be94-443d-bb28-189914846962");
     public static readonly Guid PlatformOpsAdminId = new("60f88936-8bbd-4163-b437-85dd7d0d4afa");
     public static readonly Guid PlatformAuditorAdminId = new("cbbef422-e80c-46dc-80fa-cbde55639abb");
+    public static readonly Guid PlatformSupportAdminId = new("ec6c2acc-cb0a-4dae-8052-413ffffd4544");
+    public static readonly Guid PlatformSupportRoleId = new("64d21136-af02-42b6-a386-4f62674a775d");
 
     // ── Well-Known Tenant Admin IDs (Activated & Pending/Unactivated) ──
     public static readonly Guid AhlySuperAdminId = new("1ac0aade-f40c-4df5-b1ba-760ce297b8d7");
@@ -43,6 +45,48 @@ public static class DevSeedConstants
     public static readonly Guid ApexPendingAdminId = new("ae425f9c-c946-46e4-8cea-de7dfc51696f");
     public static readonly Guid CommunitySuperAdminId = new("428d7395-ca81-47c0-b89f-a90e6c2ea753");
     public static readonly Guid CommunityPendingAdminId = new("59a18756-5c52-4c36-bc5b-6f189418eba0");
+
+    // ── Well-Known Enterprise Role Personas & Test Accounts (Segregation of Duties) ──
+    // Al-Ahly SC (Enterprise Tenant)
+    public static readonly Guid AhlyBookingCoordinatorAdminId = new("b37728d8-63e3-40ec-a4a6-39b6e1cc6813");
+    public static readonly Guid AhlyBookingCoordinatorRoleId = new("d628c460-6c0f-4767-88ef-a413e395d1fa");
+    public static readonly Guid AhlyFinanceOfficerAdminId = new("04aa2fc9-e1c7-4d39-b051-326b4a11bfc9");
+    public static readonly Guid AhlyFinanceOfficerRoleId = new("26b99cc4-6549-46d9-ab9d-ea0d20631bb9");
+    public static readonly Guid AhlyFrontDeskAdminId = new("f228e95f-e735-4b3a-8d14-5e302be98ff3");
+    public static readonly Guid AhlyFrontDeskRoleId = new("47e92b7b-ef8a-4c05-8d7f-8135d9048e1f");
+    public static readonly Guid AhlyHeadCoachAdminId = new("e1cbf047-d20a-41a0-89e1-286e1e00c92c");
+    public static readonly Guid AhlyHeadCoachRoleId = new("487da1d5-a05f-4641-8e22-e1cfaa83754f");
+    public static readonly Guid AhlyComplianceOfficerAdminId = new("d875e3b9-ad96-4551-93f7-cb0a993982e2");
+    public static readonly Guid AhlyComplianceOfficerRoleId = new("5eeec368-a966-41e3-a72f-42dd62599c77");
+    public static readonly Guid AhlyReadonlyAuditorAdminId = new("01ed59df-0cde-46b6-8c08-7b8848c8592c");
+    public static readonly Guid AhlyReadonlyAuditorRoleId = new("c688cefc-9326-4c2f-9b51-20fe2c96984f");
+    public static readonly Guid AhlySuspendedAdminId = new("23adaea6-a527-4951-b80f-9b831f1d35b4");
+
+    // City Football Performance (Pro Academy Tenant)
+    public static readonly Guid CityBookingCoordinatorAdminId = new("05506892-4258-4223-a164-af08ca96686d");
+    public static readonly Guid CityBookingCoordinatorRoleId = new("930f3667-00e3-4b68-a022-01a35468be22");
+    public static readonly Guid CityFinanceOfficerAdminId = new("0fdcb113-4667-4989-8a9d-0150ca3da5d3");
+    public static readonly Guid CityFinanceOfficerRoleId = new("fd1ec5f3-d09c-4729-a3df-1ba62fd98190");
+    public static readonly Guid CityHeadCoachAdminId = new("51927ff1-be0e-49cc-b245-a7ffc981b5e3");
+    public static readonly Guid CityHeadCoachRoleId = new("38179276-ac49-4243-a74a-eeb6d881c9d3");
+    public static readonly Guid CitySuspendedAdminId = new("b3b970a8-6421-4146-85f6-1bdc6d358334");
+
+    // Desert Falcons Racquet Club (Ultra Tenant)
+    public static readonly Guid FalconBookingCoordinatorAdminId = new("6c8f884f-3c21-4221-9e9f-2c2c907735b7");
+    public static readonly Guid FalconBookingCoordinatorRoleId = new("90b57bbb-764b-4471-bf5d-d57d91e1f1cf");
+    public static readonly Guid FalconFinanceOfficerAdminId = new("e1f727c7-1618-4039-befc-d7ffd515e4ae");
+    public static readonly Guid FalconFinanceOfficerRoleId = new("28e89778-9641-496c-9916-ea07f72b1fb1");
+    public static readonly Guid FalconFrontDeskAdminId = new("ee76a345-52e6-48f6-b01e-8022cc7b0e54");
+    public static readonly Guid FalconFrontDeskRoleId = new("7117917f-dc29-4fa5-9aff-2502273bd925");
+    public static readonly Guid FalconComplianceOfficerAdminId = new("b49ea337-6306-4b5a-a2d5-c1d7a56d1e20");
+    public static readonly Guid FalconComplianceOfficerRoleId = new("e1050f3f-6a5c-463e-9375-e809a0621363");
+    public static readonly Guid FalconSuspendedAdminId = new("05ea1fa5-8d55-427b-bb71-b1772a3b138d");
+
+    // Apex Aquatics & Fitness (Pro Tenant)
+    public static readonly Guid ApexBookingCoordinatorAdminId = new("a18b657b-cce8-4f3f-bed7-0075c6dcd7b4");
+    public static readonly Guid ApexBookingCoordinatorRoleId = new("5684a90f-6fe3-4273-a144-3d42c0f6fa34");
+    public static readonly Guid ApexFinanceOfficerAdminId = new("4a5b4b1d-6614-4b6a-be23-315701c69a60");
+    public static readonly Guid ApexFinanceOfficerRoleId = new("644a9394-f5d7-45ab-8b73-ea71b64a6533");
 
     // ── Well-Known Cross-Tenant Shared Contact / Party IDs ──
     // 1. Head Coach (Ahly + City FC)

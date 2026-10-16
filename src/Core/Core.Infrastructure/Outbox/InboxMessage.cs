@@ -17,7 +17,8 @@ public class InboxMessage
     public string HandlerName { get; set; } = string.Empty;
 
     /// <summary>
-    /// When the event was processed
+    /// When the event was processed, represented as UTC. PostgreSQL persistence uses
+    /// <c>timestamp with time zone</c> to match the Npgsql DateTime mapping.
     /// </summary>
     public DateTime ProcessedOn { get; set; }
 }

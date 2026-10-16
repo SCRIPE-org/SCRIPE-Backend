@@ -550,9 +550,10 @@ public sealed class PartyIdentityAuthorizationHttpTests
 
             using var response = await _client.SendAsync(request);
 
+            var responseBody = await response.Content.ReadAsStringAsync();
             response.StatusCode.Should().Be(
                 HttpStatusCode.NotFound,
-                $"{testCase.Path} must reject raw Party GUIDs before dispatch.");
+                $"{testCase.Path} must reject raw Party GUIDs before dispatch. Body: {responseBody}");
             _factory.DispatchState.Calls.Should().Be(callCountBefore);
         }
     }

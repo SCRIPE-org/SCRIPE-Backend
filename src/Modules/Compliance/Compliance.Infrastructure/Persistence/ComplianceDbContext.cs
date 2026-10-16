@@ -20,7 +20,15 @@ public abstract class ComplianceDbContext : BaseDbContext
     {
     }
 
-    protected override string? Schema => null;
+    /// <summary>
+    /// The logical module name used for schema and connection resolution.
+    /// </summary>
+    protected override string? ModuleName => "Compliance";
+
+    /// <summary>
+    /// Dedicated schema for the Compliance module (default: "compliance").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "compliance";
 
     // ── Regulation ──────────────────────────────────────────────────────────────
     public DbSet<RegulationProfile> RegulationProfiles => Set<RegulationProfile>();

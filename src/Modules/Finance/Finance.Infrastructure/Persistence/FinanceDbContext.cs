@@ -21,10 +21,14 @@ public abstract class FinanceDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "Finance";
+
+    /// <summary>
+    /// Dedicated schema for the Finance module (default: "finance").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "finance";
 
     public DbSet<CustomerInvoice> CustomerInvoices => Set<CustomerInvoice>();
     public DbSet<CustomerInvoiceLine> CustomerInvoiceLines => Set<CustomerInvoiceLine>();

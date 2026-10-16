@@ -21,10 +21,14 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "CustomFields";
+
+    /// <summary>
+    /// Dedicated schema for the CustomFields module (default: "customfields").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "customfields";
 
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<CustomField> CustomFields => Set<CustomField>();

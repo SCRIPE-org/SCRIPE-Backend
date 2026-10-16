@@ -122,58 +122,58 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
                 services.AddKeyedSingleton<DatabaseOptions>(module, testDbOptions);
             }
 
-            services.AddDbContext<PostgreSqlIdentityDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlIdentityDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Identity")));
             services.AddScoped<IdentityDbContext>(sp => sp.GetRequiredService<PostgreSqlIdentityDbContext>());
 
-            services.AddDbContext<PostgreSqlEntitlementsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlEntitlementsDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Entitlements")));
             services.AddScoped<EntitlementsDbContext>(sp => sp.GetRequiredService<PostgreSqlEntitlementsDbContext>());
 
-            services.AddDbContext<PostgreSqlComplianceDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlComplianceDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Compliance")));
             services.AddScoped<ComplianceDbContext>(sp => sp.GetRequiredService<PostgreSqlComplianceDbContext>());
 
-            services.AddDbContext<PostgreSqlMarketplaceDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlMarketplaceDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Marketplace")));
             services.AddScoped<MarketplaceDbContext>(sp => sp.GetRequiredService<PostgreSqlMarketplaceDbContext>());
 
-            services.AddDbContext<PostgreSqlPluginsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlPluginsDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Plugins")));
             services.AddScoped<PluginsDbContext>(sp => sp.GetRequiredService<PostgreSqlPluginsDbContext>());
 
-            services.AddDbContext<PostgreSqlCustomFieldsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlCustomFieldsDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "CustomFields")));
             services.AddScoped<CustomFieldsDbContext>(sp => sp.GetRequiredService<PostgreSqlCustomFieldsDbContext>());
 
-            services.AddDbContext<PostgreSqlHrmsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlHrmsDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Hrms")));
             services.AddScoped<HrmsDbContext>(sp => sp.GetRequiredService<PostgreSqlHrmsDbContext>());
 
-            services.AddDbContext<PostgreSqlWorkManagementDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlWorkManagementDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "WorkManagement")));
             services.AddScoped<WorkManagementDbContext>(sp => sp.GetRequiredService<PostgreSqlWorkManagementDbContext>());
 
-            services.AddDbContext<PostgreSqlCommunicationDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlCommunicationDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Communication")));
             services.AddScoped<CommunicationDbContext>(sp => sp.GetRequiredService<PostgreSqlCommunicationDbContext>());
 
-            services.AddDbContext<PostgreSqlIntegrationsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlIntegrationsDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Integrations")));
             services.AddScoped<IntegrationsDbContext>(sp => sp.GetRequiredService<PostgreSqlIntegrationsDbContext>());
 
             // These contexts are composed into API DI and lookup providers enumerate all registered
             // providers. Bind them to the same approved scratch database so provider construction is
             // valid, but do not migrate or seed them in this lookup test.
-            services.AddDbContext<PostgreSqlMediaDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlMediaDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Media")));
             services.AddScoped<MediaDbContext>(sp => sp.GetRequiredService<PostgreSqlMediaDbContext>());
 
-            services.AddDbContext<PostgreSqlPartyKernelDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlPartyKernelDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "PartyKernel")));
             services.AddScoped<PartyKernelDbContext>(sp => sp.GetRequiredService<PostgreSqlPartyKernelDbContext>());
 
-            services.AddDbContext<PostgreSqlAnalyticsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlAnalyticsDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Analytics")));
             services.AddScoped<AnalyticsDbContext>(sp => sp.GetRequiredService<PostgreSqlAnalyticsDbContext>());
 
-            services.AddDbContext<PostgreSqlVenueDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlVenueDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Venue")));
             services.AddScoped<VenueDbContext>(sp => sp.GetRequiredService<PostgreSqlVenueDbContext>());
 
-            services.AddDbContext<PostgreSqlCatalogPricingDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlCatalogPricingDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "CatalogPricing")));
             services.AddScoped<CatalogPricingDbContext>(sp => sp.GetRequiredService<PostgreSqlCatalogPricingDbContext>());
 
-            services.AddDbContext<PostgreSqlFinanceDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlFinanceDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "Finance")));
             services.AddScoped<FinanceDbContext>(sp => sp.GetRequiredService<PostgreSqlFinanceDbContext>());
 
-            services.AddDbContext<PostgreSqlOrganizationCoreDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddDbContext<PostgreSqlOrganizationCoreDbContext>(opt => opt.UseNpgsql(ModuleConnectionString(connStr, "OrganizationCore")));
             services.AddScoped<OrganizationCoreDbContext>(sp => sp.GetRequiredService<PostgreSqlOrganizationCoreDbContext>());
 
             // Ensure database is created and seeded
@@ -181,30 +181,39 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             using var scope = sp.CreateScope();
 
             var dbIdentity = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            dbIdentity.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbIdentity.Database.Migrate();
 
             var dbEntitlements = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+            dbEntitlements.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbEntitlements.Database.Migrate();
 
             var dbCompliance = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
+            dbCompliance.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbCompliance.Database.Migrate();
 
             var dbMarketplace = scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>();
+            dbMarketplace.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbMarketplace.Database.Migrate();
 
             var dbPlugins = scope.ServiceProvider.GetRequiredService<PluginsDbContext>();
+            dbPlugins.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbPlugins.Database.Migrate();
 
             var dbCustomFields = scope.ServiceProvider.GetRequiredService<CustomFieldsDbContext>();
+            dbCustomFields.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbCustomFields.Database.Migrate();
 
             var dbHrms = scope.ServiceProvider.GetRequiredService<HrmsDbContext>();
+            dbHrms.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbHrms.Database.Migrate();
 
             var dbWorkManagement = scope.ServiceProvider.GetRequiredService<WorkManagementDbContext>();
+            dbWorkManagement.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbWorkManagement.Database.Migrate();
 
             var dbOrganizationCore = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
+            dbOrganizationCore.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
             dbOrganizationCore.Database.Migrate();
         });
 
@@ -229,6 +238,16 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         return new PostgreSqlBuilder("postgres:16-alpine")
             .WithDatabase("scripe_test")
             .Build();
+    }
+
+    private static string ModuleConnectionString(string connectionString, string moduleName)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            SearchPath = $"{moduleName.ToLowerInvariant()},public",
+        };
+
+        return builder.ConnectionString;
     }
 
     private static void ValidateExternalConnection(string connectionString)

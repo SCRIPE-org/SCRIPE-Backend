@@ -30,10 +30,14 @@ public abstract class MediaDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "Media";
+
+    /// <summary>
+    /// Dedicated schema for the Media module (default: "media").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "media";
 
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<Medias> Medias => Set<Medias>();

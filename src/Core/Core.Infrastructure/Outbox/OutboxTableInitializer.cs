@@ -8,13 +8,10 @@ namespace Core.Infrastructure.Outbox;
 
 /// <summary>
 /// Startup hosted service that ensures OutboxMessages and InboxMessages tables exist
-/// in every registered module database. This is critical for Multi-mode deployments
-/// where non-Identity modules have their own databases and don't run Identity's migrations.
-/// <para>
-/// In Single-mode, Identity's migrations create the tables. This initializer is a no-op
-/// because the tables already exist. In Multi-mode, this creates the tables in each
-/// module's database using provider-aware, idempotent SQL.
-/// </para>
+/// for registered contexts that do not include those tables in their EF migrations.
+/// The default module configuration delegates this provisioning to the initializer,
+/// which uses provider-aware, idempotent DDL for each context's own database or schema.
+/// Contexts that explicitly include the tables in their migrations are skipped.
 /// </summary>
 public class OutboxTableInitializer : IHostedService
 {
@@ -41,10 +38,10 @@ public class OutboxTableInitializer : IHostedService
                 using var scope = _scopeFactory.CreateScope();
                 var dbContext = (BaseDbContext)scope.ServiceProvider.GetRequiredService(contextType);
 
-                // In Single mode, Identity's EF migrations own these shared tables. In Multi
-                // mode, the owning Identity context still creates them through migrations;
-                // this initializer only provisions the non-owning module databases.
-                if (dbContext.UsesSingleDatabaseMode || dbContext.OwnsOutboxMigrations)
+                // In both Single and Multi database modes, every module DbContext that owns
+                // outbox migrations handles table creation through its EF migrations in its dedicated schema.
+                // This initializer provisions contexts whose migrations do not own the outbox tables.
+                if (dbContext.OwnsOutboxMigrations)
                 {
                     _logger.LogDebug(
                         "Skipping outbox table initialization for {ContextType}; schema is migration-owned.",
@@ -59,7 +56,7 @@ public class OutboxTableInitializer : IHostedService
                 _logger.LogWarning(
                     ex,
                     "Could not ensure outbox tables for {ContextType}. " +
-                    "Tables will be created by Identity migrations or on next startup.",
+                    "Tables will be created by migrations or on next startup.",
                     contextType.Name);
             }
         }
@@ -73,19 +70,21 @@ public class OutboxTableInitializer : IHostedService
         CancellationToken ct)
     {
         var providerName = dbContext.Database.ProviderName ?? string.Empty;
+        var schema = dbContext.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema()
+                     ?? dbContext.Model.GetDefaultSchema();
 
         if (providerName.Contains("SqlServer", StringComparison.OrdinalIgnoreCase))
         {
-            await EnsureSqlServerTablesAsync(dbContext, contextName, ct);
+            await EnsureSqlServerTablesAsync(dbContext, contextName, schema, ct);
         }
         else if (providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
                  || providerName.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase))
         {
-            await EnsurePostgreSqlTablesAsync(dbContext, contextName, ct);
+            await EnsurePostgreSqlTablesAsync(dbContext, contextName, schema, ct);
         }
         else if (providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase))
         {
-            await EnsureOracleTablesAsync(dbContext, contextName, ct);
+            await EnsureOracleTablesAsync(dbContext, contextName, schema, ct);
         }
         else
         {
@@ -95,12 +94,21 @@ public class OutboxTableInitializer : IHostedService
         }
     }
 
-    private async Task EnsureSqlServerTablesAsync(BaseDbContext db, string ctx, CancellationToken ct)
+    private async Task EnsureSqlServerTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlRawAsync("""
-            IF OBJECT_ID('OutboxMessages', 'U') IS NULL
+        var schemaName = schema ?? "dbo";
+
+        await db.Database.ExecuteSqlRawAsync($"""
+            IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = '{schemaName}')
             BEGIN
-                CREATE TABLE [OutboxMessages] (
+                EXEC('CREATE SCHEMA [{schemaName}]');
+            END
+            """, ct);
+
+        await db.Database.ExecuteSqlRawAsync($"""
+            IF OBJECT_ID('[{schemaName}].[OutboxMessages]', 'U') IS NULL
+            BEGIN
+                CREATE TABLE [{schemaName}].[OutboxMessages] (
                     [Id]          UNIQUEIDENTIFIER NOT NULL,
                     [Type]        NVARCHAR(500)    NOT NULL,
                     [Content]     NVARCHAR(MAX)    NOT NULL,
@@ -108,199 +116,208 @@ public class OutboxTableInitializer : IHostedService
                     [ProcessedOn] DATETIME2        NULL,
                     [RetryCount]  INT              NOT NULL DEFAULT 0,
                     [Error]       NVARCHAR(MAX)    NULL,
-                    CONSTRAINT [PK_OutboxMessages] PRIMARY KEY ([Id])
+                    CONSTRAINT [PK_{schemaName}_OutboxMessages] PRIMARY KEY ([Id])
                 );
-                CREATE INDEX [IX_OutboxMessages_ProcessedOn] ON [OutboxMessages] ([ProcessedOn]);
+                CREATE INDEX [IX_{schemaName}_OutboxMessages_ProcessedOn] ON [{schemaName}].[OutboxMessages] ([ProcessedOn]);
             END
             """, ct);
 
-        await db.Database.ExecuteSqlRawAsync("""
-            IF OBJECT_ID('InboxMessages', 'U') IS NULL
+        await db.Database.ExecuteSqlRawAsync($"""
+            IF OBJECT_ID('[{schemaName}].[InboxMessages]', 'U') IS NULL
             BEGIN
-                CREATE TABLE [InboxMessages] (
+                CREATE TABLE [{schemaName}].[InboxMessages] (
                     [EventId]     UNIQUEIDENTIFIER NOT NULL,
                     [HandlerName] NVARCHAR(500)    NOT NULL,
                     [ProcessedOn] DATETIME2        NOT NULL,
-                    CONSTRAINT [PK_InboxMessages] PRIMARY KEY ([EventId], [HandlerName])
+                    CONSTRAINT [PK_{schemaName}_InboxMessages] PRIMARY KEY ([EventId], [HandlerName])
                 );
-                CREATE INDEX [IX_InboxMessages_ProcessedOn] ON [InboxMessages] ([ProcessedOn]);
+                CREATE INDEX [IX_{schemaName}_InboxMessages_ProcessedOn] ON [{schemaName}].[InboxMessages] ([ProcessedOn]);
             END
             """, ct);
 
-        _logger.LogDebug("Outbox tables ensured for {Context} (SqlServer)", ctx);
+        _logger.LogDebug("Outbox tables ensured for {Context} in schema '{Schema}' (SqlServer)", ctx, schemaName);
     }
 
-    private async Task EnsurePostgreSqlTablesAsync(BaseDbContext db, string ctx, CancellationToken ct)
+    private async Task EnsurePostgreSqlTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
     {
-        // Earlier initializer versions created quoted PascalCase names, while
-        // DatabaseConventions maps PostgreSQL entities and columns to snake_case. Rename the
-        // legacy objects in place so pending messages remain visible to EF and the processor.
-        // If both layouts exist, stop rather than silently choosing one and stranding messages.
-        await db.Database.ExecuteSqlRawAsync("""
+        var schemaName = !string.IsNullOrWhiteSpace(schema) ? schema : "public";
+        var tableQualifier = $"\"{schemaName}\".";
+        var indexPrefix = $"IX_{schemaName}_";
+
+        if (!string.IsNullOrWhiteSpace(schema))
+        {
+            await db.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS \"{schemaName}\";", ct);
+        }
+
+        // Rename legacy PascalCase tables/columns if they exist in the target schema
+        await db.Database.ExecuteSqlRawAsync($"""
             DO $$
             BEGIN
-                IF to_regclass('"OutboxMessages"') IS NOT NULL
-                   AND to_regclass('outbox_messages') IS NOT NULL THEN
-                    RAISE EXCEPTION 'Both legacy and current outbox tables exist; operator reconciliation is required.';
+                IF to_regclass('"{schemaName}"."OutboxMessages"') IS NOT NULL
+                   AND to_regclass('"{schemaName}"."outbox_messages"') IS NOT NULL THEN
+                    RAISE EXCEPTION 'Both legacy and current outbox tables exist in schema %; operator reconciliation is required.', '{schemaName}';
                 END IF;
 
-                IF to_regclass('"InboxMessages"') IS NOT NULL
-                   AND to_regclass('inbox_messages') IS NOT NULL THEN
-                    RAISE EXCEPTION 'Both legacy and current inbox tables exist; operator reconciliation is required.';
+                IF to_regclass('"{schemaName}"."InboxMessages"') IS NOT NULL
+                   AND to_regclass('"{schemaName}"."inbox_messages"') IS NOT NULL THEN
+                    RAISE EXCEPTION 'Both legacy and current inbox tables exist in schema %; operator reconciliation is required.', '{schemaName}';
                 END IF;
 
-                IF to_regclass('"OutboxMessages"') IS NOT NULL THEN
-                    ALTER TABLE "OutboxMessages" RENAME TO outbox_messages;
+                IF to_regclass('"{schemaName}"."OutboxMessages"') IS NOT NULL THEN
+                    ALTER TABLE "{schemaName}"."OutboxMessages" RENAME TO outbox_messages;
                 END IF;
 
-                IF to_regclass('"InboxMessages"') IS NOT NULL THEN
-                    ALTER TABLE "InboxMessages" RENAME TO inbox_messages;
+                IF to_regclass('"{schemaName}"."InboxMessages"') IS NOT NULL THEN
+                    ALTER TABLE "{schemaName}"."InboxMessages" RENAME TO inbox_messages;
                 END IF;
 
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'outbox_messages'
                              AND column_name = 'Id') THEN
-                    ALTER TABLE outbox_messages RENAME COLUMN "Id" TO id;
+                    ALTER TABLE {tableQualifier}"outbox_messages" RENAME COLUMN "Id" TO id;
                 END IF;
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'outbox_messages'
                              AND column_name = 'Type') THEN
-                    ALTER TABLE outbox_messages RENAME COLUMN "Type" TO type;
+                    ALTER TABLE {tableQualifier}"outbox_messages" RENAME COLUMN "Type" TO type;
                 END IF;
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'outbox_messages'
                              AND column_name = 'Content') THEN
-                    ALTER TABLE outbox_messages RENAME COLUMN "Content" TO content;
+                    ALTER TABLE {tableQualifier}"outbox_messages" RENAME COLUMN "Content" TO content;
                 END IF;
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'outbox_messages'
                              AND column_name = 'OccurredOn') THEN
-                    ALTER TABLE outbox_messages RENAME COLUMN "OccurredOn" TO occurred_on;
+                    ALTER TABLE {tableQualifier}"outbox_messages" RENAME COLUMN "OccurredOn" TO occurred_on;
                 END IF;
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'outbox_messages'
                              AND column_name = 'ProcessedOn') THEN
-                    ALTER TABLE outbox_messages RENAME COLUMN "ProcessedOn" TO processed_on;
+                    ALTER TABLE {tableQualifier}"outbox_messages" RENAME COLUMN "ProcessedOn" TO processed_on;
                 END IF;
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'outbox_messages'
                              AND column_name = 'RetryCount') THEN
-                    ALTER TABLE outbox_messages RENAME COLUMN "RetryCount" TO retry_count;
+                    ALTER TABLE {tableQualifier}"outbox_messages" RENAME COLUMN "RetryCount" TO retry_count;
                 END IF;
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'outbox_messages'
                              AND column_name = 'Error') THEN
-                    ALTER TABLE outbox_messages RENAME COLUMN "Error" TO error;
+                    ALTER TABLE {tableQualifier}"outbox_messages" RENAME COLUMN "Error" TO error;
                 END IF;
 
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'inbox_messages'
                              AND column_name = 'EventId') THEN
-                    ALTER TABLE inbox_messages RENAME COLUMN "EventId" TO event_id;
+                    ALTER TABLE {tableQualifier}"inbox_messages" RENAME COLUMN "EventId" TO event_id;
                 END IF;
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'inbox_messages'
                              AND column_name = 'HandlerName') THEN
-                    ALTER TABLE inbox_messages RENAME COLUMN "HandlerName" TO handler_name;
+                    ALTER TABLE {tableQualifier}"inbox_messages" RENAME COLUMN "HandlerName" TO handler_name;
                 END IF;
                 IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = current_schema()
+                           WHERE table_schema = '{schemaName}'
                              AND table_name = 'inbox_messages'
                              AND column_name = 'ProcessedOn') THEN
-                    ALTER TABLE inbox_messages RENAME COLUMN "ProcessedOn" TO processed_on;
+                    ALTER TABLE {tableQualifier}"inbox_messages" RENAME COLUMN "ProcessedOn" TO processed_on;
                 END IF;
             END $$;
             """, ct);
 
-        await db.Database.ExecuteSqlRawAsync("""
-            CREATE TABLE IF NOT EXISTS "outbox_messages" (
-                "id"          UUID            NOT NULL,
-                "type"        VARCHAR(500)    NOT NULL,
-                "content"     TEXT            NOT NULL,
-                "occurred_on" TIMESTAMP       NOT NULL,
-                "processed_on" TIMESTAMP      NULL,
-                "retry_count" INTEGER         NOT NULL DEFAULT 0,
-                "error"       TEXT            NULL,
-                CONSTRAINT "PK_OutboxMessages" PRIMARY KEY ("id")
+        await db.Database.ExecuteSqlRawAsync($"""
+            CREATE TABLE IF NOT EXISTS {tableQualifier}"outbox_messages" (
+                "id"           UUID            NOT NULL,
+                "type"         VARCHAR(500)    NOT NULL,
+                "content"      TEXT            NOT NULL,
+                "occurred_on"  TIMESTAMP WITH TIME ZONE NOT NULL,
+                "processed_on" TIMESTAMP WITH TIME ZONE NULL,
+                "retry_count"  INTEGER         NOT NULL DEFAULT 0,
+                "error"        TEXT            NULL,
+                CONSTRAINT "PK_{schemaName}_OutboxMessages" PRIMARY KEY ("id")
             );
-            CREATE INDEX IF NOT EXISTS "IX_OutboxMessages_ProcessedOn" ON "outbox_messages" ("processed_on");
+            CREATE INDEX IF NOT EXISTS "{indexPrefix}OutboxMessages_ProcessedOn" ON {tableQualifier}"outbox_messages" ("processed_on");
             """, ct);
 
-        await db.Database.ExecuteSqlRawAsync("""
-            CREATE TABLE IF NOT EXISTS "inbox_messages" (
+        await db.Database.ExecuteSqlRawAsync($"""
+            CREATE TABLE IF NOT EXISTS {tableQualifier}"inbox_messages" (
                 "event_id"     UUID            NOT NULL,
                 "handler_name" VARCHAR(500)    NOT NULL,
-                "processed_on" TIMESTAMP       NOT NULL,
-                CONSTRAINT "PK_InboxMessages" PRIMARY KEY ("event_id", "handler_name")
+                "processed_on" TIMESTAMP WITH TIME ZONE NOT NULL,
+                CONSTRAINT "PK_{schemaName}_InboxMessages" PRIMARY KEY ("event_id", "handler_name")
             );
-            CREATE INDEX IF NOT EXISTS "IX_InboxMessages_ProcessedOn" ON "inbox_messages" ("processed_on");
+            CREATE INDEX IF NOT EXISTS "{indexPrefix}InboxMessages_ProcessedOn" ON {tableQualifier}"inbox_messages" ("processed_on");
             """, ct);
 
-        _logger.LogDebug("Outbox tables ensured for {Context} (PostgreSql)", ctx);
+        _logger.LogDebug("Outbox tables ensured for {Context} in schema '{Schema}' (PostgreSql)", ctx, schemaName);
     }
 
-    private async Task EnsureOracleTablesAsync(BaseDbContext db, string ctx, CancellationToken ct)
+    private async Task EnsureOracleTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
     {
+        var schemaClause = !string.IsNullOrWhiteSpace(schema) ? $"\"{schema}\"." : string.Empty;
+        var schemaPrefix = !string.IsNullOrWhiteSpace(schema) ? $"{schema}_" : string.Empty;
+
         // Oracle: use EXECUTE IMMEDIATE with exception handling for IF NOT EXISTS
-        await db.Database.ExecuteSqlRawAsync("""
+        await db.Database.ExecuteSqlRawAsync($"""
             BEGIN
                 EXECUTE IMMEDIATE '
-                    CREATE TABLE "OUTBOXMESSAGES" (
+                    CREATE TABLE {schemaClause}"OUTBOX_MESSAGES" (
                         "ID"          RAW(16)        NOT NULL,
-                        "TYPE"        NVARCHAR2(500) NOT NULL,
-                        "CONTENT"     NCLOB          NOT NULL,
-                        "OCCURREDON"  TIMESTAMP      NOT NULL,
-                        "PROCESSEDON" TIMESTAMP      NULL,
-                        "RETRYCOUNT"  NUMBER(10)     DEFAULT 0 NOT NULL,
-                        "ERROR"       NCLOB          NULL,
-                        CONSTRAINT "PK_OUTBOXMESSAGES" PRIMARY KEY ("ID")
+                        "TYPE"        VARCHAR2(500)  NOT NULL,
+                        "CONTENT"     CLOB           NOT NULL,
+                        "OCCURRED_ON" TIMESTAMP      NOT NULL,
+                        "PROCESSED_ON" TIMESTAMP     NULL,
+                        "RETRY_COUNT" NUMBER(10)     DEFAULT 0 NOT NULL,
+                        "ERROR"       CLOB           NULL,
+                        CONSTRAINT "PK_{schemaPrefix}OUTBOX_MESSAGES" PRIMARY KEY ("ID")
                     )';
             EXCEPTION WHEN OTHERS THEN
                 IF SQLCODE != -955 THEN RAISE; END IF;
             END;
             """, ct);
 
-        await db.Database.ExecuteSqlRawAsync("""
+        await db.Database.ExecuteSqlRawAsync($"""
             BEGIN
                 EXECUTE IMMEDIATE '
-                    CREATE INDEX "IX_OUTBOXMESSAGES_PROCESSEDON" ON "OUTBOXMESSAGES" ("PROCESSEDON")';
+                    CREATE INDEX "IX_{schemaPrefix}OUTBOX_PROC" ON {schemaClause}"OUTBOX_MESSAGES" ("PROCESSED_ON")';
             EXCEPTION WHEN OTHERS THEN
                 IF SQLCODE != -955 AND SQLCODE != -1408 THEN RAISE; END IF;
             END;
             """, ct);
 
-        await db.Database.ExecuteSqlRawAsync("""
+        await db.Database.ExecuteSqlRawAsync($"""
             BEGIN
                 EXECUTE IMMEDIATE '
-                    CREATE TABLE "INBOXMESSAGES" (
-                        "EVENTID"     RAW(16)        NOT NULL,
-                        "HANDLERNAME" NVARCHAR2(500) NOT NULL,
-                        "PROCESSEDON" TIMESTAMP      NOT NULL,
-                        CONSTRAINT "PK_INBOXMESSAGES" PRIMARY KEY ("EVENTID", "HANDLERNAME")
+                    CREATE TABLE {schemaClause}"INBOX_MESSAGES" (
+                        "EVENT_ID"    RAW(16)        NOT NULL,
+                        "HANDLER_NAME" VARCHAR2(500)  NOT NULL,
+                        "PROCESSED_ON" TIMESTAMP     NOT NULL,
+                        CONSTRAINT "PK_{schemaPrefix}INBOX_MESSAGES" PRIMARY KEY ("EVENT_ID", "HANDLER_NAME")
                     )';
             EXCEPTION WHEN OTHERS THEN
                 IF SQLCODE != -955 THEN RAISE; END IF;
             END;
             """, ct);
 
-        await db.Database.ExecuteSqlRawAsync("""
+        await db.Database.ExecuteSqlRawAsync($"""
             BEGIN
                 EXECUTE IMMEDIATE '
-                    CREATE INDEX "IX_INBOXMESSAGES_PROCESSEDON" ON "INBOXMESSAGES" ("PROCESSEDON")';
+                    CREATE INDEX "IX_{schemaPrefix}INBOX_PROC" ON {schemaClause}"INBOX_MESSAGES" ("PROCESSED_ON")';
             EXCEPTION WHEN OTHERS THEN
                 IF SQLCODE != -955 AND SQLCODE != -1408 THEN RAISE; END IF;
             END;
             """, ct);
 
-        _logger.LogDebug("Outbox tables ensured for {Context} (Oracle)", ctx);
+        _logger.LogDebug("Outbox tables ensured for {Context} in schema '{Schema}' (Oracle)", ctx, schema ?? "default");
     }
 }

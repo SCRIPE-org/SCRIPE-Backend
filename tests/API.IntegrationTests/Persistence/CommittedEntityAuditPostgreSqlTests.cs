@@ -139,7 +139,23 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 
         await using (var migrationContext = createVenueContext(tenantId, actorId, []))
         {
+            if (migrationContext.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                await migrationContext.EnsureSchemaCreatedAsync();
+            }
+
             await migrationContext.Database.MigrateAsync();
+        }
+
+        await EnsureOutboxTablesAsync(contextType, createVenueContext, tenantId, actorId);
+
+        await using (var schemaContext = createVenueContext(tenantId, actorId, []))
+        {
+            var providerName = schemaContext.Database.ProviderName ?? string.Empty;
+            if (providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase))
+                await AssertPostgreSqlOutboxTimestampColumnsAsync(schemaContext);
+            else if (providerName.Contains("SqlServer", StringComparison.OrdinalIgnoreCase))
+                await AssertSqlServerOutboxTableShapeAsync(schemaContext);
         }
 
         var auditInterceptor = new AuditableEntityInterceptor(
@@ -249,14 +265,106 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
         }
     }
 
+    private static async Task EnsureOutboxTablesAsync<TContext>(
+        Type contextType,
+        Func<Guid, Guid, IInterceptor[], TContext> createVenueContext,
+        Guid tenantId,
+        Guid actorId)
+        where TContext : BaseDbContext
+    {
+        var services = new ServiceCollection();
+        services.AddScoped(contextType, _ => createVenueContext(tenantId, actorId, []));
+        await using var provider = services.BuildServiceProvider();
+        var initializer = new OutboxTableInitializer(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new OutboxContextRegistry([new OutboxContextRegistration(contextType)]),
+            NullLogger<OutboxTableInitializer>.Instance);
+
+        await initializer.StartAsync(CancellationToken.None);
+    }
+
+    private static async Task AssertPostgreSqlOutboxTimestampColumnsAsync(DbContext context)
+    {
+        var schema = context.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema() ?? "public";
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = """
+                SELECT table_name, column_name, data_type
+                FROM information_schema.columns
+                WHERE table_schema = @schema
+                  AND ((table_name = 'outbox_messages' AND column_name IN ('occurred_on', 'processed_on'))
+                    OR (table_name = 'inbox_messages' AND column_name = 'processed_on'))
+                """;
+            command.Parameters.Add(new NpgsqlParameter("schema", schema));
+
+            var actualTypes = new Dictionary<string, string>(StringComparer.Ordinal);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var key = $"{reader.GetString(0)}.{reader.GetString(1)}";
+                actualTypes.Add(key, reader.GetString(2));
+            }
+
+            Assert.Equal(3, actualTypes.Count);
+            Assert.All(actualTypes.Values, type => Assert.Equal("timestamp with time zone", type));
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
+    private static async Task AssertSqlServerOutboxTableShapeAsync(DbContext context)
+    {
+        var schema = context.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema() ?? "dbo";
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = """
+                SELECT t.name, c.name, ty.name
+                FROM sys.tables AS t
+                JOIN sys.schemas AS s ON s.schema_id = t.schema_id
+                JOIN sys.columns AS c ON c.object_id = t.object_id
+                JOIN sys.types AS ty ON ty.user_type_id = c.user_type_id
+                WHERE s.name = @schema
+                  AND ((t.name = 'OutboxMessages' AND c.name IN
+                        ('Id', 'Type', 'Content', 'OccurredOn', 'ProcessedOn', 'RetryCount', 'Error'))
+                    OR (t.name = 'InboxMessages' AND c.name IN
+                        ('EventId', 'HandlerName', 'ProcessedOn')))
+                """;
+            command.Parameters.Add(new SqlParameter("@schema", schema));
+
+            var actualTypes = new Dictionary<string, string>(StringComparer.Ordinal);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                actualTypes.Add($"{reader.GetString(0)}.{reader.GetString(1)}", reader.GetString(2));
+
+            Assert.Equal(10, actualTypes.Count);
+            Assert.Equal("datetime2", actualTypes["OutboxMessages.OccurredOn"]);
+            Assert.Equal("datetime2", actualTypes["OutboxMessages.ProcessedOn"]);
+            Assert.Equal("datetime2", actualTypes["InboxMessages.ProcessedOn"]);
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
     private static PostgreSqlVenueDbContext CreateVenueContext(
         string connectionString,
         Guid tenantId,
         Guid actorId,
         params IInterceptor[] interceptors)
     {
+        var venueConnectionString = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            SearchPath = "venue,public",
+        }.ConnectionString;
         var options = new DbContextOptionsBuilder<PostgreSqlVenueDbContext>()
-            .UseNpgsql(connectionString, provider =>
+            .UseNpgsql(venueConnectionString, provider =>
                 provider.MigrationsAssembly(typeof(PostgreSqlVenueDbContext).Assembly.GetName().Name));
         if (interceptors.Length > 0)
         {
@@ -271,7 +379,7 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
         {
             Mode = "Multi",
             Provider = "PostgreSql",
-            ConnectionString = connectionString,
+            ConnectionString = venueConnectionString,
             EnableRetryOnFailure = false,
         }, currentUser);
     }

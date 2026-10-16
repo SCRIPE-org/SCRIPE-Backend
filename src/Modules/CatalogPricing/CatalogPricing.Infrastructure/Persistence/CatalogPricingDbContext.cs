@@ -21,10 +21,14 @@ public abstract class CatalogPricingDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "CatalogPricing";
+
+    /// <summary>
+    /// Dedicated schema for the CatalogPricing module (default: "catalogpricing").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "catalogpricing";
 
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();

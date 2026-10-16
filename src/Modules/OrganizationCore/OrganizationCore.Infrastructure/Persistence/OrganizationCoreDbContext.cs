@@ -23,10 +23,14 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "OrganizationCore";
+
+    /// <summary>
+    /// Dedicated schema for the OrganizationCore module (default: "organizationcore").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "organizationcore";
 
     // DbSets will be added here as entities are created
     // public DbSet<{Entity}> {Entities} => Set<{Entity}>();

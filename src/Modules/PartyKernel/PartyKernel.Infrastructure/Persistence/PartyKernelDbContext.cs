@@ -21,10 +21,14 @@ public abstract class PartyKernelDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "PartyKernel";
+
+    /// <summary>
+    /// Dedicated schema for the PartyKernel module (default: "partykernel").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "partykernel";
 
     // DbSets will be added here as entities are created
     // public DbSet<{Entity}> {Entities} => Set<{Entity}>();

@@ -105,15 +105,15 @@ public class DatabaseOptions
 
     /// <summary>
     /// Get the schema for a specific module.
-    /// In Single mode, always returns the shared schema.
-    /// In Multi mode, falls back to the shared schema if no module-specific override exists.
+    /// Preserves per-module schema isolation in both Single and Multi database modes.
+    /// 1. If the module has an explicit schema override configured in <see cref="Modules"/>, returns that schema.
+    /// 2. If <paramref name="moduleName"/> is provided, returns the provider-aware module schema convention
+    ///    (uppercase for Oracle, lowercase for PostgreSQL and SQL Server).
+    /// 3. Otherwise, returns the shared <see cref="Schema"/>.
     /// </summary>
     public string? GetSchema(string? moduleName = null)
     {
-        // Single-DB mode: always use the shared schema
-        if (IsSingleDatabase)
-            return Schema;
-
+        // 1. Explicit module schema override from configuration
         if (
             !string.IsNullOrEmpty(moduleName)
             && Modules.TryGetValue(moduleName, out var moduleOpts)
@@ -121,6 +121,17 @@ public class DatabaseOptions
         )
         {
             return moduleOpts.Schema;
+        }
+
+        // 2. Module default isolated schema (Provider-aware casing)
+        if (!string.IsNullOrEmpty(moduleName))
+        {
+            var provider = GetModuleProvider(moduleName);
+            return provider switch
+            {
+                DatabaseProvider.Oracle => moduleName.ToUpperInvariant(),
+                _ => moduleName.ToLowerInvariant(),
+            };
         }
 
         return Schema;
@@ -147,10 +158,6 @@ public class DatabaseOptions
     /// </summary>
     public DatabaseProvider GetModuleProvider(string? moduleName = null)
     {
-        // Single-DB mode: always use the shared provider
-        if (IsSingleDatabase)
-            return GetProvider();
-
         if (
             !string.IsNullOrEmpty(moduleName)
             && Modules.TryGetValue(moduleName, out var moduleOpts)
