@@ -53,12 +53,19 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
 
         _offerings.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(new Offering
         {
-            Id = _offeringId, TenantId = _tenantId, Name = "Court rental", CatalogItemId = Guid.NewGuid(),
-            DefaultCurrencyCode = "USD", Status = OfferingStatus.Published,
+            Id = _offeringId,
+            TenantId = _tenantId,
+            Name = "Court rental",
+            CatalogItemId = Guid.NewGuid(),
+            DefaultCurrencyCode = "USD",
+            Status = OfferingStatus.Published,
         });
         _rentals.GetByOfferingIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(new ResourceRentalOffering
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringId, ResourceId = _resourceId,
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            OfferingId = _offeringId,
+            ResourceId = _resourceId,
         });
         _resources.GetByIdAsync(_tenantId, _resourceId, Arg.Any<CancellationToken>()).Returns(
             new SchedulableResourceSummary(_resourceId, _tenantId, _profileId, IsPublished: true));
@@ -136,10 +143,19 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
     {
         _quotes.GetByCalculationIdempotencyKeyAsync("quote-key", Arg.Any<CancellationToken>()).Returns(new PriceQuote
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, QuoteNumber = "QTE-1", CalculationIdempotencyKey = "quote-key",
-            OfferingId = _offeringId, SchedulableResourceId = Guid.NewGuid(), PartyId = _partyId, Quantity = 2,
-            RequestedStartUtc = NowUtc.AddDays(1), RequestedEndUtc = NowUtc.AddDays(1).AddHours(1), CurrencyCode = "USD",
-            ExpiresAtUtc = NowUtc.AddMinutes(30), Status = PriceQuoteStatus.Active,
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            QuoteNumber = "QTE-1",
+            CalculationIdempotencyKey = "quote-key",
+            OfferingId = _offeringId,
+            SchedulableResourceId = Guid.NewGuid(),
+            PartyId = _partyId,
+            Quantity = 2,
+            RequestedStartUtc = NowUtc.AddDays(1),
+            RequestedEndUtc = NowUtc.AddDays(1).AddHours(1),
+            CurrencyCode = "USD",
+            ExpiresAtUtc = NowUtc.AddMinutes(30),
+            Status = PriceQuoteStatus.Active,
         });
 
         var result = await _handler.Handle(Command(), CancellationToken.None);

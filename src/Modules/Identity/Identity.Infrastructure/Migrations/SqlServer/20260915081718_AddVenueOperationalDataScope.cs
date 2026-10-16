@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddVenueOperationalDataScope type.
+    /// </summary>
     public partial class AddVenueOperationalDataScope : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-namespace Compliance.Application.Queries.Reports;
+﻿namespace Compliance.Application.Queries.Reports;
 
 /// <summary>
 /// Query criteria record used to fetch records for get compliance reports query.
@@ -9,6 +9,9 @@ namespace Compliance.Application.Queries.Reports;
 /// BaseDbContext tenant query filter -- see GetDsrListQuery for the identical pattern).
 /// Otherwise scoped to exactly the given tenant's own reports.
 /// </param>
+/// <summary>
+/// Represents the GetComplianceReportsQuery type.
+/// </summary>
 public sealed record GetComplianceReportsQuery(
     Guid? TenantId,
     int Page = 1,

@@ -1,4 +1,4 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using CatalogPricing.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +7,9 @@ namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 using Entity = CatalogPricing.Domain.Entities.ResourceRentalOffering;
 
 /// <summary>ResourceRentalOffering repository implementation.</summary>
+/// <summary>
+/// Represents the ResourceRentalOfferingRepository type.
+/// </summary>
 public class ResourceRentalOfferingRepository : Repository<Entity, Guid>, IResourceRentalOfferingRepository
 {
     public ResourceRentalOfferingRepository(CatalogPricingDbContext context)

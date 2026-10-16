@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -74,9 +74,12 @@ public class SignupCheckoutController : ControllerBase
     }
 }
 
-// ── Request DTO ────────────────────────────────────────────────────────────────
+// â”€â”€ Request DTO â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Request body for <see cref="SignupCheckoutController.CreateCheckoutSession"/>.</summary>
+/// <summary>
+/// Represents the CreateSignupCheckoutRequest type.
+/// </summary>
 public sealed record CreateSignupCheckoutRequest(
     string EditionId,
     string BillingCycle,

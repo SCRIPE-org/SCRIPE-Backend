@@ -16,11 +16,14 @@ public class VenueProfile : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid SiteId { get; set; }
 
     /// <summary>Short tenant-unique venue code (e.g. "MAIN", "NORTH-CAMPUS").</summary>
-    public string Code { get; set; } = null!;
+    public string Code { get; set; } = string.Empty;
 
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     public string? Description { get; set; }
 
     public virtual ICollection<Facility> Facilities { get; set; } = new List<Facility>();
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

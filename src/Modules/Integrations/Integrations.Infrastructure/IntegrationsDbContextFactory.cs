@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -120,6 +120,9 @@ public abstract class BaseIntegrationsDbContextFactory<TContext> : IDesignTimeDb
     }
 }
 
+/// <summary>
+/// Represents the SqlServerIntegrationsDbContextFactory type.
+/// </summary>
 public class SqlServerIntegrationsDbContextFactory : BaseIntegrationsDbContextFactory
 <SqlServerIntegrationsDbContext>
 {
@@ -133,6 +136,9 @@ public class SqlServerIntegrationsDbContextFactory : BaseIntegrationsDbContextFa
     }
 }
 
+/// <summary>
+/// Represents the OracleIntegrationsDbContextFactory type.
+/// </summary>
 public class OracleIntegrationsDbContextFactory : BaseIntegrationsDbContextFactory
 <OracleIntegrationsDbContext>
 {
@@ -149,6 +155,9 @@ public class OracleIntegrationsDbContextFactory : BaseIntegrationsDbContextFacto
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlIntegrationsDbContextFactory type.
+/// </summary>
 public class PostgreSqlIntegrationsDbContextFactory :
 BaseIntegrationsDbContextFactory<PostgreSqlIntegrationsDbContext>
 {

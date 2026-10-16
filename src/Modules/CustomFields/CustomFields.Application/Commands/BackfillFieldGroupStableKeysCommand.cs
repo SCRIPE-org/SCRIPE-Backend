@@ -1,4 +1,4 @@
-using Core.Application.Caching;
+﻿using Core.Application.Caching;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -15,7 +15,7 @@ namespace CustomFields.Application.Commands;
 /// <c>MoveDateValuesToDateOnly</c> and <c>BackfillFieldDefinitions</c> commands came to exist. One
 /// tested C# implementation, invoked once per environment.
 ///
-/// EXPAND → BACKFILL → CONTRACT
+/// EXPAND â†’ BACKFILL â†’ CONTRACT
 /// ----------------------------
 /// The column ships NULLABLE first, this command fills it, and only then does a second migration make
 /// it required and add the unique index. Running the contract migration before this command has
@@ -55,6 +55,9 @@ public sealed record BackfillFieldGroupStableKeysCommand
 /// (tenant, entity type). Reported rather than hidden: a high number means the labels in that
 /// environment are not as distinctive as whoever reads an export will assume.
 /// </param>
+/// <summary>
+/// Represents the FieldGroupStableKeyBackfillResult type.
+/// </summary>
 public sealed record FieldGroupStableKeyBackfillResult(
     int Examined,
     int Assigned,

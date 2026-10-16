@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using CustomFields.Application.DTOs;
@@ -18,5 +18,8 @@ namespace CustomFields.Application.Queries;
 /// <param name="Id">The custom field's encrypted id.</param>
 /// <param name="Page">1-based page number.</param>
 /// <param name="PageSize">Entries per page; clamped by the handler.</param>
+/// <summary>
+/// Represents the GetFieldHistoryQuery type.
+/// </summary>
 public sealed record GetFieldHistoryQuery(string Id, int Page = 1, int PageSize = 25)
     : IQuery<Result<FieldHistoryResponse>>;

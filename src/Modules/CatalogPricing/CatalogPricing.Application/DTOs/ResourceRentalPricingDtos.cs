@@ -1,5 +1,8 @@
-namespace CatalogPricing.Application.DTOs;
+﻿namespace CatalogPricing.Application.DTOs;
 
+/// <summary>
+/// Represents the ConfigureResourceRentalPriceRequest type.
+/// </summary>
 public sealed record ConfigureResourceRentalPriceRequest(
     string SchedulableResourceId,
     string DisplayName,
@@ -13,6 +16,9 @@ public sealed record ConfigureResourceRentalPriceRequest(
     string IdempotencyKey);
 
 /// <summary>Authoritative, current standard-rate configuration for one schedulable resource.</summary>
+/// <summary>
+/// Represents the ResourceRentalPriceConfigurationResponse type.
+/// </summary>
 public sealed record ResourceRentalPriceConfigurationResponse(
     string ResourceRentalOfferingId,
     string SchedulableResourceId,
@@ -30,6 +36,9 @@ public sealed record ResourceRentalPriceConfigurationResponse(
     bool WasIdempotentReplay);
 
 /// <summary>Authoritative scoped read of a resource's one active standard-rate configuration.</summary>
+/// <summary>
+/// Represents the ResourceRentalPriceConfigurationDetailResponse type.
+/// </summary>
 public sealed record ResourceRentalPriceConfigurationDetailResponse(
     string ResourceRentalOfferingId,
     string SchedulableResourceId,

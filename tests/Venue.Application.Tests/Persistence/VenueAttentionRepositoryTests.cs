@@ -36,15 +36,22 @@ public sealed class VenueAttentionRepositoryTests
 
         var calendar = new AvailabilityCalendar
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-            TimeZoneId = "UTC", Status = AvailabilityCalendarStatus.Active,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ResourceId = resourceId,
+            TimeZoneId = "UTC",
+            Status = AvailabilityCalendarStatus.Active,
             EffectiveFrom = AsOfUtc,
         };
         calendar.Windows.Add(new AvailabilityWindow
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-            AvailabilityCalendarId = calendar.Id, DayOfWeek = DayOfWeek.Tuesday,
-            StartLocal = new TimeOnly(9, 0), EndLocal = new TimeOnly(17, 0),
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ResourceId = resourceId,
+            AvailabilityCalendarId = calendar.Id,
+            DayOfWeek = DayOfWeek.Tuesday,
+            StartLocal = new TimeOnly(9, 0),
+            EndLocal = new TimeOnly(17, 0),
         });
         context.AvailabilityCalendars.Add(calendar);
         await context.SaveChangesAsync();
@@ -68,21 +75,36 @@ public sealed class VenueAttentionRepositoryTests
         context.Blackouts.AddRange(
             new Blackout
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-                StartUtc = AsOfUtc.AddHours(2), EndUtc = AsOfUtc.AddHours(3),
-                TimeZoneId = "UTC", HardBlock = true, Reason = "Touches only",
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ResourceId = resourceId,
+                StartUtc = AsOfUtc.AddHours(2),
+                EndUtc = AsOfUtc.AddHours(3),
+                TimeZoneId = "UTC",
+                HardBlock = true,
+                Reason = "Touches only",
             },
             new Blackout
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-                StartUtc = AsOfUtc.AddMinutes(30), EndUtc = AsOfUtc.AddHours(1),
-                TimeZoneId = "UTC", HardBlock = false, Reason = "Soft operational note",
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ResourceId = resourceId,
+                StartUtc = AsOfUtc.AddMinutes(30),
+                EndUtc = AsOfUtc.AddHours(1),
+                TimeZoneId = "UTC",
+                HardBlock = false,
+                Reason = "Soft operational note",
             },
             new Blackout
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-                StartUtc = AsOfUtc.AddMinutes(30), EndUtc = AsOfUtc.AddHours(1),
-                TimeZoneId = "UTC", HardBlock = true, Reason = "Safety closure",
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ResourceId = resourceId,
+                StartUtc = AsOfUtc.AddMinutes(30),
+                EndUtc = AsOfUtc.AddHours(1),
+                TimeZoneId = "UTC",
+                HardBlock = true,
+                Reason = "Safety closure",
             });
         await context.SaveChangesAsync();
 
@@ -109,9 +131,14 @@ public sealed class VenueAttentionRepositoryTests
         await using var context = harness.CreateContext(tenantId);
         context.MaintenanceBlocks.Add(new MaintenanceBlock
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-            StartUtc = AsOfUtc.AddMinutes(30), EndUtc = AsOfUtc.AddHours(1),
-            TimeZoneId = "UTC", HardBlock = true, Reason = "Safety maintenance",
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ResourceId = resourceId,
+            StartUtc = AsOfUtc.AddMinutes(30),
+            EndUtc = AsOfUtc.AddHours(1),
+            TimeZoneId = "UTC",
+            HardBlock = true,
+            Reason = "Safety maintenance",
         });
         await context.SaveChangesAsync();
 

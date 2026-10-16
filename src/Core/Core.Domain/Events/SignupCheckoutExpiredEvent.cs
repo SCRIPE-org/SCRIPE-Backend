@@ -1,4 +1,4 @@
-namespace Core.Domain.Events;
+﻿namespace Core.Domain.Events;
 
 /// <summary>
 /// Raised by Entitlements.Application when a Stripe checkout.session.expired event
@@ -11,6 +11,9 @@ namespace Core.Domain.Events;
 /// Cross-module boundary: published via IPublisher (in-process, monolith-only — R14/G15).
 /// </summary>
 /// <param name="CheckoutSessionId">The expired Stripe checkout.session ID.</param>
+/// <summary>
+/// Represents the SignupCheckoutExpiredEvent type.
+/// </summary>
 public sealed record SignupCheckoutExpiredEvent(
     string CheckoutSessionId
 ) : DomainEvent;

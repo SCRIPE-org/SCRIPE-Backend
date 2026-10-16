@@ -9,6 +9,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.BookingRequest;
 
 /// <summary>BookingRequest repository implementation.</summary>
+/// <summary>
+/// Represents the BookingRequestRepository type.
+/// </summary>
 public class BookingRequestRepository : Repository<Entity, Guid>, IBookingRequestRepository
 {
     public BookingRequestRepository(VenueDbContext context)
@@ -21,7 +24,7 @@ public class BookingRequestRepository : Repository<Entity, Guid>, IBookingReques
             .FirstOrDefaultAsync(ct);
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? reservationId = null, CancellationToken ct = default)
+        int page, int pageSize, Guid? reservationId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take — an unclamped page<=0 (negative OFFSET) or pageSize<=0
         // (invalid Take) is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
@@ -46,3 +49,5 @@ public class BookingRequestRepository : Repository<Entity, Guid>, IBookingReques
         return (items, totalCount);
     }
 }
+
+

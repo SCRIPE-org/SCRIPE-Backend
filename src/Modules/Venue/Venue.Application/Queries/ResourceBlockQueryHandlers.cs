@@ -9,6 +9,9 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Queries;
 
 /// <summary>Resource-scoped reads for the existing blackout and maintenance block truths.</summary>
+/// <summary>
+/// Represents the ResourceBlockQueryHandlers type.
+/// </summary>
 public sealed class ResourceBlockQueryHandlers :
     IRequestHandler<GetBlackoutsQuery, Result<PagedResult<ResourceBlockListResponse>>>,
     IRequestHandler<GetBlackoutByIdQuery, Result<ResourceBlockResponse>>,

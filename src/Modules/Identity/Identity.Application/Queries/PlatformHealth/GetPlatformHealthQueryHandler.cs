@@ -9,7 +9,7 @@ namespace Identity.Application.Queries.PlatformHealth;
 /// Handler for GetPlatformHealthQuery - delegates platform vitals sampling to IPlatformHealthService.
 /// </summary>
 public sealed class GetPlatformHealthQueryHandler
-    : IRequestHandler<GetPlatformHealthQuery, Result<PlatformHealthResponse>>
+    : IRequestHandler<GetPlatformHealthQuery, PlatformHealthResponse>
 {
     private readonly IPlatformHealthService _platformHealthService;
 
@@ -18,12 +18,13 @@ public sealed class GetPlatformHealthQueryHandler
         _platformHealthService = platformHealthService;
     }
 
-    public async Task<Result<PlatformHealthResponse>> Handle(
+    public async Task<PlatformHealthResponse> Handle(
         GetPlatformHealthQuery request,
         CancellationToken ct
     )
     {
         var response = await _platformHealthService.GetHealthAsync(ct);
-        return Result<PlatformHealthResponse>.Success(response);
+        return response;
     }
 }
+

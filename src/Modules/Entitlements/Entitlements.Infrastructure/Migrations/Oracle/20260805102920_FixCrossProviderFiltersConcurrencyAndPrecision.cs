@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Entitlements.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the FixCrossProviderFiltersConcurrencyAndPrecision type.
+    /// </summary>
     public partial class FixCrossProviderFiltersConcurrencyAndPrecision : Migration
     {
         /// <inheritdoc />

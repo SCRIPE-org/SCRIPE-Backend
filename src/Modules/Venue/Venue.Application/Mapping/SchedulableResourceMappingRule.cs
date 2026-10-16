@@ -6,6 +6,9 @@ namespace Venue.Application.Mapping;
 using Entity = Venue.Domain.Entities.SchedulableResource;
 
 /// <summary>Explicit mapping rule for SchedulableResource entity DTOs.</summary>
+/// <summary>
+/// Represents the SchedulableResourceMappingRule type.
+/// </summary>
 public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
 {
     private const string CommercialReadinessNote =
@@ -55,6 +58,14 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 : new CapacityPolicyResponse(
                     entity.Capacity.AllocationMode, entity.Capacity.MaxConcurrentUsage, entity.Capacity.OverbookingAllowed);
 
+            var slotPolicy = entity.SlotPolicy is null
+                ? null
+                : new BookingSlotPolicyResponse(
+                    entity.SlotPolicy.SlotDurationMinutes,
+                    entity.SlotPolicy.StartIncrementMinutes,
+                    entity.SlotPolicy.TimeZoneId,
+                    entity.SlotPolicy.AllowMultiSlot);
+
             return new SchedulableResourceResponse(
                 _ids.Encrypt(entity.Id),
                 _ids.Encrypt(entity.FacilityResourceProfileId),
@@ -70,7 +81,8 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 entity.ArchivedAtUtc,
                 CommercialReadinessNote,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                slotPolicy);
         }
 
         throw new InvalidOperationException(

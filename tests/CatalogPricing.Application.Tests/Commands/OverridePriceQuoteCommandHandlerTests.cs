@@ -41,10 +41,18 @@ public sealed class OverridePriceQuoteCommandHandlerTests
         localizer[Arg.Any<string>()].Returns("localized");
         var quote = new PriceQuote
         {
-            Id = quoteId, TenantId = tenantId, QuoteNumber = "QTE-1", OfferingId = Guid.NewGuid(),
-            SchedulableResourceId = resourceId, PartyId = Guid.NewGuid(), Quantity = 1,
-            RequestedStartUtc = now.AddDays(1), RequestedEndUtc = now.AddDays(1).AddHours(1),
-            CurrencyCode = "USD", GrandTotal = 100m, Status = PriceQuoteStatus.Active,
+            Id = quoteId,
+            TenantId = tenantId,
+            QuoteNumber = "QTE-1",
+            OfferingId = Guid.NewGuid(),
+            SchedulableResourceId = resourceId,
+            PartyId = Guid.NewGuid(),
+            Quantity = 1,
+            RequestedStartUtc = now.AddDays(1),
+            RequestedEndUtc = now.AddDays(1).AddHours(1),
+            CurrencyCode = "USD",
+            GrandTotal = 100m,
+            Status = PriceQuoteStatus.Active,
             ExpiresAtUtc = now.AddMinutes(30),
         };
         quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(quote);

@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.TenantPlans.ArchiveTenantPlan;
+﻿using Entitlements.Application.Commands.TenantPlans.ArchiveTenantPlan;
 using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 using Entitlements.Application.Commands.TenantPlans.DeleteTenantPlan;
 using Entitlements.Application.Commands.TenantPlans.PublishTenantPlan;
@@ -62,9 +62,9 @@ public class TenantPlansController : ControllerBase
         return _enc.Encrypt(tenantId);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // GET LIST
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Get all plans for the current tenant (paginated).</summary>
     [HttpGet]
@@ -85,9 +85,9 @@ public class TenantPlansController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // GET BY ID
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Get a specific plan with features, pricing, and lifecycle data.</summary>
     [HttpGet("{id}")]
@@ -104,9 +104,9 @@ public class TenantPlansController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // CREATE
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Create a new plan with optional features and pricing.</summary>
     [HttpPost]
@@ -156,9 +156,9 @@ public class TenantPlansController : ControllerBase
         return Created($"/api/v1/tenant-plans/{result.Value}", new { id = result.Value });
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // UPDATE
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Update a plan's details, features, and pricing.</summary>
     [HttpPut("{id}")]
@@ -210,9 +210,9 @@ public class TenantPlansController : ControllerBase
         return NoContent();
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // DELETE
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Soft-delete a plan. Blocked if there are active subscribers.</summary>
     [HttpDelete("{id}")]
@@ -234,9 +234,9 @@ public class TenantPlansController : ControllerBase
         return NoContent();
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // PUBLISH (Draft → Published + Version Snapshot)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // PUBLISH (Draft â†’ Published + Version Snapshot)
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Publish a plan, creating an immutable version snapshot.</summary>
     [HttpPost("{id}/publish")]
@@ -259,9 +259,9 @@ public class TenantPlansController : ControllerBase
         return NoContent();
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // ARCHIVE (Published → Archived)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ARCHIVE (Published â†’ Archived)
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Archive a plan. No new subscriptions allowed; existing ones maintained.</summary>
     [HttpPost("{id}/archive")]
@@ -285,4 +285,7 @@ public class TenantPlansController : ControllerBase
 }
 
 /// <summary>Request body for publishing a plan with optional change notes.</summary>
+/// <summary>
+/// Represents the PublishPlanRequest type.
+/// </summary>
 public sealed record PublishPlanRequest(string? ChangeNotes = null);

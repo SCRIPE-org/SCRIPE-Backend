@@ -1,0 +1,14 @@
+using FluentValidation;
+
+namespace Identity.Application.Commands.QrLogin;
+
+/// <summary>
+/// Validator for CreateQrSessionCommand.
+/// </summary>
+public sealed class CreateQrSessionCommandValidator : AbstractValidator<CreateQrSessionCommand>
+{
+    public CreateQrSessionCommandValidator()
+    {
+        RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
+    }
+}

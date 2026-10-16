@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Venue.Domain.Entities;
@@ -17,7 +17,7 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>The FacilityOperations resource profile this schedules against (cross-module id, no FK).</summary>
     public Guid FacilityResourceProfileId { get; set; }
 
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     public string? Description { get; set; }
 
@@ -43,9 +43,18 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity
 
     public virtual CapacityPolicy? Capacity { get; set; }
 
+    /// <summary>
+    /// Optional booking slot policy defining the authoritative slot duration and start grid for this resource.
+    /// When null, legacy unconstrained intervals apply.
+    /// </summary>
+    public virtual BookingSlotPolicy? SlotPolicy { get; set; }
+
     public PublicationStatus PublicationStatus { get; set; } = PublicationStatus.Draft;
 
     public DateTime? PublishedAtUtc { get; set; }
 
     public DateTime? ArchivedAtUtc { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

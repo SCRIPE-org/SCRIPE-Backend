@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Finance.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the InitialVenueFinance type.
+    /// </summary>
     public partial class InitialVenueFinance : Migration
     {
         /// <inheritdoc />

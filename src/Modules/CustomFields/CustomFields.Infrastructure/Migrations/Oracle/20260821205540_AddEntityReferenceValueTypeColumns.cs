@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CustomFields.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddEntityReferenceValueTypeColumns type.
+    /// </summary>
     public partial class AddEntityReferenceValueTypeColumns : Migration
     {
         /// <inheritdoc />

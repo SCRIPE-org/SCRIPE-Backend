@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 
 namespace Identity.Application.Services;
@@ -7,6 +7,9 @@ namespace Identity.Application.Services;
 /// Cache models for account setup cooldown and rate-limit tracking.
 /// </summary>
 public sealed record AccountSetupCooldownState(DateTime SentAtUtc);
+/// <summary>
+/// Represents the AccountSetupRateLimitState type.
+/// </summary>
 public sealed record AccountSetupRateLimitState(int Count, DateTime WindowStartUtc);
 
 /// <summary>

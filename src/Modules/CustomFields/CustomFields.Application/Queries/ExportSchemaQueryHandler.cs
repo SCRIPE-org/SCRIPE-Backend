@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -20,6 +20,9 @@ namespace CustomFields.Application.Queries;
 /// </para>
 /// </summary>
 /// <param name="EntityTypeKey">One entity type, or null for every one the caller can see.</param>
+/// <summary>
+/// Represents the ExportSchemaQuery type.
+/// </summary>
 public sealed record ExportSchemaQuery(string? EntityTypeKey = null)
     : IQuery<Result<SchemaBundle>>;
 

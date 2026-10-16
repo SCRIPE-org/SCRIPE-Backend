@@ -266,13 +266,21 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             context.CustomFieldValues.AddRange(
                 new CustomFieldValue
                 {
-                    Id = Guid.NewGuid(), TenantId = tenantA, CustomFieldId = fieldId,
-                    EntityTypeKey = "party.person", OwnerEntityId = Guid.NewGuid(), ValueText = "tenant-a-value",
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantA,
+                    CustomFieldId = fieldId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    ValueText = "tenant-a-value",
                 },
                 new CustomFieldValue
                 {
-                    Id = Guid.NewGuid(), TenantId = tenantB, CustomFieldId = fieldId,
-                    EntityTypeKey = "party.person", OwnerEntityId = Guid.NewGuid(), ValueText = "tenant-b-value",
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantB,
+                    CustomFieldId = fieldId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    ValueText = "tenant-b-value",
                 }
             );
             await context.SaveChangesAsync();

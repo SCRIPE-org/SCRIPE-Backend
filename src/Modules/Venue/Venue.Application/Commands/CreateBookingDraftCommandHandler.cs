@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -31,6 +31,7 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
     private readonly ICurrentUser _currentUser;
     private readonly VenueOperationalScopeGuard _scope;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
     public CreateBookingDraftCommandHandler(
         IReservationRepository reservationRepository,
@@ -42,7 +43,8 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         ILocalizer localizer,
         ICurrentUser currentUser,
         VenueOperationalScopeGuard scope,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null)
     {
         _reservationRepository = reservationRepository;
         _resourceRepository = resourceRepository;
@@ -54,6 +56,7 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         _currentUser = currentUser;
         _scope = scope;
         _featureChecker = featureChecker;
+        _slotPolicyValidator = slotPolicyValidator;
     }
 
     public async Task<Result<string>> Handle(CreateBookingDraftCommand request, CancellationToken ct)
@@ -97,6 +100,15 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         if (endUtc <= startUtc)
         {
             return Error.Validation(ErrorCodes.Range, _l["booking.intervalInvalid"]);
+        }
+
+        if (_slotPolicyValidator is not null)
+        {
+            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(resource, startUtc, endUtc, ct);
+            if (!slotValidation.IsSuccess)
+            {
+                return slotValidation.Error;
+            }
         }
 
         var maxAdvanceDays = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxBookingDaysInAdvance", ct);

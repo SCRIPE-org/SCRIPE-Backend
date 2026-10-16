@@ -20,10 +20,10 @@ public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntit
     public Guid? TenantId { get; set; }
 
     /// <summary>Stable identity of the protected operation, e.g. "ResourceSchedulingBooking.CreateHold".</summary>
-    public string OperationName { get; set; } = null!;
+    public string OperationName { get; set; } = string.Empty;
 
     /// <summary>The caller-supplied idempotency token.</summary>
-    public string Key { get; set; } = null!;
+    public string Key { get; set; } = string.Empty;
 
     public bool IsSuccess { get; set; }
 
@@ -39,4 +39,7 @@ public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntit
 
     /// <summary>Serialized <c>Core.Application.Common.ErrorType</c>, present only when <see cref="IsSuccess"/> is false.</summary>
     public string? ErrorType { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -24,6 +24,9 @@ namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditi
 /// on this condition shape itself (onboarding-flow branching config, not PII/financial) -- wired
 /// anyway for the shared resource's consistency across the controller's write surface.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateAnswerOptionConditionsCommand type.
+/// </summary>
 public sealed record UpdateAnswerOptionConditionsCommand(
     string OptionId,
     IReadOnlyList<AnswerOptionConditionDto> Conditions

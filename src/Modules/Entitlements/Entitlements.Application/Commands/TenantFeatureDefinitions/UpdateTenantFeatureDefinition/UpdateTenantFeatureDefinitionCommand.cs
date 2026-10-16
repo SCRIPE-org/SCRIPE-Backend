@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
+﻿using Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -17,6 +17,9 @@ namespace Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenan
 /// this command is legitimately updated. Accepted limitation, same trade-off already shipped on
 /// <c>UpdateAdminCommandHandler</c> and Wave 1's PartyKernel/Hrms commands; not a bug to fix here.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateTenantFeatureDefinitionCommand type.
+/// </summary>
 public sealed record UpdateTenantFeatureDefinitionCommand(
     string Id,
     string TenantId,

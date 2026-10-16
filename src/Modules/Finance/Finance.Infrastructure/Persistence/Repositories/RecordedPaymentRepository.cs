@@ -1,10 +1,13 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the RecordedPaymentRepository type.
+/// </summary>
 public sealed class RecordedPaymentRepository : Repository<RecordedPayment, Guid>, IRecordedPaymentRepository
 {
     public RecordedPaymentRepository(FinanceDbContext context) : base(context)

@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+﻿using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -21,6 +21,9 @@ namespace Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 /// also attaching a custom refund override in the same call. See
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 5.
 /// </remarks>
+/// <summary>
+/// Represents the CancelSubscriptionCommand type.
+/// </summary>
 public sealed record CancelSubscriptionCommand(
     string TenantId,
     string? Reason,

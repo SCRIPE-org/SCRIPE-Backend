@@ -1,4 +1,4 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using CatalogPricing.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +7,9 @@ namespace CatalogPricing.Infrastructure.Persistence.Repositories;
 using Entity = CatalogPricing.Domain.Entities.PriceEntry;
 
 /// <summary>PriceEntry repository implementation.</summary>
+/// <summary>
+/// Represents the PriceEntryRepository type.
+/// </summary>
 public class PriceEntryRepository : Repository<Entity, Guid>, IPriceEntryRepository
 {
     public PriceEntryRepository(CatalogPricingDbContext context)

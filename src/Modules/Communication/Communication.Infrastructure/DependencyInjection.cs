@@ -60,9 +60,32 @@ public static class DependencyInjection
         services.AddScoped<Core.Application.Abstractions.ITemplateRenderer, Core.Infrastructure.Services.TemplateRenderer>();
         services.AddScoped<Core.Infrastructure.Services.EmailJobProcessor>();
 
-        // Register Email service (Dev or Prod based on config)
-        var emailMode = configuration[$"{Communication.Infrastructure.Settings.EmailSettings.SectionName}:Mode"] ?? "Dev";
-        if (emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
+        // Register Shared Email Template Service
+        services.AddScoped<Communication.Infrastructure.Services.IScripeEmailTemplateService, Communication.Infrastructure.Services.ScripeEmailTemplateService>();
+
+        // Register Email service (Resend, Smtp, or Dev based on configuration)
+        var emailSection = configuration.GetSection(Communication.Infrastructure.Settings.EmailSettings.SectionName);
+        var provider = emailSection["Provider"];
+        var emailMode = emailSection["Mode"] ?? "Dev";
+
+        if (string.IsNullOrWhiteSpace(provider))
+        {
+            provider = emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase) ? "Resend" : "Dev";
+        }
+
+        if (provider.Equals("Resend", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<Core.Application.Abstractions.IEmailSender, Communication.Infrastructure.Services.ResendEmailSender>((sp, client) =>
+            {
+                var settings = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Communication.Infrastructure.Settings.EmailSettings>>().Value;
+                var apiUrl = string.IsNullOrWhiteSpace(settings.Resend.ApiUrl)
+                    ? "https://api.resend.com"
+                    : settings.Resend.ApiUrl.TrimEnd('/');
+                client.BaseAddress = new Uri(apiUrl);
+                client.Timeout = TimeSpan.FromSeconds(15);
+            });
+        }
+        else if (provider.Equals("Smtp", StringComparison.OrdinalIgnoreCase))
         {
             services.AddScoped<Core.Application.Abstractions.IEmailSender, Communication.Infrastructure.Services.SmtpEmailSender>();
         }

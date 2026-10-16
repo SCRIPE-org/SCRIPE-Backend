@@ -1,8 +1,11 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Finance.Domain.Entities;
 
 namespace Finance.Domain.Interfaces;
 
+/// <summary>
+/// Represents the IRecordedPaymentRepository type.
+/// </summary>
 public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
 {
     Task<bool> PaymentNumberExistsAsync(string paymentNumber, CancellationToken ct = default);

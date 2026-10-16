@@ -92,7 +92,9 @@ public sealed class AvailabilityProjectionResolverTests
         calendars.GetActiveForResourceAsync(ResourceId, Interval.StartUtc, Arg.Any<CancellationToken>())
             .Returns(new AvailabilityCalendar
             {
-                Id = CalendarId, ResourceId = ResourceId, TimeZoneId = "UTC",
+                Id = CalendarId,
+                ResourceId = ResourceId,
+                TimeZoneId = "UTC",
                 EffectiveFrom = Interval.StartUtc.AddDays(-1),
                 EffectiveTo = Interval.EndUtc.AddDays(1),
                 Status = AvailabilityCalendarStatus.Active,

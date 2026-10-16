@@ -5,6 +5,9 @@
 namespace CustomFields.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the CorrectCustomFieldScopeSemantics type.
+    /// </summary>
     public partial class CorrectCustomFieldScopeSemantics : Migration
     {
         /// <inheritdoc />

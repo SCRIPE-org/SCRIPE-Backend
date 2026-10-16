@@ -46,8 +46,8 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "dashboard-group",
-                NameEn: "Dashboard",
-                NameAr: "لوحة التحكم",
+                NameEn: "Monitoring",
+                NameAr: "المراقبة",
                 Icon: "LayoutDashboard",
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
@@ -62,23 +62,23 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Resource: "dashboard"
                     ),
                     new(
-                        Slug: "analytics",
-                        NameEn: "Analytics",
-                        NameAr: "التحليلات",
-                        Route: "/analytics",
-                        Icon: "TrendingUp",
+                        Slug: "platform-health",
+                        NameEn: "Health",
+                        NameAr: "الصحة",
+                        Route: "/platform-health",
+                        Icon: "Activity",
                         SortOrder: 2,
-                        Resource: "analytics"
+                        Resource: "observability",
+                        RequiresPlatformContext: true
                     ),
                     new(
-                        Slug: "security",
-                        NameEn: "Security",
-                        NameAr: "الأمان",
-                        Route: "/security",
-                        Icon: "ShieldCheck",
+                        Slug: "analytics",
+                        NameEn: "Tenant Analytics",
+                        NameAr: "تحليلات المستأجرين",
+                        Route: "/analytics",
+                        Icon: "TrendingUp",
                         SortOrder: 3,
-                        Resource: "security",
-                        RequiresPlatformContext: true
+                        Resource: "analytics"
                     ),
                     new(
                         Slug: "audit",
@@ -91,13 +91,13 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         RequiresPlatformContext: true
                     ),
                     new(
-                        Slug: "platform-health",
-                        NameEn: "Platform Health",
-                        NameAr: "صحة المنصة",
-                        Route: "/platform-health",
-                        Icon: "Activity",
+                        Slug: "security",
+                        NameEn: "Security",
+                        NameAr: "الأمان",
+                        Route: "/security",
+                        Icon: "ShieldCheck",
                         SortOrder: 5,
-                        Resource: "observability",
+                        Resource: "security",
                         RequiresPlatformContext: true
                     ),
                 }.AsReadOnly()

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -10,6 +10,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.IdentityContext;
 
+/// <summary>
+/// Represents the GrantScopedAccessCommandHandler type.
+/// </summary>
 public sealed class GrantScopedAccessCommandHandler
     : IRequestHandler<GrantScopedAccessCommand, Result<string>>
 {

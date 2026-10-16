@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddOnboardingOptionConditions type.
+    /// </summary>
     public partial class AddOnboardingOptionConditions : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Commissions.GetTenantCommissions;
+﻿using Entitlements.Application.Queries.Commissions.GetTenantCommissions;
 using Entitlements.Application.Queries.Connect;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -6,6 +6,9 @@ using AstraFlow.Mediator;
 namespace Entitlements.Application.Queries.Commissions.GetTenantCommissions;
 
 /// <summary>Get paginated commissions for a specific tenant.</summary>
+/// <summary>
+/// Represents the GetTenantCommissionsQuery type.
+/// </summary>
 public sealed record GetTenantCommissionsQuery(
     string TenantId,
     int Page = 1,

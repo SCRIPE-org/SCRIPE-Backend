@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CustomFields.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddFieldValueSnapshot type.
+    /// </summary>
     public partial class AddFieldValueSnapshot : Migration
     {
         /// <inheritdoc />

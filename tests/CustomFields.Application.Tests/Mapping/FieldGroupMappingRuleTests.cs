@@ -62,11 +62,17 @@ public sealed class FieldGroupMappingRuleTests
         // each FieldGroup element through the declared single-element rule.
         var globalGroup = new FieldGroup
         {
-            Id = Guid.NewGuid(), TenantId = null, EntityTypeKey = "party.person", LabelEn = "Global",
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            EntityTypeKey = "party.person",
+            LabelEn = "Global",
         };
         var tenantGroup = new FieldGroup
         {
-            Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), EntityTypeKey = "party.person", LabelEn = "Tenant-owned",
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            EntityTypeKey = "party.person",
+            LabelEn = "Tenant-owned",
         };
 
         var result = _mapper.Map<List<FieldGroupResponse>>(new List<FieldGroup> { globalGroup, tenantGroup });

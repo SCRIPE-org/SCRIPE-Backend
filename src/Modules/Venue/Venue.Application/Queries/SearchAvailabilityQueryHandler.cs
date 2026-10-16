@@ -13,6 +13,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
+/// <summary>
+/// Represents the SearchAvailabilityQueryHandler type.
+/// </summary>
 public sealed class SearchAvailabilityQueryHandler
     : IRequestHandler<SearchAvailabilityQuery, Result<AvailabilitySearchResponse>>
 {
@@ -24,6 +27,7 @@ public sealed class SearchAvailabilityQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly VenueOperationalScopeGuard _scope;
+    private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
     public SearchAvailabilityQueryHandler(
         ISchedulableResourceRepository resources,
@@ -33,7 +37,8 @@ public sealed class SearchAvailabilityQueryHandler
         IIdEncryptionService ids,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null)
     {
         _resources = resources;
         _calendars = calendars;
@@ -43,6 +48,7 @@ public sealed class SearchAvailabilityQueryHandler
         _currentUser = currentUser;
         _l = localizer;
         _scope = scope;
+        _slotPolicyValidator = slotPolicyValidator;
     }
 
     public async Task<Result<AvailabilitySearchResponse>> Handle(
@@ -78,6 +84,13 @@ public sealed class SearchAvailabilityQueryHandler
         if (resource.ArchivedAtUtc.HasValue || resource.IsComposite ||
             resource.PublicationStatus != PublicationStatus.Published || resource.Capacity is null)
             return Error.Validation(ErrorCodes.OperationConflict, _l["availability.resourceNotSearchable"]);
+
+        if (_slotPolicyValidator is not null)
+        {
+            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(resource, startResult.Value, endResult.Value, ct);
+            if (!slotValidation.IsSuccess)
+                return slotValidation.Error;
+        }
 
         var calendar = await _calendars.GetActiveForResourceAsync(resource.Id, startResult.Value, ct);
         if (calendar is not null &&

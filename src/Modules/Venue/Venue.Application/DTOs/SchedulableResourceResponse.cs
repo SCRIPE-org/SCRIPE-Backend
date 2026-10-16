@@ -1,4 +1,4 @@
-﻿using Venue.Domain.Entities;
+using Venue.Domain.Entities;
 
 namespace Venue.Application.DTOs;
 
@@ -24,5 +24,6 @@ public sealed record SchedulableResourceResponse(
     DateTime? ArchivedAtUtc,
     string CommercialReadinessNote,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    BookingSlotPolicyResponse? SlotPolicy = null
 );

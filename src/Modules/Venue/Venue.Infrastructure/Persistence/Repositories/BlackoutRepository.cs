@@ -8,6 +8,9 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.Blackout;
 
 /// <summary>Blackout repository implementation.</summary>
+/// <summary>
+/// Represents the BlackoutRepository type.
+/// </summary>
 public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
 {
     public BlackoutRepository(VenueDbContext context)
@@ -18,6 +21,15 @@ public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
         await AsNoTracking()
             .Where(e => e.ResourceId == resourceId && e.StartUtc < endUtc && startUtc < e.EndUtc)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Entity>> GetOverlappingForResourcesAsync(
+        IReadOnlyCollection<Guid> resourceIds, DateTime startUtc, DateTime endUtc, CancellationToken ct = default)
+    {
+        if (resourceIds.Count == 0) return Array.Empty<Entity>();
+        return await AsNoTracking()
+            .Where(e => resourceIds.Contains(e.ResourceId) && e.StartUtc < endUtc && startUtc < e.EndUtc)
+            .ToListAsync(ct);
+    }
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default)

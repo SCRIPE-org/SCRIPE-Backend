@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -7,6 +7,9 @@ namespace Entitlements.Application.Commands.SignupContent.UpdateSignupCustomerLo
 
 /// <summary>Updates an existing customer logo.</summary>
 /// <remarks>Candidate for FLS restriction: <see cref="Name"/>.</remarks>
+/// <summary>
+/// Represents the UpdateSignupCustomerLogoCommand type.
+/// </summary>
 public sealed record UpdateSignupCustomerLogoCommand(
     string Id,
     string Name,

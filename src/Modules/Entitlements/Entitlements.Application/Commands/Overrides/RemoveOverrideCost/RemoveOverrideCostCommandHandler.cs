@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
+﻿using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -12,6 +12,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 
 /// <summary>Remove a cost adjustment from an override.</summary>
+/// <summary>
+/// Represents the RemoveOverrideCostCommandHandler type.
+/// </summary>
 public sealed class RemoveOverrideCostCommandHandler : IRequestHandler<RemoveOverrideCostCommand, Result>
 {
     private readonly IOverrideCostRepository _costRepo;

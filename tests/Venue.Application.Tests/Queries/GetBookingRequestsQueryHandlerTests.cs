@@ -21,6 +21,8 @@ public sealed class GetBookingRequestsQueryHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IReservationRepository _reservations = Substitute.For<IReservationRepository>();
     private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
+    private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetBookingRequestsQueryHandler _handler;
 
     public GetBookingRequestsQueryHandlerTests()
@@ -29,7 +31,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
         _reservations.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new Reservation { ResourceId = Guid.NewGuid() });
         _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new SchedulableResource());
-        _handler = new GetBookingRequestsQueryHandler(_repository, _idEncryption, _mapper, _l, _reservations, _resources, VenueOperationalScopeGuardTestDouble.Allow());
+        _handler = new GetBookingRequestsQueryHandler(_repository, _idEncryption, _mapper, _l, _reservations, _resources, _scope, _currentUser);
     }
 
     [Fact]
@@ -47,7 +49,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
             new("enc-2", "enc-reservation-2", DateTime.UtcNow),
         };
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<CancellationToken>())
+        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, items.Count));
         _mapper.Map<List<BookingRequestListResponse>>(items).Returns(dtos);
 
@@ -66,7 +68,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
         var query = new GetBookingRequestsQuery(Page: 1, PageSize: 20);
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<CancellationToken>())
+        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<BookingRequestListResponse>>(items).Returns([]);
 
@@ -86,14 +88,14 @@ public sealed class GetBookingRequestsQueryHandlerTests
         var items = new List<Entity>();
 
         _idEncryption.TryDecrypt("encrypted-reservation-id").Returns(reservationGuid);
-        _repository.GetPagedAsync(2, 10, reservationGuid, Arg.Any<CancellationToken>())
+        _repository.GetPagedAsync(2, 10, reservationGuid, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<BookingRequestListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _repository.Received(1).GetPagedAsync(2, 10, reservationGuid, Arg.Any<CancellationToken>());
+        await _repository.Received(1).GetPagedAsync(2, 10, reservationGuid, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -107,7 +109,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
         await _repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -116,7 +118,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
         var query = new GetBookingRequestsQuery();
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<CancellationToken>())
+        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<BookingRequestListResponse>>(items).Returns([]);
 

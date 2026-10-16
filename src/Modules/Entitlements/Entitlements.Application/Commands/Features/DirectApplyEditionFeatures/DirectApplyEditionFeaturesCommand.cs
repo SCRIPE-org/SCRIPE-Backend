@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
+﻿using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -22,12 +22,15 @@ namespace Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 /// this particular write surface (feature/plan-config values, not PII or financial data), but the
 /// marker is wired anyway for consistency with the shared "editions" resource.
 /// </remarks>
+/// <summary>
+/// Represents the DirectApplyEditionFeaturesCommand type.
+/// </summary>
 public sealed record DirectApplyEditionFeaturesCommand(
     string EditionId,
     Dictionary<string, string> FeatureValues,
-    /// <summary>Optional marketing display label overrides per feature name: featureName → (en, ar).</summary>
+    /// <summary>Optional marketing display label overrides per feature name: featureName â†’ (en, ar).</summary>
     Dictionary<string, (string? En, string? Ar)>? DisplayLabelOverrides = null,
-    /// <summary>Optional highlight overrides per feature name: featureName → (isHighlight, highlightOrder).</summary>
+    /// <summary>Optional highlight overrides per feature name: featureName â†’ (isHighlight, highlightOrder).</summary>
     Dictionary<string, (bool IsHighlight, int HighlightOrder)>? HighlightOverrides = null
 ) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite
 {

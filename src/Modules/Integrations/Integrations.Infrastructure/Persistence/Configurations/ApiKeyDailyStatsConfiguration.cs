@@ -1,9 +1,12 @@
-using Integrations.Domain.Entities;
+﻿using Integrations.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Integrations.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class ApiKeyDailyStatsConfiguration : IEntityTypeConfiguration<ApiKeyDailyStats>
 {
     public void Configure(EntityTypeBuilder<ApiKeyDailyStats> builder)

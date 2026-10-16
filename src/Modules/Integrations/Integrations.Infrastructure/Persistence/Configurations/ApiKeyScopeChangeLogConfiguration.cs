@@ -4,14 +4,17 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Integrations.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class ApiKeyScopeChangeLogConfiguration : IEntityTypeConfiguration<ApiKeyScopeChangeLog>
 {
     public void Configure(EntityTypeBuilder<ApiKeyScopeChangeLog> builder)
     {
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.PreviousScopes).IsRequired();
-        builder.Property(x => x.NewScopes).IsRequired();
+        builder.Property(x => x.PreviousScopes).HasMaxLength(4000).IsRequired();
+        builder.Property(x => x.NewScopes).HasMaxLength(4000).IsRequired();
         builder.Property(x => x.ChangedByUserId).HasMaxLength(100).IsRequired();
         builder.Property(x => x.ChangedByUserName).HasMaxLength(100);
 

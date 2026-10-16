@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Editions.DeleteEdition;
+﻿using Entitlements.Application.Commands.Editions.DeleteEdition;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -11,6 +11,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Editions.DeleteEdition;
 
 /// <summary>Handler for DeleteEditionCommand.</summary>
+/// <summary>
+/// Represents the DeleteEditionCommandHandler type.
+/// </summary>
 public sealed class DeleteEditionCommandHandler : IRequestHandler<DeleteEditionCommand, Result>
 {
     private readonly IEditionRepository _editionRepo;

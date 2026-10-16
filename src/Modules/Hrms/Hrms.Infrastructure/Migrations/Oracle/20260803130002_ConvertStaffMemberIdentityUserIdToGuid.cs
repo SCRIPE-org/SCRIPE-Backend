@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hrms.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the ConvertStaffMemberIdentityUserIdToGuid type.
+    /// </summary>
     public partial class ConvertStaffMemberIdentityUserIdToGuid : Migration
     {
         /// <inheritdoc />

@@ -6,6 +6,9 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.CapacityLedgerEntry;
 
 /// <summary>CapacityLedgerEntry repository interface. Append-only — no update/delete surface beyond the inherited generic one.</summary>
+/// <summary>
+/// Represents the ICapacityLedgerEntryRepository type.
+/// </summary>
 public interface ICapacityLedgerEntryRepository : IRepository<Entity, Guid>
 {
     /// <summary>

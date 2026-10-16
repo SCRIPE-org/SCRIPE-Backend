@@ -5,6 +5,9 @@
 namespace Analytics.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddAnalyticsEventIdempotencyKeyUniqueIndex type.
+    /// </summary>
     public partial class AddAnalyticsEventIdempotencyKeyUniqueIndex : Migration
     {
         /// <inheritdoc />

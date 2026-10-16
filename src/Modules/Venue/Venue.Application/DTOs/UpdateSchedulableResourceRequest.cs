@@ -4,6 +4,9 @@ using Venue.Domain.Entities;
 namespace Venue.Application.DTOs;
 
 /// <summary>Request DTO for updating a schedulableResource. FacilityResourceProfileId is immutable.</summary>
+/// <summary>
+/// Represents the UpdateSchedulableResourceRequest type.
+/// </summary>
 public sealed record UpdateSchedulableResourceRequest(
     [Required][MaxLength(200)] string Name,
     [MaxLength(1000)] string? Description,
@@ -12,7 +15,8 @@ public sealed record UpdateSchedulableResourceRequest(
     [MaxLength(100)] string? NamedUnitLabel,
     int UnitCount,
     ResourceAllocationMode AllocationMode,
-    int MaxConcurrentUsage
+    int MaxConcurrentUsage,
+    BookingSlotPolicyInput? SlotPolicy = null
 )
 {
     /// <summary>

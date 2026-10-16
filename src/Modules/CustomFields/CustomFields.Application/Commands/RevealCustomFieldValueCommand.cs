@@ -13,7 +13,7 @@ public sealed record RevealCustomFieldValueCommand(
     string EntityTypeKey,
     string OwnerId,
     string FieldKey
-) : IRequest<Result<RevealCustomFieldValueResponse>>;
+) : ICommand<RevealCustomFieldValueResponse>;
 
 /// <summary>
 /// Response containing the unmasked, decrypted custom field value.

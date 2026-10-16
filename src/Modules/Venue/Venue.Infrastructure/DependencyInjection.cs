@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
@@ -21,6 +21,9 @@ using Venue.Infrastructure.Providers;
 
 namespace Venue.Infrastructure
 {
+    /// <summary>
+    /// Represents the DependencyInjection type.
+    /// </summary>
     public static class DependencyInjection
     {
         public static IServiceCollection AddVenueModule(

@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Compliance.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the UpdateEntitiesInheritance type.
+    /// </summary>
     public partial class UpdateEntitiesInheritance : Migration
     {
         /// <inheritdoc />

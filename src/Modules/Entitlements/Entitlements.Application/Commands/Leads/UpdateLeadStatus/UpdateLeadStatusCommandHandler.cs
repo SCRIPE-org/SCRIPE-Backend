@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Features.Email;
@@ -14,6 +14,9 @@ using static Core.Application.Emails.ScripeEmailTheme;
 namespace Entitlements.Application.Commands.Leads.UpdateLeadStatus;
 
 /// <summary>Handler for UpdateLeadStatusCommand.</summary>
+/// <summary>
+/// Represents the UpdateLeadStatusCommandHandler type.
+/// </summary>
 public sealed class UpdateLeadStatusCommandHandler
     : IRequestHandler<UpdateLeadStatusCommand, Result>
 {
@@ -51,14 +54,14 @@ public sealed class UpdateLeadStatusCommandHandler
 
     public async Task<Result> Handle(UpdateLeadStatusCommand request, CancellationToken ct)
     {
-        // ── 1. Fetch lead ──────────────────────────────────────────────────────
+        // â”€â”€ 1. Fetch lead â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         var lead = await _leadRepository.GetByIdAsync(request.LeadId, ct);
         if (lead == null)
             return Error.NotFound("lead_not_found", "Lead not found.");
 
         var previousStatus = lead.Status;
 
-        // ── 2. Update status ──────────────────────────────────────────────────
+        // â”€â”€ 2. Update status â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         lead.Status = request.NewStatus;
 
         if (!string.IsNullOrWhiteSpace(request.Notes))
@@ -75,7 +78,7 @@ public sealed class UpdateLeadStatusCommandHandler
 
         await _leadRepository.UpdateAsync(lead, ct);
 
-        // ── 3. Activity log ───────────────────────────────────────────────────
+        // â”€â”€ 3. Activity log â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         var activityType = request.NewStatus == LeadStatus.Closed
             ? LeadActivityType.Closed
             : LeadActivityType.StatusChanged;
@@ -95,19 +98,19 @@ public sealed class UpdateLeadStatusCommandHandler
             OccurredAt = DateTime.UtcNow,
         }, ct);
 
-        // ── 4. Optional email notification ────────────────────────────────────
+        // â”€â”€ 4. Optional email notification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if (request.SendNotification)
         {
             await SendStatusNotificationAsync(lead, request, ct);
         }
 
-        // ── 5. Persist ────────────────────────────────────────────────────────
+        // â”€â”€ 5. Persist â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();
     }
 
-    // ── Email notification ────────────────────────────────────────────────────
+    // â”€â”€ Email notification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private async Task SendStatusNotificationAsync(
         PlatformLead lead,

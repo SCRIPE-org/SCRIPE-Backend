@@ -6,11 +6,17 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.MaintenanceBlock;
 
 /// <summary>MaintenanceBlock repository interface.</summary>
+/// <summary>
+/// Represents the IMaintenanceBlockRepository type.
+/// </summary>
 public interface IMaintenanceBlockRepository : IRepository<Entity, Guid>
 {
     /// <summary>Maintenance blocks for the resource whose [StartUtc, EndUtc) overlaps [startUtc, endUtc).</summary>
     Task<IReadOnlyList<Entity>> GetOverlappingAsync(
         Guid resourceId, DateTime startUtc, DateTime endUtc, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Entity>> GetOverlappingForResourcesAsync(
+        IReadOnlyCollection<Guid> resourceIds, DateTime startUtc, DateTime endUtc, CancellationToken ct = default);
 
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default);

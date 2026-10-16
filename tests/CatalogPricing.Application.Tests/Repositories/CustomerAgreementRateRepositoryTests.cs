@@ -18,9 +18,13 @@ public class CustomerAgreementRateRepositoryTests
         var partyId = Guid.NewGuid();
         var rate = new CustomerAgreementRate
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, PartyId = partyId,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OfferingId = offeringId,
+            PartyId = partyId,
             AgreementId = null, // negotiated rate with no formal BookingAgreement -- must be allowed
-            UnitPrice = 35m, CurrencyCode = "USD",
+            UnitPrice = 35m,
+            CurrencyCode = "USD",
             EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
 

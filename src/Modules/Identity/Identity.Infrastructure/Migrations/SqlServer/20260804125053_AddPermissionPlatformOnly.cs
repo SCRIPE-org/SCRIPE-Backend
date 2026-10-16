@@ -5,6 +5,9 @@
 namespace Identity.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddPermissionPlatformOnly type.
+    /// </summary>
     public partial class AddPermissionPlatformOnly : Migration
     {
         /// <inheritdoc />

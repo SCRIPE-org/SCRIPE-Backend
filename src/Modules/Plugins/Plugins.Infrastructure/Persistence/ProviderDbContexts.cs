@@ -1,10 +1,13 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
 namespace Plugins.Infrastructure.Persistence;
 
 /// <summary>SQL Server-specific DbContext for the Plugins module.</summary>
+/// <summary>
+/// Represents the SqlServerPluginsDbContext type.
+/// </summary>
 public sealed class SqlServerPluginsDbContext : PluginsDbContext
 {
     public SqlServerPluginsDbContext(
@@ -17,6 +20,9 @@ public sealed class SqlServerPluginsDbContext : PluginsDbContext
 }
 
 /// <summary>Oracle-specific DbContext for the Plugins module.</summary>
+/// <summary>
+/// Represents the OraclePluginsDbContext type.
+/// </summary>
 public sealed class OraclePluginsDbContext : PluginsDbContext
 {
     public OraclePluginsDbContext(
@@ -29,6 +35,9 @@ public sealed class OraclePluginsDbContext : PluginsDbContext
 }
 
 /// <summary>PostgreSQL-specific DbContext for the Plugins module.</summary>
+/// <summary>
+/// Represents the PostgreSqlPluginsDbContext type.
+/// </summary>
 public sealed class PostgreSqlPluginsDbContext : PluginsDbContext
 {
     public PostgreSqlPluginsDbContext(

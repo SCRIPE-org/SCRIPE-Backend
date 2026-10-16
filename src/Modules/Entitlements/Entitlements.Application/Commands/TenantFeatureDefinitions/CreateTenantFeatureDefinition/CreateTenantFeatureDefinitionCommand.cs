@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
+﻿using Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
 
 /// <summary>Create a new tenant feature definition in the catalog.</summary>
+/// <summary>
+/// Represents the CreateTenantFeatureDefinitionCommand type.
+/// </summary>
 public sealed record CreateTenantFeatureDefinitionCommand(
     string TenantId,
     string Key,

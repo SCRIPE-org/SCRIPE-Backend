@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Editions.UpdateEdition;
+﻿using Entitlements.Application.Commands.Editions.UpdateEdition;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -11,6 +11,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Editions.UpdateEdition;
 
 /// <summary>Handler for UpdateEditionCommand.</summary>
+/// <summary>
+/// Represents the UpdateEditionCommandHandler type.
+/// </summary>
 public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionCommand, Result>
 {
     private readonly IEditionRepository _editionRepo;
@@ -48,7 +51,7 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         if (await _editionRepo.NameExistsAsync(request.Name, id, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("edition"));
 
-        // ── Free Edition Invariants ────────────────────────────────────────────
+        // â”€â”€ Free Edition Invariants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // Compute the FINAL billing state after the update (patch semantics).
         var willAllowMonthly = request.AllowMonthly ?? edition.AllowMonthly;
         var willAllowYearly = request.AllowYearly ?? edition.AllowYearly;
@@ -133,7 +136,7 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
                         "An edition cannot be its own fallback."
                     );
 
-                // Walk the chain to prevent circular references: A→B→C→A
+                // Walk the chain to prevent circular references: Aâ†’Bâ†’Câ†’A
                 var visited = new HashSet<Guid> { id };
                 Guid? walkId = fallbackId;
                 while (walkId.HasValue)
@@ -156,7 +159,7 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
             }
         }
 
-        // ── Billing Controls (patch only if provided) ──
+        // â”€â”€ Billing Controls (patch only if provided) â”€â”€
         if (request.AllowMonthly.HasValue)
             edition.AllowMonthly = request.AllowMonthly.Value;
         if (request.AllowYearly.HasValue)
@@ -177,17 +180,17 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
             edition.MaxActiveSubscriptions = request.MaxActiveSubscriptions.Value;
         if (request.TierLevel.HasValue)
             edition.TierLevel = request.TierLevel.Value;
-        // ── Self-Service Controls ──
+        // â”€â”€ Self-Service Controls â”€â”€
         if (request.IsSelfServiceEnabled.HasValue)
             edition.IsSelfServiceEnabled = request.IsSelfServiceEnabled.Value;
         if (request.IsContactSalesOnly.HasValue)
             edition.IsContactSalesOnly = request.IsContactSalesOnly.Value;
-        // ── Category ── (reuse effectiveCategoryId computed above -- avoid decrypting twice)
+        // â”€â”€ Category â”€â”€ (reuse effectiveCategoryId computed above -- avoid decrypting twice)
         if (request.EditionCategoryId != null)
         {
             edition.EditionCategoryId = effectiveCategoryId;
         }
-        // ── Stripe Connect commission override (null = clear, value = set) ──
+        // â”€â”€ Stripe Connect commission override (null = clear, value = set) â”€â”€
         if (request.ConnectCommissionRate.HasValue)
             edition.ConnectCommissionRate = request.ConnectCommissionRate.Value == 0 ? null : request.ConnectCommissionRate.Value;
 

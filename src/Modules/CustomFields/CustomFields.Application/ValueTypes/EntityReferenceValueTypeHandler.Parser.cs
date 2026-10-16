@@ -1,7 +1,10 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the EntityReferenceValueTypeHandler type.
+/// </summary>
 public partial class EntityReferenceValueTypeHandler
 {
     /// <summary>

@@ -9,30 +9,18 @@ using FluentValidation;
 namespace Compliance.Application.Validators;
 
 /// <summary>
-/// Defines utility methods and parameters for the Record Consent Command Validator component within the identity, billing, or system layers.
+/// Validator for RecordConsentCommand.
 /// </summary>
-public class RecordConsentCommandValidator : AbstractValidator<RecordConsentCommand>
+public sealed class RecordConsentCommandValidator : AbstractValidator<RecordConsentCommand>
 {
     public RecordConsentCommandValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty().WithMessage("Tenant ID is required.");
-
-        RuleFor(x => x.SubjectId)
-            .NotEmpty().WithMessage("Subject ID is required.");
-
-        RuleFor(x => x.PurposeId)
-            .NotEmpty().WithMessage("Purpose ID is required.");
-
-        RuleFor(x => x.Action)
-            .IsInEnum().WithMessage("Invalid consent action. Must be Granted or Withdrawn.");
-
-        RuleFor(x => x.ConsentVersion)
-            .NotEmpty().WithMessage("Consent version is required.")
-            .MaximumLength(50).WithMessage("Consent version must not exceed 50 characters.");
-
-        RuleFor(x => x.CollectionMethod)
-            .NotEmpty().WithMessage("Collection method is required.")
-            .MaximumLength(100).WithMessage("Collection method must not exceed 100 characters.");
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.SubjectId).NotEmpty();
+        RuleFor(v => v.PurposeId).NotEmpty();
+        RuleFor(v => v.ConsentVersion).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
+        RuleFor(v => v.UserAgent).MaximumLength(200).When(v => v.UserAgent != null);
+        RuleFor(v => v.CollectionMethod).NotEmpty().MaximumLength(200);
     }
 }

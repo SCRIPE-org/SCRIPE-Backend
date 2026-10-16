@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Entitlements.Application.Queries.Leads.GetEditionsForConversion;
@@ -11,6 +11,9 @@ namespace Entitlements.Application.Queries.Leads.GetEditionsForConversion;
 public sealed record GetEditionsForConversionQuery : IQuery<Result<List<EditionForConversionResponse>>>;
 
 /// <summary>Response item for each edition available in the conversion wizard.</summary>
+/// <summary>
+/// Represents the EditionForConversionResponse type.
+/// </summary>
 public sealed record EditionForConversionResponse(
     /// <summary>Encrypted edition ID.</summary>
     string Id,

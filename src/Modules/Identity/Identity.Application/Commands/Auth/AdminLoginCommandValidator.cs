@@ -4,21 +4,14 @@ using FluentValidation;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Defines utility methods and parameters for the Admin Login Command Validator component within the identity, billing, or system layers.
+/// Validator for AdminLoginCommand.
 /// </summary>
 public sealed class AdminLoginCommandValidator : AbstractValidator<AdminLoginCommand>
 {
-    public AdminLoginCommandValidator(ILocalizer l)
+    public AdminLoginCommandValidator()
     {
-        RuleFor(x => x.Identifier)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.username"] }])
-            .MaximumLength(100);
-
-        RuleFor(x => x.Password)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.password"] }])
-            .MinimumLength(6)
-            .WithMessage(l["validation.minLength", new { field = l["fields.password"], min = 6 }]);
+        RuleFor(v => v.Identifier).NotEmpty();
+        RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }

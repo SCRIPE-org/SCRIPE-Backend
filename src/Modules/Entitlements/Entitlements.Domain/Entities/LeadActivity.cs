@@ -1,4 +1,4 @@
-
+﻿
 // FENCE: Future CRM/Leads
 namespace Entitlements.Domain.Entities;
 
@@ -16,11 +16,11 @@ public class LeadActivity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    // ── Parent Lead ──
+    // â”€â”€ Parent Lead â”€â”€
     public Guid LeadId { get; set; }
     public virtual PlatformLead Lead { get; set; } = default!;
 
-    // ── Event ──
+    // â”€â”€ Event â”€â”€
 
     /// <summary>Discriminator: what type of event this is.</summary>
     public LeadActivityType Type { get; set; }
@@ -31,7 +31,7 @@ public class LeadActivity
     /// <summary>Optional admin note or auto-generated system note.</summary>
     public string? Note { get; set; }
 
-    // ── Status Transition ──
+    // â”€â”€ Status Transition â”€â”€
 
     /// <summary>Status before this event. Null for non-status events.</summary>
     public LeadStatus? FromStatus { get; set; }
@@ -39,7 +39,7 @@ public class LeadActivity
     /// <summary>Status after this event. Null for non-status events.</summary>
     public LeadStatus? ToStatus { get; set; }
 
-    // ── Actor / Timestamps ──
+    // â”€â”€ Actor / Timestamps â”€â”€
 
     /// <summary>Encrypted ID of the admin who triggered the event. Null = system.</summary>
     public string? ActorAdminId { get; set; }
@@ -52,6 +52,9 @@ public class LeadActivity
 }
 
 /// <summary>Type of lead activity event.</summary>
+/// <summary>
+/// Represents the LeadActivityType type.
+/// </summary>
 public enum LeadActivityType
 {
     /// <summary>Lead was first submitted (system event).</summary>

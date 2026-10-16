@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -17,10 +17,10 @@ namespace Core.Application.Behaviors;
 /// implement <see cref="IRequireFeature"/>.
 ///
 /// <para>
-/// <b>Reject, never strip.</b> Per the finding's §8.4, a silently-stripped write would let a
+/// <b>Reject, never strip.</b> Per the finding's Â§8.4, a silently-stripped write would let a
 /// client believe its save succeeded exactly as submitted. This behavior always fails the whole
 /// request instead, and the error names only the resource -- never the restricted field's name
-/// or value (finding §8.4's wording, repeated here deliberately).
+/// or value (finding Â§8.4's wording, repeated here deliberately).
 /// </para>
 ///
 /// <para>
@@ -29,12 +29,15 @@ namespace Core.Application.Behaviors;
 /// explicitly sends <c>0</c> for a <c>decimal</c> field that is also the type's default, or
 /// explicitly sends <c>false</c> for a restricted <c>bool</c>) is indistinguishable from "not
 /// sent" by this check and will NOT be blocked. This mirrors the accidental protection
-/// <c>UpdateAdminCommandHandler</c>'s own <c>!= null</c> guards already have today (finding §4a)
+/// <c>UpdateAdminCommandHandler</c>'s own <c>!= null</c> guards already have today (finding Â§4a)
 /// -- it is a real, narrow gap, not a claim of full coverage.
 /// </para>
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type (must be Result or Result&lt;T&gt;)</typeparam>
+/// <summary>
+/// Represents the FieldRestrictionEnforcementBehavior type.
+/// </summary>
 public sealed class FieldRestrictionEnforcementBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
@@ -125,7 +128,7 @@ public sealed class FieldRestrictionEnforcementBehavior<TRequest, TResponse>
     }
 
     /// <summary>
-    /// Names the resource only, per finding §8.4 -- never the specific field or its value.
+    /// Names the resource only, per finding Â§8.4 -- never the specific field or its value.
     /// </summary>
     private Error BuildForbiddenError(string resource) =>
         Error.Forbidden(

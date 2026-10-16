@@ -1,4 +1,4 @@
-
+﻿
 using Core.Application.Abstractions.Payment;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
@@ -213,7 +213,7 @@ public class PaymentGatewaySettingsController : ControllerBase
         });
     }
 
-    // ── Private Helpers ──────────────────────────────────────────────
+    // â”€â”€ Private Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private static string[] GetFeaturesForGateway(PaymentGatewayType gateway) => gateway switch
     {
@@ -240,11 +240,17 @@ public class PaymentGatewaySettingsController : ControllerBase
     };
 }
 
+/// <summary>
+/// Represents the ToggleGatewayRequest type.
+/// </summary>
 public class ToggleGatewayRequest
 {
     public bool Enabled { get; set; }
 }
 
+/// <summary>
+/// Represents the GatewayStatusDto type.
+/// </summary>
 public class GatewayStatusDto
 {
     public string Gateway { get; set; } = string.Empty;

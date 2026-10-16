@@ -41,6 +41,9 @@ public sealed record RequestBookingCommand(
 }
 
 /// <summary>Result of a successful <see cref="CreateHoldCommand"/>.</summary>
+/// <summary>
+/// Represents the CreateHoldResult type.
+/// </summary>
 public sealed record CreateHoldResult(string ReservationId, string BookingHoldId, DateTime ExpiresAtUtc);
 
 /// <summary>
@@ -63,6 +66,9 @@ public sealed record CreateHoldCommand(
 }
 
 /// <summary>Result of a successful <see cref="ConfirmReservationCommand"/>.</summary>
+/// <summary>
+/// Represents the ConfirmReservationResult type.
+/// </summary>
 public sealed record ConfirmReservationResult(string ReservationId, string BookingHoldId);
 
 /// <summary>
@@ -143,6 +149,9 @@ public sealed record MarkReservationNoShowCommand(
 
 /// <summary>T13 ordinary pre-arrival cancellation. CheckedIn cancellation remains separately
 /// authorized T17 and is intentionally not represented by this command.</summary>
+/// <summary>
+/// Represents the CancelReservationCommand type.
+/// </summary>
 public sealed record CancelReservationCommand(string ReservationId, string IdempotencyKey, string Reason)
     : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
 {
@@ -151,6 +160,9 @@ public sealed record CancelReservationCommand(string ReservationId, string Idemp
 }
 
 /// <summary>T14 Confirmed -> Confirmed interval mutation after an atomic capacity transfer.</summary>
+/// <summary>
+/// Represents the RescheduleReservationCommand type.
+/// </summary>
 public sealed record RescheduleReservationCommand(
     string ReservationId, string ResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc,
     string IdempotencyKey, string? PriceQuoteId = null)
@@ -161,6 +173,9 @@ public sealed record RescheduleReservationCommand(
 }
 
 /// <summary>T15 Confirmed -> Confirmed resource mutation after an atomic capacity transfer.</summary>
+/// <summary>
+/// Represents the ChangeReservationResourceCommand type.
+/// </summary>
 public sealed record ChangeReservationResourceCommand(
     string ReservationId, string TargetResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc,
     string IdempotencyKey, string? PriceQuoteId = null)

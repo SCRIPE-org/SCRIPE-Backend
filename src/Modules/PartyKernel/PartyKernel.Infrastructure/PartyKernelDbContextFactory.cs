@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using PartyKernel.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -119,6 +119,9 @@ public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbC
     }
 }
 
+/// <summary>
+/// Represents the SqlServerPartyKernelDbContextFactory type.
+/// </summary>
 public class SqlServerPartyKernelDbContextFactory : BasePartyKernelDbContextFactory
 <SqlServerPartyKernelDbContext>
 {
@@ -132,6 +135,9 @@ public class SqlServerPartyKernelDbContextFactory : BasePartyKernelDbContextFact
     }
 }
 
+/// <summary>
+/// Represents the OraclePartyKernelDbContextFactory type.
+/// </summary>
 public class OraclePartyKernelDbContextFactory : BasePartyKernelDbContextFactory
 <OraclePartyKernelDbContext>
 {
@@ -148,6 +154,9 @@ public class OraclePartyKernelDbContextFactory : BasePartyKernelDbContextFactory
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlPartyKernelDbContextFactory type.
+/// </summary>
 public class PostgreSqlPartyKernelDbContextFactory :
 BasePartyKernelDbContextFactory<PostgreSqlPartyKernelDbContext>
 {

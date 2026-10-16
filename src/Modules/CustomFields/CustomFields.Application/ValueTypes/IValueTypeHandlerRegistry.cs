@@ -1,7 +1,10 @@
-using CustomFields.Domain.Enums;
+﻿using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.ValueTypes;
 
+/// <summary>
+/// Represents the IValueTypeHandlerRegistry type.
+/// </summary>
 public interface IValueTypeHandlerRegistry
 {
     /// <summary>Throws InvalidOperationException if no handler is registered for

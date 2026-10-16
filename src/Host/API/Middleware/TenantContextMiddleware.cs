@@ -1,4 +1,4 @@
-
+﻿
 using System.Net;
 using Core.Application.Abstractions;
 
@@ -31,6 +31,9 @@ namespace API.Middleware;
 /// drill-down attempt is not a mistake a normal client makes.
 /// </para>
 /// </remarks>
+/// <summary>
+/// Represents the TenantContextMiddleware type.
+/// </summary>
 public class TenantContextMiddleware
 {
     private readonly RequestDelegate _next;
@@ -59,7 +62,7 @@ public class TenantContextMiddleware
             return;
         }
 
-        // ── 1. May this user drill down at all? ──
+        // â”€â”€ 1. May this user drill down at all? â”€â”€
         if (!currentUser.HasPermission(DrillDownPermission))
         {
             _logger.LogWarning(
@@ -75,7 +78,7 @@ public class TenantContextMiddleware
             return;
         }
 
-        // ── 2. May this user drill down INTO THIS tenant? ──
+        // â”€â”€ 2. May this user drill down INTO THIS tenant? â”€â”€
         // A platform admin whose own ClaimTenantId is null has no hierarchy to be
         // constrained by; the system-protected admin is the deliberate break-glass
         // account. Everyone else must stay inside their own subtree.

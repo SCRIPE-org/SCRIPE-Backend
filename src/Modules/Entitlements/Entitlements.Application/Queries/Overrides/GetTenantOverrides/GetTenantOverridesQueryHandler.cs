@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Overrides.GetTenantOverrides;
+﻿using Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -11,6 +11,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 
 /// <summary>Handler for GetTenantOverridesQuery.</summary>
+/// <summary>
+/// Represents the GetTenantOverridesQueryHandler type.
+/// </summary>
 public sealed class GetTenantOverridesQueryHandler
     : IRequestHandler<GetTenantOverridesQuery, Result<List<FeatureOverrideResponse>>>
 {

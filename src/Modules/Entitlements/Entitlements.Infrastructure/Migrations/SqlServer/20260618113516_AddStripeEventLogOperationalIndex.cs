@@ -5,6 +5,9 @@
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddStripeEventLogOperationalIndex type.
+    /// </summary>
     public partial class AddStripeEventLogOperationalIndex : Migration
     {
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Venue.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -121,6 +121,9 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
     }
 }
 
+/// <summary>
+/// Represents the SqlServerVenueDbContextFactory type.
+/// </summary>
 public class SqlServerVenueDbContextFactory : BaseVenueDbContextFactory<SqlServerVenueDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
@@ -132,6 +135,9 @@ public class SqlServerVenueDbContextFactory : BaseVenueDbContextFactory<SqlServe
     }
 }
 
+/// <summary>
+/// Represents the OracleVenueDbContextFactory type.
+/// </summary>
 public class OracleVenueDbContextFactory : BaseVenueDbContextFactory<OracleVenueDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
@@ -146,6 +152,9 @@ public class OracleVenueDbContextFactory : BaseVenueDbContextFactory<OracleVenue
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlVenueDbContextFactory type.
+/// </summary>
 public class PostgreSqlVenueDbContextFactory : BaseVenueDbContextFactory<PostgreSqlVenueDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();

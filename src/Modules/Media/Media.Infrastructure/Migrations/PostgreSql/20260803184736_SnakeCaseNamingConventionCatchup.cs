@@ -5,6 +5,9 @@
 namespace Media.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the SnakeCaseNamingConventionCatchup type.
+    /// </summary>
     public partial class SnakeCaseNamingConventionCatchup : Migration
     {
         /// <inheritdoc />

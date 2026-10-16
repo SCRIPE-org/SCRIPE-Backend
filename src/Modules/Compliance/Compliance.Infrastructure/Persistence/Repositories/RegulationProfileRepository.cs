@@ -1,4 +1,4 @@
-using Compliance.Domain.Entities;
+﻿using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
@@ -11,6 +11,9 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Provides queries for regulation codes and active profile definitions.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the RegulationProfileRepository type.
+/// </summary>
 public class RegulationProfileRepository(ComplianceDbContext context)
     : Repository<RegulationProfile, Guid>(context), IRegulationProfileRepository
 {

@@ -2,6 +2,9 @@
 
 namespace Venue.Application;
 
+/// <summary>
+/// Represents the ResourceSchedulingBookingEntityTypeCatalog type.
+/// </summary>
 public sealed class ResourceSchedulingBookingEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)

@@ -10,144 +10,132 @@ using Plugins.Application.Commands.UpgradePlugin;
 
 namespace Plugins.Application.Validators;
 
-/// <summary>Validates required fields for the InstallPlugin command.</summary>
-public class InstallPluginCommandValidator : AbstractValidator<InstallPluginCommand>
+/// <summary>
+/// Validator for InstallPluginCommand.
+/// </summary>
+public sealed class InstallPluginCommandValidator : AbstractValidator<InstallPluginCommand>
 {
     public InstallPluginCommandValidator()
     {
-        RuleFor(x => x.PluginDefinitionId).NotEmpty().WithMessage("Plugin ID is required.");
-        RuleFor(x => x.TenantId).NotEmpty().WithMessage("Tenant ID is required.");
-        RuleFor(x => x.InstalledByUserId).NotEmpty().WithMessage("Installer user ID is required.");
+        RuleFor(v => v.PluginDefinitionId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.InstalledByUserId).NotEmpty();
+        RuleFor(v => v.SettingsJson).MaximumLength(200).When(v => v.SettingsJson != null);
     }
 }
 
-/// <summary>Validates required fields for the UninstallPlugin command.</summary>
-public class UninstallPluginCommandValidator : AbstractValidator<UninstallPluginCommand>
+/// <summary>
+/// Validator for UninstallPluginCommand.
+/// </summary>
+public sealed class UninstallPluginCommandValidator : AbstractValidator<UninstallPluginCommand>
 {
     public UninstallPluginCommandValidator()
     {
-        RuleFor(x => x.InstallationId).NotEmpty().WithMessage("Installation ID is required.");
-        RuleFor(x => x.TenantId).NotEmpty().WithMessage("Tenant ID is required.");
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }
 
-/// <summary>Validates required fields for the ActivatePlugin command.</summary>
-public class ActivatePluginCommandValidator : AbstractValidator<ActivatePluginCommand>
+/// <summary>
+/// Validator for ActivatePluginCommand.
+/// </summary>
+public sealed class ActivatePluginCommandValidator : AbstractValidator<ActivatePluginCommand>
 {
     public ActivatePluginCommandValidator()
     {
-        RuleFor(x => x.InstallationId).NotEmpty().WithMessage("Installation ID is required.");
-        RuleFor(x => x.TenantId).NotEmpty().WithMessage("Tenant ID is required.");
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }
 
-/// <summary>Validates required fields for the DeactivatePlugin command.</summary>
-public class DeactivatePluginCommandValidator : AbstractValidator<DeactivatePluginCommand>
+/// <summary>
+/// Validator for DeactivatePluginCommand.
+/// </summary>
+public sealed class DeactivatePluginCommandValidator : AbstractValidator<DeactivatePluginCommand>
 {
     public DeactivatePluginCommandValidator()
     {
-        RuleFor(x => x.InstallationId).NotEmpty().WithMessage("Installation ID is required.");
-        RuleFor(x => x.TenantId).NotEmpty().WithMessage("Tenant ID is required.");
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }
 
-/// <summary>Validates required fields for the UpgradePlugin command.</summary>
-public class UpgradePluginCommandValidator : AbstractValidator<UpgradePluginCommand>
+/// <summary>
+/// Validator for UpgradePluginCommand.
+/// </summary>
+public sealed class UpgradePluginCommandValidator : AbstractValidator<UpgradePluginCommand>
 {
     public UpgradePluginCommandValidator()
     {
-        RuleFor(x => x.InstallationId).NotEmpty().WithMessage("Installation ID is required.");
-        RuleFor(x => x.TenantId).NotEmpty().WithMessage("Tenant ID is required.");
-        RuleFor(x => x.NewVersionId).NotEmpty().WithMessage("New version ID is required.");
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.NewVersionId).NotEmpty();
     }
 }
 
 /// <summary>
-/// Validates the RegisterPluginDefinition command including key format (lowercase alphanumeric),
-/// bilingual names, description length, tier/scope enums, and URL format for BaseUrl/FrontendUrl.
+/// Validator for RegisterPluginDefinitionCommand.
 /// </summary>
-public class RegisterPluginDefinitionCommandValidator : AbstractValidator<RegisterPluginDefinitionCommand>
+public sealed class RegisterPluginDefinitionCommandValidator : AbstractValidator<RegisterPluginDefinitionCommand>
 {
     public RegisterPluginDefinitionCommandValidator()
     {
-        RuleFor(x => x.Key)
-            .NotEmpty().WithMessage("Plugin key is required.")
-            .MaximumLength(200).WithMessage("Plugin key must not exceed 200 characters.")
-            .Matches(@"^[a-z0-9\-\.]+$").WithMessage("Plugin key must be lowercase alphanumeric with hyphens and dots.");
-
-        RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Plugin name is required.")
-            .MaximumLength(200).WithMessage("Plugin name must not exceed 200 characters.");
-
-        RuleFor(x => x.NameAr)
-            .NotEmpty().WithMessage("Arabic plugin name is required.")
-            .MaximumLength(200).WithMessage("Arabic plugin name must not exceed 200 characters.");
-
-        RuleFor(x => x.Description)
-            .NotEmpty().WithMessage("Plugin description is required.")
-            .MaximumLength(2000).WithMessage("Description must not exceed 2000 characters.");
-
-        RuleFor(x => x.Tier)
-            .IsInEnum().WithMessage("Invalid plugin tier.");
-
-        RuleFor(x => x.Scope)
-            .IsInEnum().WithMessage("Invalid plugin scope.");
-
-        RuleFor(x => x.BaseUrl)
-            .Must(url => url == null || Uri.TryCreate(url, UriKind.Absolute, out _))
-            .WithMessage("BaseUrl must be a valid absolute URL.");
-
-        RuleFor(x => x.FrontendUrl)
-            .Must(url => url == null || Uri.TryCreate(url, UriKind.Absolute, out _))
-            .WithMessage("FrontendUrl must be a valid absolute URL.");
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Description).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.DescriptionAr).NotEmpty().MaximumLength(2000);
+        RuleFor(v => v.ManifestJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.IconUrl).MaximumLength(200).When(v => v.IconUrl != null);
+        RuleFor(v => v.WorkspaceKey).MaximumLength(200).When(v => v.WorkspaceKey != null);
+        RuleFor(v => v.AssemblyName).MaximumLength(200).When(v => v.AssemblyName != null);
+        RuleFor(v => v.EntryPointType).MaximumLength(200).When(v => v.EntryPointType != null);
+        RuleFor(v => v.BaseUrl).MaximumLength(200).When(v => v.BaseUrl != null);
+        RuleFor(v => v.FrontendUrl).MaximumLength(200).When(v => v.FrontendUrl != null);
+        RuleFor(v => v.WebhookUrl).MaximumLength(200).When(v => v.WebhookUrl != null);
     }
 }
 
 /// <summary>
-/// Validates the SetPluginData command: namespace format (lowercase alphanumeric),
-/// key length, and value size limit (64KB).
+/// Validator for SetPluginDataCommand.
 /// </summary>
-public class SetPluginDataCommandValidator : AbstractValidator<SetPluginDataCommand>
+public sealed class SetPluginDataCommandValidator : AbstractValidator<SetPluginDataCommand>
 {
     public SetPluginDataCommandValidator()
     {
-        RuleFor(x => x.InstallationId).NotEmpty().WithMessage("Installation ID is required.");
-        RuleFor(x => x.Namespace)
-            .NotEmpty().WithMessage("Namespace is required.")
-            .MaximumLength(100).WithMessage("Namespace must not exceed 100 characters.")
-            .Matches(@"^[a-z0-9\-_]+$").WithMessage("Namespace must be lowercase alphanumeric with hyphens and underscores.");
-        RuleFor(x => x.Key)
-            .NotEmpty().WithMessage("Key is required.")
-            .MaximumLength(200).WithMessage("Key must not exceed 200 characters.");
-        RuleFor(x => x.ValueJson)
-            .NotEmpty().WithMessage("Value is required.")
-            .MaximumLength(65536).WithMessage("Value must not exceed 64KB.");
-    }
-}
-
-/// <summary>Validates the DeletePluginData command: required installation, namespace, and key.</summary>
-public class DeletePluginDataCommandValidator : AbstractValidator<DeletePluginDataCommand>
-{
-    public DeletePluginDataCommandValidator()
-    {
-        RuleFor(x => x.InstallationId).NotEmpty().WithMessage("Installation ID is required.");
-        RuleFor(x => x.Namespace).NotEmpty().WithMessage("Namespace is required.");
-        RuleFor(x => x.Key).NotEmpty().WithMessage("Key is required.");
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ValueJson).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CallerInstallationId).NotEmpty();
     }
 }
 
 /// <summary>
-/// Validates the UpdatePluginSettings command: required installation/tenant IDs
-/// and settings JSON size limit (64KB).
+/// Validator for DeletePluginDataCommand.
 /// </summary>
-public class UpdatePluginSettingsCommandValidator : AbstractValidator<UpdatePluginSettingsCommand>
+public sealed class DeletePluginDataCommandValidator : AbstractValidator<DeletePluginDataCommand>
+{
+    public DeletePluginDataCommandValidator()
+    {
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.Namespace).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Key).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CallerInstallationId).NotEmpty();
+    }
+}
+
+/// <summary>
+/// Validator for UpdatePluginSettingsCommand.
+/// </summary>
+public sealed class UpdatePluginSettingsCommandValidator : AbstractValidator<UpdatePluginSettingsCommand>
 {
     public UpdatePluginSettingsCommandValidator()
     {
-        RuleFor(x => x.InstallationId).NotEmpty().WithMessage("Installation ID is required.");
-        RuleFor(x => x.TenantId).NotEmpty().WithMessage("Tenant ID is required.");
-        RuleFor(x => x.SettingsJson)
-            .NotNull().WithMessage("Settings JSON is required.")
-            .MaximumLength(65536).WithMessage("Settings must not exceed 64KB.");
+        RuleFor(v => v.InstallationId).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.SettingsJson).NotEmpty().MaximumLength(200);
     }
 }

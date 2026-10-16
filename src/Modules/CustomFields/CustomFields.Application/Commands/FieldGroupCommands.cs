@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 
@@ -75,4 +75,7 @@ public sealed record ReorderFieldGroupsCommand(IReadOnlyList<FieldGroupReorderIt
 
 /// <summary>One field group's new position. Id is the encrypted external id, same
 /// convention as every other command in this module.</summary>
+/// <summary>
+/// Represents the FieldGroupReorderItem type.
+/// </summary>
 public sealed record FieldGroupReorderItem(string Id, int SortOrder);

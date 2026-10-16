@@ -379,6 +379,9 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
 }
 
 /// <summary>T09 handler: Confirmed -> CheckedIn, retaining capacity.</summary>
+/// <summary>
+/// Represents the CheckInReservationCommandHandler type.
+/// </summary>
 public sealed class CheckInReservationCommandHandler : ReservationLifecycleActionCommandHandlerBase,
     IRequestHandler<CheckInReservationCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -427,6 +430,9 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
 }
 
 /// <summary>T10 handler: CheckedIn -> Completed, releasing capacity atomically.</summary>
+/// <summary>
+/// Represents the CompleteReservationCommandHandler type.
+/// </summary>
 public sealed class CompleteReservationCommandHandler : ReservationLifecycleActionCommandHandlerBase,
     IRequestHandler<CompleteReservationCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -476,6 +482,9 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
 }
 
 /// <summary>T12 handler: Confirmed -> NoShow, persisting a reason and releasing capacity atomically.</summary>
+/// <summary>
+/// Represents the MarkReservationNoShowCommandHandler type.
+/// </summary>
 public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleActionCommandHandlerBase,
     IRequestHandler<MarkReservationNoShowCommand, Result<ReservationLifecycleActionResult>>
 {

@@ -50,7 +50,9 @@ public sealed class DevEmailSender : IEmailSender
     )
     {
         _logger.LogInformation(
-            "[DEV EMAIL] Role: {Role} | CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}",
+            "[DEV EMAIL] To: {Recipient} | Subject: {Subject} | Role: {Role} | CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}",
+            recipient,
+            subject,
             _role,
             cc?.Count() ?? 0,
             bcc?.Count() ?? 0,
@@ -66,11 +68,27 @@ public sealed class DevEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
-        _logger.LogInformation(
-            "[DEV EMAIL] Role: {Role} | Template: {Template}",
-            _role,
-            templateName
-        );
+        var code = templateData.TryGetValue("Code", out var c) ? c : null;
+        if (!string.IsNullOrWhiteSpace(code))
+        {
+            _logger.LogInformation(
+                "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role} | Verification Code: {Code}",
+                recipient,
+                templateName,
+                _role,
+                code
+            );
+        }
+        else
+        {
+            _logger.LogInformation(
+                "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role}",
+                recipient,
+                templateName,
+                _role
+            );
+        }
+
         return Task.CompletedTask;
     }
 }

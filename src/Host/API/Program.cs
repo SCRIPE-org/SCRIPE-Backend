@@ -33,4 +33,5 @@ if (await app.ExecuteCliSeedModeAsync(args))
 
 app.ConfigureMiddlewarePipeline(builder.Configuration);
 
+// Application run
 app.Run();

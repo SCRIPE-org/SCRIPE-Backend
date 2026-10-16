@@ -10,6 +10,9 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Queries;
 
 /// <summary>Handler for GetAvailabilityExceptionByIdQuery.</summary>
+/// <summary>
+/// Represents the GetAvailabilityExceptionByIdQueryHandler type.
+/// </summary>
 public sealed class GetAvailabilityExceptionByIdQueryHandler
     : IRequestHandler<GetAvailabilityExceptionByIdQuery, Result<AvailabilityExceptionResponse>>
 {

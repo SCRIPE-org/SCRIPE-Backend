@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
+﻿using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -20,6 +20,9 @@ namespace Entitlements.Application.Commands.EditionCategories.UpdateEditionCateg
 /// this command is legitimately updated. Accepted limitation, same trade-off already shipped on
 /// <c>UpdateAdminCommandHandler</c> and Wave 1's PartyKernel/Hrms commands; not a bug to fix here.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateEditionCategoryCommand type.
+/// </summary>
 public sealed record UpdateEditionCategoryCommand(
     string Id,
     string Name,

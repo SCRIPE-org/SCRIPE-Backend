@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Entitlements.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddPaymobEventLog type.
+    /// </summary>
     public partial class AddPaymobEventLog : Migration
     {
         /// <inheritdoc />

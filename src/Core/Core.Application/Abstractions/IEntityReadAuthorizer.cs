@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions;
+﻿namespace Core.Application.Abstractions;
 
 /// <summary>
 /// Answers one question: may the current caller read this specific row of this registered entity
@@ -66,6 +66,9 @@ public interface IEntityReadAuthorizer
 }
 
 /// <summary>Diagnostic outcome of an <see cref="IEntityReadAuthorizer"/> decision.</summary>
+/// <summary>
+/// Represents the EntityReadDenialReason type.
+/// </summary>
 public enum EntityReadDenialReason
 {
     /// <summary>Not a denial — the caller may read the row.</summary>

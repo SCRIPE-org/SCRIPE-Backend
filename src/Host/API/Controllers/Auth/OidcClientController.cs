@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -199,12 +199,21 @@ public class OidcClientController : ControllerBase
     }
 }
 
-// ─── Request DTOs ────────────────────────────────────────
+// â”€â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+/// <summary>
+/// Represents the OidcWorkspaceSelectionRequest type.
+/// </summary>
 public record OidcWorkspaceSelectionRequest(string Token, string TenantId);
 
+/// <summary>
+/// Represents the OidcChallengeRequest type.
+/// </summary>
 public record OidcChallengeRequest(string ProviderId, string? RedirectUri);
 
+/// <summary>
+/// Represents the OidcCallbackRequest type.
+/// </summary>
 public record OidcCallbackRequest(
     string ProviderId,
     string Code,

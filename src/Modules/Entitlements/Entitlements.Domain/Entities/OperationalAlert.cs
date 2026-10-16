@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using Core.Domain.Primitives;
 
 namespace Entitlements.Domain.Entities;
@@ -19,7 +19,7 @@ namespace Entitlements.Domain.Entities;
 /// </summary>
 public class OperationalAlert : AuditableEntity<Guid>
 {
-    // ── Classification ──
+    // â”€â”€ Classification â”€â”€
 
     /// <summary>
     /// Alert type identifier (one of the v1 types listed in the summary).
@@ -32,7 +32,7 @@ public class OperationalAlert : AuditableEntity<Guid>
     /// <summary>Severity: 1=Info, 2=Warning, 3=Error, 4=Critical.</summary>
     public int Severity { get; set; } = 3;
 
-    // ── Content ──
+    // â”€â”€ Content â”€â”€
 
     /// <summary>Short human-readable title for the alert list view.</summary>
     [Required]
@@ -56,7 +56,7 @@ public class OperationalAlert : AuditableEntity<Guid>
     /// </summary>
     public string? PayloadJson { get; set; }
 
-    // ── Lifecycle ──
+    // â”€â”€ Lifecycle â”€â”€
 
     /// <summary>Current status of this alert.</summary>
     public AlertStatus Status { get; set; } = AlertStatus.Open;
@@ -70,6 +70,9 @@ public class OperationalAlert : AuditableEntity<Guid>
 }
 
 /// <summary>Lifecycle status of an operational alert.</summary>
+/// <summary>
+/// Represents the AlertStatus type.
+/// </summary>
 public enum AlertStatus
 {
     /// <summary>New alert — not yet reviewed.</summary>

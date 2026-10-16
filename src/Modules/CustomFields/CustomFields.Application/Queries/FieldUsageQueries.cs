@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using CustomFields.Application.DTOs;
@@ -15,4 +15,7 @@ namespace CustomFields.Application.Queries;
 /// </para>
 /// </summary>
 /// <param name="Id">The custom field's encrypted id.</param>
+/// <summary>
+/// Represents the GetFieldUsageQuery type.
+/// </summary>
 public sealed record GetFieldUsageQuery(string Id) : IQuery<Result<FieldUsageResponse>>;

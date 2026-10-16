@@ -1,0 +1,17 @@
+using FluentValidation;
+
+namespace Identity.Application.Commands.Admin;
+
+/// <summary>
+/// Validator for ChangeAdminPasswordCommand.
+/// </summary>
+public sealed class ChangeAdminPasswordCommandValidator : AbstractValidator<ChangeAdminPasswordCommand>
+{
+    public ChangeAdminPasswordCommandValidator()
+    {
+        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.CurrentPassword).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TwoFactorCode).MaximumLength(200).When(v => v.TwoFactorCode != null);
+    }
+}

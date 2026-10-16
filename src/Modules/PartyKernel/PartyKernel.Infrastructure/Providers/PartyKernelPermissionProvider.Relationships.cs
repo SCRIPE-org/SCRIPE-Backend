@@ -1,7 +1,10 @@
-using Core.Application.Abstractions.Seeding;
+﻿using Core.Application.Abstractions.Seeding;
 
 namespace PartyKernel.Infrastructure.Providers;
 
+/// <summary>
+/// Represents the PartyKernelPermissionProvider type.
+/// </summary>
 public sealed partial class PartyKernelPermissionProvider : IModulePermissionProvider
 {
     /// <summary>
@@ -11,14 +14,14 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
     private static IEnumerable<PermissionDefinition> GetRoleAndRelationshipPermissions() =>
         new List<PermissionDefinition>
         {
-            // ── Party Roles ──
+            // â”€â”€ Party Roles â”€â”€
             new(
                 Resource: "party-roles",
                 Action: "view",
                 DescriptionEn: "View the list of Party Roles and their basic information.",
-                DescriptionAr: "عرض قائمة أدوار الأطراف ومعلوماتهم الأساسية.",
+                DescriptionAr: "Ø¹Ø±Ø¶ Ù‚Ø§Ø¦Ù…Ø© Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ø£Ø·Ø±Ø§Ù ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ù… Ø§Ù„Ø£Ø³Ø§Ø³ÙŠØ©.",
                 NameEn: "View Party Roles",
-                NameAr: "عرض أدوار الأطراف",
+                NameAr: "Ø¹Ø±Ø¶ Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ø£Ø·Ø±Ø§Ù",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -26,9 +29,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "party-roles",
                 Action: "create",
                 DescriptionEn: "Create new Party Roles records.",
-                DescriptionAr: "إنشاء سجلات أدوار الأطراف جديدة.",
+                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ø£Ø·Ø±Ø§Ù Ø¬Ø¯ÙŠØ¯Ø©.",
                 NameEn: "Create Party Roles",
-                NameAr: "إنشاء أدوار الأطراف",
+                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ø£Ø·Ø±Ø§Ù",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -36,9 +39,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "party-roles",
                 Action: "update",
                 DescriptionEn: "Modify existing Party Roles details.",
-                DescriptionAr: "تعديل تفاصيل أدوار الأطراف الحالي.",
+                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ ØªÙØ§ØµÙŠÙ„ Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø­Ø§Ù„ÙŠ.",
                 NameEn: "Update Party Roles",
-                NameAr: "تعديل أدوار الأطراف",
+                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ø£Ø·Ø±Ø§Ù",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -46,21 +49,21 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "party-roles",
                 Action: "delete",
                 DescriptionEn: "Delete a Party Roles record (soft delete).",
-                DescriptionAr: "حذف سجل أدوار الأطراف (حذف مؤقت).",
+                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„ Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ø£Ø·Ø±Ø§Ù (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
                 NameEn: "Delete Party Roles",
-                NameAr: "حذف أدوار الأطراف",
+                NameAr: "Ø­Ø°Ù Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ø£Ø·Ø±Ø§Ù",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
 
-            // ── Party Relationships ──
+            // â”€â”€ Party Relationships â”€â”€
             new(
                 Resource: "party-relationships",
                 Action: "view",
                 DescriptionEn: "View the list of Party Relationships and their basic information.",
-                DescriptionAr: "عرض قائمة علاقات الأطراف ومعلوماتهم الأساسية.",
+                DescriptionAr: "Ø¹Ø±Ø¶ Ù‚Ø§Ø¦Ù…Ø© Ø¹Ù„Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ù… Ø§Ù„Ø£Ø³Ø§Ø³ÙŠØ©.",
                 NameEn: "View Party Relationships",
-                NameAr: "عرض علاقات الأطراف",
+                NameAr: "Ø¹Ø±Ø¶ Ø¹Ù„Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -68,9 +71,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "party-relationships",
                 Action: "create",
                 DescriptionEn: "Create new Party Relationships records.",
-                DescriptionAr: "إنشاء سجلات علاقات الأطراف جديدة.",
+                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø¹Ù„Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù Ø¬Ø¯ÙŠØ¯Ø©.",
                 NameEn: "Create Party Relationships",
-                NameAr: "إنشاء علاقات الأطراف",
+                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø¹Ù„Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -78,9 +81,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "party-relationships",
                 Action: "update",
                 DescriptionEn: "Modify existing Party Relationships details.",
-                DescriptionAr: "تعديل تفاصيل علاقات الأطراف الحالي.",
+                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ ØªÙØ§ØµÙŠÙ„ Ø¹Ù„Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø­Ø§Ù„ÙŠ.",
                 NameEn: "Update Party Relationships",
-                NameAr: "تعديل علاقات الأطراف",
+                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø¹Ù„Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -88,21 +91,21 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "party-relationships",
                 Action: "delete",
                 DescriptionEn: "Delete a Party Relationships record (soft delete).",
-                DescriptionAr: "حذف سجل علاقات الأطراف (حذف مؤقت).",
+                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„ Ø¹Ù„Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
                 NameEn: "Delete Party Relationships",
-                NameAr: "حذف علاقات الأطراف",
+                NameAr: "Ø­Ø°Ù Ø¹Ù„Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
 
-            // ── Contact Points ──
+            // â”€â”€ Contact Points â”€â”€
             new(
                 Resource: "contact-points",
                 Action: "view",
                 DescriptionEn: "View the list of Contact Points and their basic information.",
-                DescriptionAr: "عرض قائمة نقاط الاتصال ومعلوماتهم الأساسية.",
+                DescriptionAr: "Ø¹Ø±Ø¶ Ù‚Ø§Ø¦Ù…Ø© Ù†Ù‚Ø§Ø· Ø§Ù„Ø§ØªØµØ§Ù„ ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ù… Ø§Ù„Ø£Ø³Ø§Ø³ÙŠØ©.",
                 NameEn: "View Contact Points",
-                NameAr: "عرض نقاط الاتصال",
+                NameAr: "Ø¹Ø±Ø¶ Ù†Ù‚Ø§Ø· Ø§Ù„Ø§ØªØµØ§Ù„",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -110,9 +113,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "contact-points",
                 Action: "create",
                 DescriptionEn: "Create new Contact Points records.",
-                DescriptionAr: "إنشاء سجلات نقاط الاتصال جديدة.",
+                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ù†Ù‚Ø§Ø· Ø§Ù„Ø§ØªØµØ§Ù„ Ø¬Ø¯ÙŠØ¯Ø©.",
                 NameEn: "Create Contact Points",
-                NameAr: "إنشاء نقاط الاتصال",
+                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ù†Ù‚Ø§Ø· Ø§Ù„Ø§ØªØµØ§Ù„",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -120,9 +123,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "contact-points",
                 Action: "update",
                 DescriptionEn: "Modify existing Contact Points details.",
-                DescriptionAr: "تعديل تفاصيل نقاط الاتصال الحالي.",
+                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ ØªÙØ§ØµÙŠÙ„ Ù†Ù‚Ø§Ø· Ø§Ù„Ø§ØªØµØ§Ù„ Ø§Ù„Ø­Ø§Ù„ÙŠ.",
                 NameEn: "Update Contact Points",
-                NameAr: "تعديل نقاط الاتصال",
+                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ù†Ù‚Ø§Ø· Ø§Ù„Ø§ØªØµØ§Ù„",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -130,21 +133,21 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "contact-points",
                 Action: "delete",
                 DescriptionEn: "Delete a Contact Points record (soft delete).",
-                DescriptionAr: "حذف سجل نقاط الاتصال (حذف مؤقت).",
+                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„ Ù†Ù‚Ø§Ø· Ø§Ù„Ø§ØªØµØ§Ù„ (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
                 NameEn: "Delete Contact Points",
-                NameAr: "حذف نقاط الاتصال",
+                NameAr: "Ø­Ø°Ù Ù†Ù‚Ø§Ø· Ø§Ù„Ø§ØªØµØ§Ù„",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
 
-            // ── Merge Candidates ──
+            // â”€â”€ Merge Candidates â”€â”€
             new(
                 Resource: "merge-candidates",
                 Action: "view",
                 DescriptionEn: "View the list of Merge Candidates and their basic information.",
-                DescriptionAr: "عرض قائمة مرشحو الدمج ومعلوماتهم الأساسية.",
+                DescriptionAr: "Ø¹Ø±Ø¶ Ù‚Ø§Ø¦Ù…Ø© Ù…Ø±Ø´Ø­Ùˆ Ø§Ù„Ø¯Ù…Ø¬ ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ù… Ø§Ù„Ø£Ø³Ø§Ø³ÙŠØ©.",
                 NameEn: "View Merge Candidates",
-                NameAr: "عرض مرشحو الدمج",
+                NameAr: "Ø¹Ø±Ø¶ Ù…Ø±Ø´Ø­Ùˆ Ø§Ù„Ø¯Ù…Ø¬",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -152,9 +155,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "merge-candidates",
                 Action: "create",
                 DescriptionEn: "Create new Merge Candidates records.",
-                DescriptionAr: "إنشاء سجلات مرشحو الدمج جديدة.",
+                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ù…Ø±Ø´Ø­Ùˆ Ø§Ù„Ø¯Ù…Ø¬ Ø¬Ø¯ÙŠØ¯Ø©.",
                 NameEn: "Create Merge Candidates",
-                NameAr: "إنشاء مرشحو الدمج",
+                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ù…Ø±Ø´Ø­Ùˆ Ø§Ù„Ø¯Ù…Ø¬",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -162,9 +165,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "merge-candidates",
                 Action: "update",
                 DescriptionEn: "Modify existing Merge Candidates details.",
-                DescriptionAr: "تعديل تفاصيل مرشحو الدمج الحالي.",
+                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ ØªÙØ§ØµÙŠÙ„ Ù…Ø±Ø´Ø­Ùˆ Ø§Ù„Ø¯Ù…Ø¬ Ø§Ù„Ø­Ø§Ù„ÙŠ.",
                 NameEn: "Update Merge Candidates",
-                NameAr: "تعديل مرشحو الدمج",
+                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ù…Ø±Ø´Ø­Ùˆ Ø§Ù„Ø¯Ù…Ø¬",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             ),
@@ -172,9 +175,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Resource: "merge-candidates",
                 Action: "delete",
                 DescriptionEn: "Delete a Merge Candidates record (soft delete).",
-                DescriptionAr: "حذف سجل مرشحو الدمج (حذف مؤقت).",
+                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„ Ù…Ø±Ø´Ø­Ùˆ Ø§Ù„Ø¯Ù…Ø¬ (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
                 NameEn: "Delete Merge Candidates",
-                NameAr: "حذف مرشحو الدمج",
+                NameAr: "Ø­Ø°Ù Ù…Ø±Ø´Ø­Ùˆ Ø§Ù„Ø¯Ù…Ø¬",
                 Category: "PartyKernel Management",
                 RequiredModule: "PartyKernel"
             )

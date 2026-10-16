@@ -1,12 +1,12 @@
-using Core.Application.Caching;
+﻿using Core.Application.Caching;
 using Core.Application.Abstractions;
 using Marketplace.Application.DTOs;
 
 namespace Marketplace.Application.Commands;
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  DEVELOPER PROFILE COMMANDS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Registers a new developer profile for a tenant, enabling them to publish apps.
 /// Requires the Marketplace.DeveloperPortal feature to be enabled for the tenant.
@@ -18,6 +18,9 @@ namespace Marketplace.Application.Commands;
 /// register/impersonate a developer profile under another tenant's identity. Kept on the
 /// wire contract only because this handler cannot change the Host controller's request shape.
 /// </param>
+/// <summary>
+/// Represents the RegisterDeveloperProfileCommand type.
+/// </summary>
 public sealed record RegisterDeveloperProfileCommand(
     Guid TenantId,
     string DeveloperName,
@@ -32,6 +35,9 @@ public sealed record RegisterDeveloperProfileCommand(
 }
 
 /// <summary>Updates an existing developer profile's public information.</summary>
+/// <summary>
+/// Represents the UpdateDeveloperProfileCommand type.
+/// </summary>
 public sealed record UpdateDeveloperProfileCommand(
     Guid Id,
     string DeveloperName,
@@ -54,11 +60,14 @@ public sealed record UpdateDeveloperProfileCommand(
 }
 
 /// <summary>Admin-only command that marks a developer as verified, enabling paid app publishing.</summary>
+/// <summary>
+/// Represents the VerifyDeveloperCommand type.
+/// </summary>
 public sealed record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP LISTING COMMANDS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Creates a new app listing in the marketplace, optionally assigning categories.</summary>
 /// <param name="DeveloperProfileId">
@@ -67,6 +76,9 @@ public sealed record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
 /// to be created under it -- a caller must not be able to publish a listing that appears to
 /// belong to another developer.
 /// </param>
+/// <summary>
+/// Represents the CreateAppListingCommand type.
+/// </summary>
 public sealed record CreateAppListingCommand(
     Guid PluginId,
     Guid DeveloperProfileId,
@@ -79,6 +91,9 @@ public sealed record CreateAppListingCommand(
 ) : ICommand<Guid>;
 
 /// <summary>Updates the metadata of an existing app listing (name, description, version, etc.).</summary>
+/// <summary>
+/// Represents the UpdateAppListingCommand type.
+/// </summary>
 public sealed record UpdateAppListingCommand(
     Guid Id,
     string Name,
@@ -103,20 +118,32 @@ public sealed record UpdateAppListingCommand(
 }
 
 /// <summary>Makes an app listing visible in the public storefront.</summary>
+/// <summary>
+/// Represents the PublishAppListingCommand type.
+/// </summary>
 public sealed record PublishAppListingCommand(Guid Id) : ICommand<bool>;
 
 /// <summary>Removes an app listing from the public storefront (does not delete).</summary>
+/// <summary>
+/// Represents the UnpublishAppListingCommand type.
+/// </summary>
 public sealed record UnpublishAppListingCommand(Guid Id) : ICommand<bool>;
 
 /// <summary>Toggles the featured/promoted status of an app listing in the hero section.</summary>
+/// <summary>
+/// Represents the FeatureAppListingCommand type.
+/// </summary>
 public sealed record FeatureAppListingCommand(Guid Id, bool IsFeatured) : ICommand<bool>;
 
 /// <summary>Soft-deletes an app listing and all associated data.</summary>
+/// <summary>
+/// Represents the DeleteAppListingCommand type.
+/// </summary>
 public sealed record DeleteAppListingCommand(Guid Id) : ICommand<bool>;
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP PRICING COMMANDS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Sets or updates the pricing configuration for an app listing (upsert behavior).</summary>
 /// <remarks>
@@ -130,6 +157,9 @@ public sealed record DeleteAppListingCommand(Guid Id) : ICommand<bool>;
 /// fallback and is shared with <see cref="UpdateAppListingCommand"/>, which the same controller
 /// also fronts -- a restriction on this key affects both writes.
 /// </remarks>
+/// <summary>
+/// Represents the SetAppPricingCommand type.
+/// </summary>
 public sealed record SetAppPricingCommand(
     Guid AppListingId,
     PricingModel Model,
@@ -141,11 +171,14 @@ public sealed record SetAppPricingCommand(
     public string RestrictableResource => "appcatalog";
 }
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP CATEGORY COMMANDS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Creates a new marketplace category for organizing app listings.</summary>
+/// <summary>
+/// Represents the CreateAppCategoryCommand type.
+/// </summary>
 public sealed record CreateAppCategoryCommand(
     string NameEn,
     string NameAr,
@@ -156,6 +189,9 @@ public sealed record CreateAppCategoryCommand(
 ) : ICommand<Guid>;
 
 /// <summary>Updates an existing marketplace category's metadata.</summary>
+/// <summary>
+/// Represents the UpdateAppCategoryCommand type.
+/// </summary>
 public sealed record UpdateAppCategoryCommand(
     Guid Id,
     string NameEn,
@@ -179,11 +215,14 @@ public sealed record UpdateAppCategoryCommand(
 }
 
 /// <summary>Soft-deletes a marketplace category (listings are unaffected).</summary>
+/// <summary>
+/// Represents the DeleteAppCategoryCommand type.
+/// </summary>
 public sealed record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>;
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP SUBMISSION COMMANDS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Submits a specific plugin version for marketplace review. Creates a review task.
 /// Requires Marketplace.MaxPublishedApps quota check.
@@ -198,19 +237,28 @@ public sealed record SubmitAppForReviewCommand(
 }
 
 /// <summary>Admin approves a submission, auto-publishing the listing to the storefront.</summary>
+/// <summary>
+/// Represents the ApproveSubmissionCommand type.
+/// </summary>
 public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
 /// <summary>Admin rejects a submission with feedback — developer must fix and resubmit.</summary>
+/// <summary>
+/// Represents the RejectSubmissionCommand type.
+/// </summary>
 public sealed record RejectSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
 /// <summary>Admin requests specific revisions before re-evaluation of the submission.</summary>
+/// <summary>
+/// Represents the RequestRevisionsCommand type.
+/// </summary>
 public sealed record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP REVIEW COMMANDS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// <summary>Creates a new user review for an app listing (1–5 rating + text). One review per user per app.
+/// <summary>Creates a new user review for an app listing (1â€“5 rating + text). One review per user per app.
 /// Requires Marketplace.Reviews feature to be enabled.
 /// </summary>
 /// <param name="TenantId">
@@ -221,6 +269,9 @@ public sealed record RequestRevisionsCommand(Guid SubmissionId, string Feedback)
 /// this handler cannot change the Host controller's request shape.
 /// </param>
 /// <param name="UserId">SECURITY: not trusted -- see <paramref name="TenantId"/>.</param>
+/// <summary>
+/// Represents the CreateAppReviewCommand type.
+/// </summary>
 public sealed record CreateAppReviewCommand(
     Guid AppListingId,
     Guid TenantId,
@@ -234,11 +285,14 @@ public sealed record CreateAppReviewCommand(
 }
 
 /// <summary>Admin-moderates (soft-deletes) an inappropriate app review.</summary>
+/// <summary>
+/// Represents the DeleteAppReviewCommand type.
+/// </summary>
 public sealed record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP PURCHASE COMMANDS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Records a purchase transaction when a tenant buys/installs a paid app.
 /// Requires Marketplace.Catalog feature to be enabled for the tenant.
@@ -251,6 +305,9 @@ public sealed record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
 /// purchase/install record to another tenant. Kept on the wire contract only because this
 /// handler cannot change the Host controller's request shape.
 /// </param>
+/// <summary>
+/// Represents the PurchaseAppCommand type.
+/// </summary>
 public sealed record PurchaseAppCommand(
     Guid AppListingId,
     Guid TenantId

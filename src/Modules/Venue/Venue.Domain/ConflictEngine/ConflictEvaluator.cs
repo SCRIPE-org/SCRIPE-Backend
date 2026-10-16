@@ -242,8 +242,8 @@ public static class ConflictEvaluator
         var keys = new List<ResourceBucketKey>();
 
         foreach (var resourceId in resourceIds)
-        foreach (var bucketStart in buckets)
-            keys.Add(new ResourceBucketKey(resourceId, bucketStart));
+            foreach (var bucketStart in buckets)
+                keys.Add(new ResourceBucketKey(resourceId, bucketStart));
 
         keys.Sort();
         return keys;

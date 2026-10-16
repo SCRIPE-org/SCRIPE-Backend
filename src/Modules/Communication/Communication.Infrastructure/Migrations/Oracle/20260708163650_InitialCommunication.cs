@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Communication.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the InitialCommunication type.
+    /// </summary>
     public partial class InitialCommunication : Migration
     {
         /// <inheritdoc />

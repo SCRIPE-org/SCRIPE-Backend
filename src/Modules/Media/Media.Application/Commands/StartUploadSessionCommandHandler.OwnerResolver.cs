@@ -1,10 +1,13 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Media.Domain.Entities;
 
 namespace Media.Application.Commands;
 
+/// <summary>
+/// Represents the StartUploadSessionCommandHandler type.
+/// </summary>
 public sealed partial class StartUploadSessionCommandHandler
 {
     /// <summary>

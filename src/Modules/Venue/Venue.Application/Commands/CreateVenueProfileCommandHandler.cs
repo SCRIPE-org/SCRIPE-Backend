@@ -11,6 +11,9 @@ namespace Venue.Application.Commands;
 using Entity = Venue.Domain.Entities.VenueProfile;
 
 /// <summary>Handler for CreateVenueProfileCommand.</summary>
+/// <summary>
+/// Represents the CreateVenueProfileCommandHandler type.
+/// </summary>
 public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVenueProfileCommand, Result<string>>
 {
     private readonly IVenueProfileRepository _repository;

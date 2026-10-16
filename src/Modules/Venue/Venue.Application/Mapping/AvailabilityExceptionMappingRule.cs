@@ -6,6 +6,9 @@ namespace Venue.Application.Mapping;
 using Entity = Venue.Domain.Entities.AvailabilityException;
 
 /// <summary>Explicit mapping rule for AvailabilityException entity DTOs.</summary>
+/// <summary>
+/// Represents the AvailabilityExceptionMappingRule type.
+/// </summary>
 public sealed class AvailabilityExceptionMappingRule : IDeclaredObjectMappingRule
 {
     private static readonly ObjectMappingPair[] MappingPairs =

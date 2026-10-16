@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
@@ -62,5 +62,8 @@ namespace CustomFields.Application.Queries;
 /// A key registered in <c>IEntityTypeRegistry</c>. Validated, so a typo returns a clear error instead
 /// of an empty workbook that looks like "no values exist".
 /// </param>
+/// <summary>
+/// Represents the ExportCustomFieldValuesQuery type.
+/// </summary>
 public sealed record ExportCustomFieldValuesQuery(string EntityTypeKey)
     : IQuery<Result<ExportResult>>;

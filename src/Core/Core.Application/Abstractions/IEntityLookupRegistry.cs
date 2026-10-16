@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 
 namespace Core.Application.Abstractions;
@@ -27,6 +27,9 @@ namespace Core.Application.Abstractions;
 /// member kept for historical assignments). A picker may grey it out. Soft-deleted rows are not
 /// returned at all, so this never means "deleted".
 /// </param>
+/// <summary>
+/// Represents the EntityLookupItem type.
+/// </summary>
 public sealed record EntityLookupItem(Guid Id, string DisplayName, string? Secondary, bool IsActive);
 
 /// <summary>
@@ -57,6 +60,9 @@ public sealed record EntityLookupItem(Guid Id, string DisplayName, string? Secon
 /// which for a referenceable RECORD means "belongs to the platform", not "shared with everyone"; see
 /// <see cref="EntityLookupScope"/> for why those two readings of null must not be conflated.
 /// </param>
+/// <summary>
+/// Represents the EntityLookupRow type.
+/// </summary>
 public sealed record EntityLookupRow(EntityLookupItem Item, Guid? TenantId);
 
 /// <summary>
@@ -66,6 +72,9 @@ public sealed record EntityLookupRow(EntityLookupItem Item, Guid? TenantId);
 /// <param name="Search">Free-text filter, provider-defined which columns it matches. Null or blank means unfiltered.</param>
 /// <param name="Page">1-based. Values below 1 are clamped by <see cref="PagedResult{T}"/>.</param>
 /// <param name="PageSize">Clamped to <see cref="PagedResult{T}.MaxPageSize"/> by <see cref="PagedResult{T}"/>.</param>
+/// <summary>
+/// Represents the EntityLookupRequest type.
+/// </summary>
 public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, int Page, int PageSize);
 
 /// <summary>

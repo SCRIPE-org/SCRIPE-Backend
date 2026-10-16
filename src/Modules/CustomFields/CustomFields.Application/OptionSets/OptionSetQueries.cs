@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 
@@ -19,7 +19,13 @@ namespace CustomFields.Application.OptionSets;
 public sealed record GetOptionSetsQuery : IQuery<Result<IReadOnlyList<OptionSetResponse>>>;
 
 /// <summary>One set with its whole version chain.</summary>
+/// <summary>
+/// Represents the GetOptionSetByIdQuery type.
+/// </summary>
 public sealed record GetOptionSetByIdQuery(string Id) : IQuery<Result<OptionSetDetailResponse>>;
 
 /// <summary>One version with its full item list.</summary>
+/// <summary>
+/// Represents the GetOptionSetVersionQuery type.
+/// </summary>
 public sealed record GetOptionSetVersionQuery(string Id) : IQuery<Result<OptionSetVersionResponse>>;

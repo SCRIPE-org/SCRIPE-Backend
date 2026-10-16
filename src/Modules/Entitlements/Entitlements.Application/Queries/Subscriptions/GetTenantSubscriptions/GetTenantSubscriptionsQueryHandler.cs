@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
+﻿using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
 
 /// <summary>Handler for GetTenantSubscriptionsQuery.</summary>
+/// <summary>
+/// Represents the GetTenantSubscriptionsQueryHandler type.
+/// </summary>
 public sealed class GetTenantSubscriptionsQueryHandler
     : IRequestHandler<GetTenantSubscriptionsQuery, Result<List<SubscriptionListResponse>>>
 {

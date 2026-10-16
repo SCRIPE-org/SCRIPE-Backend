@@ -1,5 +1,8 @@
-namespace Integrations.Application.DTOs;
+﻿namespace Integrations.Application.DTOs;
 
+/// <summary>
+/// Represents the ApiKeyStatsResponse type.
+/// </summary>
 public sealed record ApiKeyStatsResponse(
     long TotalHits,
     long TotalSuccessHits,

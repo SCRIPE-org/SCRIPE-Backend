@@ -1,4 +1,4 @@
-namespace Entitlements.Application.Abstractions;
+﻿namespace Entitlements.Application.Abstractions;
 
 /// <summary>
 /// Safely advances one commission invoice through its durable provider charge lifecycle.
@@ -17,6 +17,9 @@ public interface ICommissionChargeProcessor
 }
 
 /// <summary>Outcome returned after safely advancing a commission invoice.</summary>
+/// <summary>
+/// Represents the CommissionChargeProcessingResult type.
+/// </summary>
 public sealed record CommissionChargeProcessingResult(
     CommissionChargeProcessingStatus Status,
     string? Reason = null,
@@ -40,6 +43,9 @@ public sealed record CommissionChargeProcessingResult(
 }
 
 /// <summary>High-level durable commission charge outcomes.</summary>
+/// <summary>
+/// Represents the CommissionChargeProcessingStatus type.
+/// </summary>
 public enum CommissionChargeProcessingStatus
 {
     /// <summary>Invoice payment is durably completed.</summary>

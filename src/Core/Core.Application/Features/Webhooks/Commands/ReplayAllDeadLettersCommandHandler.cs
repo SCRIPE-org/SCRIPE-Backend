@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
@@ -11,10 +11,13 @@ using Microsoft.Extensions.Logging;
 namespace Core.Application.Features.Webhooks.Commands;
 
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  REPLAY ALL DEAD LETTERS FOR A SUBSCRIPTION
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Represents the ReplayAllDeadLettersCommandHandler type.
+/// </summary>
 public sealed class ReplayAllDeadLettersCommandHandler
     : IRequestHandler<ReplayAllDeadLettersCommand, Result>
 {

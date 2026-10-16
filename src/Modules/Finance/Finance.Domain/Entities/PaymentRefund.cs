@@ -1,9 +1,12 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 
 namespace Finance.Domain.Entities;
 
 /// <summary>Explicit operator-recorded return of funds. It is a correction fact, never a delete
 /// or edit of the original payment/allocation history.</summary>
+/// <summary>
+/// Represents the PaymentRefund type.
+/// </summary>
 public sealed class PaymentRefund : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }

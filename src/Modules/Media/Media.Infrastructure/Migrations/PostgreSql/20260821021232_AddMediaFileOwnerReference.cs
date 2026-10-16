@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Media.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddMediaFileOwnerReference type.
+    /// </summary>
     public partial class AddMediaFileOwnerReference : Migration
     {
         /// <inheritdoc />

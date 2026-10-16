@@ -404,15 +404,27 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         var option3Id = Guid.NewGuid();
         var option1 = new FieldOption
         {
-            Id = option1Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-1", LabelEn = "Red",
+            Id = option1Id,
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-1",
+            LabelEn = "Red",
         };
         var option2 = new FieldOption
         {
-            Id = option2Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-2", LabelEn = "Green",
+            Id = option2Id,
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-2",
+            LabelEn = "Green",
         };
         var option3 = new FieldOption
         {
-            Id = option3Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-3", LabelEn = "Blue",
+            Id = option3Id,
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-3",
+            LabelEn = "Blue",
         };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
@@ -495,15 +507,27 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         };
         var option1 = new FieldOption
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-1", LabelEn = "Old1",
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-1",
+            LabelEn = "Old1",
         };
         var option2 = new FieldOption
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-2", LabelEn = "Old2",
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-2",
+            LabelEn = "Old2",
         };
         var option3 = new FieldOption
         {
-            Id = Guid.NewGuid(), TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-3", LabelEn = "Old3",
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-3",
+            LabelEn = "Old3",
         };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
@@ -585,15 +609,27 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         var option3Id = Guid.NewGuid();
         var option1 = new FieldOption
         {
-            Id = option1Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-1", LabelEn = "Old1",
+            Id = option1Id,
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-1",
+            LabelEn = "Old1",
         };
         var option2 = new FieldOption
         {
-            Id = option2Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-2", LabelEn = "Old2",
+            Id = option2Id,
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-2",
+            LabelEn = "Old2",
         };
         var option3 = new FieldOption
         {
-            Id = option3Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-3", LabelEn = "Old3",
+            Id = option3Id,
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-3",
+            LabelEn = "Old3",
         };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
@@ -1361,9 +1397,14 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     {
         var field = new Entity
         {
-            Id = ReverseFieldId, TenantId = _tenantId, EntityTypeKey = "party.person", Key = key,
-            LabelEn = "Reason", ValueType = CustomFieldValueType.Text,
-            IsRequired = isRequired, IsActive = isActive,
+            Id = ReverseFieldId,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = key,
+            LabelEn = "Reason",
+            ValueType = CustomFieldValueType.Text,
+            IsRequired = isRequired,
+            IsActive = isActive,
         };
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(field.Id);
         _repository.GetByIdAsync(field.Id, Arg.Any<CancellationToken>()).Returns(field);

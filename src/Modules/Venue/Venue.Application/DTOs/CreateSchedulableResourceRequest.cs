@@ -4,6 +4,9 @@ using Venue.Domain.Entities;
 namespace Venue.Application.DTOs;
 
 /// <summary>Request DTO for creating a schedulableResource.</summary>
+/// <summary>
+/// Represents the CreateSchedulableResourceRequest type.
+/// </summary>
 public sealed record CreateSchedulableResourceRequest(
     [Required] string FacilityResourceProfileId,
     [Required][MaxLength(200)] string Name,
@@ -13,5 +16,6 @@ public sealed record CreateSchedulableResourceRequest(
     [MaxLength(100)] string? NamedUnitLabel,
     int UnitCount,
     ResourceAllocationMode AllocationMode,
-    int MaxConcurrentUsage
+    int MaxConcurrentUsage,
+    BookingSlotPolicyInput? SlotPolicy = null
 );

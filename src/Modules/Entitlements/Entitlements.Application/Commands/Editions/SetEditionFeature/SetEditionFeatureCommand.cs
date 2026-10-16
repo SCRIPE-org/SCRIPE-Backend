@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Editions.SetEditionFeature;
+﻿using Entitlements.Application.Commands.Editions.SetEditionFeature;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -26,6 +26,9 @@ namespace Entitlements.Application.Commands.Editions.SetEditionFeature;
 /// cleared by the repository anyway -- a real bypass. Blanket is the safe choice for the whole
 /// command as a result.
 /// </remarks>
+/// <summary>
+/// Represents the SetEditionFeatureCommand type.
+/// </summary>
 public sealed record SetEditionFeatureCommand(
     string EditionId,
     string FeatureId,

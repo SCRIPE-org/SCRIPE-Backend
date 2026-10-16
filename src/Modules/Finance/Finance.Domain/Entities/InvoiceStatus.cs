@@ -1,5 +1,8 @@
-namespace Finance.Domain.Entities;
+﻿namespace Finance.Domain.Entities;
 
+/// <summary>
+/// Represents the InvoiceStatus type.
+/// </summary>
 public enum InvoiceStatus
 {
     Draft = 0,

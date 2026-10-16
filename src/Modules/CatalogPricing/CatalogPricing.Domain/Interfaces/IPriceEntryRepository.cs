@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Domain.Interfaces;
@@ -21,6 +21,9 @@ public sealed record EffectivePriceBookEntry(
     DateTime? EffectiveToUtc);
 
 /// <summary>PriceEntry repository interface.</summary>
+/// <summary>
+/// Represents the IPriceEntryRepository type.
+/// </summary>
 public interface IPriceEntryRepository : IRepository<Entity, Guid>
 {
     /// <summary>All price entries within a given price book version.</summary>

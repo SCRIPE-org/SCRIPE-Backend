@@ -1,8 +1,11 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using Finance.Domain.Entities;
 
 namespace Finance.Domain.Interfaces;
 
+/// <summary>
+/// Represents the ICustomerInvoiceRepository type.
+/// </summary>
 public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
 {
     Task<bool> InvoiceNumberExistsAsync(string invoiceNumber, CancellationToken ct = default);

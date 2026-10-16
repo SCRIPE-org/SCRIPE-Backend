@@ -371,6 +371,21 @@ public class AdminLoginCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ValidCredentials_WithOversizedDeviceInfo_StillIssuesSession()
+    {
+        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        SetupSuccessfulLogin(admin);
+        var command = CreateCommand("goodadmin") with { DeviceInfo = new string('x', 501) };
+
+        var result = await _sut.Handle(command, CancellationToken.None);
+
+        result.ShouldBeSuccess();
+        await _refreshTokenRepo.Received(1).AddAsync(
+            Arg.Is<RefreshToken>(rt => rt.AdminId == admin.Id && rt.DeviceInfo == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ValidCredentials_PrimesPermissionCache()
     {
         var admin = new AdminBuilder().WithUsername("goodadmin").Build();

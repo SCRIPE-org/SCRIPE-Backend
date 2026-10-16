@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -9,6 +9,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.IdentityContext;
 
+/// <summary>
+/// Represents the RevokeScopedAccessCommandHandler type.
+/// </summary>
 public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeScopedAccessCommand, Result>
 {
     private readonly IScopeGrantRepository _scopeGrants;

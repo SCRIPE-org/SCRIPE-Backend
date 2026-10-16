@@ -1,4 +1,4 @@
-using Compliance.Domain.Entities;
+﻿using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
@@ -11,6 +11,9 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// and automated enforcement schedules across tenant scopes.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the RetentionPolicyRepository type.
+/// </summary>
 public class RetentionPolicyRepository(ComplianceDbContext context)
     : Repository<RetentionPolicy, Guid>(context), IRetentionPolicyRepository
 {
@@ -46,6 +49,9 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
 /// anonymized, or purged during automated cleanup cycles.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
+/// <summary>
+/// Represents the RetentionExecutionRepository type.
+/// </summary>
 public class RetentionExecutionRepository(ComplianceDbContext context)
     : Repository<RetentionExecution, Guid>(context), IRetentionExecutionRepository
 {

@@ -17,7 +17,10 @@ public class PriceBookVersionRepositoryTests
         var priceBookId = Guid.NewGuid();
         var version = new PriceBookVersion
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, PriceBookId = priceBookId, VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            PriceBookId = priceBookId,
+            VersionNumber = 1,
             Status = PriceBookVersionStatus.Draft,
             EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
@@ -67,20 +70,29 @@ public class PriceBookVersionRepositoryTests
 
         var draftButInWindow = new PriceBookVersion
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, PriceBookId = bookId, VersionNumber = 1,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            PriceBookId = bookId,
+            VersionNumber = 1,
             Status = PriceBookVersionStatus.Draft, // not published -- must not match
             EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
         var publishedButExpired = new PriceBookVersion
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, PriceBookId = bookId, VersionNumber = 2,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            PriceBookId = bookId,
+            VersionNumber = 2,
             Status = PriceBookVersionStatus.Published,
             EffectiveFromUtc = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             EffectiveToUtc = new DateTime(2025, 12, 31, 0, 0, 0, DateTimeKind.Utc),
         };
         var publishedAndEffective = new PriceBookVersion
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, PriceBookId = bookId, VersionNumber = 3,
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            PriceBookId = bookId,
+            VersionNumber = 3,
             Status = PriceBookVersionStatus.Published,
             EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             EffectiveToUtc = null,

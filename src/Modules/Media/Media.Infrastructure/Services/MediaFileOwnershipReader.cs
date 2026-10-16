@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Media.Domain.Entities;
 
@@ -36,6 +36,9 @@ namespace Media.Infrastructure.Services;
 /// never match any record.
 /// </para>
 /// </remarks>
+/// <summary>
+/// Represents the MediaFileOwnershipReader type.
+/// </summary>
 public sealed class MediaFileOwnershipReader(IRepository<MediaFile, Guid> mediaFiles)
     : IMediaFileOwnershipReader
 {

@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Entitlements.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddCommissionChargeAttempts type.
+    /// </summary>
     public partial class AddCommissionChargeAttempts : Migration
     {
         /// <inheritdoc />

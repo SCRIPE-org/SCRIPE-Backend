@@ -1,8 +1,8 @@
-namespace Identity.Application.DTOs.Auth;
+﻿namespace Identity.Application.DTOs.Auth;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Passkey / WebAuthn DTOs
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Options sent to the browser for WebAuthn registration ceremony (navigator.credentials.create).
@@ -34,15 +34,27 @@ public sealed record PasskeyAuthenticationOptions(
 );
 
 /// <summary>Credential type + algorithm pair</summary>
+/// <summary>
+/// Represents the PublicKeyCredentialParam type.
+/// </summary>
 public sealed record PublicKeyCredentialParam(string Type, int Alg);
 
 /// <summary>Credential to exclude during registration (already registered)</summary>
+/// <summary>
+/// Represents the ExcludeCredential type.
+/// </summary>
 public sealed record ExcludeCredential(string Id, string Type, IReadOnlyList<string>? Transports);
 
 /// <summary>Credential allowed during authentication</summary>
+/// <summary>
+/// Represents the AllowCredential type.
+/// </summary>
 public sealed record AllowCredential(string Id, string Type, IReadOnlyList<string>? Transports);
 
 /// <summary>Authenticator selection criteria for registration</summary>
+/// <summary>
+/// Represents the AuthenticatorSelection type.
+/// </summary>
 public sealed record AuthenticatorSelection(
     string ResidentKey,
     string UserVerification,
@@ -50,6 +62,9 @@ public sealed record AuthenticatorSelection(
 );
 
 /// <summary>Result of passkey registration</summary>
+/// <summary>
+/// Represents the PasskeyRegistrationResult type.
+/// </summary>
 public sealed record PasskeyRegistrationResult(
     string PasskeyId,       // Encrypted
     string DeviceName,
@@ -58,6 +73,9 @@ public sealed record PasskeyRegistrationResult(
 );
 
 /// <summary>Passkey info for management UI</summary>
+/// <summary>
+/// Represents the PasskeyListResponse type.
+/// </summary>
 public sealed record PasskeyListResponse(
     string Id,              // Encrypted
     string DeviceName,
@@ -68,14 +86,20 @@ public sealed record PasskeyListResponse(
     bool IsDiscoverable
 );
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Passkey Request DTOs (controller body deserialization)
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Request body for POST /passkeys/registration/begin</summary>
+/// <summary>
+/// Represents the BeginPasskeyRegistrationRequest type.
+/// </summary>
 public sealed record BeginPasskeyRegistrationRequest(string? DeviceName = null);
 
 /// <summary>Request body for POST /passkeys/registration/complete</summary>
+/// <summary>
+/// Represents the CompletePasskeyRegistrationRequest type.
+/// </summary>
 public sealed record CompletePasskeyRegistrationRequest(
     string AttestationObjectBase64,
     string ClientDataJsonBase64,
@@ -84,12 +108,18 @@ public sealed record CompletePasskeyRegistrationRequest(
 );
 
 /// <summary>Request body for POST /passkeys/authentication/begin</summary>
+/// <summary>
+/// Represents the BeginPasskeyAuthenticationRequest type.
+/// </summary>
 public sealed record BeginPasskeyAuthenticationRequest(
     string? Identifier,
     string? TenantId
 );
 
 /// <summary>Request body for POST /passkeys/authentication/verify</summary>
+/// <summary>
+/// Represents the VerifyPasskeyAuthenticationRequest type.
+/// </summary>
 public sealed record VerifyPasskeyAuthenticationRequest(
     string CredentialIdBase64,
     string AuthenticatorDataBase64,
@@ -101,13 +131,19 @@ public sealed record VerifyPasskeyAuthenticationRequest(
 );
 
 /// <summary>Request body for PATCH /passkeys/{id}/name</summary>
+/// <summary>
+/// Represents the RenamePasskeyRequest type.
+/// </summary>
 public sealed record RenamePasskeyRequest(string NewName);
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // QR Login DTOs
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Response for QR session creation</summary>
+/// <summary>
+/// Represents the QrSessionCreatedResponse type.
+/// </summary>
 public sealed record QrSessionCreatedResponse(
     /// <summary>Encrypted session ID (for polling)</summary>
     string SessionId,
@@ -119,6 +155,9 @@ public sealed record QrSessionCreatedResponse(
 );
 
 /// <summary>Response for QR session status polling</summary>
+/// <summary>
+/// Represents the QrSessionStatusResponse type.
+/// </summary>
 public sealed record QrSessionStatusResponse(
     /// <summary>"pending", "scanned", "approved", "expired", "rejected", "consumed"</summary>
     string Status,
@@ -135,6 +174,9 @@ public sealed record QrSessionStatusResponse(
 );
 
 /// <summary>Confirmation shown to approver before they approve/reject</summary>
+/// <summary>
+/// Represents the QrApprovalConfirmation type.
+/// </summary>
 public sealed record QrApprovalConfirmation(
     string SessionId,
     string InitiatorIp,
@@ -144,28 +186,43 @@ public sealed record QrApprovalConfirmation(
 );
 
 /// <summary>Request body for POST /qr-login/session</summary>
+/// <summary>
+/// Represents the CreateQrSessionRequest type.
+/// </summary>
 public sealed record CreateQrSessionRequest(string? TenantId);
 
 /// <summary>Request body for POST /qr-login/approve</summary>
+/// <summary>
+/// Represents the ApproveQrSessionRequest type.
+/// </summary>
 public sealed record ApproveQrSessionRequest(
     string SessionToken,
     string? DeviceInfo
 );
 
 /// <summary>Request body for POST /qr-login/reject</summary>
+/// <summary>
+/// Represents the RejectQrSessionRequest type.
+/// </summary>
 public sealed record RejectQrSessionRequest(string SessionToken);
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Phone OTP Login DTOs
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>Request body for POST /phone-otp/request</summary>
+/// <summary>
+/// Represents the RequestPhoneOtpLoginRequest type.
+/// </summary>
 public sealed record RequestPhoneOtpLoginRequest(
     string Identifier,
     string? TenantId
 );
 
 /// <summary>Response for phone OTP request (includes masked phone for UX)</summary>
+/// <summary>
+/// Represents the PhoneOtpRequestResponse type.
+/// </summary>
 public sealed record PhoneOtpRequestResponse(
     bool Sent,
     /// <summary>Masked phone number: "••••1234"</summary>
@@ -175,6 +232,9 @@ public sealed record PhoneOtpRequestResponse(
 );
 
 /// <summary>Request body for POST /phone-otp/verify</summary>
+/// <summary>
+/// Represents the VerifyPhoneOtpLoginRequest type.
+/// </summary>
 public sealed record VerifyPhoneOtpLoginRequest(
     string Identifier,
     string Code,

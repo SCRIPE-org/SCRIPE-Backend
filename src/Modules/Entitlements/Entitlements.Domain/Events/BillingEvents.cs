@@ -1,8 +1,11 @@
-using Core.Domain.Events;
+﻿using Core.Domain.Events;
 
 namespace Entitlements.Domain.Events;
 
 /// <summary>Raised when a new invoice is created.</summary>
+/// <summary>
+/// Represents the InvoiceCreatedEvent type.
+/// </summary>
 public record InvoiceCreatedEvent(
     Guid InvoiceId,
     Guid TenantId,
@@ -11,6 +14,9 @@ public record InvoiceCreatedEvent(
 ) : DomainEvent;
 
 /// <summary>Raised when an invoice is paid (via webhook or manual confirmation).</summary>
+/// <summary>
+/// Represents the InvoicePaidEvent type.
+/// </summary>
 public record InvoicePaidEvent(
     Guid InvoiceId,
     Guid TenantId,
@@ -20,6 +26,9 @@ public record InvoicePaidEvent(
 ) : DomainEvent;
 
 /// <summary>Raised when a payment attempt fails.</summary>
+/// <summary>
+/// Represents the PaymentFailedEvent type.
+/// </summary>
 public record PaymentFailedEvent(
     Guid TenantId,
     Guid? SubscriptionId,
@@ -28,6 +37,9 @@ public record PaymentFailedEvent(
 ) : DomainEvent;
 
 /// <summary>Raised when a subscription transitions to Active after payment.</summary>
+/// <summary>
+/// Represents the SubscriptionActivatedByPaymentEvent type.
+/// </summary>
 public record SubscriptionActivatedByPaymentEvent(
     Guid SubscriptionId,
     Guid TenantId,
@@ -36,7 +48,7 @@ public record SubscriptionActivatedByPaymentEvent(
 ) : DomainEvent;
 
 /// <summary>
-/// Raised when a Tier 2 UserSubscription transitions PendingPayment → Active
+/// Raised when a Tier 2 UserSubscription transitions PendingPayment â†’ Active
 /// after a successful Stripe Connect payment. Triggers the confirmation email
 /// with PDF receipt to the end user.
 /// </summary>
@@ -52,7 +64,7 @@ public record UserSubscriptionActivatedByPaymentEvent(
 ) : DomainEvent;
 
 /// <summary>
-/// Raised when a CommissionInvoice is finalized (Draft → Pending) by the invoicing job.
+/// Raised when a CommissionInvoice is finalized (Draft â†’ Pending) by the invoicing job.
 /// Triggers an email notification to the tenant with invoice details.
 /// </summary>
 public record CommissionInvoiceCreatedEvent(

@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -75,6 +75,9 @@ public sealed record GetFieldVersionsQuery(string FieldId) : IQuery<Result<Field
 /// that already has the option-set list loaded (it carries each set's own published version id) to
 /// resolve a display name locally, without a second round trip.
 /// </param>
+/// <summary>
+/// Represents the FieldVersionSummary type.
+/// </summary>
 public sealed record FieldVersionSummary(
     string Id,
     int VersionNumber,
@@ -98,6 +101,9 @@ public sealed record FieldVersionsResponse(
     bool HasDraft,
     int? PublishedVersionNumber);
 
+/// <summary>
+/// Represents the GetFieldVersionsQueryHandler type.
+/// </summary>
 public sealed class GetFieldVersionsQueryHandler
     : IRequestHandler<GetFieldVersionsQuery, Result<FieldVersionsResponse>>
 {

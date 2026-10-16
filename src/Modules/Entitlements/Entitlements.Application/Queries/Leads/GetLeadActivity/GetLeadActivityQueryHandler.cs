@@ -1,4 +1,4 @@
-
+﻿
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Entitlements.Application.Queries.Leads.GetLeadActivity;
 namespace Entitlements.Application.Queries.Leads.GetLeadActivity;
 
 /// <summary>Returns the ordered activity timeline for a specific lead.</summary>
+/// <summary>
+/// Represents the GetLeadActivityQuery type.
+/// </summary>
 public sealed record GetLeadActivityQuery(string EncryptedLeadId)
     : IQuery<Result<IReadOnlyList<LeadActivityResponse>>>;
 

@@ -1,6 +1,9 @@
-namespace Entitlements.Domain.Entities;
+﻿namespace Entitlements.Domain.Entities;
 
 /// <summary>Lifecycle status of an invoice.</summary>
+/// <summary>
+/// Represents the InvoiceStatus type.
+/// </summary>
 public enum InvoiceStatus
 {
     /// <summary>Invoice created but not yet finalized.</summary>

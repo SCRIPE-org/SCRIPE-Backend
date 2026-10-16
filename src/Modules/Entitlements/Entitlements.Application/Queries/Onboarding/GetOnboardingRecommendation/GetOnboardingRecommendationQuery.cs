@@ -1,4 +1,4 @@
-using Entitlements.Application.DTOs.Onboarding;
+﻿using Entitlements.Application.DTOs.Onboarding;
 
 namespace Entitlements.Application.Queries.Onboarding.GetOnboardingRecommendation;
 
@@ -12,6 +12,9 @@ public sealed record GetOnboardingRecommendationQuery(
 ) : IQuery<Result<OnboardingRecommendationDto>>;
 
 /// <summary>A single answer from the user: question key + selected option values.</summary>
+/// <summary>
+/// Represents the AnswerInput type.
+/// </summary>
 public sealed record AnswerInput(
     string QuestionKey,
     IReadOnlyList<string> SelectedValues

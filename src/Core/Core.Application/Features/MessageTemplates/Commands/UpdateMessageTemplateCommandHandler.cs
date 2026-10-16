@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
@@ -8,6 +8,9 @@ using Scriban;
 namespace Core.Application.Features.MessageTemplates.Commands;
 
 
+/// <summary>
+/// Represents the UpdateMessageTemplateCommandHandler type.
+/// </summary>
 public sealed class UpdateMessageTemplateCommandHandler
     : IRequestHandler<UpdateMessageTemplateCommand, Result>
 {

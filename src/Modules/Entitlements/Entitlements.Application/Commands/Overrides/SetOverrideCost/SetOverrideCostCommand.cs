@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Overrides.SetOverrideCost;
+﻿using Entitlements.Application.Commands.Overrides.SetOverrideCost;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -19,6 +19,9 @@ namespace Entitlements.Application.Commands.Overrides.SetOverrideCost;
 /// refuses the entire write. See
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 4.
 /// </remarks>
+/// <summary>
+/// Represents the SetOverrideCostCommand type.
+/// </summary>
 public sealed record SetOverrideCostCommand(string OverrideId, decimal AmountUsd, string? Reason)
     : ICommand,
         IInvalidatesCache,

@@ -1,4 +1,4 @@
-using Core.Domain.Abstractions;
+﻿using Core.Domain.Abstractions;
 using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Domain.Interfaces;
@@ -6,6 +6,9 @@ namespace CatalogPricing.Domain.Interfaces;
 using Entity = Entities.PriceBookVersion;
 
 /// <summary>PriceBookVersion repository interface.</summary>
+/// <summary>
+/// Represents the IPriceBookVersionRepository type.
+/// </summary>
 public interface IPriceBookVersionRepository : IRepository<Entity, Guid>
 {
     /// <summary>All versions of a given price book, newest <see cref="Entity.VersionNumber"/> first.</summary>

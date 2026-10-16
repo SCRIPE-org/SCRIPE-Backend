@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -16,6 +16,9 @@ namespace Core.Application.Behaviors;
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type (must be Result or Result&lt;T&gt;)</typeparam>
+/// <summary>
+/// Represents the FeatureCheckBehavior type.
+/// </summary>
 public sealed class FeatureCheckBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull

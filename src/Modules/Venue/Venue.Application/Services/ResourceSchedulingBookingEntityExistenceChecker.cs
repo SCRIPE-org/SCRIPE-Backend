@@ -3,6 +3,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Services;
 
+/// <summary>
+/// Represents the ResourceSchedulingBookingEntityExistenceChecker type.
+/// </summary>
 public sealed class ResourceSchedulingBookingEntityExistenceChecker(
     ISchedulableResourceRepository schedulableResources,
     IReservationRepository reservations,

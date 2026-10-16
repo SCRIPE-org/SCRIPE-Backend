@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Connect.CreateConnectAccount;
+﻿using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 using Entitlements.Application.Queries.Commissions.GetEligibleTenantsForConnect;
@@ -25,10 +25,10 @@ namespace API.Controllers;
 /// Manages tenant Connect Express account onboarding, commission rates, and dashboard access.
 ///
 /// SECURITY COMPLIANCE:
-/// - OWASP A01: Broken Access Control → [AdminOnly] + [PermissionRequired] on every endpoint
-/// - OWASP A03: Injection → encrypted tenant IDs, FluentValidation on all commands
-/// - OWASP A04: Insecure Design → pagination guards, rate limiting
-/// - OWASP A07: Security Misconfiguration → CSRF via middleware, CORS restricted
+/// - OWASP A01: Broken Access Control â†’ [AdminOnly] + [PermissionRequired] on every endpoint
+/// - OWASP A03: Injection â†’ encrypted tenant IDs, FluentValidation on all commands
+/// - OWASP A04: Insecure Design â†’ pagination guards, rate limiting
+/// - OWASP A07: Security Misconfiguration â†’ CSRF via middleware, CORS restricted
 /// - ASVS V4.1: Authorization checks on every endpoint
 /// - ASVS V13.1: API pagination limits enforced
 /// - PCI DSS Req 7.1: Least privilege — permission-gated access
@@ -50,7 +50,7 @@ public class StripeConnectController : ControllerBase
         _mediator = mediator;
     }
 
-    // ── Account Lifecycle ──
+    // â”€â”€ Account Lifecycle â”€â”€
 
     /// <summary>Get the Stripe Connect account status for a tenant.</summary>
     [HttpGet("accounts/{tenantId}")]
@@ -161,7 +161,7 @@ public class StripeConnectController : ControllerBase
         return Ok(new { dashboardUrl = result.Value });
     }
 
-    // ── Commission Rates ──
+    // â”€â”€ Commission Rates â”€â”€
 
     /// <summary>Update per-tenant commission rate override.</summary>
     [HttpPut("accounts/{tenantId}/commission-rate")]
@@ -222,8 +222,14 @@ public class StripeConnectController : ControllerBase
     }
 }
 
-// ── Request DTOs ──
+// â”€â”€ Request DTOs â”€â”€
 // OWASP A03: Minimal surface — only accept required fields
 
+/// <summary>
+/// Represents the CreateConnectRequest type.
+/// </summary>
 public record CreateConnectRequest(string TenantId);
+/// <summary>
+/// Represents the UpdateCommissionRateRequest type.
+/// </summary>
 public record UpdateCommissionRateRequest(decimal? Rate);

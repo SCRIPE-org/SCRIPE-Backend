@@ -1,27 +1,22 @@
-using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Core.Application.Localization;
 using Core.Domain.Enums;
+using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Entitlements.Domain.Entities;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 
-/// <summary>Validates AssignEditionSelfServiceCommand inputs.</summary>
-public sealed class AssignEditionSelfServiceCommandValidator
-    : AbstractValidator<AssignEditionSelfServiceCommand>
+/// <summary>
+/// Validator for AssignEditionSelfServiceCommand.
+/// </summary>
+public sealed class AssignEditionSelfServiceCommandValidator : AbstractValidator<AssignEditionSelfServiceCommand>
 {
-    public AssignEditionSelfServiceCommandValidator(ILocalizer l)
+    public AssignEditionSelfServiceCommandValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.tenantId"] }]);
-
-        RuleFor(x => x.EditionId)
-            .NotEmpty()
-            .WithMessage(l["validation.required", new { field = l["fields.editionId"] }]);
-
-        RuleFor(x => x.Currency)
-            .IsInEnum()
-            .WithMessage(l["validation.invalidEnum", new { field = l["fields.currency"] }]);
+        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v.EditionId).NotEmpty();
+        RuleFor(v => v.BillingCycle).MaximumLength(200).When(v => v.BillingCycle != null);
+        RuleFor(v => v.CheckoutMode).MaximumLength(200).When(v => v.CheckoutMode != null);
+        RuleFor(v => v.CustomerEmail).MaximumLength(200).When(v => v.CustomerEmail != null);
     }
 }

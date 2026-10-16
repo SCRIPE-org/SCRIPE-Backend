@@ -1,6 +1,7 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.Commands;
@@ -21,7 +22,8 @@ public sealed record CreateSchedulableResourceCommand(
     string? NamedUnitLabel,
     int UnitCount,
     ResourceAllocationMode AllocationMode,
-    int MaxConcurrentUsage
+    int MaxConcurrentUsage,
+    BookingSlotPolicyInput? SlotPolicy = null
 ) : ICommand<string>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";
@@ -29,6 +31,9 @@ public sealed record CreateSchedulableResourceCommand(
 }
 
 /// <summary>Update an existing schedulable resource. FacilityResourceProfileId is immutable.</summary>
+/// <summary>
+/// Represents the UpdateSchedulableResourceCommand type.
+/// </summary>
 public sealed record UpdateSchedulableResourceCommand(
     string Id,
     string Name,
@@ -38,7 +43,8 @@ public sealed record UpdateSchedulableResourceCommand(
     string? NamedUnitLabel,
     int UnitCount,
     ResourceAllocationMode AllocationMode,
-    int MaxConcurrentUsage
+    int MaxConcurrentUsage,
+    BookingSlotPolicyInput? SlotPolicy = null
 ) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
 {
     /// <summary>
@@ -63,6 +69,9 @@ public sealed record UpdateSchedulableResourceCommand(
 }
 
 /// <summary>Delete a schedulable resource (soft delete). Blocked while it still has children.</summary>
+/// <summary>
+/// Represents the DeleteSchedulableResourceCommand type.
+/// </summary>
 public sealed record DeleteSchedulableResourceCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";

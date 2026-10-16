@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Reports;
@@ -12,6 +12,9 @@ namespace Compliance.Application.Commands.Reports;
 /// Only reachable by a genuine platform-level caller, since the feature-check pipeline behavior
 /// rejects any other no-tenant caller before this handler runs. Otherwise the requesting tenant.
 /// </param>
+/// <summary>
+/// Represents the GenerateComplianceReportCommand type.
+/// </summary>
 public sealed record GenerateComplianceReportCommand(
     Guid? TenantId,
     string ReportType,

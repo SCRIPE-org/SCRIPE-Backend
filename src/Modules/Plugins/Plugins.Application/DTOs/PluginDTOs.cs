@@ -1,8 +1,11 @@
-using Plugins.Domain.Enums;
+﻿using Plugins.Domain.Enums;
 
 namespace Plugins.Application.DTOs;
 
 /// <summary>Full detail response for a plugin definition, including metadata and endpoint URLs.</summary>
+/// <summary>
+/// Represents the PluginDefinitionResponse type.
+/// </summary>
 public record PluginDefinitionResponse(
     string Id,
     string Key,
@@ -24,6 +27,9 @@ public record PluginDefinitionResponse(
 );
 
 /// <summary>Detailed response for a tenant's plugin installation, including health status.</summary>
+/// <summary>
+/// Represents the PluginInstallationResponse type.
+/// </summary>
 public record PluginInstallationResponse(
     string Id,
     string PluginDefinitionId,
@@ -45,6 +51,9 @@ public record PluginInstallationResponse(
 );
 
 /// <summary>Lightweight catalog item for marketplace browsing, including installation status for the requesting tenant.</summary>
+/// <summary>
+/// Represents the PluginCatalogItemResponse type.
+/// </summary>
 public record PluginCatalogItemResponse(
     string Id,
     string Key,
@@ -61,9 +70,15 @@ public record PluginCatalogItemResponse(
 );
 
 /// <summary>Request body for installing a plugin into a tenant.</summary>
+/// <summary>
+/// Represents the InstallPluginRequest type.
+/// </summary>
 public record InstallPluginRequest(string PluginDefinitionId, string? SettingsJson);
 
 /// <summary>Request body for registering a new plugin definition.</summary>
+/// <summary>
+/// Represents the RegisterPluginDefinitionRequest type.
+/// </summary>
 public record RegisterPluginDefinitionRequest(
     string Key,
     string Name,
@@ -86,6 +101,9 @@ public record RegisterPluginDefinitionRequest(
 );
 
 /// <summary>Request body for updating plugin settings.</summary>
+/// <summary>
+/// Represents the UpdatePluginSettingsRequest type.
+/// </summary>
 public record UpdatePluginSettingsRequest(string SettingsJson) { public byte[]? RowVersion { get; set; } }
 
 /// <summary>
@@ -113,6 +131,9 @@ public record UpdatePluginDefinitionRequest(
 { public byte[]? RowVersion { get; set; } }
 
 /// <summary>Response for a single data store entry within a plugin's namespace.</summary>
+/// <summary>
+/// Represents the PluginDataEntryResponse type.
+/// </summary>
 public record PluginDataEntryResponse(
     string Id,
     string Namespace,
@@ -140,15 +161,18 @@ public record PluginExecutionLogResponse(
     DateTime ExecutedAt
 );
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  H-05: INLINE REQUEST/RESPONSE DTOs MOVED FROM CONTROLLERS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Request body for upgrading a plugin to a new version.
 /// TenantId is resolved from the JWT claim — not included in the body.
 /// </summary>
 /// <param name="NewVersionId">The target version to upgrade to.</param>
+/// <summary>
+/// Represents the UpgradePluginRequest type.
+/// </summary>
 public record UpgradePluginRequest(string NewVersionId);
 
 /// <summary>
@@ -158,6 +182,9 @@ public record UpgradePluginRequest(string NewVersionId);
 /// <param name="InstallationId">The installation subscribing to events.</param>
 /// <param name="EventType">The event type key (from webhook catalog).</param>
 /// <param name="CallbackUrl">The URL to receive event payloads.</param>
+/// <summary>
+/// Represents the SubscribeWebhookRequest type.
+/// </summary>
 public record SubscribeWebhookRequest(string InstallationId, string EventType, string CallbackUrl);
 
 /// <summary>
@@ -165,6 +192,9 @@ public record SubscribeWebhookRequest(string InstallationId, string EventType, s
 /// TenantId is resolved from the JWT claim — not included in the body.
 /// </summary>
 /// <param name="ValueJson">JSON string value to store.</param>
+/// <summary>
+/// Represents the SetPluginDataRequest type.
+/// </summary>
 public record SetPluginDataRequest(string ValueJson);
 
 /// <summary>
@@ -173,6 +203,9 @@ public record SetPluginDataRequest(string ValueJson);
 /// </summary>
 /// <param name="ApiKey">The raw plugin API key (will be hashed server-side for lookup).</param>
 /// <param name="InstallationId">The plugin installation ID this key was issued for.</param>
+/// <summary>
+/// Represents the TokenExchangeRequest type.
+/// </summary>
 public record TokenExchangeRequest(string ApiKey, string InstallationId);
 
 /// <summary>
@@ -184,6 +217,9 @@ public record TokenExchangeRequest(string ApiKey, string InstallationId);
 /// <param name="ExpiresIn">Token lifetime in seconds (3600 = 1 hour).</param>
 /// <param name="TenantId">The tenant ID this token is scoped to.</param>
 /// <param name="InstallationId">The installation ID this token is scoped to.</param>
+/// <summary>
+/// Represents the TokenExchangeResponse type.
+/// </summary>
 public record TokenExchangeResponse(
     string AccessToken,
     string TokenType,

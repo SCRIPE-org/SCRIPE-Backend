@@ -1,12 +1,15 @@
-
+﻿
 
 namespace Entitlements.Application.DTOs;
 
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // TENANT PLAN DTOs (Elevated — Tier 1 parity)
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Full detail response including features, prices, versions, and lifecycle data.</summary>
+/// <summary>
+/// Represents the TenantPlanResponse type.
+/// </summary>
 public sealed record TenantPlanResponse(
     string Id,
     string TenantId,
@@ -45,6 +48,9 @@ public sealed record TenantPlanResponse(
 );
 
 /// <summary>Lightweight list item — no feature or price details loaded.</summary>
+/// <summary>
+/// Represents the TenantPlanListResponse type.
+/// </summary>
 public sealed record TenantPlanListResponse(
     string Id,
     string Name,
@@ -67,6 +73,9 @@ public sealed record TenantPlanListResponse(
 );
 
 /// <summary>A feature assignment within a plan (references feature definition catalog).</summary>
+/// <summary>
+/// Represents the TenantPlanFeatureResponse type.
+/// </summary>
 public sealed record TenantPlanFeatureResponse(
     string Id,
     string FeatureDefinitionId,
@@ -78,7 +87,10 @@ public sealed record TenantPlanFeatureResponse(
     string? Category
 );
 
-/// <summary>A price point within a plan (multi-currency × multi-cycle).</summary>
+/// <summary>A price point within a plan (multi-currency Ã— multi-cycle).</summary>
+/// <summary>
+/// Represents the TenantPlanPriceResponse type.
+/// </summary>
 public sealed record TenantPlanPriceResponse(
     string Id,
     string Currency,
@@ -87,6 +99,9 @@ public sealed record TenantPlanPriceResponse(
 );
 
 /// <summary>An immutable version snapshot created when a plan is published.</summary>
+/// <summary>
+/// Represents the TenantPlanVersionResponse type.
+/// </summary>
 public sealed record TenantPlanVersionResponse(
     string Id,
     int VersionNumber,
@@ -100,6 +115,9 @@ public sealed record TenantPlanVersionResponse(
 );
 
 /// <summary>Request body for creating a new tenant plan.</summary>
+/// <summary>
+/// Represents the CreateTenantPlanRequest type.
+/// </summary>
 public sealed record CreateTenantPlanRequest(
     string Name,
     string? DisplayNameEn = null,
@@ -128,6 +146,9 @@ public sealed record CreateTenantPlanRequest(
 );
 
 /// <summary>Request body for updating an existing tenant plan.</summary>
+/// <summary>
+/// Represents the UpdateTenantPlanRequest type.
+/// </summary>
 public sealed record UpdateTenantPlanRequest(
     string Name,
     string? DisplayNameEn,
@@ -158,23 +179,32 @@ public sealed record UpdateTenantPlanRequest(
 { public byte[]? RowVersion { get; set; } }
 
 /// <summary>Feature assignment request (references a TenantFeatureDefinition by ID).</summary>
+/// <summary>
+/// Represents the UpsertTenantPlanFeatureRequest type.
+/// </summary>
 public sealed record UpsertTenantPlanFeatureRequest(
     string FeatureDefinitionId,
     string Value
 );
 
-/// <summary>Price point request (currency × cycle × amount).</summary>
+/// <summary>Price point request (currency Ã— cycle Ã— amount).</summary>
+/// <summary>
+/// Represents the UpsertTenantPlanPriceRequest type.
+/// </summary>
 public sealed record UpsertTenantPlanPriceRequest(
     string Currency,
     string BillingCycle,
     decimal Amount
 );
 
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // USER SUBSCRIPTION DTOs (Enhanced)
-// ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Full detail response for a user subscription.</summary>
+/// <summary>
+/// Represents the UserSubscriptionResponse type.
+/// </summary>
 public sealed record UserSubscriptionResponse(
     string Id,
     string UserId,
@@ -207,6 +237,9 @@ public sealed record UserSubscriptionResponse(
 );
 
 /// <summary>Lightweight list item for the subscriber table.</summary>
+/// <summary>
+/// Represents the UserSubscriptionListResponse type.
+/// </summary>
 public sealed record UserSubscriptionListResponse(
     string Id,
     string UserId,
@@ -226,6 +259,9 @@ public sealed record UserSubscriptionListResponse(
 );
 
 /// <summary>Request body for assigning a user to a plan.</summary>
+/// <summary>
+/// Represents the CreateUserSubscriptionRequest type.
+/// </summary>
 public sealed record CreateUserSubscriptionRequest(
     string UserId,
     string TenantPlanId,
@@ -236,6 +272,9 @@ public sealed record CreateUserSubscriptionRequest(
 );
 
 /// <summary>Request body for end-user self-service subscription (Stripe Connect checkout flow).</summary>
+/// <summary>
+/// Represents the SelfSubscribeRequest type.
+/// </summary>
 public sealed record SelfSubscribeRequest(
     string PlanName,
     string BillingCycle = "Monthly"

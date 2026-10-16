@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
+﻿using Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
 using Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
 using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
@@ -62,9 +62,9 @@ public class UserSubscriptionsController : ControllerBase
         return _enc.Encrypt(tenantId);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // SELF-SERVICE: Subscribe (end-user Stripe Connect checkout flow)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// End-user self-service subscribe: creates a PendingPayment subscription.
@@ -101,9 +101,9 @@ public class UserSubscriptionsController : ControllerBase
             new { id = result.Value, status = "PendingPayment" });
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // SELF-SERVICE: /me (end-user only)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
     /// Get the caller's own active subscription for a given tenant.
@@ -161,9 +161,9 @@ public class UserSubscriptionsController : ControllerBase
         return Ok(new { message = _l["subscription.cancelSuccess"] });
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ADMIN: GET LIST
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Get all user subscriptions for a tenant (admin view, paginated).</summary>
     [HttpGet]
@@ -186,9 +186,9 @@ public class UserSubscriptionsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ADMIN: GET BY ID
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Get a specific user subscription by ID.</summary>
     [HttpGet("{id}")]
@@ -206,9 +206,9 @@ public class UserSubscriptionsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ADMIN: ASSIGN (Create)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Assign a user to a tenant plan (creates a subscription).</summary>
     [HttpPost]
@@ -241,9 +241,9 @@ public class UserSubscriptionsController : ControllerBase
         return Created($"/api/v1/user-subscriptions/{result.Value}", new { id = result.Value });
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ADMIN: CANCEL
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Cancel a user subscription.</summary>
     [HttpPost("{id}/cancel")]
@@ -268,9 +268,9 @@ public class UserSubscriptionsController : ControllerBase
         return Ok(new { message = _l["subscription.cancelSuccess"] });
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ADMIN: RENEW (Manual)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Manually renew a user subscription for one more billing cycle.</summary>
     [HttpPost("{id}/renew")]
@@ -293,9 +293,9 @@ public class UserSubscriptionsController : ControllerBase
         return Ok(new { message = _l["subscription.renewSuccess"] });
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // ADMIN: CHANGE PLAN (Upgrade / Downgrade)
-    // ═══════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Change a user's plan (upgrade or downgrade). Cancels old subscription and creates a new one.</summary>
     [HttpPost("{id}/change-plan")]
@@ -328,9 +328,15 @@ public class UserSubscriptionsController : ControllerBase
 }
 
 /// <summary>Optional body for cancel endpoint (reason is optional).</summary>
+/// <summary>
+/// Represents the CancelUserSubscriptionBodyRequest type.
+/// </summary>
 public sealed record CancelUserSubscriptionBodyRequest(string? Reason);
 
 /// <summary>Body for change-plan endpoint.</summary>
+/// <summary>
+/// Represents the ChangeUserPlanBodyRequest type.
+/// </summary>
 public sealed record ChangeUserPlanBodyRequest(
     string NewTenantPlanId,
     string BillingCycle,

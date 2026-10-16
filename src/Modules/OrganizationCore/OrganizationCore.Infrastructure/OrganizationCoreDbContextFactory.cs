@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using OrganizationCore.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -119,6 +119,9 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext> : IDesignTi
     }
 }
 
+/// <summary>
+/// Represents the SqlServerOrganizationCoreDbContextFactory type.
+/// </summary>
 public class SqlServerOrganizationCoreDbContextFactory : BaseOrganizationCoreDbContextFactory
 <SqlServerOrganizationCoreDbContext>
 {
@@ -132,6 +135,9 @@ public class SqlServerOrganizationCoreDbContextFactory : BaseOrganizationCoreDbC
     }
 }
 
+/// <summary>
+/// Represents the OracleOrganizationCoreDbContextFactory type.
+/// </summary>
 public class OracleOrganizationCoreDbContextFactory : BaseOrganizationCoreDbContextFactory
 <OracleOrganizationCoreDbContext>
 {
@@ -148,6 +154,9 @@ public class OracleOrganizationCoreDbContextFactory : BaseOrganizationCoreDbCont
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlOrganizationCoreDbContextFactory type.
+/// </summary>
 public class PostgreSqlOrganizationCoreDbContextFactory :
 BaseOrganizationCoreDbContextFactory<PostgreSqlOrganizationCoreDbContext>
 {

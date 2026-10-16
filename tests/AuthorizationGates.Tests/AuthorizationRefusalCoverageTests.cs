@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Mvc;
 using TestCommon.Authorization;
@@ -509,6 +509,8 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSystemProtectedAdmin widens the subtree returned to the whole hierarchy.",
         [typeof(Identity.Application.Queries.Workspace.GetAllWorkspacesQueryHandler)] =
             "IsSuperAdmin decides whether platform-scoped workspaces are listed.",
+        [typeof(Identity.Application.Commands.TenantDomain.UpdateTenantDomainCommandHandler)] =
+            "IsSystemProtectedAdmin allows a platform caller with no tenant claim to update domain configuration.",
 
         // ── Menu and navigation projection ──────────────────────────────────────
         // These shape what the caller is shown, and a bug narrows the menu rather than widening

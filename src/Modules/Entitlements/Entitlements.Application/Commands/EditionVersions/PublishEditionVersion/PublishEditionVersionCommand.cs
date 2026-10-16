@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+﻿using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -8,6 +8,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 
 /// <summary>Publish an edition version with a rollout strategy.</summary>
+/// <summary>
+/// Represents the PublishEditionVersionCommand type.
+/// </summary>
 public sealed record PublishEditionVersionCommand(
     string EditionId,
     string VersionId,

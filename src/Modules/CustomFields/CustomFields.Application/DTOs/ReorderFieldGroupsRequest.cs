@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace CustomFields.Application.DTOs;
 
@@ -17,6 +17,9 @@ public sealed record ReorderFieldGroupsRequest(
 );
 
 /// <summary>One field group's new position within a reorder request.</summary>
+/// <summary>
+/// Represents the ReorderFieldGroupItemRequest type.
+/// </summary>
 public sealed record ReorderFieldGroupItemRequest(
     [Required] string Id,
     int SortOrder

@@ -1,10 +1,13 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
 /// <summary>EF Core configuration for the PluginDataStore entity. Configures composite unique index on (InstallationId, Namespace, Key).</summary>
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class PluginDataStoreConfiguration : IEntityTypeConfiguration<PluginDataStore>
 {
     public void Configure(EntityTypeBuilder<PluginDataStore> builder)

@@ -18,6 +18,9 @@ namespace Venue.Application.Commands;
 
 /// <summary>T13 ordinary cancellation. CheckedIn cancellation is T17 and deliberately has no path
 /// through this handler.</summary>
+/// <summary>
+/// Represents the CancelReservationCommandHandler type.
+/// </summary>
 public sealed class CancelReservationCommandHandler : ReservationLifecycleActionCommandHandlerBase,
     IRequestHandler<CancelReservationCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -117,9 +120,15 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
 
             await _historyRepository.AddAsync(new BookingStatusHistory
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, ReservationId = reservation.Id,
-                FromStatus = source, ToStatus = ReservationStatus.Cancelled, TransitionCode = "T13",
-                ActorId = _currentUser.Id, Reason = reason, CorrelationId = correlationId,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ReservationId = reservation.Id,
+                FromStatus = source,
+                ToStatus = ReservationStatus.Cancelled,
+                TransitionCode = "T13",
+                ActorId = _currentUser.Id,
+                Reason = reason,
+                CorrelationId = correlationId,
             }, ct);
             var result = Result.Success(new ReservationLifecycleActionResult(
                 _idEncryption.Encrypt(reservation.Id), ReservationStatus.Cancelled.ToString()));
@@ -153,6 +162,9 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
 
 /// <summary>Shared T14/T15 protocol. Both operations remain Confirmed and are linearized by the
 /// expected-source allocation SQL update after the transfer coordinator has locked both sides.</summary>
+/// <summary>
+/// Represents the ConfirmedReservationChangeCommandHandlerBase type.
+/// </summary>
 public abstract class ConfirmedReservationChangeCommandHandlerBase
 {
     private readonly IReservationRepository _reservations;
@@ -169,6 +181,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     private readonly ILogger _logger;
     private readonly VenueOperationalScopeGuard _scope;
     private readonly IPriceSnapshotCaptureService _priceSnapshots;
+    private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
     protected ConfirmedReservationChangeCommandHandlerBase(
         IReservationRepository reservations, ISchedulableResourceRepository resources,
@@ -177,13 +190,15 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
         ICapacityTransferCoordinator transfer, IIdEncryptionService ids,
         IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger logger, VenueOperationalScopeGuard scope,
-        IPriceSnapshotCaptureService priceSnapshots)
+        IPriceSnapshotCaptureService priceSnapshots,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null)
     {
         _reservations = reservations; _resources = resources; _idempotency = idempotency;
         _history = history; _ledger = ledger; _availability = availability; _transfer = transfer;
         _ids = ids; _uow = uow; _l = localizer; _currentUser = currentUser; _logger = logger;
         _scope = scope;
         _priceSnapshots = priceSnapshots;
+        _slotPolicyValidator = slotPolicyValidator;
     }
 
     protected async Task<Result<ReservationLifecycleActionResult>> ExecuteAsync(
@@ -240,6 +255,13 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
             return Result.Failure<ReservationLifecycleActionResult>(targetScope.Error);
         if (target.ArchivedAtUtc.HasValue || target.IsComposite || target.Capacity is null || target.PublicationStatus != PublicationStatus.Published)
             return Error.Validation(ErrorCodes.OperationConflict, _l["booking.changeOperationTargetNotBookable"]);
+
+        if (_slotPolicyValidator is not null)
+        {
+            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(target, targetStartUtc, targetEndUtc, ct);
+            if (!slotValidation.IsSuccess)
+                return Result.Failure<ReservationLifecycleActionResult>(slotValidation.Error);
+        }
 
         var targetInterval = new TimeInterval(targetStartUtc, targetEndUtc);
         var sourceResourceId = reservation.ResourceId;
@@ -320,9 +342,14 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
                 reservation.PriceSnapshotId = replacementSnapshotId;
             await _history.AddAsync(new BookingStatusHistory
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, ReservationId = reservation.Id,
-                FromStatus = ReservationStatus.Confirmed, ToStatus = ReservationStatus.Confirmed,
-                TransitionCode = transitionCode, ActorId = _currentUser.Id, CorrelationId = correlationId,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ReservationId = reservation.Id,
+                FromStatus = ReservationStatus.Confirmed,
+                ToStatus = ReservationStatus.Confirmed,
+                TransitionCode = transitionCode,
+                ActorId = _currentUser.Id,
+                CorrelationId = correlationId,
             }, ct);
             var result = Result.Success(new ReservationLifecycleActionResult(_ids.Encrypt(reservation.Id), ReservationStatus.Confirmed.ToString()));
             await _idempotency.AddAsync(BookingIdempotencyRecordMapper.ToRecord(tenantId.Value, operationName, idempotencyKey, result), ct);
@@ -339,9 +366,13 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
 
             async Task AddLedgerAsync(ResourceBucketKey key, int delta) => await _ledger.AddAsync(new CapacityLedgerEntry
             {
-                Id = Guid.NewGuid(), TenantId = tenantId.Value, ResourceId = key.ResourceId,
-                ReservationId = reservation.Id, BucketStartUtc = key.BucketStartUtc,
-                DeltaQuantity = delta, Reason = ledgerReason,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ResourceId = key.ResourceId,
+                ReservationId = reservation.Id,
+                BucketStartUtc = key.BucketStartUtc,
+                DeltaQuantity = delta,
+                Reason = ledgerReason,
             }, ct);
         }
         catch
@@ -375,6 +406,9 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     }
 }
 
+/// <summary>
+/// Represents the RescheduleReservationCommandHandler type.
+/// </summary>
 public sealed class RescheduleReservationCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<RescheduleReservationCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -383,8 +417,9 @@ public sealed class RescheduleReservationCommandHandler : ConfirmedReservationCh
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
         IIdEncryptionService ids, IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger<RescheduleReservationCommandHandler> logger, VenueOperationalScopeGuard scope,
-        IPriceSnapshotCaptureService priceSnapshots)
-        : base(reservations, resources, idempotency, history, ledger, availability, transfer, ids, uow, localizer, currentUser, logger, scope, priceSnapshots) { }
+        IPriceSnapshotCaptureService priceSnapshots,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null)
+        : base(reservations, resources, idempotency, history, ledger, availability, transfer, ids, uow, localizer, currentUser, logger, scope, priceSnapshots, slotPolicyValidator) { }
 
     public Task<Result<ReservationLifecycleActionResult>> Handle(RescheduleReservationCommand request, CancellationToken ct) =>
         ExecuteAsync(request.ReservationId, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc,
@@ -392,6 +427,9 @@ public sealed class RescheduleReservationCommandHandler : ConfirmedReservationCh
             "T14", CapacityLedgerEntryReason.ReservationRescheduled, "Reschedule", true, false, request.PriceQuoteId, ct);
 }
 
+/// <summary>
+/// Represents the ChangeReservationResourceCommandHandler type.
+/// </summary>
 public sealed class ChangeReservationResourceCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<ChangeReservationResourceCommand, Result<ReservationLifecycleActionResult>>
 {
@@ -400,8 +438,9 @@ public sealed class ChangeReservationResourceCommandHandler : ConfirmedReservati
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
         IIdEncryptionService ids, IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger<ChangeReservationResourceCommandHandler> logger, VenueOperationalScopeGuard scope,
-        IPriceSnapshotCaptureService priceSnapshots)
-        : base(reservations, resources, idempotency, history, ledger, availability, transfer, ids, uow, localizer, currentUser, logger, scope, priceSnapshots) { }
+        IPriceSnapshotCaptureService priceSnapshots,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null)
+        : base(reservations, resources, idempotency, history, ledger, availability, transfer, ids, uow, localizer, currentUser, logger, scope, priceSnapshots, slotPolicyValidator) { }
 
     public Task<Result<ReservationLifecycleActionResult>> Handle(ChangeReservationResourceCommand request, CancellationToken ct) =>
         ExecuteAsync(request.ReservationId, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc,

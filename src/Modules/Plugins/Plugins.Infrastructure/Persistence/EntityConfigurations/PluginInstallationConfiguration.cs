@@ -1,10 +1,13 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
 /// <summary>EF Core configuration for the PluginInstallation entity. Enforces unique (TenantId, PluginDefinitionId) constraint and configures FK relationships.</summary>
+/// <summary>
+/// Configuration for the entity in the database.
+/// </summary>
 public class PluginInstallationConfiguration : IEntityTypeConfiguration<PluginInstallation>
 {
     public void Configure(EntityTypeBuilder<PluginInstallation> builder)

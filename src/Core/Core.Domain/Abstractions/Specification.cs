@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using Core.Domain.Abstractions.Specifications;
 
 namespace Core.Domain.Abstractions;
@@ -8,6 +8,9 @@ namespace Core.Domain.Abstractions;
 /// and an implicit conversion to Expression for seamless IQueryable integration.
 /// </summary>
 /// <typeparam name="T">The entity type this specification applies to.</typeparam>
+/// <summary>
+/// Represents the Specification type.
+/// </summary>
 public abstract class Specification<T> : ISpecification<T>
 {
     /// <summary>

@@ -1,10 +1,13 @@
-using Core.Infrastructure.Persistence;
+﻿using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Represents the OperationalScopeGrantRepository type.
+/// </summary>
 public sealed class OperationalScopeGrantRepository
     : Repository<OperationalScopeGrant, Guid>, IOperationalScopeGrantRepository
 {

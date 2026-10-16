@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +11,9 @@ namespace Core.Infrastructure.Persistence;
 /// </summary>
 /// <typeparam name="TEntity">Entity type</typeparam>
 /// <typeparam name="TId">Entity ID type</typeparam>
+/// <summary>
+/// Represents the Repository type.
+/// </summary>
 public class Repository<TEntity, TId> : IRepository<TEntity, TId>
     where TEntity : Entity<TId>
     where TId : struct

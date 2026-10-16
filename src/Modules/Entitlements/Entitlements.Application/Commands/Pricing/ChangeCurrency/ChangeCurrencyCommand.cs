@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Pricing.ChangeCurrency;
+﻿using Entitlements.Application.Commands.Pricing.ChangeCurrency;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -9,6 +9,9 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Pricing.ChangeCurrency;
 
 /// <summary>Change subscription billing currency. Recalculates all pricing.</summary>
+/// <summary>
+/// Represents the ChangeCurrencyCommand type.
+/// </summary>
 public sealed record ChangeCurrencyCommand(string TenantId, Currency NewCurrency)
     : ICommand,
         IInvalidatesCache,

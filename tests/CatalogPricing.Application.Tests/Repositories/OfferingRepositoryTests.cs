@@ -44,8 +44,12 @@ public class OfferingRepositoryTests
         var repo = new OfferingRepository(context);
         var offering = new Offering
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, CatalogItemId = Guid.NewGuid(),
-            Name = "Offering", Status = OfferingStatus.Draft, DefaultCurrencyCode = "USD",
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            CatalogItemId = Guid.NewGuid(),
+            Name = "Offering",
+            Status = OfferingStatus.Draft,
+            DefaultCurrencyCode = "USD",
         };
         await repo.AddAsync(offering);
         await context.SaveChangesAsync();

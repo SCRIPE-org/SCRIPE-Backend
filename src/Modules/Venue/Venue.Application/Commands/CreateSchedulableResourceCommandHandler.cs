@@ -12,6 +12,9 @@ namespace Venue.Application.Commands;
 using Entity = Venue.Domain.Entities.SchedulableResource;
 
 /// <summary>Handler for CreateSchedulableResourceCommand.</summary>
+/// <summary>
+/// Represents the CreateSchedulableResourceCommandHandler type.
+/// </summary>
 public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<CreateSchedulableResourceCommand, Result<string>>
 {
     private readonly ISchedulableResourceRepository _repository;
@@ -146,6 +149,27 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
                 };
             }
 
+            BookingSlotPolicy? slotPolicy = null;
+            if (request.SlotPolicy is not null)
+            {
+                if (request.SlotPolicy.SlotDurationMinutes <= 0 || request.SlotPolicy.StartIncrementMinutes <= 0)
+                {
+                    return Error.Validation(ErrorCodes.Range, _l["booking.slotPolicyInvalid"]);
+                }
+                if (!string.IsNullOrWhiteSpace(request.SlotPolicy.TimeZoneId))
+                {
+                    var tz = Core.Application.Scheduling.TimeZoneContext.Create(request.SlotPolicy.TimeZoneId);
+                    if (!tz.IsSuccess) return tz.Error;
+                }
+                slotPolicy = new BookingSlotPolicy
+                {
+                    SlotDurationMinutes = request.SlotPolicy.SlotDurationMinutes,
+                    StartIncrementMinutes = request.SlotPolicy.StartIncrementMinutes,
+                    TimeZoneId = request.SlotPolicy.TimeZoneId,
+                    AllowMultiSlot = request.SlotPolicy.AllowMultiSlot,
+                };
+            }
+
             var entity = new Entity
             {
                 Id = Guid.NewGuid(),
@@ -158,6 +182,7 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
                 NamedUnitLabel = request.NamedUnitLabel,
                 UnitCount = request.IsComposite ? 0 : request.UnitCount,
                 Capacity = capacity,
+                SlotPolicy = slotPolicy,
                 PublicationStatus = PublicationStatus.Draft,
                 IsActive = true,
             };

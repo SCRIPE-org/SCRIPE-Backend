@@ -1,8 +1,11 @@
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>Persists durable commission charge attempts for recovery and deduplication.</summary>
+/// <summary>
+/// Represents the ICommissionChargeAttemptRepository type.
+/// </summary>
 public interface ICommissionChargeAttemptRepository
 {
     /// <summary>Gets latest tracked attempt for an invoice across tenant query filters.</summary>

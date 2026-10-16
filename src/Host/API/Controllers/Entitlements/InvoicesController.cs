@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
+﻿using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Application.Queries.Billing.GetInvoiceById;
 using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Entitlements.Application.Queries.Billing.GetInvoices;
@@ -134,4 +134,7 @@ public class InvoicesController : ControllerBase
 }
 
 /// <summary>Optional request body for send-email endpoint.</summary>
+/// <summary>
+/// Represents the SendInvoiceEmailRequest type.
+/// </summary>
 public record SendInvoiceEmailRequest(string? OverrideEmail = null);

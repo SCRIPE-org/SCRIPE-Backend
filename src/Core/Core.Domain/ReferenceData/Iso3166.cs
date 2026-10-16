@@ -1,4 +1,4 @@
-using System.Collections.Frozen;
+﻿using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 
@@ -24,6 +24,9 @@ namespace Core.Domain.ReferenceData;
 /// officially-assigned codes it always does today -- which the integrity tests pin, so a CLDR
 /// upgrade that dropped one would fail rather than ship a half-translated list.
 /// </param>
+/// <summary>
+/// Represents the Iso3166Country type.
+/// </summary>
 public sealed record Iso3166Country(
     string Alpha2,
     string Alpha3,

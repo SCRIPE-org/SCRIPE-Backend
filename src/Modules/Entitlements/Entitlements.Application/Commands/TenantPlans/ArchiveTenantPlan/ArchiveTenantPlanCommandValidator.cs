@@ -1,17 +1,17 @@
-using Entitlements.Application.Commands.TenantPlans.ArchiveTenantPlan;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.TenantPlans.ArchiveTenantPlan;
 using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.ArchiveTenantPlan;
 
 /// <summary>
-/// Defines utility methods and parameters for the Archive Tenant Plan Command Validator component within the identity, billing, or system layers.
+/// Validator for ArchiveTenantPlanCommand.
 /// </summary>
 public sealed class ArchiveTenantPlanCommandValidator : AbstractValidator<ArchiveTenantPlanCommand>
 {
-    public ArchiveTenantPlanCommandValidator(ILocalizer l)
+    public ArchiveTenantPlanCommandValidator()
     {
-        RuleFor(x => x.Id).NotEmpty();
-        RuleFor(x => x.TenantId).NotEmpty();
+        RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.TenantId).NotEmpty();
     }
 }

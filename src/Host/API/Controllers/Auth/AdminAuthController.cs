@@ -1,4 +1,4 @@
-
+﻿
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
@@ -609,8 +609,11 @@ public class AdminAuthController : ControllerBase
     #endregion
 }
 
-// ─── External Linking DTOs ───────────────────────────────
+// â”€â”€â”€ External Linking DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+/// <summary>
+/// Represents the LinkExternalAccountRequest type.
+/// </summary>
 public record LinkExternalAccountRequest(
     Guid IdentityProviderId,
     string ProviderName,
@@ -619,12 +622,18 @@ public record LinkExternalAccountRequest(
     string? DisplayName
 );
 
-// ─── Admin Password Reset DTOs ────────────────────────────
+// â”€â”€â”€ Admin Password Reset DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Request to send a password reset OTP email or magic link to an admin.</summary>
+/// <summary>
+/// Represents the AdminPasswordResetRequest type.
+/// </summary>
 public record AdminPasswordResetRequest(string Email, string? TenantId = null, string? Method = "otp");
 
 /// <summary>Request to verify OTP code during admin password reset.</summary>
+/// <summary>
+/// Represents the AdminVerifyResetOtpRequest type.
+/// </summary>
 public record AdminVerifyResetOtpRequest(string Email, string Code);
 
 /// <summary>
@@ -633,7 +642,10 @@ public record AdminVerifyResetOtpRequest(string Email, string Code);
 /// </summary>
 public record AdminResetPasswordRequest(string Email, string? Code, string NewPassword, string[]? TenantIds = null, string? Otp = null);
 
-// ─── Workspace Discovery DTOs ─────────────────────────────
+// â”€â”€â”€ Workspace Discovery DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>Request to discover workspaces for a given email address.</summary>
+/// <summary>
+/// Represents the DiscoverWorkspacesRequest type.
+/// </summary>
 public record DiscoverWorkspacesRequest(string Email);

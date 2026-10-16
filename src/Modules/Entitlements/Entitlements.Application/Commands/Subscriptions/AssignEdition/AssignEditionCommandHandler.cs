@@ -20,6 +20,9 @@ using static Core.Application.Emails.ScripeEmailTheme;
 namespace Entitlements.Application.Commands.Subscriptions.AssignEdition;
 
 /// <summary>Handler for AssignEditionCommand â€ creates a base subscription.</summary>
+/// <summary>
+/// Represents the AssignEditionCommandHandler type.
+/// </summary>
 public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionCommand, Result<string>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;

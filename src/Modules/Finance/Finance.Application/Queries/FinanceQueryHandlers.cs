@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -10,6 +10,9 @@ using Finance.Domain.Interfaces;
 
 namespace Finance.Application.Queries;
 
+/// <summary>
+/// Represents the GetCustomerInvoicesQueryHandler type.
+/// </summary>
 public sealed class GetCustomerInvoicesQueryHandler
     : IRequestHandler<GetCustomerInvoicesQuery, Result<PagedResult<CustomerInvoiceListResponse>>>
 {
@@ -65,6 +68,9 @@ public sealed class GetCustomerInvoicesQueryHandler
     }
 }
 
+/// <summary>
+/// Represents the GetCustomerInvoiceByIdQueryHandler type.
+/// </summary>
 public sealed class GetCustomerInvoiceByIdQueryHandler
     : IRequestHandler<GetCustomerInvoiceByIdQuery, Result<CustomerInvoiceResponse>>
 {
@@ -116,6 +122,9 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
     }
 }
 
+/// <summary>
+/// Represents the GetRecordedPaymentsQueryHandler type.
+/// </summary>
 public sealed class GetRecordedPaymentsQueryHandler
     : IRequestHandler<GetRecordedPaymentsQuery, Result<PagedResult<RecordedPaymentResponse>>>
 {
@@ -171,6 +180,9 @@ public sealed class GetRecordedPaymentsQueryHandler
     }
 }
 
+/// <summary>
+/// Represents the GetRecordedPaymentByIdQueryHandler type.
+/// </summary>
 public sealed class GetRecordedPaymentByIdQueryHandler
     : IRequestHandler<GetRecordedPaymentByIdQuery, Result<RecordedPaymentResponse>>
 {
@@ -219,6 +231,9 @@ public sealed class GetRecordedPaymentByIdQueryHandler
 }
 
 /// <summary>Returns append-only allocation, receipt, and refund evidence for one scoped payment.</summary>
+/// <summary>
+/// Represents the GetRecordedPaymentTimelineQueryHandler type.
+/// </summary>
 public sealed class GetRecordedPaymentTimelineQueryHandler(
     IRecordedPaymentRepository payments,
     IPaymentAllocationRepository allocations,

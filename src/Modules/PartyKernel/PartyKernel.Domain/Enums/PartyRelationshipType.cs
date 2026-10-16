@@ -1,5 +1,8 @@
-namespace PartyKernel.Domain.Enums;
+﻿namespace PartyKernel.Domain.Enums;
 
+/// <summary>
+/// Represents the PartyRelationshipType type.
+/// </summary>
 public enum PartyRelationshipType
 {
     Guardian = 0,

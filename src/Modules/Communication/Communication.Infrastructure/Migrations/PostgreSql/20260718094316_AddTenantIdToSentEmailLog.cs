@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Communication.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
+    /// <summary>
+    /// Represents the AddTenantIdToSentEmailLog type.
+    /// </summary>
     public partial class AddTenantIdToSentEmailLog : Migration
     {
         /// <inheritdoc />

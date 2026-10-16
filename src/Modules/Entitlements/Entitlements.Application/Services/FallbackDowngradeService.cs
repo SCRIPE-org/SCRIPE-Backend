@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Subscriptions;
+﻿using Entitlements.Application.Commands.Subscriptions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Domain.Enums;
@@ -13,6 +13,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Services;
 
 /// <inheritdoc />
+/// <summary>
+/// Represents the FallbackDowngradeService type.
+/// </summary>
 public sealed class FallbackDowngradeService : IFallbackDowngradeService
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -52,7 +55,7 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         string? reason,
         CancellationToken ct)
     {
-        // ── Resolve fallback edition ──
+        // â”€â”€ Resolve fallback edition â”€â”€
         var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
         if (edition?.FallbackEditionId == null)
             return Error.Validation("NO_FALLBACK", "No fallback edition configured");
@@ -61,7 +64,7 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         if (fallbackEdition == null || fallbackEdition.IsDeleted || fallbackEdition.IsRetired)
             return Error.Validation("FALLBACK_UNAVAILABLE", "Fallback edition is not available");
 
-        // ── Cancel current subscription (re-fetch tracked) ──
+        // â”€â”€ Cancel current subscription (re-fetch tracked) â”€â”€
         var trackedCurrent = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
         if (trackedCurrent != null)
         {
@@ -85,15 +88,15 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
             }
         }
 
-        // ── Soft-delete overrides AND cost adjustments (fallback = new edition, old overrides invalid) ──
+        // â”€â”€ Soft-delete overrides AND cost adjustments (fallback = new edition, old overrides invalid) â”€â”€
         await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
-        // ── Flush soft-delete to DB so pricing query sees updated state ──
+        // â”€â”€ Flush soft-delete to DB so pricing query sees updated state â”€â”€
         await _unitOfWork.SaveChangesAsync(ct);
 
         var resolvedType = fallbackEdition.IsFree ? SubscriptionType.Free : SubscriptionType.Lifetime;
 
-        // ── Calculate pricing for the fallback edition ──
+        // â”€â”€ Calculate pricing for the fallback edition â”€â”€
         var fbPricing = await _pricingService.CalculateAsync(
             fallbackEdition.Id,
             subscription.Currency,
@@ -101,7 +104,7 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
             tenantId,
             ct);
 
-        // ── Create new Lifetime/Free subscription on fallback edition ──
+        // â”€â”€ Create new Lifetime/Free subscription on fallback edition â”€â”€
         var fallbackSub = new TenantSubscription
         {
             Id = Guid.NewGuid(),
@@ -142,7 +145,7 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
             fallbackEdition.Id,
             reason ?? "N/A");
 
-        // ── Publish event to sync permissions to fallback edition features ──
+        // â”€â”€ Publish event to sync permissions to fallback edition features â”€â”€
         var fallbackWithFeatures = await _editionRepo.GetWithFeaturesAsync(fallbackEdition.Id, ct);
         var features = new Dictionary<string, string>();
         foreach (var ef in fallbackWithFeatures?.Features ?? new List<EditionFeature>())

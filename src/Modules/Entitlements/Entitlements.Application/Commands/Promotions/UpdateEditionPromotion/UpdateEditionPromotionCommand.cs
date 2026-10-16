@@ -1,4 +1,4 @@
-using Core.Application.Caching;
+﻿using Core.Application.Caching;
 using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
@@ -14,6 +14,9 @@ namespace Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 /// <see cref="IHasRestrictableFields"/> check applies with no gap. Candidates:
 /// <see cref="Name"/>, <see cref="Description"/>.
 /// </remarks>
+/// <summary>
+/// Represents the UpdateEditionPromotionCommand type.
+/// </summary>
 public sealed record UpdateEditionPromotionCommand(
     string PromotionId,
     string? Name,

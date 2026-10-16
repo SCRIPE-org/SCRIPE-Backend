@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using WorkManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -119,6 +119,9 @@ public abstract class BaseWorkManagementDbContextFactory<TContext> : IDesignTime
     }
 }
 
+/// <summary>
+/// Represents the SqlServerWorkManagementDbContextFactory type.
+/// </summary>
 public class SqlServerWorkManagementDbContextFactory : BaseWorkManagementDbContextFactory
 <SqlServerWorkManagementDbContext>
 {
@@ -132,6 +135,9 @@ public class SqlServerWorkManagementDbContextFactory : BaseWorkManagementDbConte
     }
 }
 
+/// <summary>
+/// Represents the OracleWorkManagementDbContextFactory type.
+/// </summary>
 public class OracleWorkManagementDbContextFactory : BaseWorkManagementDbContextFactory
 <OracleWorkManagementDbContext>
 {
@@ -148,6 +154,9 @@ public class OracleWorkManagementDbContextFactory : BaseWorkManagementDbContextF
     }
 }
 
+/// <summary>
+/// Represents the PostgreSqlWorkManagementDbContextFactory type.
+/// </summary>
 public class PostgreSqlWorkManagementDbContextFactory :
 BaseWorkManagementDbContextFactory<PostgreSqlWorkManagementDbContext>
 {
