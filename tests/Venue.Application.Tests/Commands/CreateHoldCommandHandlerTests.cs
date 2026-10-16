@@ -5,6 +5,7 @@ using Core.Domain.Primitives;
 using Microsoft.Extensions.Logging;
 using NSubstitute.ExceptionExtensions;
 using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
 using Venue.Application.Commands;
 using Venue.Application.Services;
 using Venue.Domain.ConflictEngine;
@@ -102,11 +103,14 @@ public sealed class CreateHoldCommandHandlerTests
 
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
 
-        _handler = new CreateHoldCommandHandler(
+        _handler = CreateHandler(VenueOperationalScopeGuardTestDouble.Allow());
+    }
+
+    private CreateHoldCommandHandler CreateHandler(VenueOperationalScopeGuard scope) =>
+        new(
             _reservationRepository, _bookingRequestRepository, _bookingHoldRepository, _idempotencyRepository,
             _historyRepository, _ledgerRepository, _resourceRepository, _availabilityResolver, _capacityAllocator,
-            _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _logger, VenueOperationalScopeGuardTestDouble.Allow(), _featureChecker);
-    }
+            _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _logger, scope, _featureChecker);
 
     private static DateTime Utc(int hour, int minute) => new(2026, 1, 1, hour, minute, 0, DateTimeKind.Utc);
 
@@ -165,6 +169,10 @@ public sealed class CreateHoldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnCachedResult_WithoutReEvaluatingOrReReserving_WhenIdempotencyKeyAlreadyUsed()
     {
+        var heldReservation = RequestedReservation();
+        heldReservation.TransitionTo(ReservationStatus.Held);
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(heldReservation);
+
         var expiry = DateTime.UtcNow.AddMinutes(15);
         var cached = Result.Success(new CreateHoldResult("encrypted-reservation-id", "encrypted-hold-id", expiry));
         var record = BookingIdempotencyRecordMapper.ToRecord(_tenantId, OperationName, IdemKey, cached);
@@ -175,12 +183,33 @@ public sealed class CreateHoldCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ReservationId.Should().Be("encrypted-reservation-id");
         result.Value.BookingHoldId.Should().Be("encrypted-hold-id");
-        await _reservationRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _reservationRepository.Received(1).GetByIdAsync(_reservationId, Arg.Any<CancellationToken>());
         await _quotaCounterService.DidNotReceive().TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _capacityAllocator.DidNotReceive().TryAllocateAsync(
             Arg.Any<Guid>(), Arg.Any<ResourceGraph>(), Arg.Any<IReadOnlyList<CapacityPolicy>>(),
             Arg.Any<AvailabilityProjection>(), Arg.Any<AllocationRequest>(), Arg.Any<CancellationToken>());
         await _bookingHoldRepository.DidNotReceive().AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotReadCachedReceipt_WhenCurrentOperationalScopeWasRevoked()
+    {
+        var cached = BookingIdempotencyRecordMapper.ToRecord(
+            _tenantId,
+            OperationName,
+            IdemKey,
+            Result.Success(new CreateHoldResult("encrypted-reservation-id", "encrypted-hold-id", DateTime.UtcNow.AddMinutes(10))));
+        _idempotencyRepository.GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>()).Returns(cached);
+        var handler = CreateHandler(VenueOperationalScopeGuardTestDouble.Deny());
+
+        var result = await handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _idempotencyRepository.DidNotReceive().GetAsync(
+            OperationName, IdemKey, Arg.Any<CancellationToken>());
+        await _quotaCounterService.DidNotReceive().TryReserveSlotAsync(
+            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

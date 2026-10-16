@@ -180,6 +180,48 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                 await context.SaveChangesAsync(ct);
             }
 
+            // 4b. Availability Calendar & Weekly Windows
+            var cal = await context.AvailabilityCalendars.FirstOrDefaultAsync(c => c.ResourceId == schedResource.Id, ct);
+            if (cal == null)
+            {
+                cal = new AvailabilityCalendar
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = vc.TenantId,
+                    ResourceId = schedResource.Id,
+                    TimeZoneId = vc.TimeZone,
+                    EffectiveFrom = DateTime.UtcNow.AddYears(-1),
+                    EffectiveTo = null,
+                    Status = AvailabilityCalendarStatus.Active,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                };
+                await context.AvailabilityCalendars.AddAsync(cal, ct);
+                await context.SaveChangesAsync(ct);
+
+                var days = new[]
+                {
+                    DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday,
+                    DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday
+                };
+
+                foreach (var day in days)
+                {
+                    var win = new AvailabilityWindow
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = vc.TenantId,
+                        ResourceId = schedResource.Id,
+                        AvailabilityCalendarId = cal.Id,
+                        DayOfWeek = day,
+                        StartLocal = new TimeOnly(8, 0),
+                        EndLocal = new TimeOnly(23, 0),
+                        CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    };
+                    await context.AvailabilityWindows.AddAsync(win, ct);
+                }
+                await context.SaveChangesAsync(ct);
+            }
+
             createdResources[vc.TenantId] = schedResource;
         }
 

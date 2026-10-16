@@ -263,6 +263,30 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 await context.ResourceRentalOfferings.AddAsync(rentalOffering, ct);
                 await context.SaveChangesAsync(ct);
             }
+
+            // 8. Discount Rule (e.g. 15% off-peak promotional discount)
+            var discount = await context.DiscountRules
+                .FirstOrDefaultAsync(d => d.TenantId == c.TenantId && d.OfferingId == offering.Id, ct);
+            if (discount == null)
+            {
+                discount = new DiscountRule
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = c.TenantId,
+                    OfferingId = offering.Id,
+                    Priority = 10,
+                    StackingPolicy = StackingPolicy.Exclusive,
+                    CalculationType = DiscountCalculationType.PercentageOff,
+                    Value = 0.15m, // 15% off
+                    CurrencyCode = null,
+                    ConditionJson = "{\"memberTier\":\"YouthAcademy\",\"days\":[\"Monday\",\"Wednesday\"]}",
+                    EffectiveFromUtc = DateTime.UtcNow.AddMonths(-6),
+                    EffectiveToUtc = null,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-6)
+                };
+                await context.DiscountRules.AddAsync(discount, ct);
+                await context.SaveChangesAsync(ct);
+            }
         }
 
         logger.LogInformation("CatalogPricing dev data seeding complete ✅");

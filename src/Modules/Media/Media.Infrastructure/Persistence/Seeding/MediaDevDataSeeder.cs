@@ -198,6 +198,46 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
             }
         }
 
+        // ── 4. Media Access Grants ──
+        var grants = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("11111111-0003-meda-0000-000000000001"),
+                MediaFileId = Guid.Parse("11111111-0001-meda-0000-000000000003"), // Omar Medical Clearance
+                TenantId = DevSeedConstants.AhlyTenantId,
+                GrantedToUserId = DevSeedConstants.CoachTarekStaffId,
+                ExpiresAt = (DateTime?)DateTime.UtcNow.AddMonths(6)
+            },
+            new
+            {
+                Id = Guid.Parse("11111111-0003-meda-0000-000000000002"),
+                MediaFileId = Guid.Parse("11111111-0001-meda-0000-000000000002"), // Tarek Employment Contract
+                TenantId = DevSeedConstants.AhlyTenantId,
+                GrantedToUserId = DevSeedConstants.AhlySuperAdminId,
+                ExpiresAt = (DateTime?)DateTime.UtcNow.AddYears(1)
+            }
+        };
+
+        foreach (var g in grants)
+        {
+            var existing = await context.MediaAccessGrants.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == g.Id, ct);
+            if (existing == null)
+            {
+                var grant = new MediaAccessGrant
+                {
+                    Id = g.Id,
+                    MediaFileId = g.MediaFileId,
+                    TenantId = g.TenantId,
+                    GrantedToUserId = g.GrantedToUserId,
+                    ExpiresAt = g.ExpiresAt,
+                    CreatedAt = DateTime.UtcNow.AddDays(-7)
+                };
+                await context.MediaAccessGrants.AddAsync(grant, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
         logger.LogInformation("Media dev data seeding complete ✅");
     }
 }

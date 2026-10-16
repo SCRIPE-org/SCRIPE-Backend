@@ -209,6 +209,276 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
             }
         }
 
+        // ── 4. Plugin Permission Grants ──
+        var ahlyInstId = Guid.Parse("11111111-0000-plug-0000-000000000001");
+        var falconInstId = Guid.Parse("33333333-0000-plug-0000-000000000001");
+
+        var grants = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("11111111-0003-plug-0000-000000000001"),
+                PluginInstallationId = ahlyInstId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Permission = "tactics.read",
+                GrantedByUserId = DevSeedConstants.AhlySuperAdminId
+            },
+            new
+            {
+                Id = Guid.Parse("11111111-0003-plug-0000-000000000002"),
+                PluginInstallationId = ahlyInstId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Permission = "venue.read",
+                GrantedByUserId = DevSeedConstants.AhlySuperAdminId
+            },
+            new
+            {
+                Id = Guid.Parse("33333333-0003-plug-0000-000000000001"),
+                PluginInstallationId = falconInstId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                Permission = "tactics.manage",
+                GrantedByUserId = DevSeedConstants.FalconSuperAdminId
+            }
+        };
+
+        foreach (var g in grants)
+        {
+            var existing = await context.PluginPermissionGrants.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == g.Id, ct);
+            if (existing == null)
+            {
+                var grant = new PluginPermissionGrant
+                {
+                    Id = g.Id,
+                    PluginInstallationId = g.PluginInstallationId,
+                    TenantId = g.TenantId,
+                    Permission = g.Permission,
+                    GrantedByUserId = g.GrantedByUserId,
+                    CreatedAt = DateTime.UtcNow.AddDays(-15)
+                };
+                await context.PluginPermissionGrants.AddAsync(grant, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        // ── 5. Plugin API Keys ──
+        var apiKeys = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("11111111-0004-plug-0000-000000000001"),
+                PluginInstallationId = ahlyInstId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                KeyPrefix = "pk_live_ahly",
+                KeyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                IsActive = true,
+                ExpiresAt = (DateTime?)DateTime.UtcNow.AddYears(1),
+                LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-30)
+            },
+            new
+            {
+                Id = Guid.Parse("33333333-0004-plug-0000-000000000001"),
+                PluginInstallationId = falconInstId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                KeyPrefix = "pk_live_falcon",
+                KeyHash = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+                IsActive = true,
+                ExpiresAt = (DateTime?)DateTime.UtcNow.AddYears(1),
+                LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-12)
+            }
+        };
+
+        foreach (var k in apiKeys)
+        {
+            var existing = await context.PluginApiKeys.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == k.Id, ct);
+            if (existing == null)
+            {
+                var apiKey = new PluginApiKey
+                {
+                    Id = k.Id,
+                    PluginInstallationId = k.PluginInstallationId,
+                    TenantId = k.TenantId,
+                    KeyPrefix = k.KeyPrefix,
+                    KeyHash = k.KeyHash,
+                    IsActive = k.IsActive,
+                    ExpiresAt = k.ExpiresAt,
+                    LastUsedAt = k.LastUsedAt,
+                    CreatedAt = DateTime.UtcNow.AddDays(-15)
+                };
+                await context.PluginApiKeys.AddAsync(apiKey, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        // ── 6. Plugin Data Stores ──
+        var dataStores = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("11111111-0005-plug-0000-000000000001"),
+                PluginInstallationId = ahlyInstId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Namespace = "analytics.config",
+                Key = "heatmap_palette",
+                ValueJson = "{\"palette\":\"turbo\",\"blurRadius\":15,\"intensity\":0.85,\"resolution\":\"high\"}",
+                ValueSizeBytes = 82L
+            },
+            new
+            {
+                Id = Guid.Parse("33333333-0005-plug-0000-000000000001"),
+                PluginInstallationId = falconInstId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                Namespace = "tactics.drawings",
+                Key = "default_preset",
+                ValueJson = "{\"formation\":\"4-3-3\",\"lineThickness\":2,\"arrowStyle\":\"curved\",\"colorScheme\":\"contrast\"}",
+                ValueSizeBytes = 94L
+            }
+        };
+
+        foreach (var ds in dataStores)
+        {
+            var existing = await context.PluginDataStores.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == ds.Id, ct);
+            if (existing == null)
+            {
+                var dataStore = new PluginDataStore
+                {
+                    Id = ds.Id,
+                    PluginInstallationId = ds.PluginInstallationId,
+                    TenantId = ds.TenantId,
+                    Namespace = ds.Namespace,
+                    Key = ds.Key,
+                    ValueJson = ds.ValueJson,
+                    ValueSizeBytes = ds.ValueSizeBytes,
+                    CreatedAt = DateTime.UtcNow.AddDays(-14)
+                };
+                await context.PluginDataStores.AddAsync(dataStore, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        // ── 7. Plugin Webhook Subscriptions ──
+        var webhooks = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("11111111-0006-plug-0000-000000000001"),
+                PluginInstallationId = ahlyInstId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                EventType = "match.finished",
+                CallbackUrl = "https://match-analyzer.scripe.io/webhooks/matches",
+                IsActive = true
+            },
+            new
+            {
+                Id = Guid.Parse("33333333-0006-plug-0000-000000000001"),
+                PluginInstallationId = falconInstId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                EventType = "session.tactics_saved",
+                CallbackUrl = "https://tactics-board-ai.scripe.io/api/webhooks/tactics",
+                IsActive = true
+            }
+        };
+
+        foreach (var wh in webhooks)
+        {
+            var existing = await context.PluginWebhookSubscriptions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == wh.Id, ct);
+            if (existing == null)
+            {
+                var sub = new PluginWebhookSubscription
+                {
+                    Id = wh.Id,
+                    PluginInstallationId = wh.PluginInstallationId,
+                    TenantId = wh.TenantId,
+                    EventType = wh.EventType,
+                    CallbackUrl = wh.CallbackUrl,
+                    IsActive = wh.IsActive,
+                    CreatedAt = DateTime.UtcNow.AddDays(-14)
+                };
+                await context.PluginWebhookSubscriptions.AddAsync(sub, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        // ── 8. Plugin Execution Logs ──
+        var logs = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("11111111-0007-plug-0000-000000000001"),
+                PluginInstallationId = ahlyInstId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Endpoint = "/tactics/simulate",
+                HttpMethod = "GET",
+                HttpStatusCode = (int?)200,
+                DurationMs = 85,
+                IsSuccess = true,
+                ErrorMessage = (string?)null,
+                ExecutedAt = DateTime.UtcNow.AddHours(-3)
+            },
+            new
+            {
+                Id = Guid.Parse("11111111-0007-plug-0000-000000000002"),
+                PluginInstallationId = ahlyInstId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Endpoint = "/heatmaps/generate",
+                HttpMethod = "POST",
+                HttpStatusCode = (int?)200,
+                DurationMs = 142,
+                IsSuccess = true,
+                ErrorMessage = (string?)null,
+                ExecutedAt = DateTime.UtcNow.AddHours(-1)
+            },
+            new
+            {
+                Id = Guid.Parse("33333333-0007-plug-0000-000000000001"),
+                PluginInstallationId = falconInstId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                Endpoint = "/pitch/3d-render",
+                HttpMethod = "POST",
+                HttpStatusCode = (int?)200,
+                DurationMs = 210,
+                IsSuccess = true,
+                ErrorMessage = (string?)null,
+                ExecutedAt = DateTime.UtcNow.AddHours(-4)
+            },
+            new
+            {
+                Id = Guid.Parse("33333333-0007-plug-0000-000000000002"),
+                PluginInstallationId = falconInstId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                Endpoint = "/tactics/export-pdf",
+                HttpMethod = "POST",
+                HttpStatusCode = (int?)200,
+                DurationMs = 95,
+                IsSuccess = true,
+                ErrorMessage = (string?)null,
+                ExecutedAt = DateTime.UtcNow.AddMinutes(-40)
+            }
+        };
+
+        foreach (var l in logs)
+        {
+            var existing = await context.PluginExecutionLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == l.Id, ct);
+            if (existing == null)
+            {
+                var execLog = new PluginExecutionLog
+                {
+                    Id = l.Id,
+                    PluginInstallationId = l.PluginInstallationId,
+                    TenantId = l.TenantId,
+                    Endpoint = l.Endpoint,
+                    HttpMethod = l.HttpMethod,
+                    HttpStatusCode = l.HttpStatusCode,
+                    DurationMs = l.DurationMs,
+                    IsSuccess = l.IsSuccess,
+                    ErrorMessage = l.ErrorMessage,
+                    ExecutedAt = l.ExecutedAt,
+                    CreatedAt = l.ExecutedAt
+                };
+                await context.PluginExecutionLogs.AddAsync(execLog, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
         logger.LogInformation("Plugins dev data seeding complete ✅");
     }
 }

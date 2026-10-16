@@ -87,6 +87,30 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             .Select(term => term.Term)
             .ToListAsync());
 
+        var arabicBranch = new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "فرع القاهرة",
+            BusinessUnitId = unit.Id,
+            BusinessUnitNavigation = unit,
+            TimeZone = "Africa/Cairo",
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = actorId,
+        };
+        context.Branches.Add(arabicBranch);
+        await context.SaveChangesAsync();
+
+        var protectedArabicResult = await repository.GetFuzzyLookupPagedAsync(
+            page: 1,
+            pageSize: 20,
+            search: "فرع القاهره",
+            tenantIds: [tenantId],
+            includePlatformRows: false);
+
+        Assert.DoesNotContain(protectedArabicResult.Items, item => item.Id == arabicBranch.Id);
+        Assert.Equal(0, protectedArabicResult.TotalCount);
+
         var legacyBranch = new Branch
         {
             Id = Guid.NewGuid(),

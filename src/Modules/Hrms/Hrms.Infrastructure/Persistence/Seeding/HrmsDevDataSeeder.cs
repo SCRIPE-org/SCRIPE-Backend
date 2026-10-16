@@ -144,6 +144,92 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                 await context.StaffAssignments.AddAsync(assignment, ct);
                 await context.SaveChangesAsync(ct);
             }
+
+            // 5. Certifications
+            var certs = sc.Id == DevSeedConstants.CoachTarekStaffId
+                ? new[]
+                {
+                    new { Name = "CPR & AED First Responder for Sports", Issuer = "Egyptian Red Crescent", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)DateTime.UtcNow.AddYears(1) },
+                    new { Name = "Safeguarding Children in Athletics", Issuer = "FIFA Guardian Safeguarding", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)null }
+                }
+                : sc.Id == DevSeedConstants.PhysioSarahStaffId
+                    ? new[]
+                    {
+                        new { Name = "FIFA Diploma in Football Medicine", Issuer = "FIFA Medical Network", Issued = DateTime.UtcNow.AddYears(-2), Expires = (DateTime?)null },
+                        new { Name = "Dry Needling & Sports Acupuncture Certification", Issuer = "Dry Needling Institute UK", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)DateTime.UtcNow.AddYears(2) }
+                    }
+                    : new[]
+                    {
+                        new { Name = "Certified Professional Tennis Instructor", Issuer = "PTR (Professional Tennis Registry)", Issued = DateTime.UtcNow.AddYears(-2), Expires = (DateTime?)null }
+                    };
+
+            foreach (var cert in certs)
+            {
+                if (!await context.Certifications.AnyAsync(c => c.StaffMemberId == staffIdStr && c.Name == cert.Name, ct))
+                {
+                    await context.Certifications.AddAsync(new Certification
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = sc.TenantId,
+                        StaffMemberId = staffIdStr,
+                        Name = cert.Name,
+                        Issuer = cert.Issuer,
+                        IssuedOn = cert.Issued,
+                        ExpiresOn = cert.Expires,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
+                    }, ct);
+                }
+            }
+
+            // 6. Staff Competencies
+            var comps = sc.Id == DevSeedConstants.CoachTarekStaffId
+                ? new[] { ("Tactical Match Analysis", "Expert"), ("Youth Player Development", "Master") }
+                : sc.Id == DevSeedConstants.PhysioSarahStaffId
+                    ? new[] { ("ACL Rehabilitation & Return-to-Play", "Expert"), ("Musculoskeletal Ultrasound", "Advanced") }
+                    : new[] { ("Padel Shot Mechanics & Strategy", "Master"), ("Tournament Organization", "Advanced") };
+
+            foreach (var (compName, level) in comps)
+            {
+                if (!await context.StaffCompetencies.AnyAsync(c => c.StaffMemberId == staffIdStr && c.CompetencyName == compName, ct))
+                {
+                    await context.StaffCompetencies.AddAsync(new StaffCompetency
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = sc.TenantId,
+                        StaffMemberId = staffIdStr,
+                        CompetencyName = compName,
+                        Level = level,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
+                    }, ct);
+                }
+            }
+
+            // 7. Staff Availabilities
+            var windows = sc.Id == DevSeedConstants.CoachTarekStaffId
+                ? new[] { (0, "16:00", "21:00"), (2, "16:00", "21:00"), (4, "16:00", "21:00") }
+                : sc.Id == DevSeedConstants.PhysioSarahStaffId
+                    ? new[] { (1, "09:00", "17:00"), (3, "09:00", "17:00") }
+                    : new[] { (1, "15:00", "22:00"), (5, "10:00", "18:00") };
+
+            foreach (var (day, start, end) in windows)
+            {
+                if (!await context.StaffAvailabilities.AnyAsync(a => a.StaffMemberId == staffIdStr && a.DayOfWeek == day, ct))
+                {
+                    await context.StaffAvailabilities.AddAsync(new StaffAvailability
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = sc.TenantId,
+                        StaffMemberId = staffIdStr,
+                        DayOfWeek = day,
+                        StartTime = start,
+                        EndTime = end,
+                        IsAvailable = true,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
+                    }, ct);
+                }
+            }
+
+            await context.SaveChangesAsync(ct);
         }
 
         logger.LogInformation("Hrms dev data seeding complete ✅");

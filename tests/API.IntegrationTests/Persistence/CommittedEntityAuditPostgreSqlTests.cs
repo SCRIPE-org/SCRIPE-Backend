@@ -321,3 +321,4 @@ internal sealed class FailOnceAfterCommitDomainEventPublisher(IDomainEventPublis
     public Task PublishAllAsync(IEnumerable<IDomainEvent> domainEvents, CancellationToken ct = default) =>
         inner.PublishAllAsync(domainEvents, ct);
 }
+

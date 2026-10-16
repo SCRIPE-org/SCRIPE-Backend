@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Core.Application.Services;
 using System.Diagnostics;
 using System.Data.Common;
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -26,6 +27,7 @@ namespace OrganizationCore.Application.Tests.Persistence;
 public sealed class OrganizationCorePostgreSqlAcceptanceTests
 {
     public const string ConnectionVariable = "SCRIPE_ORGCORE_POSTGRESQL_TEST";
+    public const string ApprovedDevelopmentHostVariable = "SCRIPE_ORGCORE_POSTGRESQL_APPROVED_TEST_HOST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_ORGCORE_TEST";
     private readonly ITestOutputHelper _output;
 
@@ -51,6 +53,15 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
 
         await using var context = new PostgreSqlOrganizationCoreDbContext(options, databaseOptions);
         await context.Database.MigrateAsync();
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            _output.WriteLine($"postgresql_server_version={context.Database.GetDbConnection().ServerVersion}");
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
         await using var transaction = await context.Database.BeginTransactionAsync();
 
         var legalEntity = new LegalEntity
@@ -887,7 +898,16 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
     private static void AssertApprovedConnection(string connectionString)
     {
         var parsed = new NpgsqlConnectionStringBuilder(connectionString);
-        Assert.Contains(parsed.Host, new[] { "localhost", "127.0.0.1", "::1" }, StringComparer.OrdinalIgnoreCase);
+        var configuredHost = parsed.Host;
+        var isLoopback = string.Equals(configuredHost, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                         configuredHost is not null && IPAddress.TryParse(configuredHost, out var address) &&
+                         IPAddress.IsLoopback(address);
+        var approvedDevelopmentHost = Environment.GetEnvironmentVariable(ApprovedDevelopmentHostVariable);
+        var isExplicitlyApprovedDevelopmentHost = !string.IsNullOrWhiteSpace(approvedDevelopmentHost) &&
+            string.Equals(configuredHost, approvedDevelopmentHost, StringComparison.OrdinalIgnoreCase);
+        Assert.True(
+            isLoopback || isExplicitlyApprovedDevelopmentHost,
+            $"PostgreSQL host must be loopback or explicitly allowlisted through {ApprovedDevelopmentHostVariable}.");
         Assert.Equal(ApprovedDatabase, parsed.Database);
     }
 

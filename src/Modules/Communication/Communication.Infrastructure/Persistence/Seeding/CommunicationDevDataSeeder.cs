@@ -122,6 +122,173 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
             }
         }
 
+        // ── 3. Message Templates & Published Versions ──
+        var templates = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("00000000-0001-comm-0000-000000000001"),
+                Key = "venue_booking_confirmed",
+                Channel = MessageChannel.Email,
+                Subject = "Booking Confirmed: {{facilityName}} ({{reservationNumber}})",
+                Body = "<h2>Booking Confirmed</h2><p>Dear {{userName}},</p><p>Your reservation for <strong>{{facilityName}}</strong> on {{bookingTime}} is confirmed under reference <strong>{{reservationNumber}}</strong>.</p><p>Best regards,<br/>The Operations Team</p>",
+                Language = "en",
+                Category = "Transactional",
+                Tags = "venue,booking,confirmation",
+                PlaceholderSchema = "[{\"key\":\"userName\",\"type\":\"text\",\"required\":true,\"sample\":\"Omar Farouk\"},{\"key\":\"facilityName\",\"type\":\"text\",\"required\":true,\"sample\":\"Stadium Pitch 1\"},{\"key\":\"bookingTime\",\"type\":\"text\",\"required\":true,\"sample\":\"Friday 18:00 UTC\"},{\"key\":\"reservationNumber\",\"type\":\"text\",\"required\":true,\"sample\":\"RES-AHLY-1002\"}]",
+                VariablesJson = "[\"userName\",\"facilityName\",\"bookingTime\",\"reservationNumber\"]",
+                UsageCount = 142
+            },
+            new
+            {
+                Id = Guid.Parse("00000000-0001-comm-0000-000000000002"),
+                Key = "venue_booking_confirmed",
+                Channel = MessageChannel.Email,
+                Subject = "تأكيد الحجز: {{facilityName}} ({{reservationNumber}})",
+                Body = "<h2 dir='rtl'>تم تأكيد الحجز</h2><p dir='rtl'>عزيزي {{userName}}،</p><p dir='rtl'>تم تأكيد حجزك في <strong>{{facilityName}}</strong> بتاريخ {{bookingTime}} برقم حجز <strong>{{reservationNumber}}</strong>.</p><p dir='rtl'>مع تحياتنا،<br/>فريق العمليات</p>",
+                Language = "ar",
+                Category = "Transactional",
+                Tags = "venue,booking,confirmation,arabic",
+                PlaceholderSchema = "[{\"key\":\"userName\",\"type\":\"text\",\"required\":true,\"sample\":\"عمر فاروق\"},{\"key\":\"facilityName\",\"type\":\"text\",\"required\":true,\"sample\":\"الملعب الأولمبي\"},{\"key\":\"bookingTime\",\"type\":\"text\",\"required\":true,\"sample\":\"الجمعة 18:00\"},{\"key\":\"reservationNumber\",\"type\":\"text\",\"required\":true,\"sample\":\"RES-AHLY-1002\"}]",
+                VariablesJson = "[\"userName\",\"facilityName\",\"bookingTime\",\"reservationNumber\"]",
+                UsageCount = 98
+            },
+            new
+            {
+                Id = Guid.Parse("00000000-0001-comm-0000-000000000003"),
+                Key = "finance_invoice_receipt",
+                Channel = MessageChannel.Email,
+                Subject = "Official Payment Receipt: {{invoiceNumber}}",
+                Body = "<h2>Payment Received</h2><p>Dear {{userName}},</p><p>We have successfully processed your payment of <strong>{{amount}} {{currency}}</strong> for invoice <strong>{{invoiceNumber}}</strong>.</p><p>Thank you for choosing SCRIPE.</p>",
+                Language = "en",
+                Category = "Finance",
+                Tags = "finance,payment,receipt",
+                PlaceholderSchema = "[{\"key\":\"userName\",\"type\":\"text\",\"required\":true,\"sample\":\"Farouk Abdel-Rahman\"},{\"key\":\"invoiceNumber\",\"type\":\"text\",\"required\":true,\"sample\":\"INV-AHLY-2026-001\"},{\"key\":\"amount\",\"type\":\"number\",\"required\":true,\"sample\":\"4500\"},{\"key\":\"currency\",\"type\":\"text\",\"required\":true,\"sample\":\"EGP\"}]",
+                VariablesJson = "[\"userName\",\"invoiceNumber\",\"amount\",\"currency\"]",
+                UsageCount = 67
+            }
+        };
+
+        foreach (var t in templates)
+        {
+            var existing = await context.MessageTemplates.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == t.Id, ct);
+            if (existing == null)
+            {
+                var template = new Core.Domain.Entities.MessageTemplate
+                {
+                    Id = t.Id,
+                    Key = t.Key,
+                    Channel = t.Channel,
+                    Subject = t.Subject,
+                    Body = t.Body,
+                    Language = t.Language,
+                    Category = t.Category,
+                    Tags = t.Tags,
+                    PlaceholderSchema = t.PlaceholderSchema,
+                    Version = 1,
+                    IsActive = true,
+                    UsageCount = t.UsageCount,
+                    LastUsedAt = DateTime.UtcNow.AddHours(-2),
+                    CreatedAt = DateTime.UtcNow.AddDays(-30)
+                };
+                await context.MessageTemplates.AddAsync(template, ct);
+                await context.SaveChangesAsync(ct);
+
+                // Create published version 1
+                var version = new MessageTemplateVersion
+                {
+                    Id = Guid.NewGuid(),
+                    TemplateId = t.Id,
+                    VersionNumber = 1,
+                    Subject = t.Subject,
+                    BodyHtml = t.Body,
+                    BodyText = t.Subject,
+                    Variables = t.VariablesJson,
+                    PublishedAt = DateTime.UtcNow.AddDays(-30),
+                    PublishedBy = DevSeedConstants.PlatformSuperAdminId,
+                    IsImmutable = true,
+                    CreatedAt = DateTime.UtcNow.AddDays(-30)
+                };
+                await context.MessageTemplateVersions.AddAsync(version, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        // ── 4. Sent Email Logs & Delivery Attempts ──
+        var emails = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("11111111-0001-comm-0000-000000000001"),
+                TenantId = (Guid?)DevSeedConstants.AhlyTenantId,
+                To = "omar.farouk@ahlyclub.eg",
+                Subject = "Al-Ahly SC — Booking Confirmation RES-AHLY-1002",
+                Body = "<h2>Booking Confirmed</h2><p>Dear Omar Farouk,</p><p>Your slot on Pitch 1 (11v11 FIFA Grade Natural Turf) is confirmed for Friday 19:00 UTC.</p>",
+                Status = EmailDeliveryStatus.Sent,
+                SentAt = (DateTime?)DateTime.UtcNow.AddHours(-18),
+                ScheduledAt = DateTime.UtcNow.AddHours(-18)
+            },
+            new
+            {
+                Id = Guid.Parse("11111111-0001-comm-0000-000000000002"),
+                TenantId = (Guid?)DevSeedConstants.AhlyTenantId,
+                To = "farouk.rahman@consulting-eg.com",
+                Subject = "Al-Ahly SC — Payment Receipt REC-AHLY-2026-001",
+                Body = "<h2>Payment Received</h2><p>Dear Farouk,</p><p>We acknowledge receipt of 4,500 EGP for Youth Academy Q4 Registration.</p>",
+                Status = EmailDeliveryStatus.Sent,
+                SentAt = (DateTime?)DateTime.UtcNow.AddDays(-3),
+                ScheduledAt = DateTime.UtcNow.AddDays(-3)
+            },
+            new
+            {
+                Id = Guid.Parse("33333333-0001-comm-0000-000000000001"),
+                TenantId = (Guid?)DevSeedConstants.FalconTenantId,
+                To = "sarah.mansour@falconclub.ae",
+                Subject = "Desert Falcons — Medical Clearance Acknowledged",
+                Body = "<h2>Clearance Complete</h2><p>Dear Dr. Sarah Mansour,</p><p>All tournament players have been cleared for competition play.</p>",
+                Status = EmailDeliveryStatus.Sent,
+                SentAt = (DateTime?)DateTime.UtcNow.AddHours(-6),
+                ScheduledAt = DateTime.UtcNow.AddHours(-6)
+            }
+        };
+
+        foreach (var em in emails)
+        {
+            var existing = await context.SentEmailLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == em.Id, ct);
+            if (existing == null)
+            {
+                var emailLog = new Core.Domain.Entities.SentEmailLog
+                {
+                    Id = em.Id,
+                    TenantId = em.TenantId,
+                    To = em.To,
+                    Subject = em.Subject,
+                    Body = em.Body,
+                    Status = em.Status,
+                    SentAt = em.SentAt,
+                    ScheduledAt = em.ScheduledAt,
+                    CreatedAt = em.ScheduledAt
+                };
+                await context.SentEmailLogs.AddAsync(emailLog, ct);
+                await context.SaveChangesAsync(ct);
+
+                // Add DeliveryAttempt
+                var attempt = new DeliveryAttempt
+                {
+                    Id = Guid.NewGuid(),
+                    SentEmailLogId = em.Id,
+                    AttemptNumber = 1,
+                    AttemptedAt = em.SentAt ?? DateTime.UtcNow,
+                    ResultCode = "250",
+                    ResultMessage = "2.0.0 OK Message delivered to remote SMTP queue",
+                    IsSuccessful = true,
+                    CreatedAt = em.SentAt ?? DateTime.UtcNow
+                };
+                await context.DeliveryAttempts.AddAsync(attempt, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
         logger.LogInformation("Communication dev data seeding complete ✅");
     }
 }

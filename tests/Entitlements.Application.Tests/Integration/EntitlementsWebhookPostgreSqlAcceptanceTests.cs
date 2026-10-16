@@ -76,6 +76,69 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
         }
     }
 
+    [PostgreSqlScratchFact]
+    public async Task StripeRetryClaim_ConcurrentDeliveriesHaveOneDatabaseWinner()
+    {
+        var connectionString = RequireApprovedConnection();
+        var eventId = $"evt_{Guid.NewGuid():N}";
+        var now = DateTime.UtcNow;
+        var firstMetadata = "{\"eventType\":\"checkout.session.completed\",\"winner\":\"first\"}";
+        var secondMetadata = "{\"eventType\":\"checkout.session.completed\",\"winner\":\"second\"}";
+
+        await using (var migrationContext = CreateContext(connectionString))
+        {
+            await migrationContext.Database.MigrateAsync();
+            migrationContext.StripeEventLogs.Add(new StripeEventLog
+            {
+                Id = Guid.NewGuid(),
+                StripeEventId = eventId,
+                EventType = "checkout.session.completed",
+                Status = "Failed",
+                AttemptCount = 1,
+                SafeMetadataJson = "{}",
+                ProcessedAt = now.AddMinutes(-1),
+            });
+            await migrationContext.SaveChangesAsync();
+        }
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<bool> ClaimAsync(string safeMetadata, DateTime claimedAt)
+        {
+            await using var context = CreateContext(connectionString);
+            await start.Task;
+            return await new StripeEventLogRepository(context).TryClaimForRetryAsync(
+                eventId,
+                now.AddMinutes(-5),
+                safeMetadata,
+                claimedAt);
+        }
+
+        try
+        {
+            var first = ClaimAsync(firstMetadata, now);
+            var second = ClaimAsync(secondMetadata, now.AddSeconds(1));
+            start.TrySetResult();
+            var winners = (await Task.WhenAll(first, second)).Count(claimed => claimed);
+
+            winners.Should().Be(1);
+
+            await using var verify = CreateContext(connectionString);
+            var persisted = await verify.StripeEventLogs.AsNoTracking()
+                .SingleAsync(e => e.StripeEventId == eventId);
+            persisted.Status.Should().Be("Processing");
+            persisted.AttemptCount.Should().Be(2);
+            persisted.SafeMetadataJson.Should().BeOneOf(firstMetadata, secondMetadata);
+        }
+        finally
+        {
+            await using var cleanup = CreateContext(connectionString);
+            await cleanup.StripeEventLogs
+                .IgnoreQueryFilters()
+                .Where(e => e.StripeEventId == eventId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
     private static PostgreSqlEntitlementsDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
@@ -183,6 +246,67 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
             await cleanup.PaymobEventLogs
                 .IgnoreQueryFilters()
                 .Where(e => e.PaymobEventId == eventId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [SqlServerScratchFact]
+    public async Task StripeRetryClaim_ConcurrentDeliveriesHaveOneDatabaseWinner()
+    {
+        var connectionString = RequireApprovedConnection();
+        var eventId = $"evt_{Guid.NewGuid():N}";
+        var now = DateTime.UtcNow;
+        var firstMetadata = "{\"eventType\":\"checkout.session.completed\",\"winner\":\"first\"}";
+        var secondMetadata = "{\"eventType\":\"checkout.session.completed\",\"winner\":\"second\"}";
+
+        await using (var migrationContext = CreateContext(connectionString))
+        {
+            await migrationContext.Database.MigrateAsync();
+            migrationContext.StripeEventLogs.Add(new StripeEventLog
+            {
+                Id = Guid.NewGuid(),
+                StripeEventId = eventId,
+                EventType = "checkout.session.completed",
+                Status = "Failed",
+                AttemptCount = 1,
+                SafeMetadataJson = "{}",
+                ProcessedAt = now.AddMinutes(-1),
+            });
+            await migrationContext.SaveChangesAsync();
+        }
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<bool> ClaimAsync(string safeMetadata, DateTime claimedAt)
+        {
+            await using var context = CreateContext(connectionString);
+            await start.Task;
+            return await new StripeEventLogRepository(context).TryClaimForRetryAsync(
+                eventId,
+                now.AddMinutes(-5),
+                safeMetadata,
+                claimedAt);
+        }
+
+        try
+        {
+            var first = ClaimAsync(firstMetadata, now);
+            var second = ClaimAsync(secondMetadata, now.AddSeconds(1));
+            start.TrySetResult();
+            (await Task.WhenAll(first, second)).Count(claimed => claimed).Should().Be(1);
+
+            await using var verify = CreateContext(connectionString);
+            var persisted = await verify.StripeEventLogs.AsNoTracking()
+                .SingleAsync(e => e.StripeEventId == eventId);
+            persisted.Status.Should().Be("Processing");
+            persisted.AttemptCount.Should().Be(2);
+            persisted.SafeMetadataJson.Should().BeOneOf(firstMetadata, secondMetadata);
+        }
+        finally
+        {
+            await using var cleanup = CreateContext(connectionString);
+            await cleanup.StripeEventLogs
+                .IgnoreQueryFilters()
+                .Where(e => e.StripeEventId == eventId)
                 .ExecuteDeleteAsync();
         }
     }

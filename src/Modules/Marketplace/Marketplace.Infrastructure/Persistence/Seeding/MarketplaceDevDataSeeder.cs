@@ -1,5 +1,6 @@
 using Core.Infrastructure.Architecture;
 using Marketplace.Domain.Entities;
+using Marketplace.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -122,6 +123,115 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
                 await context.SaveChangesAsync(ct);
             }
         }
+
+        // 3. App Categories
+        var categories = new[]
+        {
+            new AppCategory
+            {
+                Id = Guid.NewGuid(),
+                NameEn = "Match Analytics & Tactics",
+                NameAr = "تحليلات المباريات والتكتيك",
+                Slug = "analytics-tactics",
+                Icon = "chart-scatter",
+                Description = "Computer vision, heatmaps, and positional telemetry add-ons",
+                SortOrder = 1,
+                CreatedAt = DateTime.UtcNow.AddMonths(-10)
+            },
+            new AppCategory
+            {
+                Id = Guid.NewGuid(),
+                NameEn = "Facility Hardware & IoT",
+                NameAr = "أجهزة الملاعب وإنترنت الأشياء",
+                Slug = "facility-hardware",
+                Icon = "hardware-gate",
+                Description = "Smart turnstiles, pitch floodlights, and automated gate controllers",
+                SortOrder = 2,
+                CreatedAt = DateTime.UtcNow.AddMonths(-10)
+            },
+            new AppCategory
+            {
+                Id = Guid.NewGuid(),
+                NameEn = "Training & Athlete Performance",
+                NameAr = "التدريب وتطوير الناشئين",
+                Slug = "training-performance",
+                Icon = "athlete-run",
+                Description = "Drills libraries, physical performance testing, and tactical briefs",
+                SortOrder = 3,
+                CreatedAt = DateTime.UtcNow.AddMonths(-10)
+            }
+        };
+
+        foreach (var cat in categories)
+        {
+            if (!await context.AppCategories.AnyAsync(c => c.Slug == cat.Slug, ct))
+            {
+                await context.AppCategories.AddAsync(cat, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        // 4. Category Mappings
+        var tacticsCat = await context.AppCategories.FirstOrDefaultAsync(c => c.Slug == "analytics-tactics", ct);
+        if (tacticsCat != null)
+        {
+            if (!await context.AppCategoryMappings.AnyAsync(m => m.AppListingId == DevSeedConstants.PitchHeatmapAppId && m.AppCategoryId == tacticsCat.Id, ct))
+            {
+                await context.AppCategoryMappings.AddAsync(new AppCategoryMapping
+                {
+                    Id = Guid.NewGuid(),
+                    AppListingId = DevSeedConstants.PitchHeatmapAppId,
+                    AppCategoryId = tacticsCat.Id,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-6)
+                }, ct);
+            }
+
+            if (!await context.AppCategoryMappings.AnyAsync(m => m.AppListingId == DevSeedConstants.TacticsBoardAppId && m.AppCategoryId == tacticsCat.Id, ct))
+            {
+                await context.AppCategoryMappings.AddAsync(new AppCategoryMapping
+                {
+                    Id = Guid.NewGuid(),
+                    AppListingId = DevSeedConstants.TacticsBoardAppId,
+                    AppCategoryId = tacticsCat.Id,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-6)
+                }, ct);
+            }
+            await context.SaveChangesAsync(ct);
+        }
+
+        // 5. App Submissions Pipeline
+        var submissions = new[]
+        {
+            new AppSubmission
+            {
+                Id = Guid.NewGuid(),
+                AppListingId = DevSeedConstants.PitchHeatmapAppId,
+                PluginVersionId = Guid.NewGuid(),
+                Status = SubmissionStatus.Approved,
+                SubmittedAt = DateTime.UtcNow.AddMonths(-3),
+                ReviewedAt = DateTime.UtcNow.AddMonths(-3),
+                CreatedAt = DateTime.UtcNow.AddMonths(-3)
+            },
+            new AppSubmission
+            {
+                Id = Guid.NewGuid(),
+                AppListingId = DevSeedConstants.TacticsBoardAppId,
+                PluginVersionId = Guid.NewGuid(),
+                Status = SubmissionStatus.InManualReview,
+                SubmittedAt = DateTime.UtcNow.AddDays(-2),
+                ReviewedAt = null,
+                CreatedAt = DateTime.UtcNow.AddDays(-2)
+            }
+        };
+
+        foreach (var sub in submissions)
+        {
+            if (!await context.AppSubmissions.AnyAsync(s => s.AppListingId == sub.AppListingId && s.Status == sub.Status, ct))
+            {
+                await context.AppSubmissions.AddAsync(sub, ct);
+            }
+        }
+        await context.SaveChangesAsync(ct);
 
         logger.LogInformation("Marketplace dev data seeding complete ✅");
     }

@@ -239,6 +239,113 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
             await context.SaveChangesAsync(ct);
         }
 
+        // ── 5. Webhook Delivery Logs ──
+        var deliveryLogId = Guid.Parse("11111111-0002-intg-0000-000000000001");
+        var existingDelivery = await context.WebhookDeliveryLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == deliveryLogId, ct);
+        if (existingDelivery == null)
+        {
+            var deliveryLog = new Core.Domain.Entities.WebhookDeliveryLog
+            {
+                Id = deliveryLogId,
+                SubscriptionId = webhookId,
+                EventDeliveryId = Guid.NewGuid(),
+                EventTenantId = DevSeedConstants.AhlyTenantId,
+                EventType = "facility.booking.created",
+                PayloadJson = "{\"reservationNumber\":\"RES-AHLY-1002\",\"facilityId\":\"11111111-0000-venu-0000-000000000001\",\"timestamp\":\"2026-10-15T18:00:00Z\"}",
+                RequestUrl = "https://api.ahlyclub.com/webhooks/scripe",
+                RequestHeaders = "{\"Content-Type\":\"application/json\",\"User-Agent\":\"SCRIPE-Webhook/1.0\"}",
+                HttpStatusCode = 200,
+                ResponseBody = "{\"status\":\"received\",\"ackId\":\"ahly-ack-9912\"}",
+                ErrorMessage = null,
+                Status = Core.Domain.Enums.DeliveryStatus.Delivered,
+                MaxAttempts = 3,
+                AttemptNumber = 1,
+                LatencyMs = 45.2,
+                IsSuccess = true,
+                CreatedAt = DateTime.UtcNow.AddHours(-18)
+            };
+            await context.WebhookDeliveryLogs.AddAsync(deliveryLog, ct);
+            await context.SaveChangesAsync(ct);
+        }
+
+        // ── 6. API Key Usage Logs ──
+        var usageLogs = new[]
+        {
+            new
+            {
+                Id = Guid.Parse("11111111-0003-intg-0000-000000000001"),
+                ApiKeyId = ahlyApiKeyId,
+                Endpoint = "/api/v1/facilities",
+                Method = "GET",
+                StatusCode = 200,
+                ResponseTimeMs = 32,
+                IpAddress = "197.38.45.12",
+                RequestedAt = DateTime.UtcNow.AddMinutes(-25)
+            },
+            new
+            {
+                Id = Guid.Parse("11111111-0003-intg-0000-000000000002"),
+                ApiKeyId = ahlyApiKeyId,
+                Endpoint = "/api/v1/bookings/availability",
+                Method = "GET",
+                StatusCode = 200,
+                ResponseTimeMs = 48,
+                IpAddress = "197.38.45.12",
+                RequestedAt = DateTime.UtcNow.AddMinutes(-15)
+            },
+            new
+            {
+                Id = Guid.Parse("33333333-0003-intg-0000-000000000001"),
+                ApiKeyId = falconApiKeyId,
+                Endpoint = "/api/v1/courts/status",
+                Method = "GET",
+                StatusCode = 200,
+                ResponseTimeMs = 21,
+                IpAddress = "185.12.98.24",
+                RequestedAt = DateTime.UtcNow.AddMinutes(-10)
+            }
+        };
+
+        foreach (var ul in usageLogs)
+        {
+            var existing = await context.ApiKeyUsageLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == ul.Id, ct);
+            if (existing == null)
+            {
+                var usageLog = new ApiKeyUsageLog
+                {
+                    Id = ul.Id,
+                    ApiKeyId = ul.ApiKeyId,
+                    Endpoint = ul.Endpoint,
+                    Method = ul.Method,
+                    StatusCode = ul.StatusCode,
+                    ResponseTimeMs = ul.ResponseTimeMs,
+                    IpAddress = ul.IpAddress,
+                    RequestedAt = ul.RequestedAt
+                };
+                await context.ApiKeyUsageLogs.AddAsync(usageLog, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        // ── 7. API Key Scope Change Logs ──
+        var scopeChangeId = Guid.Parse("11111111-0004-intg-0000-000000000001");
+        var existingScopeLog = await context.ApiKeyScopeChangeLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == scopeChangeId, ct);
+        if (existingScopeLog == null)
+        {
+            var changeLog = new ApiKeyScopeChangeLog
+            {
+                Id = scopeChangeId,
+                ApiKeyId = ahlyApiKeyId,
+                PreviousScopes = "venue.read,facility.read",
+                NewScopes = "venue.read,facility.read,booking.create",
+                ChangedAt = DateTime.UtcNow.AddDays(-10),
+                ChangedByUserId = DevSeedConstants.AhlySuperAdminId.ToString(),
+                ChangedByUserName = "ahly.admin@ahlyclub.eg"
+            };
+            await context.ApiKeyScopeChangeLogs.AddAsync(changeLog, ct);
+            await context.SaveChangesAsync(ct);
+        }
+
         logger.LogInformation("Integrations dev data seeding complete ✅");
     }
 }

@@ -134,6 +134,20 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 AcknowledgementNotes = "Paid in full via Visa credit card.",
                 CreatedAt = utcNow.AddDays(-9)
             });
+
+            context.CustomerInvoiceAdjustments.Add(new CustomerInvoiceAdjustment
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.AhlyTenantId,
+                CustomerInvoiceId = inv1.Id,
+                PreviousPriceSnapshotId = Guid.Parse("11111111-0002-fina-0000-000000000001"),
+                ReplacementPriceSnapshotId = Guid.Parse("11111111-0002-fina-0000-000000000002"),
+                Amount = -250m,
+                TransitionCode = "SIBLING_DISCOUNT_APPROVED",
+                AdjustedAtUtc = utcNow.AddDays(-9),
+                AdjustedByActorId = DevSeedConstants.AhlySuperAdminId,
+                CreatedAt = utcNow.AddDays(-9)
+            });
         }
 
         // Invoice 2: Clinic booking (Issued / Unpaid)
@@ -336,6 +350,22 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 IssuedByActorId = DevSeedConstants.CitySuperAdminId,
                 AcknowledgementNotes = "SEPA payment verified by finance desk.",
                 CreatedAt = utcNow.AddDays(-7)
+            });
+
+            context.PaymentRefunds.Add(new PaymentRefund
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.CityTenantId,
+                RecordedPaymentId = payCity.Id,
+                CustomerInvoiceId = invCity.Id,
+                CurrencyCode = "GBP",
+                Amount = 100m,
+                IdempotencyKey = "seed-ref-city-001",
+                Reason = "Partial pitch booking credit note due to heavy waterlogging / rain reschedule.",
+                RefundedAtUtc = utcNow.AddDays(-6),
+                RefundedByActorId = DevSeedConstants.CitySuperAdminId,
+                ExternalReference = "BARC_REF_99182",
+                CreatedAt = utcNow.AddDays(-6)
             });
         }
 

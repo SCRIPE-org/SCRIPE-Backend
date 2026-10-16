@@ -30,8 +30,8 @@ namespace Finance.Application.Tests.Integration;
 
 /// <summary>
 /// PostgreSQL-only proof for Finance payment idempotency. This test is opt-in through the
-/// already-approved loopback scratch connection and never starts Testcontainers or reads the
-/// development database directly.
+/// explicitly approved scratch database connection and never starts Testcontainers or targets the
+/// configured development database.
 /// </summary>
 [CollectionDefinition("Finance PostgreSQL acceptance", DisableParallelization = true)]
 public sealed class FinancePostgreSqlAcceptanceCollection
@@ -41,6 +41,10 @@ public sealed class FinancePostgreSqlAcceptanceCollection
 [Collection("Finance PostgreSQL acceptance")]
 public sealed class FinancePostgreSqlAcceptanceTests
 {
+    internal const string ConnectionVariable = "SCRIPE_API_TEST_POSTGRESQL";
+    private const string ApprovedDevelopmentHostVariable = "SCRIPE_FINANCE_POSTGRESQL_APPROVED_TEST_HOST";
+    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_API_TEST";
+
     [PostgreSqlScratchFact]
     public async Task MaterializeReceivable_DuplicateOutboxDeliveryCreatesOneInvoiceAndLineSet()
     {
@@ -55,6 +59,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
 
         await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
             await migrationContext.Database.MigrateAsync();
+        await InitializeOutboxTablesAsync(connectionString, tenantId);
 
         var @event = new ReservationCommercialSnapshotBoundEvent(
             tenantId, reservationId, snapshotId, resourceId, profileId, customerId, payerId);
@@ -923,6 +928,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
 
         await using (var migrationContext = CreateContext(connectionString, RefundUser(tenantId)))
             await migrationContext.Database.MigrateAsync();
+        await InitializeOutboxTablesAsync(connectionString, tenantId);
 
         try
         {
@@ -1010,6 +1016,94 @@ public sealed class FinancePostgreSqlAcceptanceTests
     }
 
     [PostgreSqlScratchFact]
+    public async Task Failed_save_retry_coalesces_audit_snapshot_in_finance_context()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var paymentId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var idempotencyKey = $"pg-audit-retry-{Guid.NewGuid():N}";
+        const string failedSnapshot = "Synthetic failed-save snapshot";
+        const string retriedSnapshot = "Synthetic retried-save snapshot";
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+        await InitializeOutboxTablesAsync(connectionString, tenantId);
+
+        var auditServices = new ServiceCollection();
+        auditServices.AddScoped<ICurrentUser>(_ => CurrentUser(tenantId));
+        using var auditProvider = auditServices.BuildServiceProvider();
+        var auditInterceptor = new AuditableEntityInterceptor(
+            auditProvider.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+        var failOnce = new FailOnceRecordedPaymentSaveInterceptor(paymentId);
+        var eventId = Guid.Empty;
+
+        try
+        {
+            await using (var context = CreateContext(
+                             connectionString,
+                             CurrentUser(tenantId),
+                             auditInterceptor,
+                             transactionInterceptor,
+                             failOnce))
+            {
+                context.RecordedPayments.Add(new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = tenantId,
+                    PaymentNumber = $"PAY-{Guid.NewGuid():N}",
+                    CurrencyCode = "USD",
+                    Amount = 100m,
+                    AllocatedAmount = 0m,
+                    Status = PaymentStatus.Recorded,
+                    Method = PaymentMethod.Cash,
+                    PayerPartyId = Guid.NewGuid(),
+                    RecordedAtUtc = DateTime.UtcNow,
+                    RecordedByActorId = actorId,
+                    IdempotencyKey = idempotencyKey,
+                    Reason = failedSnapshot,
+                });
+
+                await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+                var pendingAudit = Assert.Single(context.OutboxMessages.Local, message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                    message.Content.Contains(paymentId.ToString("D"), StringComparison.Ordinal));
+                eventId = pendingAudit.Id;
+
+                var payment = Assert.Single(context.RecordedPayments.Local);
+                payment.Reason = retriedSnapshot;
+                await context.SaveChangesAsync();
+            }
+
+            await using var verification = CreateContext(connectionString, CurrentUser(tenantId));
+            var paymentRow = await verification.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == paymentId);
+            Assert.Equal(retriedSnapshot, paymentRow.Reason);
+
+            var auditMessages = await verification.OutboxMessages.IgnoreQueryFilters().AsNoTracking()
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                                  message.Content.Contains(paymentId.ToString("D")))
+                .ToListAsync();
+            var committedAudit = Assert.Single(auditMessages);
+            Assert.Equal(eventId, committedAudit.Id);
+            Assert.Contains(retriedSnapshot, committedAudit.Content, StringComparison.Ordinal);
+            Assert.DoesNotContain(failedSnapshot, committedAudit.Content, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await using var cleanup = CreateContext(connectionString, CurrentUser(tenantId));
+            await cleanup.OutboxMessages.IgnoreQueryFilters()
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                                  message.Content.Contains(paymentId.ToString("D")))
+                .ExecuteDeleteAsync();
+            await cleanup.RecordedPayments.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId && row.Id == paymentId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [PostgreSqlScratchFact]
     public async Task Refund_AuditOutboxCommitsAndRollsBackWithBusinessMutation()
     {
         var connectionString = RequireApprovedConnection();
@@ -1022,6 +1116,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
 
         await using (var migrationContext = CreateContext(connectionString, RefundUser(tenantId)))
             await migrationContext.Database.MigrateAsync();
+        await InitializeOutboxTablesAsync(connectionString, tenantId);
 
         var auditServices = new ServiceCollection();
         auditServices.AddScoped<ICurrentUser>(_ => RefundUser(tenantId));
@@ -1176,6 +1271,22 @@ public sealed class FinancePostgreSqlAcceptanceTests
                 message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
                 (message.Content.Contains(paymentId.ToString("D")) ||
                  message.Content.Contains(invoiceId.ToString("D"))));
+
+    private static async Task InitializeOutboxTablesAsync(string connectionString, Guid tenantId)
+    {
+        var services = new ServiceCollection();
+        services.AddScoped<FinanceDbContext>(_ => CreateContext(connectionString, CurrentUser(tenantId)));
+        using var serviceProvider = services.BuildServiceProvider();
+        var initializer = new OutboxTableInitializer(
+            serviceProvider.GetRequiredService<IServiceScopeFactory>(),
+            new OutboxContextRegistry([new OutboxContextRegistration(typeof(FinanceDbContext))]),
+            NullLogger<OutboxTableInitializer>.Instance);
+
+        await initializer.StartAsync(CancellationToken.None);
+
+        await using var verificationContext = CreateContext(connectionString, CurrentUser(tenantId));
+        _ = await verificationContext.InboxMessages.AsNoTracking().Take(1).CountAsync();
+    }
 
     private static async Task<IReadOnlyList<Result<global::Finance.Application.DTOs.RecordedPaymentResponse>>>
         RacePaymentRequestsAsync(
@@ -1506,20 +1617,23 @@ public sealed class FinancePostgreSqlAcceptanceTests
 
     private static string RequireApprovedConnection()
     {
-        var connectionString = Environment.GetEnvironmentVariable("SCRIPE_API_TEST_POSTGRESQL");
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
-            throw new InvalidOperationException("Set SCRIPE_API_TEST_POSTGRESQL to the approved disposable PostgreSQL scratch database.");
+            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved disposable PostgreSQL scratch database.");
         }
 
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         var isLoopback = string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
                          (IPAddress.TryParse(builder.Host, out var address) && IPAddress.IsLoopback(address));
-        if (!isLoopback ||
-            !builder.Database.StartsWith("SCRIPE_SHARED_SF_API_", StringComparison.Ordinal) ||
-            !builder.Database.EndsWith("_TEST", StringComparison.Ordinal))
+        var explicitlyApprovedHost = Environment.GetEnvironmentVariable(ApprovedDevelopmentHostVariable);
+        var isAllowlistedDevelopmentHost = !string.IsNullOrWhiteSpace(explicitlyApprovedHost) &&
+            string.Equals(builder.Host, explicitlyApprovedHost, StringComparison.OrdinalIgnoreCase);
+        if ((!isLoopback && !isAllowlistedDevelopmentHost) ||
+            !string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("Finance acceptance requires an approved loopback SCRIPE_SHARED_SF_API_*_TEST database.");
+            throw new InvalidOperationException(
+                "Finance acceptance requires the exact approved scratch database on loopback or an explicitly allowlisted development host.");
         }
 
         return connectionString;
@@ -1567,6 +1681,26 @@ public sealed class FinancePostgreSqlAcceptanceTests
         }
     }
 
+    private sealed class FailOnceRecordedPaymentSaveInterceptor(Guid paymentId) : SaveChangesInterceptor
+    {
+        private int _hasFailed;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var isTargetPaymentAdded = eventData.Context?.ChangeTracker
+                .Entries<RecordedPayment>()
+                .Any(entry => entry.State == EntityState.Added && entry.Entity.Id == paymentId) == true;
+
+            if (isTargetPaymentAdded && Interlocked.Exchange(ref _hasFailed, 1) == 0)
+                throw new InvalidOperationException("Synthetic failed Finance save before database commit.");
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
     private sealed class TestIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString("D");
@@ -1583,9 +1717,7 @@ public sealed class PostgreSqlScratchFactAttribute : FactAttribute
 {
     public PostgreSqlScratchFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SCRIPE_API_TEST_POSTGRESQL")))
-        {
-            Skip = "Requires the explicitly configured disposable PostgreSQL scratch database.";
-        }
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(FinancePostgreSqlAcceptanceTests.ConnectionVariable)))
+            Skip = $"Set {FinancePostgreSqlAcceptanceTests.ConnectionVariable} to run against the approved disposable PostgreSQL scratch database.";
     }
 }

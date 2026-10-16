@@ -7,6 +7,7 @@ using Core.Domain.Events;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Locking;
 using Core.Infrastructure.Outbox;
+using Core.Infrastructure.Persistence;
 using Finance.Application.Abstractions;
 using Finance.Application.Authorization;
 using Finance.Application.Commands;
@@ -477,6 +478,149 @@ public sealed class FinanceSqlServerAcceptanceTests
         }
     }
 
+    [SqlServerScratchFact]
+    public async Task Refund_AuditOutboxCommitsAndRollsBackWithBusinessMutation()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var paymentId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var idempotencyKey = $"sqlserver-refund-audit-{Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, RefundUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        var auditServices = new ServiceCollection();
+        auditServices.AddScoped<ICurrentUser>(_ => RefundUser(tenantId));
+        using var auditProvider = auditServices.BuildServiceProvider();
+        var auditInterceptor = new AuditableEntityInterceptor(
+            auditProvider.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, RefundUser(tenantId)))
+            {
+                seedContext.RecordedPayments.Add(new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = tenantId,
+                    PaymentNumber = $"PAY-{Guid.NewGuid():N}",
+                    CurrencyCode = "USD",
+                    Amount = 100m,
+                    AllocatedAmount = 100m,
+                    Status = PaymentStatus.Allocated,
+                    Method = PaymentMethod.Cash,
+                    PayerPartyId = payerId,
+                    RecordedAtUtc = DateTime.UtcNow,
+                    RecordedByActorId = Guid.NewGuid(),
+                    IdempotencyKey = $"sqlserver-refund-origin-{Guid.NewGuid():N}",
+                });
+                seedContext.CustomerInvoices.Add(new CustomerInvoice
+                {
+                    Id = invoiceId,
+                    TenantId = tenantId,
+                    InvoiceNumber = $"INV-{Guid.NewGuid():N}",
+                    CustomerPartyId = customerId,
+                    PayerPartyId = payerId,
+                    CurrencyCode = "USD",
+                    SubtotalAmount = 100m,
+                    DiscountAmount = 0m,
+                    TaxAmount = 0m,
+                    TotalAmount = 100m,
+                    PaidAmount = 100m,
+                    Status = InvoiceStatus.Paid,
+                    IssuedAtUtc = DateTime.UtcNow,
+                });
+                seedContext.PaymentAllocations.Add(new PaymentAllocation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PaymentId = paymentId,
+                    InvoiceId = invoiceId,
+                    Amount = 100m,
+                    AllocatedAtUtc = DateTime.UtcNow,
+                    IdempotencyKey = $"sqlserver-refund-allocation-origin-{Guid.NewGuid():N}",
+                });
+                await seedContext.SaveChangesAsync();
+            }
+
+            await using (var rollbackContext = CreateContext(
+                             connectionString, RefundUser(tenantId), auditInterceptor, transactionInterceptor))
+            await using (var transaction = await rollbackContext.Database.BeginTransactionAsync())
+            {
+                var result = await BuildRefundHandler(rollbackContext, RefundUser(tenantId)).Handle(
+                    new RefundPaymentCommand(
+                        paymentId.ToString("D"), invoiceId.ToString("D"), 40m, idempotencyKey,
+                        "Synthetic audit transaction acceptance", "sqlserver-refund-audit-acceptance"),
+                    CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+                Assert.Equal(3, await FindRefundAuditMessagesAsync(rollbackContext, paymentId, invoiceId));
+                await transaction.RollbackAsync();
+            }
+
+            await using (var verifyRollbackContext = CreateContext(connectionString, RefundUser(tenantId)))
+            {
+                Assert.Empty(await verifyRollbackContext.PaymentRefunds.IgnoreQueryFilters().AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.IdempotencyKey == idempotencyKey)
+                    .ToListAsync());
+                Assert.Equal(0, await FindRefundAuditMessagesAsync(verifyRollbackContext, paymentId, invoiceId));
+                var payment = await verifyRollbackContext.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                    .SingleAsync(row => row.TenantId == tenantId && row.Id == paymentId);
+                var invoice = await verifyRollbackContext.CustomerInvoices.IgnoreQueryFilters().AsNoTracking()
+                    .SingleAsync(row => row.TenantId == tenantId && row.Id == invoiceId);
+                Assert.Equal(100m, payment.AllocatedAmount);
+                Assert.Equal(100m, invoice.PaidAmount);
+            }
+
+            await using (var commitContext = CreateContext(
+                             connectionString, RefundUser(tenantId), auditInterceptor, transactionInterceptor))
+            await using (var transaction = await commitContext.Database.BeginTransactionAsync())
+            {
+                var result = await BuildRefundHandler(commitContext, RefundUser(tenantId)).Handle(
+                    new RefundPaymentCommand(
+                        paymentId.ToString("D"), invoiceId.ToString("D"), 40m, idempotencyKey,
+                        "Synthetic audit transaction acceptance", "sqlserver-refund-audit-acceptance"),
+                    CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+                await transaction.CommitAsync();
+            }
+
+            await using (var verifyCommitContext = CreateContext(connectionString, RefundUser(tenantId)))
+            {
+                Assert.Single(await verifyCommitContext.PaymentRefunds.IgnoreQueryFilters().AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.IdempotencyKey == idempotencyKey)
+                    .ToListAsync());
+                var auditMessages = await LoadRefundAuditMessagesAsync(verifyCommitContext, paymentId, invoiceId);
+                Assert.Equal(3, auditMessages.Count);
+                var auditEvents = auditMessages.Select(message => JsonDocument.Parse(message.Content)).ToList();
+                try
+                {
+                    Assert.Equal(
+                        new[] { "CustomerInvoice", "PaymentRefund", "RecordedPayment" },
+                        auditEvents.Select(document => document.RootElement.GetProperty("auditLog")
+                                .GetProperty("entityType").GetString())
+                            .OrderBy(entityType => entityType, StringComparer.Ordinal)
+                            .ToArray());
+                    Assert.All(auditEvents, document =>
+                        Assert.Equal(tenantId.ToString("D"), document.RootElement.GetProperty("auditLog")
+                            .GetProperty("tenantId").GetString()));
+                }
+                finally
+                {
+                    foreach (var auditEvent in auditEvents)
+                        auditEvent.Dispose();
+                }
+            }
+        }
+        finally
+        {
+            await RemoveRefundFixtureAsync(connectionString, tenantId, paymentId, invoiceId);
+        }
+    }
+
     private static string RequireApprovedConnection()
     {
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
@@ -498,19 +642,15 @@ public sealed class FinanceSqlServerAcceptanceTests
     private static SqlServerFinanceDbContext CreateContext(
         string connectionString,
         ICurrentUser currentUser,
-        SaveChangesInterceptor? interceptor = null)
+        params IInterceptor[] interceptors)
     {
-        var options = new DbContextOptionsBuilder<SqlServerFinanceDbContext>()
+        var optionsBuilder = new DbContextOptionsBuilder<SqlServerFinanceDbContext>()
             .UseSqlServer(connectionString, provider => provider.MigrationsAssembly(
-                typeof(SqlServerFinanceDbContext).Assembly.GetName().Name))
-            .Options;
-        if (interceptor is not null)
-            options = new DbContextOptionsBuilder<SqlServerFinanceDbContext>(options)
-                .AddInterceptors(interceptor)
-                .Options;
+                typeof(SqlServerFinanceDbContext).Assembly.GetName().Name));
+        optionsBuilder.AddInterceptors(interceptors);
 
         return new SqlServerFinanceDbContext(
-            options,
+            optionsBuilder.Options,
             new DatabaseOptions { Provider = "SqlServer", ConnectionString = connectionString },
             currentUser);
     }
@@ -645,6 +785,13 @@ public sealed class FinanceSqlServerAcceptanceTests
         Guid invoiceId)
     {
         await using var context = CreateContext(connectionString, RefundUser(tenantId));
+        await context.OutboxMessages
+            .Where(message =>
+                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                message.Content.Contains(tenantId.ToString("D")) &&
+                (message.Content.Contains(paymentId.ToString("D")) ||
+                 message.Content.Contains(invoiceId.ToString("D"))))
+            .ExecuteDeleteAsync();
         await context.PaymentRefunds.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.RecordedPaymentId == paymentId)
             .ExecuteDeleteAsync();
@@ -658,6 +805,26 @@ public sealed class FinanceSqlServerAcceptanceTests
             .Where(row => row.TenantId == tenantId && row.Id == paymentId)
             .ExecuteDeleteAsync();
     }
+
+    private static async Task<List<OutboxMessage>> LoadRefundAuditMessagesAsync(
+        SqlServerFinanceDbContext context,
+        Guid paymentId,
+        Guid invoiceId) =>
+        await context.OutboxMessages.AsNoTracking()
+            .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                              (message.Content.Contains(paymentId.ToString("D")) ||
+                               message.Content.Contains(invoiceId.ToString("D"))))
+            .ToListAsync();
+
+    private static async Task<int> FindRefundAuditMessagesAsync(
+        SqlServerFinanceDbContext context,
+        Guid paymentId,
+        Guid invoiceId) =>
+        await context.OutboxMessages.AsNoTracking()
+            .CountAsync(message =>
+                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                (message.Content.Contains(paymentId.ToString("D")) ||
+                 message.Content.Contains(invoiceId.ToString("D"))));
 
     private static RecordExternalPaymentCommandHandler BuildHandler(
         SqlServerFinanceDbContext context,
