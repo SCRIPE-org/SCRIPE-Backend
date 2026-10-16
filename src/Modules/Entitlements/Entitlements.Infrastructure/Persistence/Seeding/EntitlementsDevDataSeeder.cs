@@ -31,6 +31,15 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         // ── 3. CRM Platform Leads ─────────────────────────────────────────────
         await SeedPlatformLeadsAsync(context, logger, ct);
 
+        // ── 4. Tier 2 Tenant Plans & Feature Definitions ──────────────────────
+        await SeedTier2PlansAndFeaturesAsync(context, logger, ct);
+
+        // ── 5. Tier 2 User Subscriptions ──────────────────────────────────────
+        await SeedUserSubscriptionsAsync(context, logger, ct);
+
+        // ── 6. Tenant Payment Gateways ────────────────────────────────────────
+        await SeedTenantPaymentGatewaysAsync(context, logger, ct);
+
         logger.LogInformation("Entitlements dev test data seeding completed successfully ✅");
     }
 
@@ -242,5 +251,322 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation("Seeded realistic CRM platform leads for sales pipeline demo");
+    }
+
+    private static async Task SeedTier2PlansAndFeaturesAsync(
+        EntitlementsDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        if (await context.TenantPlans.IgnoreQueryFilters().AnyAsync(ct))
+        {
+            return;
+        }
+
+        // 1. Feature Definitions
+        var pitchBooking = new TenantFeatureDefinition
+        {
+            Id = Guid.NewGuid(),
+            TenantId = DevSeedConstants.AhlyTenantId,
+            Key = "venue.pitch_booking",
+            DisplayNameEn = "Online Pitch & Court Booking",
+            DisplayNameAr = "حجز الملاعب إلكترونياً",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "true",
+            Category = "Venue",
+            SortOrder = 1,
+            CreatedAt = DateTime.UtcNow.AddMonths(-8)
+        };
+
+        var analyticsHeatmaps = new TenantFeatureDefinition
+        {
+            Id = Guid.NewGuid(),
+            TenantId = DevSeedConstants.AhlyTenantId,
+            Key = "analytics.heatmaps",
+            DisplayNameEn = "Player Heatmaps & Tracking",
+            DisplayNameAr = "الخرائط الحرارية للاعبين",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "false",
+            Category = "Analytics",
+            SortOrder = 2,
+            CreatedAt = DateTime.UtcNow.AddMonths(-8)
+        };
+
+        var falconPadel = new TenantFeatureDefinition
+        {
+            Id = Guid.NewGuid(),
+            TenantId = DevSeedConstants.FalconTenantId,
+            Key = "venue.padel_priority",
+            DisplayNameEn = "Priority Padel Court Booking",
+            DisplayNameAr = "أولوية حجز ملاعب البادل",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "true",
+            Category = "Venue",
+            SortOrder = 1,
+            CreatedAt = DateTime.UtcNow.AddMonths(-8)
+        };
+
+        await context.TenantFeatureDefinitions.AddRangeAsync([pitchBooking, analyticsHeatmaps, falconPadel], ct);
+        await context.SaveChangesAsync(ct);
+
+        // 2. Tenant Plans
+        var ahlyProPlan = new TenantPlan
+        {
+            Id = new("11111111-c1a1-c1a1-c1a1-111111111111"),
+            TenantId = DevSeedConstants.AhlyTenantId,
+            Name = "Academy Pro Annual",
+            DisplayNameEn = "Academy Annual Pro",
+            DisplayNameAr = "اشتراك الأكاديمية السنوي المتقدم",
+            Status = PlanStatus.Published,
+            IsPublic = true,
+            MaxUsers = 5,
+            AllowMonthly = true,
+            AllowYearly = true,
+            AllowTrial = true,
+            TrialDays = 14,
+            IsSelfServiceEnabled = true,
+            CreatedAt = DateTime.UtcNow.AddMonths(-6)
+        };
+
+        var ahlyYouthPlan = new TenantPlan
+        {
+            Id = new("11111111-c1a2-c1a2-c1a2-111111111111"),
+            TenantId = DevSeedConstants.AhlyTenantId,
+            Name = "Youth Academy Starter",
+            DisplayNameEn = "Youth Academy Starter",
+            DisplayNameAr = "اشتراك براعم الأكاديمية الأساسي",
+            Status = PlanStatus.Published,
+            IsPublic = true,
+            MaxUsers = 1,
+            AllowMonthly = true,
+            AllowYearly = false,
+            AllowTrial = true,
+            TrialDays = 7,
+            IsSelfServiceEnabled = true,
+            CreatedAt = DateTime.UtcNow.AddMonths(-6)
+        };
+
+        var falconProPlan = new TenantPlan
+        {
+            Id = new("33333333-c1a1-c1a1-c1a1-333333333333"),
+            TenantId = DevSeedConstants.FalconTenantId,
+            Name = "Falcon Pro Racquet",
+            DisplayNameEn = "Falcon Pro Tennis & Padel",
+            DisplayNameAr = "اشتراك فالكون الماسي للبادل والتنس",
+            Status = PlanStatus.Published,
+            IsPublic = true,
+            MaxUsers = 2,
+            AllowMonthly = true,
+            AllowYearly = true,
+            AllowTrial = true,
+            TrialDays = 14,
+            IsSelfServiceEnabled = true,
+            CreatedAt = DateTime.UtcNow.AddMonths(-6)
+        };
+
+        await context.TenantPlans.AddRangeAsync([ahlyProPlan, ahlyYouthPlan, falconProPlan], ct);
+        await context.SaveChangesAsync(ct);
+
+        // 3. Plan Prices
+        var prices = new List<TenantPlanPrice>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantPlanId = ahlyProPlan.Id,
+                Currency = "EGP",
+                BillingCycle = PlanBillingCycle.Yearly,
+                Amount = 12000m,
+                CreatedAt = ahlyProPlan.CreatedAt
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantPlanId = ahlyYouthPlan.Id,
+                Currency = "EGP",
+                BillingCycle = PlanBillingCycle.Monthly,
+                Amount = 1500m,
+                CreatedAt = ahlyYouthPlan.CreatedAt
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantPlanId = falconProPlan.Id,
+                Currency = "AED",
+                BillingCycle = PlanBillingCycle.Monthly,
+                Amount = 950m,
+                CreatedAt = falconProPlan.CreatedAt
+            }
+        };
+
+        await context.TenantPlanPrices.AddRangeAsync(prices, ct);
+
+        // 4. Plan Features Pivot
+        var planFeatures = new List<TenantPlanFeature>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantPlanId = ahlyProPlan.Id,
+                TenantFeatureDefinitionId = pitchBooking.Id,
+                Value = "true"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantPlanId = ahlyProPlan.Id,
+                TenantFeatureDefinitionId = analyticsHeatmaps.Id,
+                Value = "true"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantPlanId = ahlyYouthPlan.Id,
+                TenantFeatureDefinitionId = pitchBooking.Id,
+                Value = "true"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantPlanId = falconProPlan.Id,
+                TenantFeatureDefinitionId = falconPadel.Id,
+                Value = "true"
+            }
+        };
+
+        await context.TenantPlanFeatures.AddRangeAsync(planFeatures, ct);
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded Tier 2 Tenant Plans, Prices, and Feature Definitions");
+    }
+
+    private static async Task SeedUserSubscriptionsAsync(
+        EntitlementsDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        if (await context.UserSubscriptions.IgnoreQueryFilters().AnyAsync(ct))
+        {
+            return;
+        }
+
+        var ahlyYouthPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("11111111-c1a2-c1a2-c1a2-111111111111"), ct);
+        var ahlyProPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("11111111-c1a1-c1a1-c1a1-111111111111"), ct);
+        var falconPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("33333333-c1a1-c1a1-c1a1-333333333333"), ct);
+
+        if (ahlyYouthPlan == null || ahlyProPlan == null || falconPlan == null)
+        {
+            return;
+        }
+
+        var subs = new List<UserSubscription>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                UserId = DevSeedConstants.AthleteOmarPartyId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                TenantPlanId = ahlyYouthPlan.Id,
+                Status = UserSubscriptionStatus.Active,
+                StartedAt = DateTime.UtcNow.AddMonths(-2),
+                ExpiresAt = DateTime.UtcNow.AddMonths(10),
+                CreatedAt = DateTime.UtcNow.AddMonths(-2)
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                UserId = DevSeedConstants.CoachTarekPartyId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                TenantPlanId = ahlyProPlan.Id,
+                Status = UserSubscriptionStatus.Active,
+                StartedAt = DateTime.UtcNow.AddMonths(-5),
+                ExpiresAt = DateTime.UtcNow.AddMonths(7),
+                CreatedAt = DateTime.UtcNow.AddMonths(-5)
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                UserId = DevSeedConstants.PhysioSarahPartyId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                TenantPlanId = falconPlan.Id,
+                Status = UserSubscriptionStatus.Active,
+                StartedAt = DateTime.UtcNow.AddMonths(-3),
+                ExpiresAt = DateTime.UtcNow.AddMonths(9),
+                CreatedAt = DateTime.UtcNow.AddMonths(-3)
+            }
+        };
+
+        await context.UserSubscriptions.AddRangeAsync(subs, ct);
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded {Count} Tier 2 User Subscriptions", subs.Count);
+    }
+
+    private static async Task SeedTenantPaymentGatewaysAsync(
+        EntitlementsDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        if (await context.TenantPaymentGateways.IgnoreQueryFilters().AnyAsync(ct))
+        {
+            return;
+        }
+
+        var gateways = new List<TenantPaymentGateway>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Gateway = PaymentGatewayType.Paymob,
+                DisplayLabel = "Al Ahly Paymob Corporate Gateway",
+                MerchantId = "MID_AHLY_PAYMOB_2026",
+                EncryptedApiKey = "dev_encrypted_paymob_api_key_dummy",
+                EncryptedSecretKey = "dev_encrypted_paymob_secret_key_dummy",
+                IsEnabled = true,
+                IsDefault = true,
+                IsTestMode = true,
+                IsVerified = true,
+                LastVerifiedAt = DateTime.UtcNow.AddDays(-1),
+                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.FalconTenantId,
+                Gateway = PaymentGatewayType.Stripe,
+                DisplayLabel = "Falcon Stripe Connect",
+                MerchantId = "acct_falcon_uae_123456",
+                EncryptedApiKey = "dev_encrypted_stripe_pk_dummy",
+                EncryptedSecretKey = "dev_encrypted_stripe_sk_dummy",
+                IsEnabled = true,
+                IsDefault = true,
+                IsTestMode = true,
+                IsVerified = true,
+                LastVerifiedAt = DateTime.UtcNow.AddDays(-2),
+                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.CityTenantId,
+                Gateway = PaymentGatewayType.Paymob,
+                DisplayLabel = "City FC Paymob Gateway",
+                MerchantId = "MID_CITY_PAYMOB_9876",
+                EncryptedApiKey = "dev_encrypted_paymob_city_key_dummy",
+                EncryptedSecretKey = "dev_encrypted_paymob_city_secret_dummy",
+                IsEnabled = true,
+                IsDefault = true,
+                IsTestMode = true,
+                IsVerified = true,
+                LastVerifiedAt = DateTime.UtcNow.AddDays(-3),
+                CreatedAt = DateTime.UtcNow.AddMonths(-4)
+            }
+        };
+
+        await context.TenantPaymentGateways.AddRangeAsync(gateways, ct);
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded {Count} Tenant Payment Gateways", gateways.Count);
     }
 }

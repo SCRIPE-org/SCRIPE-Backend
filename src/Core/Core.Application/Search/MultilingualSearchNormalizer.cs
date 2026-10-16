@@ -19,7 +19,7 @@ public static class MultilingualSearchNormalizer
 
     /// <summary>
     /// Normalizes bounded name-like search text. Returns false for unsupported profiles or values
-    /// outside the input/token budgets; empty and punctuation-only queries are valid empty searches.
+    /// outside the input, normalized-output, or token budgets; empty and punctuation-only queries are valid empty searches.
     /// </summary>
     public static bool TryNormalize(
         string? input,
@@ -114,4 +114,5 @@ public static class MultilingualSearchNormalizer
         token.Clear();
     }
 }
+
 

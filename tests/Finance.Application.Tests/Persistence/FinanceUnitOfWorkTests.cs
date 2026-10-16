@@ -1,7 +1,7 @@
 using Core.Infrastructure.Database;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Persistence;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 

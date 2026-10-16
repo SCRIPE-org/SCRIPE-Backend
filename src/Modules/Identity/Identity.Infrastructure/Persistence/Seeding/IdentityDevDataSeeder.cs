@@ -1,3 +1,4 @@
+using Core.Domain.Entities;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -35,6 +36,18 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
 
         // ── 3. Tenant Content (Roles, Admins, Assignments, Groups) ───────────
         await SeedTenantContentAsync(context, hashedPassword, logger, ct);
+
+        // ── 4. End Users (Portal Athletes, Coaches, Parents) ──────────────────
+        await SeedEndUsersAsync(context, hashedPassword, logger, ct);
+
+        // ── 5. System Audit Logs ──────────────────────────────────────────────
+        await SeedAuditLogsAsync(context, logger, ct);
+
+        // ── 6. Identity Providers (OIDC / OAuth2 SSO) ─────────────────────────
+        await SeedIdentityProvidersAsync(context, logger, ct);
+
+        // ── 7. OAuth Applications (Mobile App & Client Portals) ───────────────
+        await SeedOAuthApplicationsAsync(context, logger, ct);
 
         logger.LogInformation("Identity dev test data seeding completed successfully ✅");
     }
@@ -771,4 +784,391 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             }
         }
     }
+
+    private static async Task SeedEndUsersAsync(
+        IdentityDbContext context,
+        string hashedPassword,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var usersToSeed = new[]
+        {
+            new
+            {
+                Id = DevSeedConstants.AthleteOmarPartyId,
+                Username = "omar.athlete",
+                Email = "omar.farouk@ahly-dev.local",
+                FirstName = "Omar",
+                LastName = "Farouk",
+                MiddleName = (string?)"Hassan",
+                BirthDate = (DateTime?)DateTime.UtcNow.AddYears(-17),
+                PhoneNumber = "+201000000003",
+                TenantId = DevSeedConstants.AhlyTenantId
+            },
+            new
+            {
+                Id = DevSeedConstants.ParentFaroukPartyId,
+                Username = "farouk.parent",
+                Email = "farouk.parent@dev.local",
+                FirstName = "Farouk",
+                LastName = "Abdel-Rahman",
+                MiddleName = (string?)null,
+                BirthDate = (DateTime?)DateTime.UtcNow.AddYears(-48),
+                PhoneNumber = "+201000000005",
+                TenantId = DevSeedConstants.AhlyTenantId
+            },
+            new
+            {
+                Id = DevSeedConstants.PhysioSarahPartyId,
+                Username = "sarah.physio",
+                Email = "sarah.physio@falcon-dev.local",
+                FirstName = "Sarah",
+                LastName = "Mansour",
+                MiddleName = "Ahmed",
+                BirthDate = (DateTime?)DateTime.UtcNow.AddYears(-34),
+                PhoneNumber = "+971501112233",
+                TenantId = DevSeedConstants.FalconTenantId
+            },
+            new
+            {
+                Id = DevSeedConstants.CoachTarekPartyId,
+                Username = "tarek.coach",
+                Email = "tarek.coach@ahly-dev.local",
+                FirstName = "Tarek",
+                LastName = "Nour",
+                MiddleName = (string?)null,
+                BirthDate = (DateTime?)DateTime.UtcNow.AddYears(-42),
+                PhoneNumber = "+201000000001",
+                TenantId = DevSeedConstants.AhlyTenantId
+            },
+            new
+            {
+                Id = DevSeedConstants.CoachKarimPartyId,
+                Username = "karim.coach",
+                Email = "karim.coach@falcon-dev.local",
+                FirstName = "Karim",
+                LastName = "Zaki",
+                MiddleName = (string?)null,
+                BirthDate = (DateTime?)DateTime.UtcNow.AddYears(-29),
+                PhoneNumber = "+971502223344",
+                TenantId = DevSeedConstants.FalconTenantId
+            }
+        };
+
+        foreach (var u in usersToSeed)
+        {
+            var existing = await context.Users.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == u.Id || x.Username == u.Username, ct);
+            if (existing == null)
+            {
+                var newUser = new User
+                {
+                    Id = u.Id,
+                    Username = u.Username,
+                    Email = u.Email,
+                    FirstName = u.FirstName,
+                    LastName = u.LastName,
+                    MiddleName = u.MiddleName,
+                    BirthDate = u.BirthDate,
+                    PhoneNumber = u.PhoneNumber,
+                    PasswordHash = hashedPassword,
+                    TenantId = u.TenantId,
+                    IsEmailVerified = true,
+                    IsPhoneVerified = true,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-10)
+                };
+                await context.Users.AddAsync(newUser, ct);
+                await context.SaveChangesAsync(ct);
+                logger.LogInformation("Seeded End User: {Username} ({Email}) for Tenant {TenantId}", u.Username, u.Email, u.TenantId);
+            }
+            else
+            {
+                existing.PasswordHash = hashedPassword;
+                existing.IsEmailVerified = true;
+                existing.IsPhoneVerified = true;
+                existing.TenantId = u.TenantId;
+                await context.SaveChangesAsync(ct);
+            }
+        }
+    }
+
+    private static async Task SeedAuditLogsAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        if (await context.AuditLogs.IgnoreQueryFilters().AnyAsync(ct))
+        {
+            return;
+        }
+
+        var sampleLogs = new List<AuditLog>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EventType = AuditEventTypes.Login,
+                HttpMethod = "POST",
+                Endpoint = "/api/v1/auth/login",
+                EntityType = "Admin",
+                UserId = DevSeedConstants.PlatformSuperAdminId,
+                Username = "superadmin",
+                IsAdmin = true,
+                IpAddress = "192.168.1.100",
+                UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SCRIPE-Web/2.4",
+                StatusCode = 200,
+                DurationMs = 38,
+                IsSuccess = true,
+                Timestamp = DateTime.UtcNow.AddHours(-2),
+                ModuleTag = "Identity"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.AhlyTenantId,
+                EventType = AuditEventTypes.Login,
+                HttpMethod = "POST",
+                Endpoint = "/api/v1/auth/login",
+                EntityType = "Admin",
+                UserId = DevSeedConstants.AhlySuperAdminId,
+                Username = "ahly.admin",
+                IsAdmin = true,
+                IpAddress = "197.38.12.4",
+                UserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) SCRIPE-Web/2.4",
+                StatusCode = 200,
+                DurationMs = 45,
+                IsSuccess = true,
+                Timestamp = DateTime.UtcNow.AddHours(-4),
+                ModuleTag = "Identity"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.AhlyTenantId,
+                EventType = AuditEventTypes.Create,
+                HttpMethod = "POST",
+                Endpoint = "/api/v1/venues/facilities",
+                EntityType = "Facility",
+                EntityId = DevSeedConstants.AhlyMainFacilityId.ToString(),
+                UserId = DevSeedConstants.AhlySuperAdminId,
+                Username = "ahly.admin",
+                IsAdmin = true,
+                IpAddress = "197.38.12.4",
+                StatusCode = 201,
+                DurationMs = 112,
+                IsSuccess = true,
+                Timestamp = DateTime.UtcNow.AddDays(-5),
+                ModuleTag = "Venue"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.AhlyTenantId,
+                EventType = AuditEventTypes.Update,
+                HttpMethod = "PUT",
+                Endpoint = "/api/v1/party-people/" + DevSeedConstants.AthleteOmarPartyId,
+                EntityType = "Person",
+                EntityId = DevSeedConstants.AthleteOmarPartyId.ToString(),
+                UserId = DevSeedConstants.AhlySuperAdminId,
+                Username = "ahly.admin",
+                IsAdmin = true,
+                IpAddress = "197.38.12.4",
+                StatusCode = 200,
+                DurationMs = 64,
+                IsSuccess = true,
+                Timestamp = DateTime.UtcNow.AddDays(-3),
+                ModuleTag = "PartyKernel"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.AhlyTenantId,
+                EventType = AuditEventTypes.Create,
+                HttpMethod = "POST",
+                Endpoint = "/api/v1/entitlements/user-subscriptions",
+                EntityType = "UserSubscription",
+                UserId = DevSeedConstants.AhlySuperAdminId,
+                Username = "ahly.admin",
+                IsAdmin = true,
+                IpAddress = "197.38.12.4",
+                StatusCode = 201,
+                DurationMs = 89,
+                IsSuccess = true,
+                Timestamp = DateTime.UtcNow.AddDays(-2),
+                ModuleTag = "Entitlements"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.FalconTenantId,
+                EventType = AuditEventTypes.Create,
+                HttpMethod = "POST",
+                Endpoint = "/api/v1/venues/reservations",
+                EntityType = "Reservation",
+                UserId = DevSeedConstants.FalconSuperAdminId,
+                Username = "falcon.admin",
+                IsAdmin = true,
+                IpAddress = "86.98.112.50",
+                StatusCode = 201,
+                DurationMs = 95,
+                IsSuccess = true,
+                Timestamp = DateTime.UtcNow.AddDays(-1),
+                ModuleTag = "Venue"
+            }
+        };
+
+        await context.AuditLogs.AddRangeAsync(sampleLogs, ct);
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded {Count} system audit log records", sampleLogs.Count);
+    }
+
+    private static async Task SeedIdentityProvidersAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var providers = new[]
+        {
+            new IdentityProvider
+            {
+                Id = Guid.NewGuid(),
+                Slug = "google",
+                Name = "Google Workspace SSO",
+                Protocol = "oidc",
+                TenantId = null,
+                Authority = "https://accounts.google.com",
+                ClientId = "scripe-dev-google-sso.apps.googleusercontent.com",
+                ClientSecretEncrypted = "dev_encrypted_gsuite_secret_dummy",
+                Scopes = "openid profile email",
+                EnabledForAdmins = true,
+                EnabledForUsers = true,
+                ButtonColor = "#4285F4",
+                ButtonLabel = "Sign in with Google",
+                DisplayOrder = 1,
+                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            },
+            new IdentityProvider
+            {
+                Id = Guid.NewGuid(),
+                Slug = "microsoft",
+                Name = "Microsoft Entra ID",
+                Protocol = "oidc",
+                TenantId = null,
+                Authority = "https://login.microsoftonline.com/common/v2.0",
+                ClientId = "scripe-dev-azure-ad-client-id",
+                ClientSecretEncrypted = "dev_encrypted_azure_ad_secret_dummy",
+                Scopes = "openid profile email",
+                EnabledForAdmins = true,
+                EnabledForUsers = true,
+                ButtonColor = "#00A4EF",
+                ButtonLabel = "Sign in with Microsoft",
+                DisplayOrder = 2,
+                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            },
+            new IdentityProvider
+            {
+                Id = Guid.NewGuid(),
+                Slug = "ahly-okta",
+                Name = "Al Ahly SC Enterprise SSO",
+                Protocol = "oidc",
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Authority = "https://ahlyclub.okta.com/oauth2/default",
+                ClientId = "ahly-prod-okta-client-id",
+                ClientSecretEncrypted = "dev_encrypted_okta_secret_dummy",
+                Scopes = "openid profile email groups",
+                EnabledForAdmins = true,
+                EnabledForUsers = false,
+                ButtonColor = "#D32F2F",
+                ButtonLabel = "Sign in with Ahly Corporate ID",
+                DisplayOrder = 3,
+                CreatedAt = DateTime.UtcNow.AddMonths(-4)
+            }
+        };
+
+        foreach (var p in providers)
+        {
+            if (!await context.IdentityProviders.IgnoreQueryFilters().AnyAsync(x => x.Slug == p.Slug && x.TenantId == p.TenantId, ct))
+            {
+                await context.IdentityProviders.AddAsync(p, ct);
+                await context.SaveChangesAsync(ct);
+                logger.LogInformation("Seeded IdentityProvider: {Name} ({Slug})", p.Name, p.Slug);
+            }
+        }
+    }
+
+    private static async Task SeedOAuthApplicationsAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var apps = new[]
+        {
+            new OAuthApplication
+            {
+                Id = Guid.NewGuid(),
+                DisplayName = "SCRIPE Coach Mobile App",
+                ClientId = "scripe-coach-mobile",
+                ClientType = "public",
+                RedirectUrisJson = "[\"scripe-coach://oauth/callback\"]",
+                PostLogoutRedirectUrisJson = "[\"scripe-coach://oauth/logout\"]",
+                AllowedScopes = "openid profile email offline_access roles",
+                AllowedGrantTypes = "authorization_code refresh_token",
+                Protocol = "oidc",
+                TenantId = null,
+                RequireConsent = false,
+                RequirePkce = true,
+                Description = "Official native mobile client for coaches and pitch-side evaluators.",
+                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            },
+            new OAuthApplication
+            {
+                Id = Guid.NewGuid(),
+                DisplayName = "SCRIPE Athlete & Parent Portal",
+                ClientId = "scripe-athlete-portal",
+                ClientType = "public",
+                RedirectUrisJson = "[\"http://localhost:3000/auth/callback\",\"https://portal.scripe.local/auth/callback\"]",
+                PostLogoutRedirectUrisJson = "[\"http://localhost:3000/auth/logout\"]",
+                AllowedScopes = "openid profile email offline_access",
+                AllowedGrantTypes = "authorization_code refresh_token",
+                Protocol = "oidc",
+                TenantId = null,
+                RequireConsent = false,
+                RequirePkce = true,
+                Description = "Web portal for registered athletes to inspect schedules and manage enrollments.",
+                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            },
+            new OAuthApplication
+            {
+                Id = Guid.NewGuid(),
+                DisplayName = "Al Ahly Turnstile Access Gate SDK",
+                ClientId = "ahly-turnstile-sdk",
+                ClientSecretHash = "dummy_bcrypt_hash_for_gate_sdk",
+                ClientType = "confidential",
+                RedirectUrisJson = "[]",
+                PostLogoutRedirectUrisJson = "[]",
+                AllowedScopes = "venue.access turnstile.verify",
+                AllowedGrantTypes = "client_credentials",
+                Protocol = "oidc",
+                TenantId = DevSeedConstants.AhlyTenantId,
+                RequireConsent = false,
+                RequirePkce = false,
+                Description = "Automated gate controller integration for Al Ahly training grounds.",
+                CreatedAt = DateTime.UtcNow.AddMonths(-4)
+            }
+        };
+
+        foreach (var app in apps)
+        {
+            if (!await context.OAuthApplications.IgnoreQueryFilters().AnyAsync(x => x.ClientId == app.ClientId && x.TenantId == app.TenantId, ct))
+            {
+                await context.OAuthApplications.AddAsync(app, ct);
+                await context.SaveChangesAsync(ct);
+                logger.LogInformation("Seeded OAuthApplication: {DisplayName} ({ClientId})", app.DisplayName, app.ClientId);
+            }
+        }
+    }
 }
+

@@ -200,7 +200,10 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
             ct
         );
 
-        // ── 8. Initialize PartyTenantUsage ────────────────────────────────────
+        // ── 8. Merge Candidates ──────────────────────────────────────────────
+        await SeedMergeCandidatesAsync(context, logger, ct);
+
+        // ── 9. Initialize PartyTenantUsage ────────────────────────────────────
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
             var count = await context.Parties.CountAsync(p => p.TenantId == tenantId, ct);
@@ -299,5 +302,69 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         }
 
         await context.SaveChangesAsync(ct);
+    }
+
+    private static async Task SeedMergeCandidatesAsync(
+        PartyKernelDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var duplicateCandidateId = new Guid("aaaaaaaa-3333-3333-3333-bbbbbbbbbbbb");
+        if (await context.Parties.IgnoreQueryFilters().AnyAsync(p => p.Id == duplicateCandidateId, ct))
+        {
+            return;
+        }
+
+        // Create duplicate party
+        var dupParty = new Party
+        {
+            Id = duplicateCandidateId,
+            TenantId = DevSeedConstants.AhlyTenantId,
+            Type = PartyType.Person,
+            DisplayName = "Omar F. Abdel-Rahman / عمر ف. عبد الرحمن",
+            CreatedAt = DateTime.UtcNow.AddMonths(-3)
+        };
+        await context.Parties.AddAsync(dupParty, ct);
+
+        var dupPerson = new PartyPerson
+        {
+            Id = Guid.NewGuid(),
+            TenantId = DevSeedConstants.AhlyTenantId,
+            PartyId = duplicateCandidateId,
+            GivenName = "Omar F.",
+            FamilyName = "Abdel-Rahman",
+            FullName = "Omar F. Abdel-Rahman",
+            DateOfBirth = new DateTime(2008, 3, 10, 0, 0, 0, DateTimeKind.Utc),
+            IsMinor = true,
+            CreatedAt = DateTime.UtcNow.AddMonths(-3)
+        };
+        await context.PartyPeople.AddAsync(dupPerson, ct);
+
+        await context.ContactPoints.AddAsync(new ContactPoint
+        {
+            Id = Guid.NewGuid(),
+            TenantId = DevSeedConstants.AhlyTenantId,
+            PartyId = duplicateCandidateId,
+            Type = ContactPointType.Phone,
+            Value = "+201099887766",
+            IsPrimary = true,
+            CreatedAt = DateTime.UtcNow.AddMonths(-3)
+        }, ct);
+
+        var candidate = new MergeCandidate
+        {
+            Id = Guid.NewGuid(),
+            TenantId = DevSeedConstants.AhlyTenantId,
+            PrimaryPartyId = DevSeedConstants.AthleteOmarPartyId,
+            DuplicatePartyId = duplicateCandidateId,
+            Status = MergeCandidateStatus.Pending,
+            MatchScore = 0.88m,
+            Reason = "Exact phone match (+201099887766) and high phonetic similarity between 'Omar Farouk' and 'Omar F. Abdel-Rahman'.",
+            CreatedAt = DateTime.UtcNow.AddDays(-2)
+        };
+        await context.MergeCandidates.AddAsync(candidate, ct);
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded MergeCandidate duplicate pair: Omar Farouk vs Omar F. Abdel-Rahman (Score: 0.88)");
     }
 }
