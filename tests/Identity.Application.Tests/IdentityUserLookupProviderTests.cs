@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Services;
 using AwesomeAssertions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -42,10 +43,22 @@ public class IdentityUserLookupProviderTests
     /// set in SQL rather than trimmed afterwards.
     /// </summary>
     private static readonly EntityLookupScope Scope = EntityLookupScope.ForTenants([TenantId]);
+    private const string UserResource = "users";
 
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
 
-    private IdentityUserLookupProvider Provider() => new(_users);
+    public IdentityUserLookupProviderTests()
+    {
+        _restrictedFields.GetRestrictedFieldsAsync(UserResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+    }
+
+    private IdentityUserLookupProvider Provider() => new(_users, _restrictedFields);
+
+    private void Restrict(params string[] fields) =>
+        _restrictedFields.GetRestrictedFieldsAsync(UserResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
 
     private static User MakeUser(string? first, string? last, string username = "auser") =>
         new()
@@ -63,6 +76,41 @@ public class IdentityUserLookupProviderTests
                 Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
                 Arg.Any<bool?>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<User>)items, items.Length));
+
+    [Theory]
+    [InlineData(nameof(User.Email))]
+    [InlineData(nameof(User.FirstName))]
+    [InlineData(nameof(User.Username))]
+    [InlineData(nameof(User.IsActive))]
+    public async Task Search_fails_closed_before_matching_or_counting_restricted_fields(string field)
+    {
+        Restrict(field);
+        Paged(MakeUser("Protected", "User"));
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(IdentityUserLookupProvider.UserKey, "protected", 1, 20),
+            Scope,
+            default);
+
+        page.Items.Should().BeEmpty();
+        page.TotalCount.Should().Be(0);
+        await _users.DidNotReceive().GetPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
+            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Resolve_does_not_return_a_label_when_a_projected_user_field_is_restricted()
+    {
+        Restrict(nameof(User.FirstName));
+        var user = MakeUser("Protected", "User");
+        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        var row = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
+
+        row.Should().BeNull();
+        await _users.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public void It_handles_only_identity_user()

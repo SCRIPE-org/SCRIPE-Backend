@@ -1,18 +1,18 @@
 namespace Core.Infrastructure.Outbox;
 
 /// <summary>
-/// Idempotent consumer record. Stores the EventId of every processed integration event
-/// to prevent double-processing when the same event is delivered more than once.
+/// Idempotent consumer record. Stores the EventId of a dispatched domain or integration event
+/// after the consumer's business changes have been committed.
 /// </summary>
 public class InboxMessage
 {
     /// <summary>
-    /// The integration event ID (matches <c>IIntegrationEvent.EventId</c>)
+    /// The dispatched event ID (matches the event's stable <c>EventId</c>).
     /// </summary>
     public Guid EventId { get; set; }
 
     /// <summary>
-    /// The handler/consumer that processed this event
+    /// Stable, versioned handler/consumer identity that processed this event
     /// </summary>
     public string HandlerName { get; set; } = string.Empty;
 

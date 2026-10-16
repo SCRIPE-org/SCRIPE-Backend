@@ -101,10 +101,10 @@ public static class DependencyInjection
 
         // services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
 
-        // Register startup seeder (applies migrations) (Commented out — business-deferred module)
-        // services.AddSingleton<PluginsStartupSeeder>();
-        // services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
-        // services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
+        // Register startup seeder (applies migrations)
+        services.AddSingleton<PluginsStartupSeeder>();
+        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
+        services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.PluginsDevDataSeeder>();
 
         return services;
     }

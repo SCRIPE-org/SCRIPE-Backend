@@ -194,4 +194,30 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenGuardianRelationshipHasOrganizationParty()
+    {
+        var id = Guid.NewGuid();
+        var existing = new Entity { Id = id, TenantId = _tenantId };
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var sourceId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        var sourceParty = new PartyKernel.Domain.Entities.Party { Id = sourceId, TenantId = _tenantId, Type = PartyType.Organization };
+        var targetParty = new PartyKernel.Domain.Entities.Party { Id = targetId, TenantId = _tenantId, Type = PartyType.Person };
+        _partyRepository.GetByIdAsync(sourceId, Arg.Any<CancellationToken>()).Returns(sourceParty);
+        _partyRepository.GetByIdAsync(targetId, Arg.Any<CancellationToken>()).Returns(targetParty);
+
+        var command = new UpdatePartyRelationshipCommand(
+            id, sourceId, targetId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        result.Error.Message.Should().Contain("requires both parties to be of type Person");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }
+

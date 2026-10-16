@@ -20,6 +20,14 @@ public interface IPartyPersonRepository : IRepository<PartyPerson, Guid>
           string? search = null,
           CancellationToken ct = default);
 
+    Task<(IReadOnlyList<PartyPerson> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
+          CancellationToken ct = default) =>
+        GetPagedAsync(page, pageSize, search, ct);
+
     /// <summary>
     /// Whether a PartyPerson row exists for this tenant and PartyId, optionally excluding one
     /// row for Update. Includes soft-deleted rows because the database's unique PartyId index

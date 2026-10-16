@@ -562,13 +562,29 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                 IsStaleProcessingEvent(existing))
             {
                 var previousStatus = existing.Status;
+                var claimedAtUtc = DateTime.UtcNow;
+                var safeMetadataJson = PaymobWebhookSafeMetadata.Serialize(verification.Metadata);
+                var claimed = await _paymobEventLogRepo.TryClaimForRetryAsync(
+                    eventKey,
+                    claimedAtUtc.AddMinutes(-5),
+                    safeMetadataJson,
+                    claimedAtUtc,
+                    ct);
+                if (!claimed)
+                {
+                    _logger.LogWarning(
+                        "Concurrent Paymob retry claim was lost. EventKey={EventKey}",
+                        eventKey);
+                    return PaymobEventRegistration.AlreadyProcessing();
+                }
+
+                // Keep the tracked row aligned with the atomic update so the later terminal status
+                // save writes the claimed attempt count and metadata instead of stale values.
                 existing.Status = "Processing";
                 existing.ErrorMessage = null;
-                existing.SafeMetadataJson = PaymobWebhookSafeMetadata.Serialize(verification.Metadata);
+                existing.SafeMetadataJson = safeMetadataJson;
                 existing.AttemptCount = Math.Max(1, existing.AttemptCount) + 1;
-                existing.ProcessedAt = DateTime.UtcNow;
-                _paymobEventLogRepo.Update(existing);
-                await _unitOfWork.SaveChangesAsync(ct);
+                existing.ProcessedAt = claimedAtUtc;
 
                 _logger.LogWarning(
                     "Retrying Paymob event. EventKey={EventKey}, PreviousStatus={Status}",

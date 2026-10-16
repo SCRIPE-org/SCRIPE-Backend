@@ -86,6 +86,14 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
         person.GivenName = NullIfWhiteSpace(request.GivenName);
         person.MiddleNames = NullIfWhiteSpace(request.MiddleNames);
         person.FamilyName = NullIfWhiteSpace(request.FamilyName);
+        if (request.DateOfBirth.HasValue || request.IsMinor.HasValue)
+        {
+            person.DateOfBirth = NormalizeUtc(request.DateOfBirth);
+        }
+        if (request.IsMinor.HasValue)
+        {
+            person.IsMinor = request.IsMinor.Value;
+        }
 
         // A custom display name remains independent. When it was only the creation default,
         // keep it aligned with the canonical FullName after a rename.
@@ -107,9 +115,17 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
                 "The Party was changed by another update. Reload the profile and retry.");
     }
 
+    private static DateTime? NormalizeUtc(DateTime? value) =>
+        value.HasValue
+            ? (value.Value.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
+                : value.Value.ToUniversalTime())
+            : null;
+
     private static bool MatchesCurrentVersion(byte[]? current, byte[]? requested) =>
         current is not null && requested is not null && current.AsSpan().SequenceEqual(requested);
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 }
+

@@ -104,6 +104,10 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("BusinessUnitId");
 
+                    b.Property<int?>("CandidateIndexVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("CandidateIndexVersion");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -170,6 +174,8 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                     b.HasIndex("BusinessUnitId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CandidateIndexVersion");
 
                     b.HasIndex("TenantId", "SearchProfileVersion", "NormalizedSearchName");
 

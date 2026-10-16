@@ -1,4 +1,5 @@
 using Core.Application.Abstractions.Seeding;
+using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -199,6 +200,73 @@ public class DatabaseSeeder : IHostedService
                         moduleSeeder.ModuleName
                     );
                 }
+            }
+        }
+
+        // ── 10. Development Data Seeders (Opt-in only) ───────────────────────
+        // Dev seed data does NOT run by default.
+        // It requires an explicit flag (--seed-dev or --seed-dev=<Mod>)
+        // or configuration setting: SeedDatabase:SeedDevData = true (or SeedDatabase:IncludeDevData = true).
+        var isDevSeedCli = System.Array.Exists(
+            args,
+            arg => arg.Equals("--seed-dev", System.StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--seed-dev=", System.StringComparison.OrdinalIgnoreCase)
+        );
+
+        var isDevSeedConfig = _configuration.GetValue<bool>("SeedDatabase:SeedDevData", false)
+            || _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
+
+        string? devSeedTargetModule = null;
+        var devModuleArg = System.Array.Find(
+            args,
+            arg => arg.StartsWith("--seed-dev=", System.StringComparison.OrdinalIgnoreCase)
+        );
+        if (!string.IsNullOrWhiteSpace(devModuleArg))
+        {
+            var parts = devModuleArg.Split('=', 2);
+            if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
+            {
+                devSeedTargetModule = parts[1].Trim();
+            }
+        }
+        else if (isDevSeedCli)
+        {
+            var moduleArg = System.Array.Find(
+                args,
+                arg => arg.StartsWith("--seed-module=", System.StringComparison.OrdinalIgnoreCase)
+            );
+            if (!string.IsNullOrWhiteSpace(moduleArg))
+            {
+                var parts = moduleArg.Split('=', 2);
+                if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
+                {
+                    devSeedTargetModule = parts[1].Trim();
+                }
+            }
+        }
+
+        if (devSeedTargetModule == null && isDevSeedConfig)
+        {
+            devSeedTargetModule = _configuration.GetValue<string?>("SeedDatabase:TargetModule", null);
+        }
+
+        if (isDevSeedCli || isDevSeedConfig)
+        {
+            _logger.LogInformation(
+                "Opt-in dev seeding requested (CLI: {IsCli}, Config: {IsConfig}, TargetModule: {Target})...",
+                isDevSeedCli,
+                isDevSeedConfig,
+                devSeedTargetModule ?? "ALL"
+            );
+
+            var runner = scope.ServiceProvider.GetService<DevDataSeederRunner>();
+            if (runner != null)
+            {
+                await runner.RunDevSeedersAsync(devSeedTargetModule, cancellationToken);
+            }
+            else
+            {
+                _logger.LogWarning("DevDataSeederRunner is not registered in DI container. Skipping dev seed execution.");
             }
         }
 

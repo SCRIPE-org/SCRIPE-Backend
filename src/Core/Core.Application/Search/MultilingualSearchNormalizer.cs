@@ -58,7 +58,13 @@ public static class MultilingualSearchNormalizer
             }
 
             var folded = FoldRune(rune, profileVersion);
-            normalizedRunes.Append(Rune.ToLowerInvariant(folded).ToString());
+            var normalizedRune = Rune.ToLowerInvariant(folded).ToString();
+            if (normalizedRunes.Length > MaximumInputLength - normalizedRune.Length)
+            {
+                return false;
+            }
+
+            normalizedRunes.Append(normalizedRune);
         }
 
         var tokens = new List<string>();
@@ -108,3 +114,4 @@ public static class MultilingualSearchNormalizer
         token.Clear();
     }
 }
+

@@ -72,6 +72,14 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
 
+        if (request.RelationshipType == Domain.Enums.PartyRelationshipType.Guardian &&
+            (sourceParty.Type == Domain.Enums.PartyType.Organization || targetParty.Type == Domain.Enums.PartyType.Organization))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "A Guardian relationship requires both parties to be of type Person.");
+        }
+
         var entity = new PartyRelationship
         {
             Id = Guid.NewGuid(),

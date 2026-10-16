@@ -104,6 +104,10 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("business_unit_id");
 
+                    b.Property<int?>("CandidateIndexVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("candidate_index_version");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -170,6 +174,8 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("BusinessUnitId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CandidateIndexVersion");
 
                     b.HasIndex("TenantId", "SearchProfileVersion", "NormalizedSearchName");
 

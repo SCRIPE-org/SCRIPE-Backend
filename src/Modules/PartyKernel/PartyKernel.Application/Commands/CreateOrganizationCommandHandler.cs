@@ -101,7 +101,8 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
         {
             TenantId = tenantId,
             PartyId = partyId,
-            LegalName = request.LegalName
+            LegalName = request.LegalName,
+            TaxId = string.IsNullOrWhiteSpace(request.TaxId) ? null : request.TaxId.Trim()
         };
         PartyOrganizationCreateReceipt? receipt = null;
         if (request.KeyHash is not null)

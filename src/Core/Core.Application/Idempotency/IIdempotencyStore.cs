@@ -5,11 +5,11 @@ namespace Core.Application.Idempotency;
 /// <summary>
 /// Idempotency-key based duplicate-call protection.
 ///
-/// A first call for a given <see cref="IdempotencyKey"/> executes <c>operation</c> and
-/// stores its result; every subsequent call with the same key returns that stored
-/// result without re-executing <c>operation</c>. Concurrent callers racing on the same
-/// key must converge on a single execution and share its result — a caller must never
-/// observe the operation run twice for one key.
+/// A store implementation coordinates calls that share its backing state. Implementations must state
+/// the lifetime and concurrency boundary they actually provide: the in-memory implementation is
+/// process-local, while durable module adapters must enlist both the business mutation and its receipt
+/// in the owning module's transaction. This interface alone cannot make a callback's external effects
+/// atomic with a separately persisted receipt.
 ///
 /// This Core abstraction carries no persistence. A business exception thrown by
 /// <c>operation</c> is not cached — a later, non-concurrent retry gets a fresh
@@ -18,10 +18,10 @@ namespace Core.Application.Idempotency;
 /// a success, since replaying it is exactly the idempotent behaviour a client retrying
 /// after a dropped response expects.
 ///
-/// Slice B's `ResourceSchedulingBooking` module owns the persistence-backed
-/// implementation (a unique `(TenantId, OperationName, Key)` database constraint
-/// resolves concurrent duplicates across process/machine boundaries — the in-memory
-/// implementation here only resolves duplicates within one process).
+/// A unique receipt constraint by itself does not guarantee a single committed business mutation:
+/// the operation and receipt must share the same owning transaction, and a losing concurrent attempt
+/// must roll back before resolving the committed winner. Core does not register a durable adapter;
+/// each module owns its persistence and replay semantics.
 /// </summary>
 public interface IIdempotencyStore
 {

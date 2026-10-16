@@ -105,7 +105,9 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             FullName = request.FullName,
             GivenName = NullIfWhiteSpace(request.GivenName),
             MiddleNames = NullIfWhiteSpace(request.MiddleNames),
-            FamilyName = NullIfWhiteSpace(request.FamilyName)
+            FamilyName = NullIfWhiteSpace(request.FamilyName),
+            DateOfBirth = NormalizeUtc(request.DateOfBirth),
+            IsMinor = request.IsMinor
         };
         await _parties.AddAsync(party, ct);
         await _people.AddAsync(person, ct);
@@ -167,6 +169,13 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
 
         return partyId;
     }
+
+    private static DateTime? NormalizeUtc(DateTime? value) =>
+        value.HasValue
+            ? (value.Value.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
+                : value.Value.ToUniversalTime())
+            : null;
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;

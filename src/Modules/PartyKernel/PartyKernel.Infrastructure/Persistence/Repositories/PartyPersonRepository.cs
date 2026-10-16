@@ -82,19 +82,29 @@ public class PartyPersonRepository : Repository<PartyPerson, Guid>, IPartyPerson
 
     public override IQueryable<PartyPerson> AsNoTracking() => AsQueryable().AsNoTracking();
 
-    public async Task<(IReadOnlyList<PartyPerson> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<PartyPerson> Items, int TotalCount)> GetPagedAsync(
           int page,
           int pageSize,
           string? search = null,
+          CancellationToken ct = default) =>
+        GetPagedAsync(page, pageSize, search, null, ct);
+
+    public async Task<(IReadOnlyList<PartyPerson> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
           CancellationToken ct = default)
     {
-        // Clamp paging before Skip/Take. The controller only caps the upper bound of
-        // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
-        // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
 
         var query = AsNoTracking().Where(HasActiveParty()).Where(new NotDeletedSpec<PartyPerson>());
+
+        if (partyId.HasValue && partyId.Value != Guid.Empty)
+        {
+            query = query.Where(e => e.PartyId == partyId.Value);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -121,9 +131,6 @@ public class PartyPersonRepository : Repository<PartyPerson, Guid>, IPartyPerson
         Guid? excludeId = null,
         CancellationToken ct = default)
     {
-        // The DB unique index reserves soft-deleted PartyIds until purge. Ignore repository and
-        // tenant query filters only for this existence probe, then apply the authenticated tenant
-        // explicitly so a soft-deleted row produces a clean Conflict without widening reads.
         return await DbSet.IgnoreQueryFilters()
             .AnyAsync(e => e.TenantId == tenantId
                 && e.PartyId == partyId

@@ -85,9 +85,27 @@ public sealed class GetPartyProfileByIdQueryHandler
                 // duplicate root field bypass a FullName field restriction.
                 displayName = null;
             }
+            var givenName = personRestrictions.Contains(nameof(person.GivenName)) || personRestrictions.Contains(nameof(person.FirstName))
+                ? null
+                : (person.GivenName ?? person.FirstName);
+            var middleNames = personRestrictions.Contains(nameof(person.MiddleNames))
+                ? null
+                : person.MiddleNames;
+            var familyName = personRestrictions.Contains(nameof(person.FamilyName)) || personRestrictions.Contains(nameof(person.LastName))
+                ? null
+                : (person.FamilyName ?? person.LastName);
             return new PartyProfileResponse(
-                _idEncryption.Encrypt(party.Id), party.Type.ToString(), displayName,
-                fullName, null, party.RowVersion);
+                _idEncryption.Encrypt(party.Id),
+                party.Type.ToString(),
+                displayName,
+                fullName,
+                null,
+                party.RowVersion,
+                givenName,
+                middleNames,
+                familyName,
+                party.CreatedAt,
+                party.ModifiedAt ?? person.ModifiedAt);
         }
 
         if (party.Type != PartyType.Organization ||
@@ -110,6 +128,16 @@ public sealed class GetPartyProfileByIdQueryHandler
         }
 
         return new PartyProfileResponse(
-            _idEncryption.Encrypt(party.Id), party.Type.ToString(), displayName, null, legalName, party.RowVersion);
+            _idEncryption.Encrypt(party.Id),
+            party.Type.ToString(),
+            displayName,
+            null,
+            legalName,
+            party.RowVersion,
+            null,
+            null,
+            null,
+            party.CreatedAt,
+            party.ModifiedAt ?? organization.ModifiedAt);
     }
 }

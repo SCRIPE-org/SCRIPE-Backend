@@ -8,7 +8,6 @@ using OrganizationCore.Infrastructure.Persistence.Entities;
 using Core.Application.Search;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
-using System.Text;
 
 namespace OrganizationCore.Infrastructure.Persistence.Repositories;
 
@@ -18,7 +17,6 @@ namespace OrganizationCore.Infrastructure.Persistence.Repositories;
 public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
 {
     private const int MaximumFuzzyCandidateCount = 500;
-    private const int MaximumCandidateTerms = 256;
     private static readonly System.Reflection.MethodInfo StringContainsMethod =
         typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
 
@@ -40,6 +38,33 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         bool includePlatformRows,
         CancellationToken ct = default) =>
         GetPagedCoreAsync(page, pageSize, search, tenantIds, includePlatformRows, ct);
+
+    public async Task<Branch?> GetLookupByIdAsync(
+        Guid branchId,
+        IReadOnlyList<Guid>? tenantIds,
+        CancellationToken ct = default)
+    {
+        if (tenantIds is null)
+        {
+            // Platform scope remains bounded by the ambient platform filter (TenantId == null).
+            return await GetByIdAsync(branchId, ct);
+        }
+
+        if (tenantIds.Count == 0)
+        {
+            return null;
+        }
+
+        // The lookup registry has already authorized this exact tenant set. Ignore the narrower
+        // ambient home-tenant filter only for this scoped read, then reapply tenant and soft-delete
+        // predicates in SQL so hierarchy lookups can see authorized child rows without widening scope.
+        return await Context.Set<Branch>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(branch => !branch.IsDeleted &&
+                branch.TenantId.HasValue && tenantIds.Contains(branch.TenantId.Value))
+            .FirstOrDefaultAsync(branch => branch.Id == branchId, ct);
+    }
 
     public async Task<(IReadOnlyList<Branch> Items, int TotalCount)> GetFuzzyLookupPagedAsync(
         int page,
@@ -77,9 +102,13 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         var termQuery = Context.Set<BranchSearchTerm>().AsNoTracking();
 
         // Scope is deliberately pushed down before any fuzzy candidate matching, bounded take,
-        // ranking, or count. The owning module's ambient filters remain in force as well.
+        // ranking, or count. An explicit registry-authorized tenant list replaces the narrower
+        // ambient home-tenant filter for this query; platform scope keeps the ambient filter.
         if (tenantIds is not null)
         {
+            // Registry-resolved tenant IDs are the authorization boundary for hierarchy scope.
+            // The ambient EF filter only knows the home tenant, so bypass it and reapply this exact list.
+            termQuery = Context.Set<BranchSearchTerm>().IgnoreQueryFilters().AsNoTracking();
             termQuery = termQuery.Where(term => term.TenantId.HasValue && tenantIds.Contains(term.TenantId.Value));
         }
         else if (!includePlatformRows)
@@ -101,26 +130,26 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
             .Select(candidate => candidate.BranchId)
             .ToArrayAsync(ct);
 
+        var branchQuery = tenantIds is null ? AsNoTracking() : AsNoTrackingIgnoreFilters();
         var query = ApplyLookupScope(
-            AsNoTracking().Where(new NotDeletedSpec<Branch>()), tenantIds, includePlatformRows);
+            branchQuery.Where(new NotDeletedSpec<Branch>()), tenantIds, includePlatformRows);
         var candidates = candidateIds.Length == 0
             ? new List<Branch>()
             : await query
                 .Where(branch => candidateIds.Contains(branch.Id))
                 .ToListAsync(ct);
 
-        // Rows awaiting the operator backfill retain the pre-index lookup path during the migration
-        // window. The fallback is bounded and tenant-filtered before it evaluates search text.
+        // Rows awaiting the operator backfill retain the compatibility path during migration.
+        // CandidateIndexVersion plus its tenant-leading index keeps completed rows out of this path;
+        // the number of fallback candidates returned is still capped below.
         var remainingCandidateCapacity = MaximumFuzzyCandidateCount - candidates.Count;
         if (remainingCandidateCapacity > 0)
         {
             var pendingIndex = await query
                 .Where(branch =>
-                    (branch.SearchProfileVersion != MultilingualSearchNormalizer.CurrentProfileVersion ||
-                     branch.NormalizedSearchName == null ||
-                     !Context.Set<BranchSearchTerm>().IgnoreQueryFilters().Any(term =>
-                         term.BranchId == branch.Id &&
-                         term.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion)) &&
+                    branch.Name.Length > 0 &&
+                    (EF.Property<int?>(branch, "CandidateIndexVersion") < BranchSearchCandidateTerms.CurrentIndexVersion ||
+                     EF.Property<int?>(branch, "CandidateIndexVersion") == null) &&
                     !candidateIds.Contains(branch.Id))
                 .Where(BuildFuzzyCandidatePredicate(currentTerms, legacyTerms, search.ToLowerInvariant()))
                 .OrderByDescending(branch => branch.CreatedAt)
@@ -134,15 +163,16 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
             .Select(branch =>
             {
                 if (!MultilingualSearchNormalizer.TryNormalize(branch.Name, out var candidateName) ||
-                    !MultilingualSearchMatcher.TryScore(normalized.Tokens, candidateName.Tokens, out var score))
+                    !MultilingualSearchMatcher.TryMatch(normalized, candidateName, out var match))
                 {
-                    return (Branch: branch, Score: -1);
+                    return (Branch: branch, Match: (MultilingualSearchMatch?)null);
                 }
 
-                return (Branch: branch, Score: score);
+                return (Branch: branch, Match: (MultilingualSearchMatch?)match);
             })
-            .Where(candidate => candidate.Score >= MultilingualSearchMatcher.MinimumAcceptedScore)
-            .OrderByDescending(candidate => candidate.Score)
+            .Where(candidate => candidate.Match is not null)
+            .OrderBy(candidate => candidate.Match!.Value.Kind)
+            .ThenByDescending(candidate => candidate.Match!.Value.Score)
             .ThenByDescending(candidate => candidate.Branch.CreatedAt)
             .ThenBy(candidate => candidate.Branch.Id)
             .ToArray();
@@ -156,31 +186,8 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         return (items, totalCount);
     }
 
-    private static string[] ExpandCandidateTerms(IReadOnlyList<string> tokens)
-    {
-        var terms = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var token in tokens)
-        {
-            var runes = token.EnumerateRunes().ToArray();
-            if (runes.Length < 4)
-            {
-                terms.Add(token);
-                continue;
-            }
-
-            for (var index = 0; index <= runes.Length - 3; index++)
-            {
-                terms.Add(string.Concat(runes.Skip(index).Take(3).Select(rune => rune.ToString())));
-
-                if (terms.Count >= MaximumCandidateTerms)
-                {
-                    return terms.ToArray();
-                }
-            }
-        }
-
-        return terms.ToArray();
-    }
+    private static string[] ExpandCandidateTerms(IReadOnlyList<string> tokens) =>
+        BranchSearchCandidateTerms.BuildQueryTerms(tokens);
 
     private static IQueryable<Branch> ApplyLookupScope(
         IQueryable<Branch> query,
@@ -257,7 +264,8 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         if (pageSize < 1) pageSize = 1;
         if (pageSize > 100) pageSize = 100;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<Branch>());
+        var branchQuery = tenantIds is null ? AsNoTracking() : AsNoTrackingIgnoreFilters();
+        var query = branchQuery.Where(new NotDeletedSpec<Branch>());
 
         if (tenantIds is not null)
         {
@@ -291,6 +299,12 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                     normalized.ProfileVersion,
                     search.ToLowerInvariant()));
             }
+            else
+            {
+                // Punctuation-only input has no normalized tokens. Match the complete raw name
+                // literally rather than dropping the filter or introducing an unbounded contains scan.
+                query = query.Where(branch => branch.Name == search);
+            }
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -320,12 +334,15 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         var branches = await Context.Set<Branch>()
             .IgnoreQueryFilters()
             .Where(branch => !branch.IsDeleted &&
-                             (branch.SearchProfileVersion != MultilingualSearchNormalizer.CurrentProfileVersion ||
+                             (EF.Property<int?>(branch, "CandidateIndexVersion") != BranchSearchCandidateTerms.CurrentIndexVersion ||
+                              EF.Property<int?>(branch, "CandidateIndexVersion") == null ||
+                              branch.SearchProfileVersion != MultilingualSearchNormalizer.CurrentProfileVersion ||
                               branch.NormalizedSearchName == null ||
                               (branch.NormalizedSearchName != string.Empty &&
                                !Context.Set<BranchSearchTerm>().IgnoreQueryFilters().Any(term =>
                                    term.BranchId == branch.Id &&
-                                   term.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion))))
+                                   term.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion &&
+                         term.Term == BranchSearchCandidateTerms.CurrentIndexMarker))))
             .OrderBy(branch => branch.Id)
             .Take(batchSize)
             .ToListAsync(ct);

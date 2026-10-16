@@ -21,6 +21,9 @@ public class PartyOrganizationRepository : Repository<PartyOrganization, Guid>, 
     public Task<PartyOrganization?> GetByPartyIdAsync(Guid partyId, CancellationToken ct = default) =>
         AsNoTracking().Where(HasActiveParty()).FirstOrDefaultAsync(organization => organization.PartyId == partyId && !organization.IsDeleted, ct);
 
+    public Task<PartyOrganization?> GetByPartyIdForUpdateAsync(Guid partyId, CancellationToken ct = default) =>
+        DbSet.Where(HasActiveParty()).FirstOrDefaultAsync(organization => organization.PartyId == partyId && !organization.IsDeleted, ct);
+
     public Task<PartyOrganization?> GetLookupByIdAsync(Guid id, CancellationToken ct = default) =>
         DbSet.AsNoTracking()
             .Where(HasCoherentActiveParty())
@@ -84,19 +87,29 @@ public class PartyOrganizationRepository : Repository<PartyOrganization, Guid>, 
 
     public override IQueryable<PartyOrganization> AsNoTracking() => AsQueryable().AsNoTracking();
 
-    public async Task<(IReadOnlyList<PartyOrganization> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<PartyOrganization> Items, int TotalCount)> GetPagedAsync(
           int page,
           int pageSize,
           string? search = null,
+          CancellationToken ct = default) =>
+        GetPagedAsync(page, pageSize, search, null, ct);
+
+    public async Task<(IReadOnlyList<PartyOrganization> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
           CancellationToken ct = default)
     {
-        // Clamp paging before Skip/Take. The controller only caps the upper bound of
-        // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
-        // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
 
         var query = AsNoTracking().Where(HasActiveParty()).Where(new NotDeletedSpec<PartyOrganization>());
+
+        if (partyId.HasValue && partyId.Value != Guid.Empty)
+        {
+            query = query.Where(e => e.PartyId == partyId.Value);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -160,9 +173,6 @@ public class PartyOrganizationRepository : Repository<PartyOrganization, Guid>, 
         Guid? excludeId = null,
         CancellationToken ct = default)
     {
-        // The DB unique index reserves soft-deleted PartyIds until purge. Ignore repository and
-        // tenant query filters only for this existence probe, then apply the authenticated tenant
-        // explicitly so a soft-deleted row produces a clean Conflict without widening reads.
         return await DbSet.IgnoreQueryFilters()
             .AnyAsync(e => e.TenantId == tenantId
                 && e.PartyId == partyId

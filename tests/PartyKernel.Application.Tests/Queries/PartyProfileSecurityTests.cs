@@ -59,7 +59,12 @@ public sealed class PartyProfileSecurityTests
         var parties = Substitute.For<IPartyRepository>();
         parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(new Party
         {
-            Id = partyId, TenantId = tenant, Type = PartyType.Person, DisplayName = "Mariam",
+            Id = partyId,
+            TenantId = tenant,
+            Type = PartyType.Person,
+            DisplayName = "Mariam",
+            CreatedAt = DateTime.UtcNow,
+            ModifiedAt = DateTime.UtcNow,
         });
         var people = Substitute.For<IPartyPersonRepository>();
         people.GetByPartyIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(new PartyPerson
@@ -77,6 +82,8 @@ public sealed class PartyProfileSecurityTests
         Assert.Null(result.Value.FullName);
         Assert.Null(result.Value.DisplayName);
         Assert.Equal("party-token", result.Value.Id);
+        Assert.NotEqual(default, result.Value.CreatedAt);
+        Assert.NotNull(result.Value.ModifiedAt);
     }
 
     private static ICurrentUser User(Guid tenant)

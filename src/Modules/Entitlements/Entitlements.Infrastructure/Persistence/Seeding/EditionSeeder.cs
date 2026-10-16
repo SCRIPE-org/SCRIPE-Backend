@@ -519,6 +519,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "1";
         values["OrganizationCore.Departments.MaxPerTenant"] = "2";
         values["OrganizationCore.Teams.MaxPerTenant"] = "2";
+        values["PartyKernel.Access"] = "true";
+        values["PartyKernel.Enabled"] = "true";
+        values["PartyKernel.Parties.MaxPerTenant"] = "50";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "false";
         values["CatalogPricing.Enabled"] = "true";
@@ -558,6 +561,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "3";
         values["OrganizationCore.Departments.MaxPerTenant"] = "10";
         values["OrganizationCore.Teams.MaxPerTenant"] = "10";
+        values["PartyKernel.Access"] = "true";
+        values["PartyKernel.Enabled"] = "true";
+        values["PartyKernel.Parties.MaxPerTenant"] = "500";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -597,6 +603,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "10";
         values["OrganizationCore.Departments.MaxPerTenant"] = "25";
         values["OrganizationCore.Teams.MaxPerTenant"] = "25";
+        values["PartyKernel.Access"] = "true";
+        values["PartyKernel.Enabled"] = "true";
+        values["PartyKernel.Parties.MaxPerTenant"] = "2500";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -636,6 +645,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "-1";
         values["OrganizationCore.Departments.MaxPerTenant"] = "-1";
         values["OrganizationCore.Teams.MaxPerTenant"] = "-1";
+        values["PartyKernel.Access"] = "true";
+        values["PartyKernel.Enabled"] = "true";
+        values["PartyKernel.Parties.MaxPerTenant"] = "-1";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";

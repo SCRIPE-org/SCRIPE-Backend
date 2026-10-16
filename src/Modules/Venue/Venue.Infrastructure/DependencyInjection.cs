@@ -1,6 +1,5 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
-using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -14,9 +13,9 @@ using Venue.Application.Abstractions;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.BackgroundJobs;
 using Venue.Infrastructure.CrossModule;
-using Venue.Infrastructure.Idempotency;
 using Venue.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence.Repositories;
+using Venue.Infrastructure.Persistence.Seeding;
 using Venue.Infrastructure.Providers;
 
 namespace Venue.Infrastructure
@@ -74,9 +73,6 @@ namespace Venue.Infrastructure
             services.AddScoped<IBookingStatusHistoryRepository, BookingStatusHistoryRepository>();
             services.AddScoped<IBookingIdempotencyRecordRepository, BookingIdempotencyRecordRepository>();
 
-            // Idempotency store
-            services.AddScoped<IIdempotencyStore, PersistentBookingIdempotencyStore>();
-
             // Background jobs
             services.AddScoped<VenueSoftDeleteCleanupJob>();
             services.AddScoped<IAutoRegisteredJob>(sp =>
@@ -93,6 +89,7 @@ namespace Venue.Infrastructure
             // Module registration & seeder
             services.AddSingleton<IModuleRegistration>(new VenueModuleRegistration());
             services.AddSingleton<IModuleSeeder, VenueModuleSeeder>();
+            services.AddScoped<IModuleDevDataSeeder, VenueDevDataSeeder>();
 
             // Module providers
             services.AddSingleton<IModuleFeatureProvider, VenueFeatureProvider>();

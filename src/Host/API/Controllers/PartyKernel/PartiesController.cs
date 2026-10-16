@@ -49,12 +49,14 @@ public class PartiesController : ControllerBase
           [FromQuery] int page = 1,
           [FromQuery] int pageSize = 20,
           [FromQuery] string? search = null,
+          [FromQuery] string? type = null,
+          [FromQuery] string? sortBy = null,
           CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetPartiesQuery(page, pageSize, search);
+        var query = new GetPartiesQuery(page, pageSize, search, type, sortBy);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -155,7 +157,7 @@ public class PartiesController : ControllerBase
     {
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.LegalName : request.DisplayName;
         var result = await _mediator.Send(
-            new CreateOrganizationCommand(request.LegalName, displayName, idempotencyKey), ct);
+            new CreateOrganizationCommand(request.LegalName, displayName, idempotencyKey, null, null, request.TaxId), ct);
         if (!result.IsSuccess)
         {
             return this.ErrorResult(result.Error);
@@ -169,6 +171,33 @@ public class PartiesController : ControllerBase
             displayName,
             legalName = request.LegalName
         });
+    }
+
+    /// <summary>Update an Organization's canonical legal name, display name, and tax identifier.</summary>
+    [HttpPut("organizations/{id}")]
+    [API.Filters.Resource("party-organizations")]
+    [PermissionRequired("parties.update")]
+    [PermissionRequired("party-organizations.update")]
+    public async Task<IActionResult> UpdateOrganization(
+        string id,
+        [FromBody] UpdateOrganizationRequest request,
+        CancellationToken ct = default)
+    {
+        if (!TryDecryptRouteId(id, out var partyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+        }
+
+        var command = new UpdateOrganizationCommand(
+            partyId,
+            request.LegalName,
+            request.DisplayName,
+            request.TaxId)
+        {
+            RowVersion = request.RowVersion
+        };
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -185,7 +214,8 @@ public class PartiesController : ControllerBase
     {
         var command = new CreatePersonCommand(
             request.FullName, request.DisplayName, request.GivenName,
-            request.MiddleNames, request.FamilyName, idempotencyKey);
+            request.MiddleNames, request.FamilyName, idempotencyKey,
+            null, null, request.DateOfBirth, request.IsMinor);
         var result = await _mediator.Send(command, ct);
         if (!result.IsSuccess)
         {
@@ -223,7 +253,8 @@ public class PartiesController : ControllerBase
 
         var command = new UpdatePersonCommand(
             partyId, request.FullName, request.DisplayName,
-            request.GivenName, request.MiddleNames, request.FamilyName)
+            request.GivenName, request.MiddleNames, request.FamilyName,
+            request.DateOfBirth, request.IsMinor)
         {
             RowVersion = request.RowVersion
         };

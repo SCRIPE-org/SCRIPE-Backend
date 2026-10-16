@@ -52,8 +52,8 @@ public static class DatabaseExtensions
                     migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
                 );
 
-                // Wire AuditableEntityInterceptor so ALL entity changes are tracked
-                // and written to the centralized AuditLogs table (in Identity DB)
+                // Capture audit events in this module's transactional outbox. The outbox
+                // processor forwards committed events to the centralized Identity audit store.
                 dbOptions.AddInterceptors(
                     sp.GetRequiredService<AuditableEntityInterceptor>(),
                     sp.GetRequiredService<AuditableEntityTransactionInterceptor>());
@@ -120,8 +120,8 @@ public static class DatabaseExtensions
                     migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
                 );
 
-                // Wire AuditableEntityInterceptor so ALL entity changes are tracked
-                // and written to the centralized AuditLogs table (in Identity DB)
+                // Capture audit events in this module's transactional outbox. The outbox
+                // processor forwards committed events to the centralized Identity audit store.
                 dbOptions.AddInterceptors(
                     sp.GetRequiredService<AuditableEntityInterceptor>(),
                     sp.GetRequiredService<AuditableEntityTransactionInterceptor>());

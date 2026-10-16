@@ -1,10 +1,14 @@
 using System.Net;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Domain.Events;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Locking;
+using Core.Infrastructure.Outbox;
+using Core.Infrastructure.Persistence;
 using Finance.Application.Authorization;
 using Finance.Application.Commands;
 using Finance.Application.DTOs;
@@ -17,6 +21,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NSubstitute;
 using TestCommon.Authorization;
@@ -28,6 +33,12 @@ namespace Finance.Application.Tests.Integration;
 /// already-approved loopback scratch connection and never starts Testcontainers or reads the
 /// development database directly.
 /// </summary>
+[CollectionDefinition("Finance PostgreSQL acceptance", DisableParallelization = true)]
+public sealed class FinancePostgreSqlAcceptanceCollection
+{
+}
+
+[Collection("Finance PostgreSQL acceptance")]
 public sealed class FinancePostgreSqlAcceptanceTests
 {
     [PostgreSqlScratchFact]
@@ -108,10 +119,640 @@ public sealed class FinancePostgreSqlAcceptanceTests
                 .ToListAsync();
             lines.Should().ContainSingle();
             lines[0].TotalAmount.Should().Be(108m);
+            var receipts = await verificationContext.InboxMessages.AsNoTracking()
+                .Where(message => message.EventId == eventId &&
+                                  message.HandlerName == "finance.reservation-receivable.v1")
+                .CountAsync();
+            receipts.Should().Be(1);
         }
         finally
         {
-            await RemoveReceivableAsync(connectionString, tenantId, reservationId);
+            await RemoveReceivableAsync(connectionString, tenantId, reservationId, eventId);
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task Outbox_retry_after_receiver_commit_redelivers_without_duplicate_invoice()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var reservationId = Guid.NewGuid();
+        var snapshotId = Guid.NewGuid();
+        var resourceId = Guid.NewGuid();
+        var profileId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var @event = new ReservationCommercialSnapshotBoundEvent(
+            tenantId, reservationId, snapshotId, resourceId, profileId, customerId, payerId);
+        var snapshotReader = Substitute.For<IPriceSnapshotFinanceReader>();
+        snapshotReader.GetConfirmedDetailAsync(tenantId, snapshotId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new ConfirmedPriceSnapshotDetail(
+                new ConfirmedPriceSnapshotSummary(
+                    snapshotId, tenantId, reservationId, resourceId, payerId, "USD", 108m, IsBound: true),
+                SubtotalAmount: 100m,
+                DiscountAmount: 0m,
+                TaxAmount: 8m,
+                RoundingAdjustment: 0m,
+                Lines:
+                [
+                    new ConfirmedPriceSnapshotLine(
+                        Guid.NewGuid(), "Synthetic reservation charge", CommercialSnapshotLineKind.Charge, 108m, 1),
+                ])));
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        var outboxMessageId = @event.EventId;
+        var publishAttempts = 0;
+        var services = new ServiceCollection();
+        services.AddScoped<PostgreSqlFinanceDbContext>(
+            _ => CreateContext(connectionString, CurrentUser(tenantId)));
+        services.AddSingleton<IDistributedLock>(
+            new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance));
+        services.AddScoped<IEventBus, NoOpEventBus>();
+        services.AddScoped<IDomainEventPublisher>(_ => new TestDomainEventPublisher(async (domainEvent, ct) =>
+        {
+            var deliveredEvent = Assert.IsType<ReservationCommercialSnapshotBoundEvent>(domainEvent);
+            await using var receiverContext = CreateContext(connectionString, CurrentUser(tenantId));
+            await BuildMaterializeHandler(receiverContext, snapshotReader).Handle(
+                new DomainEventNotification<ReservationCommercialSnapshotBoundEvent>(deliveredEvent), ct);
+
+            // Model a successful external effect followed by a lost publish acknowledgment.
+            if (Interlocked.Increment(ref publishAttempts) == 1)
+                throw new TimeoutException("Synthetic publish acknowledgment loss after receiver commit.");
+        }));
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
+        var registry = new OutboxContextRegistry(
+            [new OutboxContextRegistration(typeof(PostgreSqlFinanceDbContext))]);
+        var initializer = new OutboxTableInitializer(
+            scopeFactory, registry, NullLogger<OutboxTableInitializer>.Instance);
+        await initializer.StartAsync(CancellationToken.None);
+        var processor = new OutboxProcessorJob(
+            scopeFactory,
+            registry,
+            serviceProvider.GetRequiredService<IDistributedLock>(),
+            NullLogger<OutboxProcessorJob>.Instance);
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                seedContext.OutboxMessages.Add(new OutboxMessage
+                {
+                    Id = outboxMessageId,
+                    Type = typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName!,
+                    Content = JsonSerializer.Serialize(
+                        @event,
+                        typeof(ReservationCommercialSnapshotBoundEvent),
+                        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                    OccurredOn = DateTime.UtcNow,
+                    RetryCount = 0,
+                });
+                await seedContext.SaveChangesAsync();
+            }
+
+            await processor.ExecuteAsync();
+
+            await using (var firstAttemptContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                var pending = await firstAttemptContext.OutboxMessages.AsNoTracking()
+                    .SingleAsync(message => message.Id == outboxMessageId);
+                Assert.Null(pending.ProcessedOn);
+                Assert.Equal(1, pending.RetryCount);
+
+                var committedInvoices = await firstAttemptContext.CustomerInvoices.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(invoice => invoice.TenantId == tenantId && invoice.ReservationId == reservationId)
+                    .CountAsync();
+                Assert.Equal(1, committedInvoices);
+            }
+
+            await processor.ExecuteAsync();
+
+            await using (var verificationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                var completed = await verificationContext.OutboxMessages.AsNoTracking()
+                    .SingleAsync(message => message.Id == outboxMessageId);
+                Assert.NotNull(completed.ProcessedOn);
+                Assert.Equal(1, completed.RetryCount);
+
+                var invoices = await verificationContext.CustomerInvoices.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(invoice => invoice.TenantId == tenantId && invoice.ReservationId == reservationId)
+                    .ToListAsync();
+                Assert.Single(invoices);
+
+                var lines = await verificationContext.CustomerInvoiceLines.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(line => line.TenantId == tenantId && line.InvoiceId == invoices[0].Id)
+                    .ToListAsync();
+                Assert.Single(lines);
+
+                var receiptCount = await verificationContext.InboxMessages.AsNoTracking()
+                    .CountAsync(message => message.EventId == @event.EventId &&
+                                           message.HandlerName == "finance.reservation-receivable.v1");
+                Assert.Equal(1, receiptCount);
+            }
+
+            Assert.Equal(2, publishAttempts);
+            await snapshotReader.Received(1).GetConfirmedDetailAsync(
+                tenantId, snapshotId, Arg.Any<CancellationToken>());
+        }
+        finally
+        {
+            await using var cleanupContext = CreateContext(connectionString, CurrentUser(tenantId));
+            await cleanupContext.OutboxMessages
+                .Where(message => message.Id == outboxMessageId)
+                .ExecuteDeleteAsync();
+            await RemoveReceivableAsync(connectionString, tenantId, reservationId, @event.EventId);
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task Domain_event_receiver_failure_does_not_leak_changes_to_the_next_delivery()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var failedEvent = new ReservationCommercialSnapshotBoundEvent(
+            tenantId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var successfulEvent = new ReservationCommercialSnapshotBoundEvent(
+            tenantId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var sourceIds = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var effectIds = new Dictionary<Guid, Guid>
+        {
+            [failedEvent.EventId] = Guid.NewGuid(),
+            [successfulEvent.EventId] = Guid.NewGuid(),
+        };
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        var services = new ServiceCollection();
+        services.AddScoped<PostgreSqlFinanceDbContext>(
+            _ => CreateContext(connectionString, CurrentUser(tenantId)));
+        services.AddSingleton<IDistributedLock>(
+            new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance));
+        services.AddScoped<IEventBus, NoOpEventBus>();
+        services.AddScoped<IDomainEventPublisher>(provider =>
+        {
+            var receiverContext = provider.GetRequiredService<PostgreSqlFinanceDbContext>();
+            return new TestDomainEventPublisher(async (domainEvent, ct) =>
+            {
+                var delivered = Assert.IsType<ReservationCommercialSnapshotBoundEvent>(domainEvent);
+                receiverContext.OutboxMessages.Add(new OutboxMessage
+                {
+                    Id = effectIds[delivered.EventId],
+                    Type = "synthetic-receiver-effect",
+                    Content = delivered.EventId.ToString("N"),
+                    OccurredOn = DateTime.UtcNow,
+                    RetryCount = 0,
+                });
+
+                if (delivered.EventId == failedEvent.EventId)
+                    throw new InvalidOperationException("Synthetic receiver failure after tracking its write.");
+
+                await receiverContext.SaveChangesAsync(ct);
+            });
+        });
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
+        var registry = new OutboxContextRegistry(
+            [new OutboxContextRegistration(typeof(PostgreSqlFinanceDbContext))]);
+        var initializer = new OutboxTableInitializer(
+            scopeFactory, registry, NullLogger<OutboxTableInitializer>.Instance);
+        await initializer.StartAsync(CancellationToken.None);
+        var processor = new OutboxProcessorJob(
+            scopeFactory,
+            registry,
+            serviceProvider.GetRequiredService<IDistributedLock>(),
+            NullLogger<OutboxProcessorJob>.Instance);
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                seedContext.OutboxMessages.AddRange(
+                    new OutboxMessage
+                    {
+                        Id = sourceIds[0],
+                        Type = typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName!,
+                        Content = JsonSerializer.Serialize(
+                            failedEvent,
+                            typeof(ReservationCommercialSnapshotBoundEvent),
+                            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                        OccurredOn = DateTime.UtcNow,
+                        RetryCount = 0,
+                    },
+                    new OutboxMessage
+                    {
+                        Id = sourceIds[1],
+                        Type = typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName!,
+                        Content = JsonSerializer.Serialize(
+                            successfulEvent,
+                            typeof(ReservationCommercialSnapshotBoundEvent),
+                            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                        OccurredOn = DateTime.UtcNow.AddTicks(1),
+                        RetryCount = 0,
+                    });
+                await seedContext.SaveChangesAsync();
+            }
+
+            await processor.ExecuteAsync();
+
+            await using var verificationContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var failed = await verificationContext.OutboxMessages.AsNoTracking()
+                .SingleAsync(message => message.Id == sourceIds[0]);
+            failed.ProcessedOn.Should().BeNull();
+            failed.RetryCount.Should().Be(1);
+
+            var successful = await verificationContext.OutboxMessages.AsNoTracking()
+                .SingleAsync(message => message.Id == sourceIds[1]);
+            successful.ProcessedOn.Should().NotBeNull();
+            successful.RetryCount.Should().Be(0);
+
+            var persistedEffects = await verificationContext.OutboxMessages.AsNoTracking()
+                .Where(message => effectIds.Values.Contains(message.Id))
+                .Select(message => message.Id)
+                .ToListAsync();
+            persistedEffects.Should().ContainSingle().Which.Should().Be(effectIds[successfulEvent.EventId]);
+        }
+        finally
+        {
+            await using var cleanupContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var fixtureIds = sourceIds.Concat(effectIds.Values).ToArray();
+            await cleanupContext.OutboxMessages
+                .Where(message => fixtureIds.Contains(message.Id))
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task Outbox_processor_propagates_requested_cancellation_without_consuming_retry()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var @event = new ReservationCommercialSnapshotBoundEvent(
+            tenantId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid());
+        var outboxMessageId = @event.EventId;
+        using var cancellation = new CancellationTokenSource();
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        var services = new ServiceCollection();
+        services.AddScoped<PostgreSqlFinanceDbContext>(
+            _ => CreateContext(connectionString, CurrentUser(tenantId)));
+        services.AddSingleton<IDistributedLock>(
+            new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance));
+        services.AddScoped<IEventBus, NoOpEventBus>();
+        services.AddScoped<IDomainEventPublisher>(_ => new TestDomainEventPublisher((_, token) =>
+        {
+            cancellation.Cancel();
+            return Task.FromCanceled(token);
+        }));
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
+        var registry = new OutboxContextRegistry(
+            [new OutboxContextRegistration(typeof(PostgreSqlFinanceDbContext))]);
+        var initializer = new OutboxTableInitializer(
+            scopeFactory, registry, NullLogger<OutboxTableInitializer>.Instance);
+        await initializer.StartAsync(CancellationToken.None);
+        var processor = new OutboxProcessorJob(
+            scopeFactory,
+            registry,
+            serviceProvider.GetRequiredService<IDistributedLock>(),
+            NullLogger<OutboxProcessorJob>.Instance);
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                seedContext.OutboxMessages.Add(new OutboxMessage
+                {
+                    Id = outboxMessageId,
+                    Type = typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName!,
+                    Content = JsonSerializer.Serialize(
+                        @event,
+                        typeof(ReservationCommercialSnapshotBoundEvent),
+                        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                    OccurredOn = DateTime.UtcNow,
+                    RetryCount = 0,
+                });
+                await seedContext.SaveChangesAsync();
+            }
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => processor.ExecuteAsync(cancellation.Token));
+
+            await using var verificationContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var pending = await verificationContext.OutboxMessages.AsNoTracking()
+                .SingleAsync(message => message.Id == outboxMessageId);
+            Assert.Null(pending.ProcessedOn);
+            Assert.Equal(0, pending.RetryCount);
+            Assert.Null(pending.Error);
+        }
+        finally
+        {
+            await using var cleanupContext = CreateContext(connectionString, CurrentUser(tenantId));
+            await cleanupContext.OutboxMessages
+                .Where(message => message.Id == outboxMessageId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task Outbox_processor_quarantines_poison_event_and_delivers_later_valid_event()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var poisonMessageId = Guid.NewGuid();
+        var validEvent = new ReservationCommercialSnapshotBoundEvent(
+            tenantId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid());
+        var validMessageId = validEvent.EventId;
+        var validEventDeliveries = 0;
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        var services = new ServiceCollection();
+        services.AddScoped<PostgreSqlFinanceDbContext>(
+            _ => CreateContext(connectionString, CurrentUser(tenantId)));
+        services.AddSingleton<IDistributedLock>(
+            new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance));
+        services.AddScoped<IEventBus, NoOpEventBus>();
+        services.AddScoped<IDomainEventPublisher>(_ => new TestDomainEventPublisher((_, _) =>
+        {
+            Interlocked.Increment(ref validEventDeliveries);
+            return Task.CompletedTask;
+        }));
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
+        var registry = new OutboxContextRegistry(
+            [new OutboxContextRegistration(typeof(PostgreSqlFinanceDbContext))]);
+        var initializer = new OutboxTableInitializer(
+            scopeFactory, registry, NullLogger<OutboxTableInitializer>.Instance);
+        await initializer.StartAsync(CancellationToken.None);
+        var processor = new OutboxProcessorJob(
+            scopeFactory,
+            registry,
+            serviceProvider.GetRequiredService<IDistributedLock>(),
+            NullLogger<OutboxProcessorJob>.Instance);
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                seedContext.OutboxMessages.AddRange(
+                    new OutboxMessage
+                    {
+                        Id = poisonMessageId,
+                        Type = "Missing.OutboxEvent, Missing.Assembly",
+                        Content = "{}",
+                        OccurredOn = DateTime.UtcNow.AddMinutes(-1),
+                        RetryCount = 0,
+                    },
+                    new OutboxMessage
+                    {
+                        Id = validMessageId,
+                        Type = typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName!,
+                        Content = JsonSerializer.Serialize(
+                            validEvent,
+                            typeof(ReservationCommercialSnapshotBoundEvent),
+                            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                        OccurredOn = DateTime.UtcNow,
+                        RetryCount = 0,
+                    });
+                await seedContext.SaveChangesAsync();
+            }
+
+            await processor.ExecuteAsync();
+
+            await using (var verificationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                var poison = await verificationContext.OutboxMessages.AsNoTracking()
+                    .SingleAsync(message => message.Id == poisonMessageId);
+                var delivered = await verificationContext.OutboxMessages.AsNoTracking()
+                    .SingleAsync(message => message.Id == validMessageId);
+                Assert.Null(poison.ProcessedOn);
+                Assert.Equal(5, poison.RetryCount);
+                Assert.Contains("Type not found", poison.Error ?? string.Empty);
+                Assert.NotNull(delivered.ProcessedOn);
+                Assert.Equal(0, delivered.RetryCount);
+            }
+
+            await processor.ExecuteAsync();
+            Assert.Equal(1, Volatile.Read(ref validEventDeliveries));
+        }
+        finally
+        {
+            await using var cleanupContext = CreateContext(connectionString, CurrentUser(tenantId));
+            await cleanupContext.OutboxMessages
+                .Where(message => message.Id == poisonMessageId || message.Id == validMessageId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task Concurrent_outbox_invocations_dispatch_the_postgresql_batch_once()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var @event = new ReservationCommercialSnapshotBoundEvent(
+            tenantId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid());
+        var messageId = @event.EventId;
+        var occurredOn = @event.OccurredOn;
+        var publishCount = 0;
+        Guid? dispatchedEventId = null;
+        DateTime? dispatchedOccurredOn = null;
+        var publishEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePublish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        var services = new ServiceCollection();
+        services.AddScoped<PostgreSqlFinanceDbContext>(
+            _ => CreateContext(connectionString, CurrentUser(tenantId)));
+        services.AddSingleton<IDistributedLock>(
+            new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance));
+        services.AddScoped<IEventBus, NoOpEventBus>();
+        services.AddScoped<IDomainEventPublisher>(_ => new TestDomainEventPublisher(async (domainEvent, ct) =>
+        {
+            if (domainEvent is not ReservationCommercialSnapshotBoundEvent dispatchedEvent ||
+                dispatchedEvent.ReservationId != @event.ReservationId)
+                return;
+
+            dispatchedEventId = dispatchedEvent.EventId;
+            dispatchedOccurredOn = dispatchedEvent.OccurredOn;
+            Interlocked.Increment(ref publishCount);
+            publishEntered.TrySetResult();
+            await releasePublish.Task.WaitAsync(ct);
+        }));
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
+        var registry = new OutboxContextRegistry(
+            [new OutboxContextRegistration(typeof(PostgreSqlFinanceDbContext))]);
+        var initializer = new OutboxTableInitializer(
+            scopeFactory, registry, NullLogger<OutboxTableInitializer>.Instance);
+        await initializer.StartAsync(CancellationToken.None);
+        var processor = new OutboxProcessorJob(
+            scopeFactory,
+            registry,
+            serviceProvider.GetRequiredService<IDistributedLock>(),
+            NullLogger<OutboxProcessorJob>.Instance);
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                seedContext.OutboxMessages.Add(new OutboxMessage
+                {
+                    Id = messageId,
+                    Type = typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName!,
+                    Content = JsonSerializer.Serialize(
+                        @event,
+                        typeof(ReservationCommercialSnapshotBoundEvent),
+                        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                    // This dedicated fixture must be selected even if previous acceptance runs
+                    // left older pending synthetic rows in the shared scratch database.
+                    OccurredOn = DateTime.UnixEpoch,
+                    RetryCount = 0,
+                });
+                await seedContext.SaveChangesAsync();
+            }
+
+            var firstWorker = Task.Run(() => processor.ExecuteAsync());
+            await publishEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await processor.ExecuteAsync();
+            Assert.Equal(1, Volatile.Read(ref publishCount));
+
+            releasePublish.TrySetResult();
+            await firstWorker.WaitAsync(TimeSpan.FromSeconds(10));
+
+            await using var verificationContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var processedMessage = await verificationContext.OutboxMessages.AsNoTracking()
+                .SingleAsync(message => message.Id == messageId);
+            Assert.NotNull(processedMessage.ProcessedOn);
+            Assert.Equal(0, processedMessage.RetryCount);
+            Assert.Equal(1, Volatile.Read(ref publishCount));
+            Assert.Equal(messageId, dispatchedEventId);
+            Assert.Equal(occurredOn, dispatchedOccurredOn);
+        }
+        finally
+        {
+            releasePublish.TrySetResult();
+            await using var cleanupContext = CreateContext(connectionString, CurrentUser(tenantId));
+            await cleanupContext.OutboxMessages
+                .Where(message => message.Id == messageId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task Outbox_initializer_renames_legacy_schema_and_preserves_pending_messages()
+    {
+        var databaseConnection = RequireApprovedConnection();
+        var schemaName = $"outbox_legacy_{Guid.NewGuid():N}";
+        var outboxMessageId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var scopedBuilder = new NpgsqlConnectionStringBuilder(databaseConnection)
+        {
+            SearchPath = schemaName,
+        };
+        var scopedConnection = scopedBuilder.ConnectionString;
+
+        await using (var schemaConnection = new NpgsqlConnection(databaseConnection))
+        {
+            await schemaConnection.OpenAsync();
+            await using var createSchema = new NpgsqlCommand($"CREATE SCHEMA \"{schemaName}\"", schemaConnection);
+            await createSchema.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            await using (var legacyConnection = new NpgsqlConnection(scopedConnection))
+            {
+                await legacyConnection.OpenAsync();
+                await using var createLegacyTables = new NpgsqlCommand("""
+                    CREATE TABLE "OutboxMessages" (
+                        "Id" UUID NOT NULL,
+                        "Type" VARCHAR(500) NOT NULL,
+                        "Content" TEXT NOT NULL,
+                        "OccurredOn" TIMESTAMP NOT NULL,
+                        "ProcessedOn" TIMESTAMP NULL,
+                        "RetryCount" INTEGER NOT NULL DEFAULT 0,
+                        "Error" TEXT NULL,
+                        CONSTRAINT "PK_OutboxMessages" PRIMARY KEY ("Id")
+                    );
+                    CREATE INDEX "IX_OutboxMessages_ProcessedOn"
+                        ON "OutboxMessages" ("ProcessedOn");
+                    CREATE TABLE "InboxMessages" (
+                        "EventId" UUID NOT NULL,
+                        "HandlerName" VARCHAR(500) NOT NULL,
+                        "ProcessedOn" TIMESTAMP NOT NULL,
+                        CONSTRAINT "PK_InboxMessages" PRIMARY KEY ("EventId", "HandlerName")
+                    );
+                    CREATE INDEX "IX_InboxMessages_ProcessedOn"
+                        ON "InboxMessages" ("ProcessedOn");
+                    INSERT INTO "OutboxMessages" ("Id", "Type", "Content", "OccurredOn", "RetryCount")
+                    VALUES (@messageId, 'Legacy.Event', '{}', TIMESTAMP '2026-10-14 00:00:00', 2);
+                    """, legacyConnection);
+                createLegacyTables.Parameters.AddWithValue("messageId", outboxMessageId);
+                await createLegacyTables.ExecuteNonQueryAsync();
+            }
+
+            var services = new ServiceCollection();
+            services.AddScoped<PostgreSqlFinanceDbContext>(
+                _ => CreateContext(scopedConnection, CurrentUser(tenantId)));
+            using var serviceProvider = services.BuildServiceProvider();
+            var registry = new OutboxContextRegistry(
+                [new OutboxContextRegistration(typeof(PostgreSqlFinanceDbContext))]);
+            var initializer = new OutboxTableInitializer(
+                serviceProvider.GetRequiredService<IServiceScopeFactory>(),
+                registry,
+                NullLogger<OutboxTableInitializer>.Instance);
+
+            await initializer.StartAsync(CancellationToken.None);
+
+            await using var verificationContext = CreateContext(scopedConnection, CurrentUser(tenantId));
+            var preserved = await verificationContext.OutboxMessages.AsNoTracking()
+                .SingleAsync(message => message.Id == outboxMessageId);
+            Assert.Equal("Legacy.Event", preserved.Type);
+            Assert.Equal("{}", preserved.Content);
+            Assert.Equal(2, preserved.RetryCount);
+            Assert.Null(preserved.ProcessedOn);
+            await verificationContext.InboxMessages.AsNoTracking().CountAsync();
+        }
+        finally
+        {
+            await using var cleanupConnection = new NpgsqlConnection(databaseConnection);
+            await cleanupConnection.OpenAsync();
+            await using var dropSchema = new NpgsqlCommand($"DROP SCHEMA IF EXISTS \"{schemaName}\" CASCADE", cleanupConnection);
+            await dropSchema.ExecuteNonQueryAsync();
         }
     }
 
@@ -268,6 +909,274 @@ public sealed class FinancePostgreSqlAcceptanceTests
         }
     }
 
+    [PostgreSqlScratchFact]
+    public async Task Refund_ConcurrentReplayAndChangedPayloadConflictAreDurableAndAtomic()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var paymentId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var samePayloadKey = $"pg-refund-same-{Guid.NewGuid():N}";
+        var changedPayloadKey = $"pg-refund-change-{Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, RefundUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, RefundUser(tenantId)))
+            {
+                seedContext.RecordedPayments.Add(new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = tenantId,
+                    PaymentNumber = $"PAY-{Guid.NewGuid():N}",
+                    CurrencyCode = "USD",
+                    Amount = 100m,
+                    AllocatedAmount = 100m,
+                    Status = PaymentStatus.Allocated,
+                    Method = PaymentMethod.Cash,
+                    PayerPartyId = payerId,
+                    RecordedAtUtc = DateTime.UtcNow,
+                    RecordedByActorId = Guid.NewGuid(),
+                    IdempotencyKey = $"pg-refund-origin-{Guid.NewGuid():N}",
+                });
+                seedContext.CustomerInvoices.Add(new CustomerInvoice
+                {
+                    Id = invoiceId,
+                    TenantId = tenantId,
+                    InvoiceNumber = $"INV-{Guid.NewGuid():N}",
+                    CustomerPartyId = customerId,
+                    PayerPartyId = payerId,
+                    CurrencyCode = "USD",
+                    SubtotalAmount = 100m,
+                    DiscountAmount = 0m,
+                    TaxAmount = 0m,
+                    TotalAmount = 100m,
+                    PaidAmount = 100m,
+                    Status = InvoiceStatus.Paid,
+                    IssuedAtUtc = DateTime.UtcNow,
+                });
+                seedContext.PaymentAllocations.Add(new PaymentAllocation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PaymentId = paymentId,
+                    InvoiceId = invoiceId,
+                    Amount = 100m,
+                    AllocatedAtUtc = DateTime.UtcNow,
+                    IdempotencyKey = $"pg-refund-allocation-origin-{Guid.NewGuid():N}",
+                });
+                await seedContext.SaveChangesAsync();
+            }
+
+            var samePayloadResults = await RaceRefundRequestsAsync(
+                connectionString, tenantId, paymentId, invoiceId, samePayloadKey, 40m, 40m);
+            Assert.Equal(2, samePayloadResults.Count(result => result.IsSuccess));
+            Assert.Single(samePayloadResults, result => result.IsSuccess && result.Value.WasIdempotentReplay);
+
+            var changedPayloadResults = await RaceRefundRequestsAsync(
+                connectionString, tenantId, paymentId, invoiceId, changedPayloadKey, 25m, 30m);
+            Assert.Single(changedPayloadResults, result => result.IsSuccess);
+            var conflict = Assert.Single(changedPayloadResults, result => result.IsFailure);
+            Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
+
+            await using var verificationContext = CreateContext(connectionString, RefundUser(tenantId));
+            var refunds = await verificationContext.PaymentRefunds.IgnoreQueryFilters().AsNoTracking()
+                .Where(refund => refund.TenantId == tenantId && refund.RecordedPaymentId == paymentId)
+                .ToListAsync();
+            Assert.Equal(2, refunds.Count);
+            Assert.Equal(40m, refunds.Single(refund => refund.IdempotencyKey == samePayloadKey).Amount);
+            var changedWinner = refunds.Single(refund => refund.IdempotencyKey == changedPayloadKey);
+            Assert.Contains(changedWinner.Amount, new[] { 25m, 30m });
+
+            var payment = await verificationContext.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == paymentId);
+            var invoice = await verificationContext.CustomerInvoices.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == invoiceId);
+            Assert.Equal(60m - changedWinner.Amount, payment.AllocatedAmount);
+            Assert.Equal(payment.AllocatedAmount, invoice.PaidAmount);
+            Assert.Equal(100m, await verificationContext.PaymentAllocations.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(row => row.TenantId == tenantId && row.PaymentId == paymentId && row.InvoiceId == invoiceId)
+                .SumAsync(row => row.Amount));
+        }
+        finally
+        {
+            await RemoveRefundFixtureAsync(connectionString, tenantId, paymentId, invoiceId);
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task Refund_AuditOutboxCommitsAndRollsBackWithBusinessMutation()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var paymentId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var idempotencyKey = $"pg-refund-audit-{Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, RefundUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        var auditServices = new ServiceCollection();
+        auditServices.AddScoped<ICurrentUser>(_ => RefundUser(tenantId));
+        using var auditProvider = auditServices.BuildServiceProvider();
+        var auditInterceptor = new AuditableEntityInterceptor(
+            auditProvider.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, RefundUser(tenantId)))
+            {
+                seedContext.RecordedPayments.Add(new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = tenantId,
+                    PaymentNumber = $"PAY-{Guid.NewGuid():N}",
+                    CurrencyCode = "USD",
+                    Amount = 100m,
+                    AllocatedAmount = 100m,
+                    Status = PaymentStatus.Allocated,
+                    Method = PaymentMethod.Cash,
+                    PayerPartyId = payerId,
+                    RecordedAtUtc = DateTime.UtcNow,
+                    RecordedByActorId = Guid.NewGuid(),
+                    IdempotencyKey = $"pg-refund-audit-origin-{Guid.NewGuid():N}",
+                });
+                seedContext.CustomerInvoices.Add(new CustomerInvoice
+                {
+                    Id = invoiceId,
+                    TenantId = tenantId,
+                    InvoiceNumber = $"INV-{Guid.NewGuid():N}",
+                    CustomerPartyId = customerId,
+                    PayerPartyId = payerId,
+                    CurrencyCode = "USD",
+                    SubtotalAmount = 100m,
+                    DiscountAmount = 0m,
+                    TaxAmount = 0m,
+                    TotalAmount = 100m,
+                    PaidAmount = 100m,
+                    Status = InvoiceStatus.Paid,
+                    IssuedAtUtc = DateTime.UtcNow,
+                });
+                seedContext.PaymentAllocations.Add(new PaymentAllocation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PaymentId = paymentId,
+                    InvoiceId = invoiceId,
+                    Amount = 100m,
+                    AllocatedAtUtc = DateTime.UtcNow,
+                    IdempotencyKey = $"pg-refund-audit-allocation-{Guid.NewGuid():N}",
+                });
+                await seedContext.SaveChangesAsync();
+            }
+
+            await using (var rollbackContext = CreateContext(
+                             connectionString, RefundUser(tenantId), auditInterceptor, transactionInterceptor))
+            await using (var transaction = await rollbackContext.Database.BeginTransactionAsync())
+            {
+                var result = await BuildRefundHandler(rollbackContext, RefundUser(tenantId)).Handle(
+                    RefundCommand(paymentId, invoiceId, 40m, idempotencyKey), CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+
+                var stagedAuditCount = await FindRefundAuditMessagesAsync(rollbackContext, paymentId, invoiceId);
+                Assert.Equal(3, stagedAuditCount);
+
+                await transaction.RollbackAsync();
+            }
+
+            await using (var verifyRollbackContext = CreateContext(connectionString, RefundUser(tenantId)))
+            {
+                Assert.Empty(await verifyRollbackContext.PaymentRefunds.IgnoreQueryFilters().AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.IdempotencyKey == idempotencyKey)
+                    .ToListAsync());
+                Assert.Equal(0, await FindRefundAuditMessagesAsync(verifyRollbackContext, paymentId, invoiceId));
+                var payment = await verifyRollbackContext.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                    .SingleAsync(row => row.TenantId == tenantId && row.Id == paymentId);
+                var invoice = await verifyRollbackContext.CustomerInvoices.IgnoreQueryFilters().AsNoTracking()
+                    .SingleAsync(row => row.TenantId == tenantId && row.Id == invoiceId);
+                Assert.Equal(100m, payment.AllocatedAmount);
+                Assert.Equal(100m, invoice.PaidAmount);
+            }
+
+            await using (var commitContext = CreateContext(
+                             connectionString, RefundUser(tenantId), auditInterceptor, transactionInterceptor))
+            await using (var transaction = await commitContext.Database.BeginTransactionAsync())
+            {
+                var result = await BuildRefundHandler(commitContext, RefundUser(tenantId)).Handle(
+                    RefundCommand(paymentId, invoiceId, 40m, idempotencyKey), CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+                await transaction.CommitAsync();
+            }
+
+            await using (var verifyCommitContext = CreateContext(connectionString, RefundUser(tenantId)))
+            {
+                Assert.Single(await verifyCommitContext.PaymentRefunds.IgnoreQueryFilters().AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.IdempotencyKey == idempotencyKey)
+                    .ToListAsync());
+                var auditMessages = await LoadRefundAuditMessagesAsync(verifyCommitContext, paymentId, invoiceId);
+                Assert.Equal(3, auditMessages.Count);
+                var auditEvents = auditMessages.Select(message => JsonDocument.Parse(message.Content)).ToList();
+                try
+                {
+                    Assert.Equal(
+                        new[] { "CustomerInvoice", "PaymentRefund", "RecordedPayment" },
+                        auditEvents.Select(document => document.RootElement.GetProperty("auditLog")
+                                .GetProperty("entityType").GetString())
+                            .OrderBy(entityType => entityType, StringComparer.Ordinal)
+                            .ToArray());
+                    Assert.All(auditEvents, document =>
+                        Assert.Equal(tenantId.ToString("D"), document.RootElement.GetProperty("auditLog")
+                            .GetProperty("tenantId").GetString()));
+                }
+                finally
+                {
+                    foreach (var auditEvent in auditEvents)
+                        auditEvent.Dispose();
+                }
+            }
+        }
+        finally
+        {
+            await RemoveRefundFixtureAsync(connectionString, tenantId, paymentId, invoiceId);
+        }
+    }
+
+    private static RefundPaymentCommand RefundCommand(
+        Guid paymentId,
+        Guid invoiceId,
+        decimal amount,
+        string idempotencyKey) => new(
+        paymentId.ToString("D"), invoiceId.ToString("D"), amount, idempotencyKey,
+        "Synthetic audit transaction acceptance", "pg-refund-audit-acceptance");
+
+    private static async Task<List<OutboxMessage>> LoadRefundAuditMessagesAsync(
+        PostgreSqlFinanceDbContext context,
+        Guid paymentId,
+        Guid invoiceId) =>
+        await context.OutboxMessages.AsNoTracking()
+            .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                              (message.Content.Contains(paymentId.ToString("D")) ||
+                               message.Content.Contains(invoiceId.ToString("D"))))
+            .ToListAsync();
+
+    private static async Task<int> FindRefundAuditMessagesAsync(
+        PostgreSqlFinanceDbContext context,
+        Guid paymentId,
+        Guid invoiceId) =>
+        await context.OutboxMessages.AsNoTracking()
+            .CountAsync(message =>
+                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                (message.Content.Contains(paymentId.ToString("D")) ||
+                 message.Content.Contains(invoiceId.ToString("D"))));
+
     private static async Task<IReadOnlyList<Result<global::Finance.Application.DTOs.RecordedPaymentResponse>>>
         RacePaymentRequestsAsync(
             string connectionString,
@@ -289,6 +1198,87 @@ public sealed class FinancePostgreSqlAcceptanceTests
         var taskA = handlerA.Handle(commandA, CancellationToken.None);
         var taskB = handlerB.Handle(commandB, CancellationToken.None);
         return await Task.WhenAll(taskA, taskB);
+    }
+
+    private static async Task<IReadOnlyList<Result<PaymentRefundResponse>>> RaceRefundRequestsAsync(
+        string connectionString,
+        Guid tenantId,
+        Guid paymentId,
+        Guid invoiceId,
+        string idempotencyKey,
+        decimal amountA,
+        decimal amountB)
+    {
+        var barrier = new BothSavesBarrier(expectedArrivals: 2);
+        var userA = RefundUser(tenantId);
+        var userB = RefundUser(tenantId);
+        await using var contextA = CreateContext(connectionString, userA, barrier);
+        await using var contextB = CreateContext(connectionString, userB, barrier);
+        var commandA = new RefundPaymentCommand(
+            paymentId.ToString("D"), invoiceId.ToString("D"), amountA, idempotencyKey,
+            "Synthetic refund acceptance", "pg-refund-acceptance");
+        var commandB = new RefundPaymentCommand(
+            paymentId.ToString("D"), invoiceId.ToString("D"), amountB, idempotencyKey,
+            "Synthetic refund acceptance", "pg-refund-acceptance");
+        return await Task.WhenAll(
+            BuildRefundHandler(contextA, userA).Handle(commandA, CancellationToken.None),
+            BuildRefundHandler(contextB, userB).Handle(commandB, CancellationToken.None));
+    }
+
+    private static RefundPaymentCommandHandler BuildRefundHandler(
+        PostgreSqlFinanceDbContext context,
+        ICurrentUser currentUser)
+    {
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns("localized");
+        return new RefundPaymentCommandHandler(
+            new RecordedPaymentRepository(context),
+            new CustomerInvoiceRepository(context),
+            new PaymentAllocationRepository(context),
+            new PaymentRefundRepository(context),
+            new FinanceUnitOfWork(context),
+            currentUser,
+            new TestIdEncryptionService(),
+            new FinanceOperationalScopeGuard(
+                currentUser,
+                Substitute.For<IFacilityResourceProfileReader>(),
+                Substitute.For<IOperationalScopeAccessResolver>()),
+            localizer,
+            NullLogger<RefundPaymentCommandHandler>.Instance);
+    }
+
+    private static FakeCurrentUser RefundUser(Guid tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("finance-postgresql-refund-acceptance")
+            .ForTenant(tenantId)
+            .WithPermissions("finance.refunds.approve");
+
+    private static async Task RemoveRefundFixtureAsync(
+        string connectionString,
+        Guid tenantId,
+        Guid paymentId,
+        Guid invoiceId)
+    {
+        await using var context = CreateContext(connectionString, RefundUser(tenantId));
+        await context.OutboxMessages
+            .Where(message =>
+                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                message.Content.Contains(tenantId.ToString("D")) &&
+                (message.Content.Contains(paymentId.ToString("D")) ||
+                 message.Content.Contains(invoiceId.ToString("D"))))
+            .ExecuteDeleteAsync();
+        await context.PaymentRefunds.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && row.RecordedPaymentId == paymentId)
+            .ExecuteDeleteAsync();
+        await context.PaymentAllocations.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && row.PaymentId == paymentId && row.InvoiceId == invoiceId)
+            .ExecuteDeleteAsync();
+        await context.CustomerInvoices.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && row.Id == invoiceId)
+            .ExecuteDeleteAsync();
+        await context.RecordedPayments.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && row.Id == paymentId)
+            .ExecuteDeleteAsync();
     }
 
     private static async Task<Result<global::Finance.Application.DTOs.RecordedPaymentResponse>> HandlePaymentAsync(
@@ -459,9 +1449,14 @@ public sealed class FinancePostgreSqlAcceptanceTests
     private static async Task RemoveReceivableAsync(
         string connectionString,
         Guid tenantId,
-        Guid reservationId)
+        Guid reservationId,
+        Guid eventId)
     {
         await using var context = CreateContext(connectionString, CurrentUser(tenantId));
+        await context.InboxMessages
+            .Where(message => message.EventId == eventId &&
+                              message.HandlerName == "finance.reservation-receivable.v1")
+            .ExecuteDeleteAsync();
         var invoiceIds = await context.CustomerInvoices.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
             .Select(row => row.Id)
@@ -489,14 +1484,11 @@ public sealed class FinancePostgreSqlAcceptanceTests
     private static PostgreSqlFinanceDbContext CreateContext(
         string connectionString,
         ICurrentUser currentUser,
-        SaveChangesInterceptor? interceptor = null)
+        params IInterceptor[] interceptors)
     {
         var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlFinanceDbContext>()
             .UseNpgsql(connectionString);
-        if (interceptor is not null)
-        {
-            optionsBuilder.AddInterceptors(interceptor);
-        }
+        optionsBuilder.AddInterceptors(interceptors);
 
         return new PostgreSqlFinanceDbContext(
             optionsBuilder.Options,
@@ -531,6 +1523,28 @@ public sealed class FinancePostgreSqlAcceptanceTests
         }
 
         return connectionString;
+    }
+
+    private sealed class TestDomainEventPublisher(
+        Func<IDomainEvent, CancellationToken, Task> publishAsync) : IDomainEventPublisher
+    {
+        public Task PublishAsync<TEvent>(TEvent domainEvent, CancellationToken ct = default)
+            where TEvent : IDomainEvent => publishAsync(domainEvent, ct);
+
+        public async Task PublishAllAsync(IEnumerable<IDomainEvent> domainEvents, CancellationToken ct = default)
+        {
+            foreach (var domainEvent in domainEvents)
+                await publishAsync(domainEvent, ct);
+        }
+    }
+
+    private sealed class NoOpEventBus : IEventBus
+    {
+        public Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken = default)
+            where TEvent : IIntegrationEvent => Task.CompletedTask;
+
+        public Task PublishAsync(IIntegrationEvent integrationEvent, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 
     private sealed class BothSavesBarrier(int expectedArrivals) : SaveChangesInterceptor

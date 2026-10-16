@@ -13,6 +13,14 @@ using CustomFields.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence;
 using WorkManagement.Infrastructure.Persistence;
 using Communication.Infrastructure.Persistence;
+using Integrations.Infrastructure.Persistence;
+using OrganizationCore.Infrastructure.Persistence;
+using Media.Infrastructure.Persistence;
+using PartyKernel.Infrastructure.Persistence;
+using Analytics.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
+using CatalogPricing.Infrastructure.Persistence;
+using Finance.Infrastructure.Persistence;
 using Npgsql;
 
 namespace API.IntegrationTests;
@@ -65,7 +73,15 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
                 typeof(CustomFieldsDbContext), typeof(SqlServerCustomFieldsDbContext), typeof(OracleCustomFieldsDbContext), typeof(PostgreSqlCustomFieldsDbContext),
                 typeof(HrmsDbContext), typeof(SqlServerHrmsDbContext), typeof(OracleHrmsDbContext), typeof(PostgreSqlHrmsDbContext),
                 typeof(WorkManagementDbContext), typeof(SqlServerWorkManagementDbContext), typeof(OracleWorkManagementDbContext), typeof(PostgreSqlWorkManagementDbContext),
-                typeof(CommunicationDbContext), typeof(SqlServerCommunicationDbContext), typeof(OracleCommunicationDbContext), typeof(PostgreSqlCommunicationDbContext)
+                typeof(CommunicationDbContext), typeof(SqlServerCommunicationDbContext), typeof(OracleCommunicationDbContext), typeof(PostgreSqlCommunicationDbContext),
+                typeof(IntegrationsDbContext), typeof(SqlServerIntegrationsDbContext), typeof(OracleIntegrationsDbContext), typeof(PostgreSqlIntegrationsDbContext),
+                typeof(MediaDbContext), typeof(SqlServerMediaDbContext), typeof(OracleMediaDbContext), typeof(PostgreSqlMediaDbContext),
+                typeof(PartyKernelDbContext), typeof(SqlServerPartyKernelDbContext), typeof(OraclePartyKernelDbContext), typeof(PostgreSqlPartyKernelDbContext),
+                typeof(AnalyticsDbContext), typeof(SqlServerAnalyticsDbContext), typeof(OracleAnalyticsDbContext), typeof(PostgreSqlAnalyticsDbContext),
+                typeof(VenueDbContext), typeof(SqlServerVenueDbContext), typeof(OracleVenueDbContext), typeof(PostgreSqlVenueDbContext),
+                typeof(CatalogPricingDbContext), typeof(SqlServerCatalogPricingDbContext), typeof(OracleCatalogPricingDbContext), typeof(PostgreSqlCatalogPricingDbContext),
+                typeof(FinanceDbContext), typeof(SqlServerFinanceDbContext), typeof(OracleFinanceDbContext), typeof(PostgreSqlFinanceDbContext),
+                typeof(OrganizationCoreDbContext), typeof(SqlServerOrganizationCoreDbContext), typeof(OracleOrganizationCoreDbContext), typeof(PostgreSqlOrganizationCoreDbContext)
             };
 
             var toRemove = services.Where(d =>
@@ -100,7 +116,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             };
             services.AddSingleton(testDbOptions);
 
-            var modules = new[] { "Identity", "Entitlements", "Compliance", "Marketplace", "Plugins", "CustomFields", "Hrms", "WorkManagement", "Communication" };
+            var modules = new[] { "Identity", "Entitlements", "Compliance", "Marketplace", "Plugins", "CustomFields", "Hrms", "WorkManagement", "Communication", "Integrations", "Media", "PartyKernel", "Analytics", "Venue", "CatalogPricing", "Finance", "OrganizationCore" };
             foreach (var module in modules)
             {
                 services.AddKeyedSingleton<DatabaseOptions>(module, testDbOptions);
@@ -133,6 +149,33 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             services.AddDbContext<PostgreSqlCommunicationDbContext>(opt => opt.UseNpgsql(connStr));
             services.AddScoped<CommunicationDbContext>(sp => sp.GetRequiredService<PostgreSqlCommunicationDbContext>());
 
+            services.AddDbContext<PostgreSqlIntegrationsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<IntegrationsDbContext>(sp => sp.GetRequiredService<PostgreSqlIntegrationsDbContext>());
+
+            // These contexts are composed into API DI and lookup providers enumerate all registered
+            // providers. Bind them to the same approved scratch database so provider construction is
+            // valid, but do not migrate or seed them in this lookup test.
+            services.AddDbContext<PostgreSqlMediaDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<MediaDbContext>(sp => sp.GetRequiredService<PostgreSqlMediaDbContext>());
+
+            services.AddDbContext<PostgreSqlPartyKernelDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<PartyKernelDbContext>(sp => sp.GetRequiredService<PostgreSqlPartyKernelDbContext>());
+
+            services.AddDbContext<PostgreSqlAnalyticsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<AnalyticsDbContext>(sp => sp.GetRequiredService<PostgreSqlAnalyticsDbContext>());
+
+            services.AddDbContext<PostgreSqlVenueDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<VenueDbContext>(sp => sp.GetRequiredService<PostgreSqlVenueDbContext>());
+
+            services.AddDbContext<PostgreSqlCatalogPricingDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<CatalogPricingDbContext>(sp => sp.GetRequiredService<PostgreSqlCatalogPricingDbContext>());
+
+            services.AddDbContext<PostgreSqlFinanceDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<FinanceDbContext>(sp => sp.GetRequiredService<PostgreSqlFinanceDbContext>());
+
+            services.AddDbContext<PostgreSqlOrganizationCoreDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<OrganizationCoreDbContext>(sp => sp.GetRequiredService<PostgreSqlOrganizationCoreDbContext>());
+
             // Ensure database is created and seeded
             var sp = services.BuildServiceProvider();
             using var scope = sp.CreateScope();
@@ -160,6 +203,9 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
 
             var dbWorkManagement = scope.ServiceProvider.GetRequiredService<WorkManagementDbContext>();
             dbWorkManagement.Database.Migrate();
+
+            var dbOrganizationCore = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
+            dbOrganizationCore.Database.Migrate();
         });
 
         builder.UseEnvironment("Testing");

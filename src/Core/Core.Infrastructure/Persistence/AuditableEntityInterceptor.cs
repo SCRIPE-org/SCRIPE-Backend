@@ -3,25 +3,35 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Events;
 using Core.Domain.Primitives;
+using Core.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Persistence;
 
 /// <summary>
-/// Captures entity changes before persistence and writes their audit records only after the owning
-/// context has committed successfully. Failed saves retain one replaceable snapshot per tracked
-/// entity, so a retry records the latest attempted state once and never audits a failed mutation.
+/// Captures entity changes before persistence and appends audit events to the owning context's
+/// transactional outbox. Failed save attempts retain their pending event identities for same-context
+/// retries, while an outer transaction rollback detaches rows that the database rolled back.
 /// </summary>
 public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 {
     private static readonly JsonSerializerOptions AuditJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions OutboxJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false,
+    };
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ConditionalWeakTable<DbContext, PendingAuditBatch> _pendingByContext = new();
 
+    /// <summary>
+    /// Creates an interceptor that captures the initiating actor for transactional audit events.
+    /// </summary>
+    /// <param name="scopeFactory">Factory for resolving scoped actor and request metadata.</param>
     public AuditableEntityInterceptor(IServiceScopeFactory scopeFactory)
     {
         _scopeFactory = scopeFactory;
@@ -48,105 +58,224 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         return base.SavingChanges(eventData, result);
     }
 
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        if (eventData.Context is not null)
+        {
+            RecordSuccessfulSave(eventData.Context);
+            if (eventData.Context.Database.CurrentTransaction is null)
+                WriteCommittedAuditLogsAsync(eventData.Context).GetAwaiter().GetResult();
+        }
+
+        return base.SavedChanges(eventData, result);
+    }
+
     public override async ValueTask<int> SavedChangesAsync(
         SaveChangesCompletedEventData eventData,
         int result,
         CancellationToken cancellationToken = default)
     {
-        if (eventData.Context is not null && eventData.Context.Database.CurrentTransaction is null)
-            await WriteCommittedAuditLogsAsync(eventData.Context, cancellationToken);
+        if (eventData.Context is not null)
+        {
+            RecordSuccessfulSave(eventData.Context);
+            if (eventData.Context.Database.CurrentTransaction is null)
+                await WriteCommittedAuditLogsAsync(eventData.Context, cancellationToken);
+        }
 
         return await base.SavedChangesAsync(eventData, result, cancellationToken);
     }
 
-    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    public override void SaveChangesFailed(DbContextErrorEventData eventData)
     {
-        if (eventData.Context is not null && eventData.Context.Database.CurrentTransaction is null)
-            WriteCommittedAuditLogsAsync(eventData.Context).GetAwaiter().GetResult();
-
-        return base.SavedChanges(eventData, result);
+        // Keep pending outbox rows attached. EF leaves failed changes tracked, and a retry in the same
+        // context must reuse the event identity while refreshing its snapshot.
+        base.SaveChangesFailed(eventData);
     }
 
-    internal Task FlushCommittedChangesAsync(DbContext context, CancellationToken cancellationToken = default) =>
-        WriteCommittedAuditLogsAsync(context, cancellationToken);
+    public override Task SaveChangesFailedAsync(
+        DbContextErrorEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        return base.SaveChangesFailedAsync(eventData, cancellationToken);
+    }
 
-    internal void DiscardPendingChanges(DbContext context) => _pendingByContext.Remove(context);
+    internal Task FlushCommittedChangesAsync(DbContext context, CancellationToken cancellationToken = default)
+    {
+        if (!_pendingByContext.TryGetValue(context, out var batch))
+            return Task.CompletedTask;
+
+        lock (batch)
+        {
+            // Successful saves in the committed transaction are complete. A failed save attempt
+            // may still have an Added outbox row tracked by EF; preserve its identity map so a
+            // later same-context retry coalesces with that row instead of adding a duplicate.
+            batch.Changes.Clear();
+            if (batch.CurrentAttempt.Count == 0)
+                _pendingByContext.Remove(context);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    internal void DiscardPendingChanges(DbContext context) => DetachPendingMessages(context);
 
     private void CapturePendingChanges(DbContext context)
     {
+        if (context.Model.FindEntityType(typeof(OutboxMessage)) is null)
+            return;
+
         var changes = context.ChangeTracker
             .Entries<IAuditable>()
             .Where(entry => entry.Entity is not AuditLog &&
                             entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToList();
-        var activeEntities = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var batch = _pendingByContext.GetValue(context, static _ => new PendingAuditBatch());
+        var actor = CaptureActor();
 
         lock (batch)
         {
-            foreach (var entry in changes)
+            var changedEntities = new HashSet<object>(changes.Select(entry => entry.Entity), ReferenceEqualityComparer.Instance);
+            foreach (var pending in batch.CurrentAttempt.ToArray())
             {
-                activeEntities.Add(entry.Entity);
-                var auditChange = CreateAuditChange(entry);
-                if (auditChange is not null)
-                    batch.Changes[entry.Entity] = auditChange;
-                else
-                    batch.Changes.Remove(entry.Entity);
+                if (changedEntities.Contains(pending.Key) && context.Entry(pending.Value).State == EntityState.Added)
+                    continue;
+
+                DetachMessages(context, [pending.Value]);
+                batch.CurrentAttempt.Remove(pending.Key);
             }
 
-            // A caller may detach or undo an entry after a failed attempt. Do not emit its stale
-            // snapshot if a later retry no longer includes that entity in the database operation.
-            foreach (var entity in batch.Changes.Keys.Where(entity => !activeEntities.Contains(entity)).ToArray())
-                batch.Changes.Remove(entity);
+            foreach (var entry in changes)
+            {
+                var auditChange = CreateAuditChange(entry);
+                if (auditChange is null)
+                {
+                    if (batch.CurrentAttempt.Remove(entry.Entity, out var obsoleteMessage))
+                        DetachMessages(context, [obsoleteMessage]);
+                    continue;
+                }
+
+                var auditLog = CreateAuditLog(auditChange, actor);
+                if (batch.CurrentAttempt.TryGetValue(entry.Entity, out var pendingMessage))
+                {
+                    // A prior SaveChanges attempt failed before commit. Preserve its stable ID and
+                    // replace the payload so the eventual commit records the latest tracked values.
+                    auditLog.Id = pendingMessage.Id;
+                    auditLog.Timestamp = pendingMessage.OccurredOn;
+                    var retryEvent = new EntityChangeAuditCommittedEvent(
+                        pendingMessage.Id,
+                        pendingMessage.OccurredOn,
+                        auditLog);
+                    pendingMessage.Content = JsonSerializer.Serialize(retryEvent, OutboxJsonOptions);
+                    continue;
+                }
+
+                var auditEvent = new EntityChangeAuditCommittedEvent(
+                    auditLog.Id,
+                    auditLog.Timestamp,
+                    auditLog);
+                var outboxMessage = new OutboxMessage
+                {
+                    Id = auditEvent.EventId,
+                    Type = typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        ?? typeof(EntityChangeAuditCommittedEvent).FullName!,
+                    Content = JsonSerializer.Serialize(auditEvent, OutboxJsonOptions),
+                    OccurredOn = auditEvent.OccurredOn,
+                    RetryCount = 0,
+                };
+
+                context.Set<OutboxMessage>().Add(outboxMessage);
+                batch.CurrentAttempt[entry.Entity] = outboxMessage;
+            }
         }
     }
 
-    private async Task WriteCommittedAuditLogsAsync(DbContext context, CancellationToken cancellationToken = default)
+    private void RecordSuccessfulSave(DbContext context)
     {
         if (!_pendingByContext.TryGetValue(context, out var batch))
             return;
 
-        AuditChange[] committedChanges;
         lock (batch)
         {
-            committedChanges = batch.Changes.Values.ToArray();
-            batch.Changes.Clear();
-        }
-
-        if (committedChanges.Length == 0)
-            return;
-
-        using var scope = _scopeFactory.CreateScope();
-        var auditService = scope.ServiceProvider.GetService<IAuditService>();
-        if (auditService is null)
-            return;
-
-        var logger = scope.ServiceProvider.GetService<ILogger<AuditableEntityInterceptor>>();
-        foreach (var change in committedChanges)
-        {
-            try
-            {
-                await auditService.LogEntityChangeAsync(
-                    change.EventType,
-                    change.EntityType,
-                    change.EntityId,
-                    change.OldValues,
-                    change.NewValues,
-                    change.ChangedProperties,
-                    cancellationToken);
-            }
-            catch (Exception exception)
-            {
-                // The owning business transaction has already committed. Keep audit delivery
-                // failures from turning a successful write into an apparent failed-save retry.
-                logger?.LogError(
-                    exception,
-                    "Failed to write committed entity audit record for {EntityType} {EntityId}",
-                    change.EntityType,
-                    change.EntityId);
-            }
+            if (context.Database.CurrentTransaction is not null)
+                batch.Changes.AddRange(batch.CurrentAttempt.Values);
+            batch.CurrentAttempt.Clear();
         }
     }
+
+    private Task WriteCommittedAuditLogsAsync(DbContext context, CancellationToken cancellationToken = default)
+    {
+        if (!_pendingByContext.TryGetValue(context, out var batch))
+            return Task.CompletedTask;
+
+        lock (batch)
+        {
+            batch.Changes.Clear();
+            batch.CurrentAttempt.Clear();
+        }
+        _pendingByContext.Remove(context);
+        return Task.CompletedTask;
+    }
+
+    private void DetachPendingMessages(DbContext context)
+    {
+        if (!_pendingByContext.TryGetValue(context, out var batch))
+            return;
+
+        lock (batch)
+        {
+            DetachMessages(context, batch.Changes);
+            DetachMessages(context, batch.CurrentAttempt.Values);
+            batch.Changes.Clear();
+            batch.CurrentAttempt.Clear();
+        }
+
+        _pendingByContext.Remove(context);
+    }
+
+    private static void DetachMessages(DbContext context, IEnumerable<OutboxMessage> messages)
+    {
+        foreach (var message in messages)
+        {
+            var entry = context.Entry(message);
+            if (entry.State is EntityState.Added or EntityState.Unchanged)
+                entry.State = EntityState.Detached;
+        }
+    }
+
+    private AuditActor CaptureActor()
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var currentUser = scope.ServiceProvider.GetService<ICurrentUser>();
+        var httpContextInfo = scope.ServiceProvider.GetService<IHttpContextInfo>();
+        return new AuditActor(
+            currentUser?.Id,
+            currentUser?.EffectiveTenantId,
+            currentUser?.Username,
+            currentUser?.IsAdmin ?? false,
+            httpContextInfo?.IpAddress,
+            httpContextInfo?.UserAgent,
+            httpContextInfo?.CorrelationId);
+    }
+
+    private static AuditLog CreateAuditLog(AuditChange change, AuditActor actor) => new()
+    {
+        Id = Guid.NewGuid(),
+        EventType = change.EventType,
+        EntityType = change.EntityType,
+        EntityId = change.EntityId,
+        OldValues = change.OldValues,
+        NewValues = change.NewValues,
+        ChangedProperties = change.ChangedProperties,
+        UserId = actor.UserId,
+        TenantId = actor.TenantId,
+        Username = actor.Username,
+        IsAdmin = actor.IsAdmin,
+        IpAddress = actor.IpAddress,
+        UserAgent = actor.UserAgent,
+        CorrelationId = actor.CorrelationId,
+        IsSuccess = true,
+        Timestamp = DateTime.UtcNow,
+    };
 
     private static AuditChange? CreateAuditChange(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<IAuditable> entry)
     {
@@ -233,8 +362,18 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     private sealed class PendingAuditBatch
     {
-        public Dictionary<object, AuditChange> Changes { get; } = new(ReferenceEqualityComparer.Instance);
+        public List<OutboxMessage> Changes { get; } = [];
+        public Dictionary<object, OutboxMessage> CurrentAttempt { get; } = new(ReferenceEqualityComparer.Instance);
     }
+
+    private sealed record AuditActor(
+        Guid? UserId,
+        Guid? TenantId,
+        string? Username,
+        bool IsAdmin,
+        string? IpAddress,
+        string? UserAgent,
+        string? CorrelationId);
 
     private sealed record AuditChange(
         string EventType,

@@ -10,4 +10,9 @@ public sealed record PartyProfileResponse(
     string? DisplayName,
     string? FullName,
     string? LegalName,
-    byte[]? RowVersion = null);
+    byte[]? RowVersion = null,
+    string? GivenName = null,
+    string? MiddleNames = null,
+    string? FamilyName = null,
+    DateTime CreatedAt = default,
+    DateTime? ModifiedAt = null);

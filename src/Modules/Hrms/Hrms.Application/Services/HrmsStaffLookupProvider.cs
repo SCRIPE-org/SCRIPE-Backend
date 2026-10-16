@@ -27,7 +27,9 @@ namespace Hrms.Application.Services;
 /// provider that claimed a key it could not actually project would be worse than one that declines
 /// it: the registry would stop reporting the dependency as unavailable.
 /// </summary>
-public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers) : IEntityLookupProvider
+public sealed class HrmsStaffLookupProvider(
+    IStaffMemberRepository staffMembers,
+    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
 {
     public const string StaffMemberKey = "hrms.staff-member";
 
@@ -38,6 +40,14 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("staffmembers", ct);
+        if (restricted.Overlaps(StaffSearchFields) || restricted.Contains(nameof(StaffMember.IsActive)))
+        {
+            // First/last name and Email participate in the repository search predicate. IsActive is
+            // part of the fixed lookup DTO, so those restrictions fail closed before count or page.
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         if (!string.Equals(request.EntityTypeKey, StaffMemberKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded anyway so a
@@ -58,7 +68,8 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
             includePlatformRows: scope.AllowsPlatformRows,
             ct);
 
-        var projected = items.Select(Project).ToList();
+        var includeJobTitle = !restricted.Contains(nameof(StaffMember.JobTitle));
+        var projected = items.Select(staff => Project(staff, includeJobTitle)).ToList();
 
         return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
     }
@@ -85,6 +96,12 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
     public async Task<EntityLookupRow?> ResolveAsync(
         string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("staffmembers", ct);
+        if (restricted.Overlaps(StaffProjectionFields))
+        {
+            return null;
+        }
+
         if (!string.Equals(entityTypeKey, StaffMemberKey, StringComparison.OrdinalIgnoreCase))
         {
             // Same fail-closed guard as SearchAsync's, for the same reason.
@@ -99,7 +116,9 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
         // DOES come back from here (the ambient filter admits TenantId == null to everyone); the
         // registry is what turns it into the same null-shaped answer for a tenant caller, so that this
         // path and the paged path cannot disagree about it.
-        return staff is null ? null : Project(staff);
+        return staff is null
+            ? null
+            : Project(staff, includeJobTitle: !restricted.Contains(nameof(StaffMember.JobTitle)));
     }
 
     /// <summary>
@@ -109,13 +128,13 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
     /// single-row read always looks like it can afford one more field -- or to forget the tenant id,
     /// which would make every row of that path invisible to a tenant caller.
     /// </summary>
-    private static EntityLookupRow Project(StaffMember staff) => new(
+    private static EntityLookupRow Project(StaffMember staff, bool includeJobTitle) => new(
         new EntityLookupItem(
             staff.Id,
             BuildDisplayName(staff.FirstName, staff.LastName, staff.Id),
             // JobTitle, not Email. A picker needs to tell two people called Ahmed apart, which a job
             // title does; it does not need their email address, so this projection does not carry one.
-            staff.JobTitle,
+            includeJobTitle ? staff.JobTitle : null,
             // staff.IsActive -- the `new bool IsActive` StaffMember declares to SHADOW
             // Entity<TId>.IsActive, NOT the base property (that shadow means the base's `= true`
             // initialiser never runs, so a freshly-constructed-but-unpersisted instance defaults to
@@ -127,6 +146,20 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
             // which staff are dormant.
             IsActive: staff.IsActive),
         staff.TenantId);
+
+    private static readonly HashSet<string> StaffProjectionFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(StaffMember.FirstName),
+        nameof(StaffMember.LastName),
+        nameof(StaffMember.IsActive),
+    };
+
+    private static readonly HashSet<string> StaffSearchFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(StaffMember.FirstName),
+        nameof(StaffMember.LastName),
+        nameof(StaffMember.Email),
+    };
 
     /// <summary>
     /// Never returns blank. A row whose name columns are somehow both empty still has to be

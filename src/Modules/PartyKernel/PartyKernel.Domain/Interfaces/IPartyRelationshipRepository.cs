@@ -17,4 +17,14 @@ public interface IPartyRelationshipRepository : IRepository<PartyRelationship, G
           int pageSize,
           string? search = null,
           CancellationToken ct = default);
+
+    Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+          Guid tenantId,
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
+          CancellationToken ct = default) =>
+        GetPagedAsync(tenantId, page, pageSize, search, ct);
 }
+

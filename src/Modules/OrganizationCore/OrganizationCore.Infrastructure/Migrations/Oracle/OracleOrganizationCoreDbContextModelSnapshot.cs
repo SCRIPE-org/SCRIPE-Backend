@@ -104,6 +104,10 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("BUSINESS_UNIT_ID");
 
+                    b.Property<int?>("CandidateIndexVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CANDIDATE_INDEX_VERSION");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -170,6 +174,8 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                     b.HasIndex("BusinessUnitId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CandidateIndexVersion");
 
                     b.HasIndex("TenantId", "SearchProfileVersion", "NormalizedSearchName");
 

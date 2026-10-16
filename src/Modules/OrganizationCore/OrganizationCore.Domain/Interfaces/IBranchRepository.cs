@@ -27,6 +27,15 @@ public interface IBranchRepository : IRepository<Branch, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Resolve a branch only within the tenant set authorized by the entity lookup registry.
+    /// This allows hierarchy-scoped lookup without widening the ambient tenant filter.
+    /// </summary>
+    Task<Branch?> GetLookupByIdAsync(
+        Guid branchId,
+        IReadOnlyList<Guid>? tenantIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Returns a ranked page from a bounded candidate set. Tenant predicates are applied before
     /// candidate matching and ranking. Search totals are capped at the candidate budget.
     /// </summary>

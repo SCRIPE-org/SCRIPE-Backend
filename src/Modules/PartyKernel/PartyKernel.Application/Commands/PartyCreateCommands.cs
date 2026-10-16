@@ -13,7 +13,8 @@ public sealed record CreateOrganizationCommand(
     string? DisplayName,
     string? IdempotencyKey = null,
     Guid? LinkedAdminId = null,
-    Guid? LinkedUserId = null) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+    Guid? LinkedUserId = null,
+    string? TaxId = null) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:", "PartyOrganizations:"];
@@ -29,8 +30,10 @@ public sealed record CreateOrganizationCommand(
         LegalName,
         DisplayName,
         LinkedAdminId,
-        LinkedUserId
+        LinkedUserId,
+        TaxId = string.IsNullOrWhiteSpace(TaxId) ? null : TaxId.Trim()
     }));
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }
+

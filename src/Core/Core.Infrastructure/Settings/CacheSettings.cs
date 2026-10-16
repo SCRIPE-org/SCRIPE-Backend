@@ -13,7 +13,7 @@ public sealed class CacheSettings
     public string Mode { get; set; } = "Memory";
 
     /// <summary>
-    /// Redis connection string (only used when Mode is "Redis").
+    /// Required when Mode is "Redis"; registration fails rather than silently falling back to memory.
     /// </summary>
     public string? RedisConnectionString { get; set; }
 

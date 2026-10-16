@@ -1,11 +1,25 @@
 using Core.Infrastructure.Database;
 using Core.Application.Search;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Services;
+using System.Diagnostics;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using NpgsqlTypes;
+using NSubstitute;
+using OrganizationCore.Application.Services;
+using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Infrastructure.Persistence;
 using OrganizationCore.Infrastructure.Persistence.Repositories;
 using TestCommon.Authorization;
+using Xunit.Abstractions;
 
 namespace OrganizationCore.Application.Tests.Persistence;
 
@@ -13,6 +27,9 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
 {
     public const string ConnectionVariable = "SCRIPE_ORGCORE_POSTGRESQL_TEST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_ORGCORE_TEST";
+    private readonly ITestOutputHelper _output;
+
+    public OrganizationCorePostgreSqlAcceptanceTests(ITestOutputHelper output) => _output = output;
 
     [OrganizationCorePostgreSqlFact]
     public async Task Branch_search_runs_against_postgresql_and_is_transactionally_isolated()
@@ -20,7 +37,6 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         Assert.False(string.IsNullOrWhiteSpace(connectionString), $"Set {ConnectionVariable} to the approved isolated test database.");
         AssertApprovedConnection(connectionString);
-
         var databaseOptions = new DatabaseOptions
         {
             Mode = "Multi",
@@ -62,6 +78,14 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             BusinessUnitNavigation = businessUnit,
             TimeZone = "Africa/Cairo",
         };
+        var emptyNameBranch = new Branch
+        {
+            Id = Guid.NewGuid(),
+            Name = string.Empty,
+            BusinessUnitId = businessUnit.Id,
+            BusinessUnitNavigation = businessUnit,
+            TimeZone = "Africa/Cairo",
+        };
         Assert.True(MultilingualSearchNormalizer.TryNormalize(
             "فرع احمدى قديم", out var legacyNormalized,
             MultilingualSearchNormalizer.LegacyProfileVersion));
@@ -76,8 +100,13 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             TimeZone = "Africa/Cairo",
         };
 
-        context.AddRange(legalEntity, businessUnit, branch, legacyBranch);
+        context.AddRange(legalEntity, businessUnit, branch, emptyNameBranch, legacyBranch);
         await context.SaveChangesAsync();
+
+        Assert.True(await context.BranchSearchTerms.IgnoreQueryFilters().AnyAsync(term =>
+            term.BranchId == emptyNameBranch.Id &&
+            term.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion &&
+            term.Term == BranchSearchCandidateTerms.CurrentIndexMarker));
 
         await context.BranchSearchTerms.IgnoreQueryFilters()
             .Where(term => term.BranchId == branchId)
@@ -86,7 +115,8 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             .Where(candidate => candidate.Id == branchId)
             .ExecuteUpdateAsync(update => update
                 .SetProperty(candidate => candidate.NormalizedSearchName, (string?)null)
-                .SetProperty(candidate => candidate.SearchProfileVersion, (int?)null));
+                .SetProperty(candidate => candidate.SearchProfileVersion, (int?)null)
+                .SetProperty(candidate => EF.Property<int?>(candidate, "CandidateIndexVersion"), (int?)null));
         await context.BranchSearchTerms.IgnoreQueryFilters()
             .Where(term => term.BranchId == legacyBranch.Id)
             .ExecuteDeleteAsync();
@@ -97,11 +127,22 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
                 .SetProperty(candidate => candidate.SearchProfileVersion, legacyNormalized.ProfileVersion));
 
         var repository = new BranchRepository(context);
-        Assert.Equal(1, await repository.BackfillNormalizedSearchNamesAsync(1));
+        var platformOperator = Substitute.For<ICurrentUser>();
+        platformOperator.IsSuperAdmin.Returns(true);
+        var backfillResult = await new BackfillBranchSearchNamesCommandHandler(repository, platformOperator)
+            .Handle(new BackfillBranchSearchNamesCommand(1), CancellationToken.None);
+        Assert.True(backfillResult.IsSuccess);
+        Assert.Equal(1, backfillResult.Value);
         var backfilled = await context.Branches.IgnoreQueryFilters()
             .SingleAsync(candidate => candidate.Id == branchId);
         Assert.Equal(MultilingualSearchNormalizer.CurrentProfileVersion, backfilled.SearchProfileVersion);
         Assert.NotNull(backfilled.NormalizedSearchName);
+        Assert.Equal(
+            BranchSearchCandidateTerms.CurrentIndexVersion,
+            await context.Branches.IgnoreQueryFilters()
+                .Where(candidate => candidate.Id == branchId)
+                .Select(candidate => EF.Property<int?>(candidate, "CandidateIndexVersion"))
+                .SingleAsync());
 
         var (items, totalCount) = await repository
             .GetPagedAsync(1, 10, $"ادارة القاهرة cafe {uniqueSearchTerm}");
@@ -112,6 +153,99 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         var (legacyItems, legacyCount) = await repository.GetPagedAsync(1, 10, "احمدى");
         Assert.Equal(1, legacyCount);
         Assert.Collection(legacyItems, item => Assert.Equal(legacyBranch.Id, item.Id));
+
+        await transaction.RollbackAsync();
+    }
+
+    [OrganizationCorePostgreSqlFact]
+    public async Task Punctuation_only_search_treats_postgresql_wildcards_as_literal_text()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
+        Assert.False(string.IsNullOrWhiteSpace(connectionString), $"Set {ConnectionVariable} to the approved isolated test database.");
+        AssertApprovedConnection(connectionString);
+        var tenantId = Guid.NewGuid();
+
+        var databaseOptions = new DatabaseOptions
+        {
+            Mode = "Multi",
+            Provider = "PostgreSql",
+            ConnectionString = connectionString,
+            EnableRetryOnFailure = false,
+        };
+        var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name))
+            .Options;
+
+        await using var context = new PostgreSqlOrganizationCoreDbContext(
+            options, databaseOptions, FakeCurrentUser.Authenticated().ForTenant(tenantId));
+        await context.Database.MigrateAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        var legalEntity = new LegalEntity
+        {
+            Id = Guid.NewGuid(),
+            Name = "PostgreSQL wildcard acceptance",
+            Country = "EG",
+        };
+        var businessUnit = new BusinessUnit
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "PostgreSQL wildcard acceptance",
+            LegalEntityId = legalEntity.Id,
+            LegalEntityNavigation = legalEntity,
+        };
+        var literalPercent = new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "%",
+            BusinessUnitId = businessUnit.Id,
+            BusinessUnitNavigation = businessUnit,
+            TimeZone = "Africa/Cairo",
+        };
+        var percentDecoy = new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "%X",
+            BusinessUnitId = businessUnit.Id,
+            BusinessUnitNavigation = businessUnit,
+            TimeZone = "Africa/Cairo",
+        };
+        var literalUnderscore = new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "_",
+            BusinessUnitId = businessUnit.Id,
+            BusinessUnitNavigation = businessUnit,
+            TimeZone = "Africa/Cairo",
+        };
+        var underscoreDecoy = new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "_X",
+            BusinessUnitId = businessUnit.Id,
+            BusinessUnitNavigation = businessUnit,
+            TimeZone = "Africa/Cairo",
+        };
+
+        context.AddRange(legalEntity, businessUnit, literalPercent, percentDecoy, literalUnderscore, underscoreDecoy);
+        await context.SaveChangesAsync();
+
+        var repository = new BranchRepository(context);
+        var (percentItems, percentCount) = await repository.GetFuzzyLookupPagedAsync(
+            1, 10, "%", [tenantId], includePlatformRows: false, CancellationToken.None);
+        var (underscoreItems, underscoreCount) = await repository.GetFuzzyLookupPagedAsync(
+            1, 10, "_", [tenantId], includePlatformRows: false, CancellationToken.None);
+
+        Assert.Equal(1, percentCount);
+        Assert.Collection(percentItems, item => Assert.Equal(literalPercent.Id, item.Id));
+        Assert.Equal(1, underscoreCount);
+        Assert.Collection(underscoreItems, item => Assert.Equal(literalUnderscore.Id, item.Id));
 
         await transaction.RollbackAsync();
     }
@@ -295,36 +429,458 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
 
         var authorized = CreateBranch("Cairo Sports Branch", tenantId);
         var candidateWithInsufficientSimilarity = CreateBranch("Cairship Sports Branch", tenantId);
+        var shortTokenTypoCandidate = CreateBranch("abxd", tenantId);
+        var exactRankedCandidate = CreateBranch("Cairo Sports", tenantId);
+        var tokenRankedCandidate = CreateBranch("Sports Cairo Center", tenantId);
+        var fuzzyRankedCandidate = CreateBranch("Cairp Sports", tenantId);
+        var arabicConfusableCandidate = CreateBranch("فرع القاهرة", tenantId);
+        var childTenantId = Guid.NewGuid();
         var sameNameFromAnotherTenant = CreateBranch("Cairo Sports Branch", Guid.NewGuid());
+        var childTenantBranch = CreateBranch("Cairo Sports Branch", childTenantId);
         var platform = CreateBranch("Cairo Platform Branch", null);
+        var department = new Department
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "Search Acceptance Department",
+            BranchId = authorized.Id,
+            BranchNavigation = authorized,
+        };
+        var restrictedTeam = new Team
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "Restricted Search Acceptance Team",
+            DepartmentId = department.Id,
+            DepartmentNavigation = department,
+            IsActive = true,
+        };
+        var childDepartment = new Department
+        {
+            Id = Guid.NewGuid(),
+            TenantId = childTenantId,
+            Name = "Child Hierarchy Acceptance Department",
+            BranchId = childTenantBranch.Id,
+            BranchNavigation = childTenantBranch,
+        };
+        var childTenantTeam = new Team
+        {
+            Id = Guid.NewGuid(),
+            TenantId = childTenantId,
+            Name = "Child Hierarchy Acceptance Team",
+            DepartmentId = childDepartment.Id,
+            DepartmentNavigation = childDepartment,
+            IsActive = true,
+        };
         context.AddRange(
             legalEntity,
             businessUnit,
             authorized,
             candidateWithInsufficientSimilarity,
+            shortTokenTypoCandidate,
+            exactRankedCandidate,
+            tokenRankedCandidate,
+            fuzzyRankedCandidate,
+            arabicConfusableCandidate,
             sameNameFromAnotherTenant,
+            childTenantBranch,
+            department,
+            restrictedTeam,
+            childDepartment,
+            childTenantTeam,
             platform);
         await context.SaveChangesAsync();
 
-        var (items, totalCount) = await new BranchRepository(context).GetFuzzyLookupPagedAsync(
-            1, 20, "cairp", [tenantId], includePlatformRows: false);
+        var entityTypes = new EntityTypeRegistry();
+        entityTypes.Register(
+            OrganizationBranchLookupProvider.BranchKey,
+            "OrganizationCore",
+            "Branch",
+            "الفرع",
+            "branches");
+        entityTypes.Register(
+            OrganizationTeamLookupProvider.TeamKey,
+            "OrganizationCore",
+            "Team",
+            "الفريق",
+            "teams");
+        var currentUser = FakeCurrentUser.Authenticated()
+            .ForTenant(tenantId)
+            .WithPermissions("branches.view", "teams.view");
+        var provider = new OrganizationBranchLookupProvider(
+            new BranchRepository(context),
+            new RestrictedFieldsResolver(currentUser));
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetEffectiveScopeAsync("branches.view", Arg.Any<CancellationToken>())
+            .Returns(DataScope.OwnTenant);
+        dataScope.GetAccessibleTenantIdsAsync("branches.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)new[] { tenantId });
+        dataScope.GetEffectiveScopeAsync("teams.view", Arg.Any<CancellationToken>())
+            .Returns(DataScope.OwnTenant);
+        dataScope.GetAccessibleTenantIdsAsync("teams.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)new[] { tenantId });
+        var registry = new EntityLookupRegistry(
+            [provider],
+            entityTypes,
+            currentUser,
+            dataScope,
+            NullLogger<EntityLookupRegistry>.Instance);
+
+        var registryResult = await registry.SearchAsync(
+            new EntityLookupRequest(OrganizationBranchLookupProvider.BranchKey, "cairp branch", 1, 20),
+            CancellationToken.None);
+        Assert.True(registryResult.IsSuccess);
+        var items = registryResult.Value.Items;
+        var totalCount = registryResult.Value.TotalCount;
 
         Assert.Equal(1, totalCount);
-        Assert.Collection(items, item => Assert.Equal(authorized.Id, item.Id));
+        Assert.Collection(items, item =>
+        {
+            Assert.Equal(authorized.Id, item.Id);
+            Assert.Equal("Cairo Sports Branch", item.DisplayName);
+            Assert.Equal("Africa/Cairo", item.Secondary);
+        });
+
+        var protectedArabicPair = await registry.SearchAsync(
+            new EntityLookupRequest(OrganizationBranchLookupProvider.BranchKey, "فرع القاهره", 1, 20),
+            CancellationToken.None);
+        Assert.True(protectedArabicPair.IsSuccess);
+        Assert.Empty(protectedArabicPair.Value.Items);
+        Assert.Equal(0, protectedArabicPair.Value.TotalCount);
+
+        var authorizedResolve = await registry.ResolveAsync(
+            OrganizationBranchLookupProvider.BranchKey,
+            authorized.Id,
+            CancellationToken.None);
+        var foreignTenantResolve = await registry.ResolveAsync(
+            OrganizationBranchLookupProvider.BranchKey,
+            sameNameFromAnotherTenant.Id,
+            CancellationToken.None);
+        var platformResolve = await registry.ResolveAsync(
+            OrganizationBranchLookupProvider.BranchKey,
+            platform.Id,
+            CancellationToken.None);
+        var missingResolve = await registry.ResolveAsync(
+            OrganizationBranchLookupProvider.BranchKey,
+            Guid.NewGuid(),
+            CancellationToken.None);
+        Assert.True(authorizedResolve.IsSuccess);
+        Assert.False(foreignTenantResolve.IsSuccess);
+        Assert.False(platformResolve.IsSuccess);
+        Assert.False(missingResolve.IsSuccess);
+        Assert.Equal(ErrorCodes.NotFound, foreignTenantResolve.Error.Code);
+        Assert.Equal(foreignTenantResolve.Error.Code, platformResolve.Error.Code);
+        Assert.Equal(foreignTenantResolve.Error.Code, missingResolve.Error.Code);
+        Assert.Equal(foreignTenantResolve.Error.Message, platformResolve.Error.Message);
+        Assert.Equal(foreignTenantResolve.Error.Message, missingResolve.Error.Message);
+
+        var rankedItems = await SearchThroughRegistryAsync("cairo sports");
+        Assert.Equal(
+            new[]
+            {
+                exactRankedCandidate.Id,
+                authorized.Id,
+                tokenRankedCandidate.Id,
+                fuzzyRankedCandidate.Id,
+            },
+            rankedItems.Select(item => item.Id));
+
+        var restrictedUser = FakeCurrentUser.Authenticated()
+            .ForTenant(tenantId)
+            .WithPermissions("branches.view", "teams.view")
+            .WithRestrictedFields("branches", nameof(Branch.Name))
+            .WithRestrictedFields("teams", nameof(Team.Name));
+        var restrictedProvider = new OrganizationBranchLookupProvider(
+            new BranchRepository(context),
+            new RestrictedFieldsResolver(restrictedUser));
+        var restrictedRegistry = new EntityLookupRegistry(
+            [
+                restrictedProvider,
+                new OrganizationTeamLookupProvider(
+                    new TeamRepository(context),
+                    new RestrictedFieldsResolver(restrictedUser)),
+            ],
+            entityTypes,
+            restrictedUser,
+            dataScope,
+            NullLogger<EntityLookupRegistry>.Instance);
+        var restrictedSearch = await restrictedRegistry.SearchAsync(
+            new EntityLookupRequest(OrganizationBranchLookupProvider.BranchKey, "cairo sports", 1, 20),
+            CancellationToken.None);
+        Assert.True(restrictedSearch.IsSuccess);
+        Assert.Empty(restrictedSearch.Value.Items);
+        Assert.Equal(0, restrictedSearch.Value.TotalCount);
+        var restrictedResolve = await restrictedRegistry.ResolveAsync(
+            OrganizationBranchLookupProvider.BranchKey,
+            authorized.Id,
+            CancellationToken.None);
+        var restrictedMissingResolve = await restrictedRegistry.ResolveAsync(
+            OrganizationBranchLookupProvider.BranchKey,
+            Guid.NewGuid(),
+            CancellationToken.None);
+        Assert.False(restrictedResolve.IsSuccess);
+        Assert.False(restrictedMissingResolve.IsSuccess);
+        Assert.Equal(ErrorCodes.NotFound, restrictedResolve.Error.Code);
+        Assert.Equal(restrictedMissingResolve.Error.Code, restrictedResolve.Error.Code);
+        Assert.Equal(restrictedMissingResolve.Error.Message, restrictedResolve.Error.Message);
+
+        var restrictedTeamSearch = await restrictedRegistry.SearchAsync(
+            new EntityLookupRequest(OrganizationTeamLookupProvider.TeamKey, "restricted", 1, 20),
+            CancellationToken.None);
+        Assert.True(restrictedTeamSearch.IsSuccess);
+        Assert.Empty(restrictedTeamSearch.Value.Items);
+        Assert.Equal(0, restrictedTeamSearch.Value.TotalCount);
+        var restrictedTeamResolve = await restrictedRegistry.ResolveAsync(
+            OrganizationTeamLookupProvider.TeamKey,
+            restrictedTeam.Id,
+            CancellationToken.None);
+        var missingTeamResolve = await restrictedRegistry.ResolveAsync(
+            OrganizationTeamLookupProvider.TeamKey,
+            Guid.NewGuid(),
+            CancellationToken.None);
+        Assert.False(restrictedTeamResolve.IsSuccess);
+        Assert.False(missingTeamResolve.IsSuccess);
+        Assert.Equal(missingTeamResolve.Error.Code, restrictedTeamResolve.Error.Code);
+        Assert.Equal(missingTeamResolve.Error.Message, restrictedTeamResolve.Error.Message);
+
+        dataScope.GetEffectiveScopeAsync("branches.view", Arg.Any<CancellationToken>())
+            .Returns(DataScope.Hierarchy);
+        dataScope.GetAccessibleTenantIdsAsync("branches.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)new[] { tenantId, childTenantId });
+        var hierarchySearch = await registry.SearchAsync(
+            new EntityLookupRequest(OrganizationBranchLookupProvider.BranchKey, "cairp branch", 1, 20),
+            CancellationToken.None);
+        Assert.True(hierarchySearch.IsSuccess);
+        Assert.Equal(2, hierarchySearch.Value.TotalCount);
+        Assert.Equal(
+            new[] { authorized.Id, childTenantBranch.Id }.OrderBy(id => id),
+            hierarchySearch.Value.Items.Select(item => item.Id).OrderBy(id => id));
+        var childResolve = await registry.ResolveAsync(
+            OrganizationBranchLookupProvider.BranchKey,
+            childTenantBranch.Id,
+            CancellationToken.None);
+        Assert.True(childResolve.IsSuccess);
+
+        dataScope.GetEffectiveScopeAsync("teams.view", Arg.Any<CancellationToken>())
+            .Returns(DataScope.OwnTenant);
+        dataScope.GetAccessibleTenantIdsAsync("teams.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)new[] { tenantId });
+        var teamRegistry = new EntityLookupRegistry(
+            [new OrganizationTeamLookupProvider(
+                new TeamRepository(context), new RestrictedFieldsResolver(currentUser))],
+            entityTypes,
+            currentUser,
+            dataScope,
+            NullLogger<EntityLookupRegistry>.Instance);
+        var ownTeamSearch = await teamRegistry.SearchAsync(
+            new EntityLookupRequest(OrganizationTeamLookupProvider.TeamKey, "child hierarchy", 1, 20),
+            CancellationToken.None);
+        Assert.True(ownTeamSearch.IsSuccess);
+        Assert.Equal(0, ownTeamSearch.Value.TotalCount);
+
+        dataScope.GetEffectiveScopeAsync("teams.view", Arg.Any<CancellationToken>())
+            .Returns(DataScope.Hierarchy);
+        dataScope.GetAccessibleTenantIdsAsync("teams.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)new[] { tenantId, childTenantId });
+        var hierarchyTeamSearch = await teamRegistry.SearchAsync(
+            new EntityLookupRequest(OrganizationTeamLookupProvider.TeamKey, "child hierarchy", 1, 20),
+            CancellationToken.None);
+        Assert.True(hierarchyTeamSearch.IsSuccess);
+        Assert.Equal(1, hierarchyTeamSearch.Value.TotalCount);
+        Assert.Collection(hierarchyTeamSearch.Value.Items, item => Assert.Equal(childTenantTeam.Id, item.Id));
+        var childTeamResolve = await teamRegistry.ResolveAsync(
+            OrganizationTeamLookupProvider.TeamKey,
+            childTenantTeam.Id,
+            CancellationToken.None);
+        Assert.True(childTeamResolve.IsSuccess);
+
+        dataScope.GetEffectiveScopeAsync("branches.view", Arg.Any<CancellationToken>())
+            .Returns(DataScope.OwnTenant);
+        dataScope.GetAccessibleTenantIdsAsync("branches.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)new[] { tenantId });
+        dataScope.GetEffectiveScopeAsync("teams.view", Arg.Any<CancellationToken>())
+            .Returns(DataScope.OwnTenant);
+        dataScope.GetAccessibleTenantIdsAsync("teams.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)new[] { tenantId });
+
+        var (shortTokenItems, shortTokenCount) = await SearchAsync("abcd", 10);
+        Assert.Equal(1, shortTokenCount);
+        Assert.Collection(shortTokenItems, item => Assert.Equal(shortTokenTypoCandidate.Id, item.Item.Id));
 
         authorized.Name = "London Sports Branch";
         await context.SaveChangesAsync();
-        var (renamedItems, renamedCount) = await new BranchRepository(context).GetFuzzyLookupPagedAsync(
-            1, 20, "londan", [tenantId], includePlatformRows: false);
+        var (renamedItems, renamedCount) = await SearchAsync("londan");
         Assert.Equal(1, renamedCount);
-        Assert.Collection(renamedItems, item => Assert.Equal(authorized.Id, item.Id));
+        Assert.Collection(renamedItems, item => Assert.Equal(authorized.Id, item.Item.Id));
 
         authorized.IsDeleted = true;
         await context.SaveChangesAsync();
-        var (deletedItems, deletedCount) = await new BranchRepository(context).GetFuzzyLookupPagedAsync(
-            1, 20, "londan", [tenantId], includePlatformRows: false);
+        var (deletedItems, deletedCount) = await SearchAsync("londan");
         Assert.Equal(0, deletedCount);
         Assert.Empty(deletedItems);
+        await transaction.RollbackAsync();
+
+        async Task<(IReadOnlyList<EntityLookupRow> Items, int TotalCount)> SearchAsync(
+            string search, int pageSize = 20)
+        {
+            var result = await provider.SearchAsync(
+                new EntityLookupRequest(OrganizationBranchLookupProvider.BranchKey, search, 1, pageSize),
+                EntityLookupScope.ForTenants([tenantId]),
+                CancellationToken.None);
+            return (result.Items, result.TotalCount);
+        }
+
+        async Task<IReadOnlyList<EntityLookupItem>> SearchThroughRegistryAsync(string search)
+        {
+            var result = await registry.SearchAsync(
+                new EntityLookupRequest(OrganizationBranchLookupProvider.BranchKey, search, 1, 20),
+                CancellationToken.None);
+            Assert.True(result.IsSuccess);
+            return result.Value.Items;
+        }
+    }
+
+    [OrganizationCorePostgreSqlFact]
+    public async Task Fuzzy_candidate_query_uses_tenant_leading_postgresql_index()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable)!;
+        AssertApprovedConnection(connectionString);
+        var tenantId = Guid.NewGuid();
+        var databaseOptions = new DatabaseOptions
+        {
+            Mode = "Multi",
+            Provider = "PostgreSql",
+            ConnectionString = connectionString,
+            EnableRetryOnFailure = false,
+        };
+        var interceptor = new CapturingCandidateQueryInterceptor();
+        var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name))
+            .AddInterceptors(interceptor)
+            .Options;
+
+        await using var context = new PostgreSqlOrganizationCoreDbContext(
+            options, databaseOptions, FakeCurrentUser.Authenticated().ForTenant(tenantId));
+        await context.Database.MigrateAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var legalEntity = new LegalEntity { Id = Guid.NewGuid(), Name = "Search Plan Acceptance", Country = "EG" };
+        var businessUnit = new BusinessUnit
+        {
+            Id = Guid.NewGuid(),
+            Name = "Search Plan Acceptance",
+            LegalEntityId = legalEntity.Id,
+            LegalEntityNavigation = legalEntity,
+        };
+        var target = new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = $"Cairo Arena {suffix}",
+            BusinessUnitId = businessUnit.Id,
+            BusinessUnitNavigation = businessUnit,
+            TimeZone = "Africa/Cairo",
+        };
+        var distractors = Enumerable.Range(0, 5_000).Select(index => new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = $"Training Facility {index:D4}",
+            BusinessUnitId = businessUnit.Id,
+            BusinessUnitNavigation = businessUnit,
+            TimeZone = "Africa/Cairo",
+        }).ToArray();
+        context.AddRange(legalEntity, businessUnit, target);
+        context.Branches.AddRange(distractors);
+        await context.SaveChangesAsync();
+        await context.Database.ExecuteSqlRawAsync("ANALYZE");
+
+        interceptor.Reset();
+        var repository = new BranchRepository(context);
+        var searchDuration = Stopwatch.StartNew();
+        var search = await repository.GetFuzzyLookupPagedAsync(
+            page: 1,
+            pageSize: 20,
+            search: $"Cairo Arena {suffix}",
+            tenantIds: [tenantId],
+            includePlatformRows: false,
+            ct: CancellationToken.None);
+        searchDuration.Stop();
+
+        Assert.Equal(1, search.TotalCount);
+        Assert.Equal(target.Id, Assert.Single(search.Items).Id);
+        var captured = Assert.IsType<CapturedCandidateQuery>(interceptor.CapturedQuery);
+        var fallbackCaptured = Assert.IsType<CapturedCandidateQuery>(interceptor.CapturedFallbackQuery);
+        var connection = (NpgsqlConnection)context.Database.GetDbConnection();
+        await using var explain = new NpgsqlCommand(
+            $"EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) {captured.CommandText}",
+            connection,
+            (NpgsqlTransaction)context.Database.CurrentTransaction!.GetDbTransaction());
+        foreach (var parameter in captured.Parameters)
+        {
+            explain.Parameters.Add(new NpgsqlParameter(parameter.Name, parameter.Type)
+            {
+                Value = parameter.Value ?? DBNull.Value,
+            });
+        }
+
+        var planLines = new List<string>();
+        await using (var reader = await explain.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                planLines.Add(reader.GetString(0));
+            }
+        }
+
+        var plan = string.Join(Environment.NewLine, planLines);
+        var indexName = "IX_BranchSearchTerms_tenant_id_profile_version_term_branch_id";
+        Assert.True(
+            plan.Contains(indexName, StringComparison.Ordinal),
+            $"The fuzzy candidate query did not use its tenant-leading index. Actual PostgreSQL plan:{Environment.NewLine}{plan}");
+        _output.WriteLine($"synthetic_distractor_branches={distractors.Length + 1}");
+        _output.WriteLine($"fuzzy_repository_elapsed_ms={searchDuration.Elapsed.TotalMilliseconds:F3}");
+        _output.WriteLine(planLines.First(line => line.Contains(indexName, StringComparison.Ordinal)));
+        _output.WriteLine(planLines.Last(line => line.StartsWith("Execution Time:", StringComparison.Ordinal)));
+
+        await using var fallbackExplain = new NpgsqlCommand(
+            $"EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) {fallbackCaptured.CommandText}",
+            connection,
+            (NpgsqlTransaction)context.Database.CurrentTransaction!.GetDbTransaction());
+        foreach (var parameter in fallbackCaptured.Parameters)
+        {
+            fallbackExplain.Parameters.Add(new NpgsqlParameter(parameter.Name, parameter.Type)
+            {
+                Value = parameter.Value ?? DBNull.Value,
+            });
+        }
+
+        var fallbackPlanLines = new List<string>();
+        await using (var reader = await fallbackExplain.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                fallbackPlanLines.Add(reader.GetString(0));
+            }
+        }
+
+        var fallbackPlan = string.Join(Environment.NewLine, fallbackPlanLines);
+        var pendingIndexName = "IX_branches_tenant_id_candidate_index_version";
+        Assert.True(
+            fallbackPlan.Contains(pendingIndexName, StringComparison.Ordinal),
+            $"The legacy fallback did not seek unindexed tenant candidates through its index:{Environment.NewLine}{fallbackPlan}");
+        Assert.Contains(
+            fallbackPlanLines,
+            line => line.Contains("Index Cond:", StringComparison.Ordinal) &&
+                    line.Contains("candidate_index_version", StringComparison.Ordinal));
+        _output.WriteLine("legacy_fallback_plan_start");
+        foreach (var line in fallbackPlanLines)
+        {
+            _output.WriteLine(line);
+        }
+        _output.WriteLine("legacy_fallback_plan_end");
         await transaction.RollbackAsync();
     }
 
@@ -334,6 +890,59 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         Assert.Contains(parsed.Host, new[] { "localhost", "127.0.0.1", "::1" }, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(ApprovedDatabase, parsed.Database);
     }
+
+    private sealed class CapturingCandidateQueryInterceptor : DbCommandInterceptor
+    {
+        public CapturedCandidateQuery? CapturedQuery { get; private set; }
+        public CapturedCandidateQuery? CapturedFallbackQuery { get; private set; }
+
+        public void Reset()
+        {
+            CapturedQuery = null;
+            CapturedFallbackQuery = null;
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("BranchSearchTerms", StringComparison.OrdinalIgnoreCase) ||
+                command.CommandText.Contains("candidate_index_version", StringComparison.OrdinalIgnoreCase))
+            {
+                var parameters = command.Parameters.Cast<NpgsqlParameter>()
+                    .Select(parameter => new CapturedCandidateParameter(
+                        parameter.ParameterName,
+                        parameter.Value is Array array ? array.Clone() : parameter.Value,
+                        parameter.NpgsqlDbType))
+                    .ToArray();
+                var captured = new CapturedCandidateQuery(command.CommandText, parameters);
+                var capturesPendingIndexQuery =
+                    command.CommandText.Contains("candidate_index_version", StringComparison.OrdinalIgnoreCase) &&
+                    command.CommandText.Contains("LIMIT", StringComparison.OrdinalIgnoreCase);
+                if (capturesPendingIndexQuery)
+                {
+                    CapturedFallbackQuery ??= captured;
+                }
+                else
+                {
+                    CapturedQuery ??= captured;
+                }
+            }
+
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    private sealed record CapturedCandidateQuery(
+        string CommandText,
+        IReadOnlyList<CapturedCandidateParameter> Parameters);
+
+    private sealed record CapturedCandidateParameter(
+        string Name,
+        object? Value,
+        NpgsqlDbType Type);
 }
 
 public sealed class OrganizationCorePostgreSqlFactAttribute : FactAttribute
@@ -347,4 +956,9 @@ public sealed class OrganizationCorePostgreSqlFactAttribute : FactAttribute
         }
     }
 }
+
+
+
+
+
 

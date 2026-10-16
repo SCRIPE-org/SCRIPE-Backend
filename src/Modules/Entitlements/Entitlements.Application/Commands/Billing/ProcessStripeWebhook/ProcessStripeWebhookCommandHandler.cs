@@ -82,13 +82,29 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 IsStaleProcessingEvent(existing))
             {
                 var previousStatus = existing.Status;
+                var claimedAtUtc = DateTime.UtcNow;
+                var safeMetadataJson = StripeWebhookSafeMetadata.Serialize(verification.Metadata);
+                var claimed = await _stripeEventLogRepo.TryClaimForRetryAsync(
+                    verification.EventId,
+                    claimedAtUtc.AddMinutes(-5),
+                    safeMetadataJson,
+                    claimedAtUtc,
+                    ct);
+                if (!claimed)
+                {
+                    _logger.LogWarning(
+                        "Concurrent Stripe retry claim was lost. EventId={EventId}",
+                        verification.EventId);
+                    return StripeEventRegistration.AlreadyProcessing();
+                }
+
+                // Keep the tracked row aligned with the atomic update so the later terminal status
+                // save writes the claimed attempt count and metadata instead of stale values.
                 existing.Status = "Processing";
                 existing.ErrorMessage = null;
-                existing.SafeMetadataJson = StripeWebhookSafeMetadata.Serialize(verification.Metadata);
+                existing.SafeMetadataJson = safeMetadataJson;
                 existing.AttemptCount = Math.Max(1, existing.AttemptCount) + 1;
-                existing.ProcessedAt = DateTime.UtcNow;
-                _stripeEventLogRepo.Update(existing);
-                await _unitOfWork.SaveChangesAsync(ct);
+                existing.ProcessedAt = claimedAtUtc;
 
                 _logger.LogWarning(
                     "Retrying Stripe event. EventId={EventId}, PreviousStatus={Status}",

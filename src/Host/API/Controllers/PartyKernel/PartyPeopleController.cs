@@ -44,12 +44,23 @@ public class PartyPeopleController : ControllerBase
           [FromQuery] int page = 1,
           [FromQuery] int pageSize = 20,
           [FromQuery] string? search = null,
+          [FromQuery] string? partyId = null,
           CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetPartyPeopleQuery(page, pageSize, search);
+        Guid? decryptedPartyId = null;
+        if (!string.IsNullOrWhiteSpace(partyId))
+        {
+            if (!TryDecryptRouteId(partyId, out var pid))
+            {
+                return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+            }
+            decryptedPartyId = pid;
+        }
+
+        var query = new GetPartyPeopleQuery(page, pageSize, search, decryptedPartyId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

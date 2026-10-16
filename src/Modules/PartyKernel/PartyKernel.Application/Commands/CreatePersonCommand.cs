@@ -15,7 +15,9 @@ public sealed record CreatePersonCommand(
     string? FamilyName,
     string? IdempotencyKey = null,
     Guid? LinkedAdminId = null,
-    Guid? LinkedUserId = null) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+    Guid? LinkedUserId = null,
+    DateTime? DateOfBirth = null,
+    bool IsMinor = false) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:", "PartyPeople:"];
@@ -31,8 +33,11 @@ public sealed record CreatePersonCommand(
         MiddleNames,
         FamilyName,
         LinkedAdminId,
-        LinkedUserId
+        LinkedUserId,
+        DateOfBirth,
+        IsMinor
     }));
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }
+

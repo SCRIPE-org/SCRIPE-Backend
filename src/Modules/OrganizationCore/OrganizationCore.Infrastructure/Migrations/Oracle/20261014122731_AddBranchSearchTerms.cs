@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -40,8 +40,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "BranchSearchTerms");
+            migrationBuilder.DropTable(name: "BranchSearchTerms");
         }
     }
 }

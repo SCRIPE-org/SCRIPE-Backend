@@ -4,13 +4,17 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Core.Infrastructure.Persistence;
 
 /// <summary>
-/// Completes or discards audit snapshots around explicit EF transactions. SaveChanges can succeed
-/// while an enclosing unit of work remains open, so audit publication waits for the actual commit.
+/// Clears or detaches tracked audit outbox rows after explicit EF transactions. SaveChanges can
+/// succeed while an enclosing unit of work remains open, so rollback must detach rolled-back rows.
 /// </summary>
 public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterceptor
 {
     private readonly AuditableEntityInterceptor _auditInterceptor;
 
+    /// <summary>
+    /// Creates a transaction interceptor that reconciles tracked audit outbox rows with transaction outcomes.
+    /// </summary>
+    /// <param name="auditInterceptor">The interceptor that owns pending entity-change audit snapshots.</param>
     public AuditableEntityTransactionInterceptor(AuditableEntityInterceptor auditInterceptor)
     {
         _auditInterceptor = auditInterceptor;

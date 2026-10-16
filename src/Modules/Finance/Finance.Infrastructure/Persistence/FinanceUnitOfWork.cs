@@ -1,4 +1,5 @@
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Outbox;
 using Finance.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
@@ -19,6 +20,22 @@ public sealed class FinanceUnitOfWork : UnitOfWork, IFinanceUnitOfWork
     {
         _context = context;
     }
+
+    public Task<bool> HasConsumedEventAsync(
+        Guid eventId,
+        string consumerName,
+        CancellationToken ct = default) =>
+        _context.InboxMessages
+            .AsNoTracking()
+            .AnyAsync(message => message.EventId == eventId && message.HandlerName == consumerName, ct);
+
+    public void RecordConsumedEvent(Guid eventId, string consumerName) =>
+        _context.InboxMessages.Add(new InboxMessage
+        {
+            EventId = eventId,
+            HandlerName = consumerName,
+            ProcessedOn = DateTime.UtcNow,
+        });
 
     /// <inheritdoc />
     public void DiscardTrackedChangesAfterFailedSave()

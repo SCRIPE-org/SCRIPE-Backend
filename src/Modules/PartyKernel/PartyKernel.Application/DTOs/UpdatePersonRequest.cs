@@ -20,6 +20,11 @@ public sealed class UpdatePersonRequest
     [StringLength(150)]
     public string? FamilyName { get; set; }
 
+    public DateTime? DateOfBirth { get; set; }
+
+    public bool? IsMinor { get; set; }
+
     /// <summary>Required 16-byte base64 token from GET /api/v1/Parties/{id}/profile.</summary>
     public byte[]? RowVersion { get; set; }
 }
+

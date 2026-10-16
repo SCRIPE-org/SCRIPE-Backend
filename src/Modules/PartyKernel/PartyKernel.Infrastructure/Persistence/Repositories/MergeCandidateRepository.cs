@@ -16,10 +16,18 @@ public class MergeCandidateRepository : Repository<MergeCandidate, Guid>, IMerge
     public MergeCandidateRepository(PartyKernelDbContext context)
     : base(context) { }
 
-    public async Task<(IReadOnlyList<MergeCandidate> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<MergeCandidate> Items, int TotalCount)> GetPagedAsync(
           int page,
           int pageSize,
           string? search = null,
+          CancellationToken ct = default) =>
+        GetPagedAsync(page, pageSize, search, null, ct);
+
+    public async Task<(IReadOnlyList<MergeCandidate> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
           CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -29,6 +37,11 @@ public class MergeCandidateRepository : Repository<MergeCandidate, Guid>, IMerge
         if (pageSize < 1) pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<MergeCandidate>());
+
+        if (partyId.HasValue && partyId.Value != Guid.Empty)
+        {
+            query = query.Where(m => m.PrimaryPartyId == partyId.Value || m.DuplicatePartyId == partyId.Value);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -45,4 +58,4 @@ public class MergeCandidateRepository : Repository<MergeCandidate, Guid>, IMerge
 
         return (items, totalCount);
     }
-}
+}

@@ -12,7 +12,9 @@ namespace PartyKernel.Application.Queries;
 public sealed record GetPartiesQuery(
 int Page = 1,
 int PageSize = 20,
-string? Search = null
+string? Search = null,
+string? Type = null,
+string? SortBy = null
 ) : IQuery<Result<PagedResult<PartyListResponse>>>;
 
 /// <summary>

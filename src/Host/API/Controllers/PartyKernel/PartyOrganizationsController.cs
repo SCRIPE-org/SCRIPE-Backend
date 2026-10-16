@@ -20,9 +20,11 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
+[Route("api/v{version:apiVersion}/party-organizations")]
 [BelongsToModule("PartyKernel")]
 [Authorize]
 [EnableRateLimiting("per-user")]
+[API.Filters.Resource("party-organizations")]
 public class PartyOrganizationsController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -43,12 +45,23 @@ public class PartyOrganizationsController : ControllerBase
           [FromQuery] int page = 1,
           [FromQuery] int pageSize = 20,
           [FromQuery] string? search = null,
+          [FromQuery] string? partyId = null,
           CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetPartyOrganizationsQuery(page, pageSize, search);
+        Guid? decryptedPartyId = null;
+        if (!string.IsNullOrWhiteSpace(partyId))
+        {
+            if (!TryDecryptRouteId(partyId, out var pid))
+            {
+                return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+            }
+            decryptedPartyId = pid;
+        }
+
+        var query = new GetPartyOrganizationsQuery(page, pageSize, search, decryptedPartyId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

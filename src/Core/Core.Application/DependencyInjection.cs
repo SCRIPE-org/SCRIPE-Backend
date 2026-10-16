@@ -246,6 +246,9 @@ public static class ApplicationServiceExtensions
 
         // ── Domain Event Publisher ─────────────────────────────────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
+        services.AddScoped<
+            AstraFlow.Mediator.INotificationHandler<Events.DomainEventNotification<Core.Domain.Events.EntityChangeAuditCommittedEvent>>,
+            Events.EntityChangeAuditCommittedEventHandler>();
 
         // ── Memory Cache ───────────────────────────────────────────────────────
         services.AddMemoryCache();

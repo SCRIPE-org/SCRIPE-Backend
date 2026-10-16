@@ -46,6 +46,15 @@ public sealed class MultilingualSearchNormalizerTests
     }
 
     [Fact]
+    public void Rejects_unicode_decomposition_that_expands_past_normalized_budget()
+    {
+        var input = string.Concat(Enumerable.Repeat("각", 100));
+        Assert.True(input.Length < MultilingualSearchNormalizer.MaximumInputLength);
+
+        Assert.False(MultilingualSearchNormalizer.TryNormalize(input, out _));
+    }
+
+    [Fact]
     public void Unsupported_profile_and_unbounded_queries_fail_closed()
     {
         Assert.False(MultilingualSearchNormalizer.TryNormalize("name", out _, profileVersion: 3));
@@ -56,3 +65,4 @@ public sealed class MultilingualSearchNormalizerTests
             string.Join(' ', Enumerable.Repeat("x", MultilingualSearchNormalizer.MaximumTokenCount + 1)), out _));
     }
 }
+

@@ -33,11 +33,20 @@ public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, 
                 !relationship.TargetPartyNavigation.IsDeleted)
             .FirstOrDefaultAsync(relationship => relationship.Id == id, ct);
 
-    public async Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
           Guid tenantId,
           int page,
           int pageSize,
           string? search = null,
+          CancellationToken ct = default) =>
+        GetPagedAsync(tenantId, page, pageSize, search, null, ct);
+
+    public async Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+          Guid tenantId,
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
           CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -52,6 +61,11 @@ public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, 
             .Where(relationship =>
                 !relationship.SourcePartyNavigation.IsDeleted &&
                 !relationship.TargetPartyNavigation.IsDeleted);
+
+        if (partyId.HasValue && partyId.Value != Guid.Empty)
+        {
+            query = query.Where(r => r.SourcePartyId == partyId.Value || r.TargetPartyId == partyId.Value);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -69,3 +83,4 @@ public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, 
         return (items, totalCount);
     }
 }
+

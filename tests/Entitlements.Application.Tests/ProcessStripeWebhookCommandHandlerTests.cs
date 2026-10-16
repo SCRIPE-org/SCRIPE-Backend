@@ -520,6 +520,13 @@ public class ProcessStripeWebhookCommandHandlerTests
             .Returns(verification);
         _stripeEventLogRepo.GetByEventIdAsync(verification.EventId, Arg.Any<CancellationToken>())
             .Returns(eventLog);
+        _stripeEventLogRepo.TryClaimForRetryAsync(
+                verification.EventId,
+                Arg.Any<DateTime>(),
+                Arg.Any<string>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
         _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>())
             .Returns(subscription);
 
@@ -529,6 +536,46 @@ public class ProcessStripeWebhookCommandHandlerTests
         subscription.Status.Should().Be(SubscriptionStatus.Active);
         eventLog.Status.Should().Be("Completed");
         eventLog.AttemptCount.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Handle_RecoveryPendingClaimLost_ReturnsRetryableResultWithoutPaymentEffects()
+    {
+        var subscription = new SubscriptionBuilder().PendingPayment().Build();
+        var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
+        {
+            ["scr_subscription_id"] = subscription.Id.ToString(),
+        });
+        var eventLog = new StripeEventLog
+        {
+            Id = Guid.NewGuid(),
+            StripeEventId = verification.EventId,
+            EventType = verification.EventType,
+            Status = "RecoveryPending",
+            AttemptCount = 4,
+            ProcessedAt = DateTime.UtcNow.AddMinutes(-1),
+        };
+
+        _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(verification);
+        _stripeEventLogRepo.GetByEventIdAsync(verification.EventId, Arg.Any<CancellationToken>())
+            .Returns(eventLog);
+        _stripeEventLogRepo.TryClaimForRetryAsync(
+                verification.EventId,
+                Arg.Any<DateTime>(),
+                Arg.Any<string>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Webhook.EventAlreadyProcessing");
+        await _subscriptionRepo.DidNotReceive().GetByIdAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -553,6 +600,13 @@ public class ProcessStripeWebhookCommandHandlerTests
             .Returns(verification);
         _stripeEventLogRepo.GetByEventIdAsync(verification.EventId, Arg.Any<CancellationToken>())
             .Returns(eventLog);
+        _stripeEventLogRepo.TryClaimForRetryAsync(
+                verification.EventId,
+                Arg.Any<DateTime>(),
+                Arg.Any<string>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
         _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>())
             .Returns(subscription);
 

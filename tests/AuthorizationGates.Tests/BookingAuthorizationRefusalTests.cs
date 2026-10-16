@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -284,7 +284,8 @@ public sealed class BookingAuthorizationRefusalTests
             _l,
             caller,
             ScopeGuard(),
-            Substitute.For<IFeatureChecker>());
+            Substitute.For<IFeatureChecker>(),
+            Substitute.For<IBookingIdempotencyRecordRepository>());
 
     private RequestBookingCommandHandler BuildRequestHandler(ICurrentUser caller) =>
         new(

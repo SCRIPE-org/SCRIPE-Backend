@@ -56,7 +56,9 @@ public sealed record UpdatePersonCommand(
     string? DisplayName,
     string? GivenName,
     string? MiddleNames,
-    string? FamilyName
+    string? FamilyName,
+    DateTime? DateOfBirth = null,
+    bool? IsMinor = null
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     /// <summary>Optional base64 transport token from the canonical Party profile response.</summary>

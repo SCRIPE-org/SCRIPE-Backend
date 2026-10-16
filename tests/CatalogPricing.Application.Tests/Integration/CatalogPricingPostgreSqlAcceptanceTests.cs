@@ -1,6 +1,11 @@
 using System.Net;
+using CatalogPricing.Application.Abstractions;
+using CatalogPricing.Application.Authorization;
+using CatalogPricing.Application.Commands;
+using CatalogPricing.Application.DTOs;
 using CatalogPricing.Application.Services;
 using CatalogPricing.Domain.Entities;
+using CatalogPricing.Domain.Interfaces;
 using CatalogPricing.Infrastructure.Persistence;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
 using Core.Application.Abstractions;
@@ -8,6 +13,7 @@ using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NSubstitute;
@@ -18,7 +24,315 @@ namespace CatalogPricing.Application.Tests.Integration;
 public sealed class CatalogPricingPostgreSqlAcceptanceTests
 {
     public const string ConnectionVariable = "SCRIPE_CATALOGPRICING_POSTGRESQL_TEST";
+    public const string SqlServerConnectionVariable = "SCRIPE_CATALOGPRICING_SQLSERVER_TEST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_CATALOG_TEST";
+    private const string ApprovedSqlServerDatabase = "SCRIPE_SHARED_SF_CATALOG_SQLSERVER_TEST";
+
+    [CatalogPricingSqlServerFact]
+    public async Task CalculateQuote_persists_replays_and_resolves_same_and_changed_payload_races_on_localdb()
+    {
+        var connectionString = RequireApprovedSqlServerConnection();
+        var seed = SyntheticGraph.Create();
+        await using (var migrationContext = CreateSqlServerContext(connectionString, seed.TenantId))
+            await migrationContext.Database.MigrateAsync();
+
+        var normalKey = $"sf-calc-{Guid.NewGuid():N}";
+        var sameRaceKey = $"sf-calc-{Guid.NewGuid():N}";
+        var changedRaceKey = $"sf-calc-{Guid.NewGuid():N}";
+        try
+        {
+            await using (var seedContext = CreateSqlServerContext(connectionString, seed.TenantId))
+            {
+                seedContext.AddRange(seed.CatalogItem, seed.Offering, seed.RentalOffering, seed.Quote, seed.QuoteLine);
+                await seedContext.SaveChangesAsync();
+            }
+
+            PriceQuoteResponse created;
+            await using (var context = CreateSqlServerContext(connectionString, seed.TenantId))
+            {
+                var result = await BuildQuoteHandler(context, seed, canAccess: true)
+                    .Handle(QuoteCommand(seed, normalKey), CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                created = result.Value;
+                Assert.False(created.WasIdempotentReplay);
+                Assert.Equal(25m, created.GrandTotal);
+            }
+
+            await using (var replayContext = CreateSqlServerContext(connectionString, seed.TenantId))
+            {
+                var replay = await BuildQuoteHandler(replayContext, seed, canAccess: true)
+                    .Handle(QuoteCommand(seed, normalKey), CancellationToken.None);
+                Assert.True(replay.IsSuccess);
+                Assert.True(replay.Value.WasIdempotentReplay);
+                Assert.Equal(created.QuoteNumber, replay.Value.QuoteNumber);
+                Assert.Equal(created.GrandTotal, replay.Value.GrandTotal);
+            }
+
+            var samePayloadRace = await RaceSqlServerQuoteAsync(connectionString, seed, sameRaceKey, sameQuantity: true);
+            Assert.Equal(2, samePayloadRace.Count(result => result.IsSuccess));
+            Assert.Single(samePayloadRace, result => result.IsSuccess && result.Value.WasIdempotentReplay);
+            Assert.Single(samePayloadRace.Select(result => result.Value.QuoteNumber).Distinct());
+
+            var changedPayloadRace = await RaceSqlServerQuoteAsync(connectionString, seed, changedRaceKey, sameQuantity: false);
+            Assert.Single(changedPayloadRace, result => result.IsSuccess && !result.Value.WasIdempotentReplay);
+            Assert.Single(changedPayloadRace, result => result.IsFailure &&
+                result.Error.Code == ErrorCodes.OperationConflict);
+
+            await using var verificationContext = CreateSqlServerContext(connectionString, seed.TenantId);
+            var persistedQuotes = await verificationContext.PriceQuotes.IgnoreQueryFilters()
+                .Where(quote => quote.TenantId == seed.TenantId &&
+                    (quote.CalculationIdempotencyKey == normalKey || quote.CalculationIdempotencyKey == sameRaceKey ||
+                     quote.CalculationIdempotencyKey == changedRaceKey))
+                .ToListAsync();
+            Assert.Equal(3, persistedQuotes.Count);
+            var persistedQuoteIds = persistedQuotes.Select(quote => quote.Id).ToArray();
+            var persistedLines = await verificationContext.PriceQuoteLines.IgnoreQueryFilters()
+                .Where(line => line.TenantId == seed.TenantId && persistedQuoteIds.Contains(line.PriceQuoteId))
+                .ToListAsync();
+            Assert.Equal(3, persistedLines.Count);
+        }
+        finally
+        {
+            await using var cleanupContext = CreateSqlServerContext(connectionString, seed.TenantId);
+            await RemoveCalculatedQuotesAsync(cleanupContext, seed.TenantId,
+                [normalKey, sameRaceKey, changedRaceKey]);
+            await cleanupContext.PriceQuoteLines.IgnoreQueryFilters()
+                .Where(row => row.TenantId == seed.TenantId && row.PriceQuoteId == seed.QuoteId)
+                .ExecuteDeleteAsync();
+            await cleanupContext.PriceQuotes.IgnoreQueryFilters()
+                .Where(row => row.TenantId == seed.TenantId && row.Id == seed.QuoteId)
+                .ExecuteDeleteAsync();
+            await cleanupContext.ResourceRentalOfferings.IgnoreQueryFilters()
+                .Where(row => row.TenantId == seed.TenantId && row.Id == seed.RentalOfferingId)
+                .ExecuteDeleteAsync();
+            await cleanupContext.Offerings.IgnoreQueryFilters()
+                .Where(row => row.TenantId == seed.TenantId && row.Id == seed.OfferingId)
+                .ExecuteDeleteAsync();
+            await cleanupContext.CatalogItems.IgnoreQueryFilters()
+                .Where(row => row.TenantId == seed.TenantId && row.Id == seed.CatalogItemId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [CatalogPricingPostgreSqlFact]
+    public async Task CalculateQuote_persists_replays_with_current_scope_and_recovers_same_and_changed_payload_races()
+    {
+        var connectionString = RequireApprovedConnection();
+        var seed = SyntheticGraph.Create();
+        await using (var migrationContext = CreateContext(connectionString, seed.TenantId))
+            await migrationContext.Database.MigrateAsync();
+
+        var normalKey = $"sf-calc-{Guid.NewGuid():N}";
+        var sameRaceKey = $"sf-calc-{Guid.NewGuid():N}";
+        var changedRaceKey = $"sf-calc-{Guid.NewGuid():N}";
+        try
+        {
+            await SeedGraphAsync(connectionString, seed);
+            PriceQuoteResponse created;
+            await using (var context = CreateContext(connectionString, seed.TenantId))
+            {
+                var result = await BuildQuoteHandler(context, seed, canAccess: true)
+                    .Handle(QuoteCommand(seed, normalKey), CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                created = result.Value;
+                Assert.False(created.WasIdempotentReplay);
+                Assert.Equal(25m, created.GrandTotal);
+            }
+
+            await using (var replayContext = CreateContext(connectionString, seed.TenantId))
+            {
+                var replay = await BuildQuoteHandler(replayContext, seed, canAccess: true)
+                    .Handle(QuoteCommand(seed, normalKey), CancellationToken.None);
+                Assert.True(replay.IsSuccess);
+                Assert.True(replay.Value.WasIdempotentReplay);
+                Assert.Equal(created.QuoteNumber, replay.Value.QuoteNumber);
+                Assert.Equal(created.GrandTotal, replay.Value.GrandTotal);
+            }
+
+            await using (var revokedContext = CreateContext(connectionString, seed.TenantId))
+            {
+                var revoked = await BuildQuoteHandler(revokedContext, seed, canAccess: false)
+                    .Handle(QuoteCommand(seed, normalKey), CancellationToken.None);
+                Assert.True(revoked.IsFailure);
+                Assert.Equal(ErrorCodes.NotFound, revoked.Error.Code);
+            }
+
+            var samePayloadRace = await RaceQuoteAsync(connectionString, seed, sameRaceKey, sameQuantity: true);
+            Assert.Equal(2, samePayloadRace.Count(result => result.IsSuccess));
+            Assert.Single(samePayloadRace, result => result.IsSuccess && result.Value.WasIdempotentReplay);
+            Assert.Single(samePayloadRace.Select(result => result.Value.QuoteNumber).Distinct());
+
+            var changedPayloadRace = await RaceQuoteAsync(connectionString, seed, changedRaceKey, sameQuantity: false);
+            Assert.Single(changedPayloadRace, result => result.IsSuccess && !result.Value.WasIdempotentReplay);
+            Assert.Single(changedPayloadRace, result => result.IsFailure &&
+                result.Error.Code == ErrorCodes.OperationConflict);
+
+            await using var verificationContext = CreateContext(connectionString, seed.TenantId);
+            var persistedQuotes = await verificationContext.PriceQuotes.IgnoreQueryFilters()
+                .Where(quote => quote.TenantId == seed.TenantId &&
+                    (quote.CalculationIdempotencyKey == normalKey || quote.CalculationIdempotencyKey == sameRaceKey ||
+                     quote.CalculationIdempotencyKey == changedRaceKey))
+                .ToListAsync();
+            Assert.Equal(3, persistedQuotes.Count);
+            var persistedQuoteIds = persistedQuotes.Select(quote => quote.Id).ToArray();
+            var persistedLines = await verificationContext.PriceQuoteLines.IgnoreQueryFilters()
+                .Where(line => line.TenantId == seed.TenantId && persistedQuoteIds.Contains(line.PriceQuoteId))
+                .ToListAsync();
+            Assert.Equal(3, persistedLines.Count);
+        }
+        finally
+        {
+            await RemoveCalculatedQuotesAsync(connectionString, seed.TenantId,
+                [normalKey, sameRaceKey, changedRaceKey]);
+            await RemoveSyntheticGraphAsync(connectionString, seed);
+        }
+    }
+
+    [CatalogPricingPostgreSqlFact]
+    public async Task CalculateQuote_scopes_same_idempotency_key_to_each_tenant()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantA = SyntheticGraph.Create();
+        var tenantB = SyntheticGraph.Create();
+        var sharedKey = $"sf-tenant-key-{Guid.NewGuid():N}";
+        await using (var migrationContext = CreateContext(connectionString, tenantA.TenantId))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await SeedGraphAsync(connectionString, tenantA);
+            await SeedGraphAsync(connectionString, tenantB);
+
+            PriceQuoteResponse quoteA;
+            await using (var contextA = CreateContext(connectionString, tenantA.TenantId))
+            {
+                var result = await BuildQuoteHandler(contextA, tenantA, canAccess: true)
+                    .Handle(QuoteCommand(tenantA, sharedKey), CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                quoteA = result.Value;
+            }
+
+            PriceQuoteResponse quoteB;
+            await using (var contextB = CreateContext(connectionString, tenantB.TenantId))
+            {
+                var result = await BuildQuoteHandler(contextB, tenantB, canAccess: true)
+                    .Handle(QuoteCommand(tenantB, sharedKey), CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                quoteB = result.Value;
+            }
+
+            Assert.NotEqual(quoteA.QuoteNumber, quoteB.QuoteNumber);
+
+            await using (var replayContextA = CreateContext(connectionString, tenantA.TenantId))
+            {
+                var replay = await BuildQuoteHandler(replayContextA, tenantA, canAccess: true)
+                    .Handle(QuoteCommand(tenantA, sharedKey), CancellationToken.None);
+                Assert.True(replay.IsSuccess);
+                Assert.True(replay.Value.WasIdempotentReplay);
+                Assert.Equal(quoteA.QuoteNumber, replay.Value.QuoteNumber);
+            }
+
+            await using (var replayContextB = CreateContext(connectionString, tenantB.TenantId))
+            {
+                var replay = await BuildQuoteHandler(replayContextB, tenantB, canAccess: true)
+                    .Handle(QuoteCommand(tenantB, sharedKey), CancellationToken.None);
+                Assert.True(replay.IsSuccess);
+                Assert.True(replay.Value.WasIdempotentReplay);
+                Assert.Equal(quoteB.QuoteNumber, replay.Value.QuoteNumber);
+            }
+
+            await using var verificationContext = CreateContext(connectionString, Guid.NewGuid());
+            var persistedQuotes = await verificationContext.PriceQuotes.IgnoreQueryFilters()
+                .Where(quote => quote.CalculationIdempotencyKey == sharedKey &&
+                    (quote.TenantId == tenantA.TenantId || quote.TenantId == tenantB.TenantId))
+                .ToListAsync();
+            Assert.Equal(2, persistedQuotes.Count);
+            Assert.Contains(persistedQuotes, quote => quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber);
+            Assert.Contains(persistedQuotes, quote => quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber);
+        }
+        finally
+        {
+            await RemoveCalculatedQuotesAsync(connectionString, tenantA.TenantId, [sharedKey]);
+            await RemoveCalculatedQuotesAsync(connectionString, tenantB.TenantId, [sharedKey]);
+            await RemoveSyntheticGraphAsync(connectionString, tenantA);
+            await RemoveSyntheticGraphAsync(connectionString, tenantB);
+        }
+    }
+
+    [CatalogPricingSqlServerFact]
+    public async Task CalculateQuote_scopes_same_idempotency_key_to_each_tenant_on_sql_server()
+    {
+        var connectionString = RequireApprovedSqlServerConnection();
+        var tenantA = SyntheticGraph.Create();
+        var tenantB = SyntheticGraph.Create();
+        var sharedKey = $"sf-tenant-key-{Guid.NewGuid():N}";
+        await using (var migrationContext = CreateSqlServerContext(connectionString, tenantA.TenantId))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await using (var seedContextA = CreateSqlServerContext(connectionString, tenantA.TenantId))
+                await SeedGraphAsync(seedContextA, tenantA);
+            await using (var seedContextB = CreateSqlServerContext(connectionString, tenantB.TenantId))
+                await SeedGraphAsync(seedContextB, tenantB);
+
+            PriceQuoteResponse quoteA;
+            await using (var contextA = CreateSqlServerContext(connectionString, tenantA.TenantId))
+            {
+                var result = await BuildQuoteHandler(contextA, tenantA, canAccess: true)
+                    .Handle(QuoteCommand(tenantA, sharedKey), CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                quoteA = result.Value;
+            }
+
+            PriceQuoteResponse quoteB;
+            await using (var contextB = CreateSqlServerContext(connectionString, tenantB.TenantId))
+            {
+                var result = await BuildQuoteHandler(contextB, tenantB, canAccess: true)
+                    .Handle(QuoteCommand(tenantB, sharedKey), CancellationToken.None);
+                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                quoteB = result.Value;
+            }
+
+            Assert.NotEqual(quoteA.QuoteNumber, quoteB.QuoteNumber);
+
+            await using (var replayContextA = CreateSqlServerContext(connectionString, tenantA.TenantId))
+            {
+                var replay = await BuildQuoteHandler(replayContextA, tenantA, canAccess: true)
+                    .Handle(QuoteCommand(tenantA, sharedKey), CancellationToken.None);
+                Assert.True(replay.IsSuccess);
+                Assert.True(replay.Value.WasIdempotentReplay);
+                Assert.Equal(quoteA.QuoteNumber, replay.Value.QuoteNumber);
+            }
+
+            await using (var replayContextB = CreateSqlServerContext(connectionString, tenantB.TenantId))
+            {
+                var replay = await BuildQuoteHandler(replayContextB, tenantB, canAccess: true)
+                    .Handle(QuoteCommand(tenantB, sharedKey), CancellationToken.None);
+                Assert.True(replay.IsSuccess);
+                Assert.True(replay.Value.WasIdempotentReplay);
+                Assert.Equal(quoteB.QuoteNumber, replay.Value.QuoteNumber);
+            }
+
+            await using var verificationContext = CreateSqlServerContext(connectionString, Guid.NewGuid());
+            var persistedQuotes = await verificationContext.PriceQuotes.IgnoreQueryFilters()
+                .Where(quote => quote.CalculationIdempotencyKey == sharedKey &&
+                    (quote.TenantId == tenantA.TenantId || quote.TenantId == tenantB.TenantId))
+                .ToListAsync();
+            Assert.Equal(2, persistedQuotes.Count);
+            Assert.Contains(persistedQuotes, quote => quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber);
+            Assert.Contains(persistedQuotes, quote => quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber);
+        }
+        finally
+        {
+            foreach (var graph in new[] { tenantA, tenantB })
+            {
+                await using var cleanupContext = CreateSqlServerContext(connectionString, graph.TenantId);
+                await RemoveCalculatedQuotesAsync(cleanupContext, graph.TenantId, [sharedKey]);
+                await RemoveSyntheticGraphAsync(cleanupContext, graph);
+            }
+        }
+    }
 
     [CatalogPricingPostgreSqlFact]
     public async Task CapturePending_persists_atomically_replays_normalized_key_conflicts_changed_intent_and_serializes_race()
@@ -115,6 +429,11 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
     private static async Task SeedGraphAsync(string connectionString, SyntheticGraph graph)
     {
         await using var context = CreateContext(connectionString, graph.TenantId);
+        await SeedGraphAsync(context, graph);
+    }
+
+    private static async Task SeedGraphAsync(CatalogPricingDbContext context, SyntheticGraph graph)
+    {
         context.AddRange(graph.CatalogItem, graph.Offering, graph.RentalOffering, graph.Quote, graph.QuoteLine);
         await context.SaveChangesAsync();
     }
@@ -132,6 +451,167 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         var taskA = BuildService(contextA).CapturePendingAsync(request);
         var taskB = BuildService(contextB).CapturePendingAsync(request);
         return await Task.WhenAll(taskA, taskB);
+    }
+
+    private static async Task<IReadOnlyList<Core.Application.Common.Result<PriceQuoteResponse>>> RaceQuoteAsync(
+        string connectionString,
+        SyntheticGraph graph,
+        string idempotencyKey,
+        bool sameQuantity)
+    {
+        var barrier = new BothSavesBarrier(expectedArrivals: 2);
+        await using var contextA = CreateContext(connectionString, graph.TenantId, barrier);
+        await using var contextB = CreateContext(connectionString, graph.TenantId, barrier);
+        var commandA = QuoteCommand(graph, idempotencyKey, quantity: 2);
+        var commandB = QuoteCommand(graph, idempotencyKey, quantity: sameQuantity ? 2 : 3);
+        var taskA = BuildQuoteHandler(contextA, graph, canAccess: true).Handle(commandA, CancellationToken.None);
+        var taskB = BuildQuoteHandler(contextB, graph, canAccess: true).Handle(commandB, CancellationToken.None);
+        return await Task.WhenAll(taskA, taskB);
+    }
+
+    private static async Task<IReadOnlyList<Core.Application.Common.Result<PriceQuoteResponse>>> RaceSqlServerQuoteAsync(
+        string connectionString,
+        SyntheticGraph graph,
+        string idempotencyKey,
+        bool sameQuantity)
+    {
+        var barrier = new BothSavesBarrier(expectedArrivals: 2);
+        await using var contextA = CreateSqlServerContext(connectionString, graph.TenantId, barrier);
+        await using var contextB = CreateSqlServerContext(connectionString, graph.TenantId, barrier);
+        var commandA = QuoteCommand(graph, idempotencyKey, quantity: 2);
+        var commandB = QuoteCommand(graph, idempotencyKey, quantity: sameQuantity ? 2 : 3);
+        var taskA = BuildQuoteHandler(contextA, graph, canAccess: true).Handle(commandA, CancellationToken.None);
+        var taskB = BuildQuoteHandler(contextB, graph, canAccess: true).Handle(commandB, CancellationToken.None);
+        return await Task.WhenAll(taskA, taskB);
+    }
+
+    private static CalculatePriceQuoteCommandHandler BuildQuoteHandler(
+        CatalogPricingDbContext context,
+        SyntheticGraph graph,
+        bool canAccess)
+    {
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.EffectiveTenantId.Returns(graph.TenantId);
+        currentUser.HasPermission("catalog-pricing.calculate-quote.view").Returns(true);
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.TryDecrypt("offering").Returns(graph.OfferingId);
+        ids.TryDecrypt("resource").Returns(graph.ResourceId);
+        ids.TryDecrypt("party").Returns(graph.PayerPartyId);
+        ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("N"));
+        var parties = Substitute.For<IPartyReader>();
+        parties.GetByIdAsync(graph.TenantId, graph.PayerPartyId, Arg.Any<CancellationToken>())
+            .Returns(new PartySummary(graph.PayerPartyId, graph.TenantId, "Synthetic customer"));
+        var resources = Substitute.For<ISchedulableResourceReader>();
+        resources.GetByIdAsync(graph.TenantId, graph.ResourceId, Arg.Any<CancellationToken>())
+            .Returns(new SchedulableResourceSummary(graph.ResourceId, graph.TenantId, graph.ProfileId, true));
+        var profiles = Substitute.For<IFacilityResourceProfileReader>();
+        profiles.GetByIdAsync(graph.TenantId, graph.ProfileId, Arg.Any<CancellationToken>()).Returns(
+            new FacilityResourceProfileSummary(graph.ProfileId, graph.TenantId, "Synthetic profile", true, true, 1,
+                graph.FacilityId, graph.SiteId));
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver.CanAccessAsync(graph.TenantId, Arg.Any<OperationalScopeTarget>(), Arg.Any<CancellationToken>())
+            .Returns(canAccess);
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(graph.StartUtc.AddHours(-1));
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns(call => call.Arg<string>());
+        localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
+
+        return new CalculatePriceQuoteCommandHandler(
+            new OfferingRepository(context),
+            new ResourceRentalOfferingRepository(context),
+            Substitute.For<ICustomerAgreementRateRepository>(),
+            EmptyPricingRuleRepository(),
+            EmptyDiscountRuleRepository(),
+            EffectivePriceEntryRepository(graph),
+            Substitute.For<ITaxCategoryRepository>(),
+            new PriceQuoteRepository(context),
+            new PriceQuoteLineRepository(context),
+            new CatalogPricingUnitOfWork(context),
+            currentUser,
+            ids,
+            parties,
+            resources,
+            new CatalogPricingOperationalScopeGuard(currentUser, profiles, scopeResolver),
+            clock,
+            localizer,
+            NullLogger<CalculatePriceQuoteCommandHandler>.Instance);
+    }
+
+    private static IPriceEntryRepository EffectivePriceEntryRepository(SyntheticGraph graph)
+    {
+        var repository = Substitute.For<IPriceEntryRepository>();
+        repository.GetEffectiveByOfferingAsync(graph.OfferingId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([new EffectivePriceBookEntry(Guid.NewGuid(), Guid.NewGuid(), graph.OfferingId, 10, 25m,
+                "USD", graph.StartUtc.AddDays(-1), null)]);
+        return repository;
+    }
+
+    private static IPricingRuleRepository EmptyPricingRuleRepository()
+    {
+        var repository = Substitute.For<IPricingRuleRepository>();
+        repository.GetByOfferingIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+        return repository;
+    }
+
+    private static IDiscountRuleRepository EmptyDiscountRuleRepository()
+    {
+        var repository = Substitute.For<IDiscountRuleRepository>();
+        repository.GetByOfferingIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+        return repository;
+    }
+
+    private static CalculatePriceQuoteCommand QuoteCommand(SyntheticGraph graph, string key, int quantity = 1) => new(
+        "offering", "resource", "party", quantity, graph.StartUtc, graph.EndUtc, "USD",
+        graph.StartUtc.AddMinutes(30), key);
+
+    private static async Task RemoveCalculatedQuotesAsync(
+        string connectionString,
+        Guid tenantId,
+        IReadOnlyCollection<string> keys)
+    {
+        await using var context = CreateContext(connectionString, tenantId);
+        await RemoveCalculatedQuotesAsync(context, tenantId, keys);
+    }
+
+    private static async Task RemoveCalculatedQuotesAsync(
+        CatalogPricingDbContext context,
+        Guid tenantId,
+        IReadOnlyCollection<string> keys)
+    {
+        var quoteIds = await context.PriceQuotes.IgnoreQueryFilters()
+            .Where(quote => quote.TenantId == tenantId && keys.Contains(quote.CalculationIdempotencyKey!))
+            .Select(quote => quote.Id)
+            .ToArrayAsync();
+        await context.PriceQuoteLines.IgnoreQueryFilters()
+            .Where(line => line.TenantId == tenantId && quoteIds.Contains(line.PriceQuoteId))
+            .ExecuteDeleteAsync();
+        await context.PriceQuotes.IgnoreQueryFilters()
+            .Where(quote => quote.TenantId == tenantId && keys.Contains(quote.CalculationIdempotencyKey!))
+            .ExecuteDeleteAsync();
+    }
+
+    private static SqlServerCatalogPricingDbContext CreateSqlServerContext(
+        string connectionString,
+        Guid tenantId,
+        SaveChangesInterceptor? interceptor = null)
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<SqlServerCatalogPricingDbContext>()
+            .UseSqlServer(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(SqlServerCatalogPricingDbContext).Assembly.GetName().Name));
+        if (interceptor is not null)
+            optionsBuilder.AddInterceptors(interceptor);
+
+        return new SqlServerCatalogPricingDbContext(
+            optionsBuilder.Options,
+            new DatabaseOptions
+            {
+                Mode = "Multi",
+                Provider = "SqlServer",
+                ConnectionString = connectionString,
+                EnableRetryOnFailure = false,
+            },
+            FakeCurrentUser.Authenticated().WithUsername("catalog-pricing-sqlserver-acceptance").ForTenant(tenantId));
     }
 
     private static PriceSnapshotCaptureService BuildService(PostgreSqlCatalogPricingDbContext context)
@@ -176,6 +656,11 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
     private static async Task RemoveSyntheticGraphAsync(string connectionString, SyntheticGraph graph)
     {
         await using var context = CreateContext(connectionString, graph.TenantId);
+        await RemoveSyntheticGraphAsync(context, graph);
+    }
+
+    private static async Task RemoveSyntheticGraphAsync(CatalogPricingDbContext context, SyntheticGraph graph)
+    {
         var snapshotIds = await context.PriceSnapshots.IgnoreQueryFilters()
             .Where(row => row.TenantId == graph.TenantId &&
                           (row.CaptureIdempotencyKey.StartsWith("capture-") ||
@@ -222,6 +707,21 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         return connectionString;
     }
 
+    private static string RequireApprovedSqlServerConnection()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(SqlServerConnectionVariable);
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException($"Set {SqlServerConnectionVariable} to the approved disposable SQL Server LocalDB database.");
+
+        var builder = new SqlConnectionStringBuilder(connectionString);
+        if (!builder.DataSource.Contains("(localdb)\\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase) ||
+            !builder.IntegratedSecurity ||
+            !string.Equals(builder.InitialCatalog, ApprovedSqlServerDatabase, StringComparison.Ordinal))
+            throw new InvalidOperationException("CatalogPricing acceptance requires the exact approved LocalDB scratch database with integrated security.");
+
+        return connectionString;
+    }
+
     private sealed class BothSavesBarrier(int expectedArrivals) : SaveChangesInterceptor
     {
         private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -249,6 +749,9 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         public Guid QuoteLineId { get; } = Guid.NewGuid();
         public Guid ReservationId { get; } = Guid.NewGuid();
         public Guid ResourceId { get; } = Guid.NewGuid();
+        public Guid ProfileId { get; } = Guid.NewGuid();
+        public Guid FacilityId { get; } = Guid.NewGuid();
+        public Guid SiteId { get; } = Guid.NewGuid();
         public Guid PayerPartyId { get; } = Guid.NewGuid();
         public DateTime StartUtc { get; } = new(
             DateTime.UtcNow.AddDays(2).Ticks / 10 * 10,
@@ -339,5 +842,15 @@ public sealed class CatalogPricingPostgreSqlFactAttribute : FactAttribute
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
                 CatalogPricingPostgreSqlAcceptanceTests.ConnectionVariable)))
             Skip = $"Set {CatalogPricingPostgreSqlAcceptanceTests.ConnectionVariable} to run against the approved disposable PostgreSQL database.";
+    }
+}
+
+public sealed class CatalogPricingSqlServerFactAttribute : FactAttribute
+{
+    public CatalogPricingSqlServerFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
+                CatalogPricingPostgreSqlAcceptanceTests.SqlServerConnectionVariable)))
+            Skip = $"Set {CatalogPricingPostgreSqlAcceptanceTests.SqlServerConnectionVariable} to run against the approved disposable SQL Server LocalDB database.";
     }
 }

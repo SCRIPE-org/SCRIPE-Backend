@@ -74,6 +74,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, HrmsModuleSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.HrmsDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and

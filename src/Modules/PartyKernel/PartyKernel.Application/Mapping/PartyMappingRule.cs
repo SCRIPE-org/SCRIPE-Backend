@@ -42,7 +42,9 @@ public sealed class PartyMappingRule : IDeclaredObjectMappingRule
                 entity.Type.ToString(),
                 entity.DisplayName,
                 _ids.Encrypt(entity.LinkedAdminId),
-                _ids.Encrypt(entity.LinkedUserId)
+                _ids.Encrypt(entity.LinkedUserId),
+                entity.CreatedAt,
+                entity.ModifiedAt
             );
         }
 

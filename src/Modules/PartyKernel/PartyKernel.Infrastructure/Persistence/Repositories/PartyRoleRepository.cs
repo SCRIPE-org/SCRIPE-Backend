@@ -30,10 +30,18 @@ public class PartyRoleRepository : Repository<PartyRole, Guid>, IPartyRoleReposi
         DbSet.Where(role => !role.IsDeleted && !role.PartyNavigation.IsDeleted)
             .FirstOrDefaultAsync(role => role.Id == id, ct);
 
-    public async Task<(IReadOnlyList<PartyRole> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<PartyRole> Items, int TotalCount)> GetPagedAsync(
           int page,
           int pageSize,
           string? search = null,
+          CancellationToken ct = default) =>
+        GetPagedAsync(page, pageSize, search, null, ct);
+
+    public async Task<(IReadOnlyList<PartyRole> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
           CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -45,6 +53,11 @@ public class PartyRoleRepository : Repository<PartyRole, Guid>, IPartyRoleReposi
         var query = AsNoTracking()
             .Where(new NotDeletedSpec<PartyRole>())
             .Where(role => !role.PartyNavigation.IsDeleted);
+
+        if (partyId.HasValue && partyId.Value != Guid.Empty)
+        {
+            query = query.Where(e => e.PartyId == partyId.Value);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -62,3 +75,4 @@ public class PartyRoleRepository : Repository<PartyRole, Guid>, IPartyRoleReposi
         return (items, totalCount);
     }
 }
+

@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Services;
 using AwesomeAssertions;
 using Hrms.Application.Services;
 using Hrms.Domain.Entities;
@@ -27,10 +28,22 @@ public class HrmsStaffLookupProviderTests
     /// The scope the registry hands down on every call.
     /// </summary>
     private static readonly EntityLookupScope Scope = EntityLookupScope.ForTenants([TenantId]);
+    private const string StaffResource = "staffmembers";
 
     private readonly IStaffMemberRepository _staff = Substitute.For<IStaffMemberRepository>();
+    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
 
-    private HrmsStaffLookupProvider Provider() => new(_staff);
+    public HrmsStaffLookupProviderTests()
+    {
+        _restrictedFields.GetRestrictedFieldsAsync(StaffResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+    }
+
+    private HrmsStaffLookupProvider Provider() => new(_staff, _restrictedFields);
+
+    private void Restrict(params string[] fields) =>
+        _restrictedFields.GetRestrictedFieldsAsync(StaffResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
 
     private void Returns(params StaffMember[] items) =>
         _staff.GetLookupPagedAsync(
@@ -48,6 +61,62 @@ public class HrmsStaffLookupProviderTests
             JobTitle = jobTitle,
             TenantId = TenantId,
         };
+
+    [Theory]
+    [InlineData(nameof(StaffMember.Email))]
+    [InlineData(nameof(StaffMember.FirstName))]
+    [InlineData(nameof(StaffMember.LastName))]
+    [InlineData(nameof(StaffMember.IsActive))]
+    public async Task Search_fails_closed_before_matching_or_counting_restricted_fields(string field)
+    {
+        Restrict(field);
+        Returns(Staff("Protected", "Member"));
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, "protected", 1, 20),
+            Scope,
+            default);
+
+        page.Items.Should().BeEmpty();
+        page.TotalCount.Should().Be(0);
+        await _staff.DidNotReceive().GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Search_and_resolve_omit_a_restricted_job_title()
+    {
+        Restrict(nameof(StaffMember.JobTitle));
+        var staff = Staff("Amina", "Coach", "Head Coach");
+        Returns(staff);
+        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20),
+            Scope,
+            default);
+        var resolved = await Provider().ResolveAsync(
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
+
+        page.Items.Should().ContainSingle().Which.Item.Secondary.Should().BeNull();
+        resolved!.Item.Secondary.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Resolve_does_not_return_a_label_when_a_projected_name_field_is_restricted()
+    {
+        Restrict(nameof(StaffMember.FirstName));
+        var staff = Staff("Protected", "Member");
+        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var row = await Provider().ResolveAsync(
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
+
+        row.Should().BeNull();
+        await _staff.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public void It_handles_the_registered_staff_member_key()

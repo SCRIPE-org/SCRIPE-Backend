@@ -118,7 +118,21 @@ public sealed class ReplayProtectionMiddleware
             return;
         }
 
-        var requestTime = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
+        DateTimeOffset requestTime;
+        try
+        {
+            requestTime = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":400,"errorCode":"INVALID_TIMESTAMP","message":"Request timestamp is outside the supported range"}"""
+            );
+            return;
+        }
+
         var serverTime = DateTimeOffset.UtcNow;
         var drift = (serverTime - requestTime).Duration();
 
@@ -142,7 +156,29 @@ public sealed class ReplayProtectionMiddleware
         // Atomically claim the nonce before invoking the endpoint. A read-then-write sequence
         // admits concurrent requests carrying the same nonce on both single- and multi-host paths.
         var cacheKey = $"replay-nonce:{nonceHeader}";
-        var claimed = await cache.TryAddAsync(cacheKey, "1", NonceCacheTtl, context.RequestAborted);
+        bool claimed;
+        try
+        {
+            claimed = await cache.TryAddAsync(cacheKey, "1", NonceCacheTtl, context.RequestAborted);
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Replay protection nonce claim failed for {Method}; rejecting the mutation.",
+                method);
+
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":503,"errorCode":"REPLAY_PROTECTION_UNAVAILABLE","message":"Request replay protection is temporarily unavailable"}""",
+                context.RequestAborted);
+            return;
+        }
 
         if (!claimed)
         {

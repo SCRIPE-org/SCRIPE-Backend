@@ -43,6 +43,20 @@ public sealed record UpdatePartyOrganizationCommand(
     public string RestrictableResource => "partyorganizations";
 }
 
+/// <summary>Update the canonical fields on an existing Party and its Organization profile.</summary>
+public sealed record UpdateOrganizationCommand(
+    Guid PartyId,
+    string LegalName,
+    string? DisplayName = null,
+    string? TaxId = null
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+{
+    public byte[]? RowVersion { get; init; }
+    public string RequiredFeatureName => "PartyKernel.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Parties:", "PartyOrganizations:"];
+    public string RestrictableResource => "party-organizations";
+}
+
 /// <summary>
 /// Delete a partyOrganization (soft delete)
 /// </summary>
@@ -51,3 +65,4 @@ public sealed record DeletePartyOrganizationCommand(Guid Id) : ICommand, IInvali
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];
 }
+

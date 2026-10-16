@@ -327,7 +327,7 @@ public static class RoleAndAdminSeeder
 
             var newAdmin = new Admin
             {
-                Id = Guid.NewGuid(),
+                Id = Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId,
                 Username = "superadmin",
                 PasswordHash = passwordHasher.Hash("P@ssw0rd"),
                 FirstName = "Super",

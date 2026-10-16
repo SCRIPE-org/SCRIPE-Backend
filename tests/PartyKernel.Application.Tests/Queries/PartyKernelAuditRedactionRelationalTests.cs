@@ -1,11 +1,12 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
+using Core.Domain.Events;
+using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using NSubstitute;
 using PartyKernel.Domain.Entities;
 
 namespace PartyKernel.Application.Tests.Queries;
@@ -17,10 +18,7 @@ public sealed class PartyKernelAuditRedactionRelationalTests
     {
         const string originalValue = "pii.contact@example.test";
         const string updatedValue = "+1-202-555-0142";
-        var audit = Substitute.For<IAuditService>();
-        using var serviceProvider = new ServiceCollection()
-            .AddSingleton(audit)
-            .BuildServiceProvider();
+        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
         var interceptor = new AuditableEntityInterceptor(
             serviceProvider.GetRequiredService<IServiceScopeFactory>());
 
@@ -44,30 +42,38 @@ public sealed class PartyKernelAuditRedactionRelationalTests
         context.ContactPoints.Add(contactPoint);
         await context.SaveChangesAsync();
 
-        var createArguments = Assert.Single(audit.ReceivedCalls()).GetArguments();
-        AssertPayloadRedacted((string)createArguments[4]!, originalValue);
+        var createMessage = Assert.Single(await context.OutboxMessages.ToListAsync());
+        var createEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(createMessage.Content, JsonOptions);
+        Assert.NotNull(createEvent);
+        AssertPayloadRedacted(createEvent.AuditLog.NewValues!, originalValue);
 
-        audit.ClearReceivedCalls();
+        context.OutboxMessages.RemoveRange(await context.OutboxMessages.ToListAsync());
+        await context.SaveChangesAsync();
+
         contactPoint.Value = updatedValue;
         await context.SaveChangesAsync();
 
-        var updateArguments = Assert.Single(audit.ReceivedCalls()).GetArguments();
-        AssertPayloadRedacted((string)updateArguments[3]!, originalValue);
-        AssertPayloadRedacted((string)updateArguments[4]!, updatedValue);
+        var updateMessage = Assert.Single(await context.OutboxMessages.ToListAsync());
+        var updateEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(updateMessage.Content, JsonOptions);
+        Assert.NotNull(updateEvent);
+        AssertPayloadRedacted(updateEvent.AuditLog.OldValues!, originalValue);
+        AssertPayloadRedacted(updateEvent.AuditLog.NewValues!, updatedValue);
 
-        audit.ClearReceivedCalls();
+        context.OutboxMessages.RemoveRange(await context.OutboxMessages.ToListAsync());
+        await context.SaveChangesAsync();
+
         context.ContactPoints.Remove(contactPoint);
         await context.SaveChangesAsync();
 
-        var deleteArguments = audit.ReceivedCalls().Select(call => call.GetArguments()).ToArray();
-        Assert.Contains(deleteArguments, arguments =>
-            arguments[3] is string payload && payload.Contains("\"Value\":\"[REDACTED]\"", StringComparison.Ordinal));
-        foreach (var arguments in deleteArguments)
-        {
-            Assert.DoesNotContain(updatedValue, arguments[3]?.ToString() ?? string.Empty, StringComparison.Ordinal);
-            Assert.DoesNotContain(updatedValue, arguments[4]?.ToString() ?? string.Empty, StringComparison.Ordinal);
-        }
+        var deleteMessage = Assert.Single(await context.OutboxMessages.ToListAsync());
+        var deleteEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(deleteMessage.Content, JsonOptions);
+        Assert.NotNull(deleteEvent);
+        AssertPayloadRedacted(deleteEvent.AuditLog.OldValues!, updatedValue);
+        Assert.Contains("\"Value\":\"[REDACTED]\"", deleteEvent.AuditLog.OldValues!, StringComparison.Ordinal);
+        Assert.DoesNotContain(updatedValue, deleteEvent.AuditLog.OldValues!, StringComparison.Ordinal);
     }
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     [Fact]
     public void PartyKernel_person_organization_and_contact_values_are_marked_for_audit_redaction()
@@ -104,10 +110,12 @@ public sealed class PartyKernelAuditRedactionRelationalTests
     private sealed class AuditProbeDbContext(DbContextOptions<AuditProbeDbContext> options) : DbContext(options)
     {
         public DbSet<ContactPoint> ContactPoints => Set<ContactPoint>();
+        public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<ContactPoint>().Ignore(entity => entity.PartyNavigation);
+            modelBuilder.Entity<OutboxMessage>();
         }
     }
 }

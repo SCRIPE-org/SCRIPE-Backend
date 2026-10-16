@@ -25,10 +25,18 @@ public class ContactPointRepository : Repository<ContactPoint, Guid>, IContactPo
             .Where(contactPoint => !contactPoint.IsDeleted && !contactPoint.PartyNavigation.IsDeleted)
             .FirstOrDefaultAsync(contactPoint => contactPoint.Id.Equals(id), ct);
 
-    public async Task<(IReadOnlyList<ContactPoint> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<ContactPoint> Items, int TotalCount)> GetPagedAsync(
           int page,
           int pageSize,
           string? search = null,
+          CancellationToken ct = default) =>
+        GetPagedAsync(page, pageSize, search, null, ct);
+
+    public async Task<(IReadOnlyList<ContactPoint> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
           CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -40,6 +48,11 @@ public class ContactPointRepository : Repository<ContactPoint, Guid>, IContactPo
         var query = AsNoTracking()
             .Where(contactPoint => !contactPoint.PartyNavigation.IsDeleted)
             .Where(new NotDeletedSpec<ContactPoint>());
+
+        if (partyId.HasValue && partyId.Value != Guid.Empty)
+        {
+            query = query.Where(e => e.PartyId == partyId.Value);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -57,3 +70,4 @@ public class ContactPointRepository : Repository<ContactPoint, Guid>, IContactPo
         return (items, totalCount);
     }
 }
+

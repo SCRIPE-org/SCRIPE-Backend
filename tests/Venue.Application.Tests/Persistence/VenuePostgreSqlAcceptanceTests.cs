@@ -1,10 +1,14 @@
 using System.Net;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
+using Core.Domain.Events;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Outbox;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +33,7 @@ namespace Venue.Application.Tests.Persistence;
 /// </summary>
 public sealed class VenuePostgreSqlAcceptanceTests
 {
+    private static readonly JsonSerializerOptions OutboxJsonOptions = new(JsonSerializerDefaults.Web);
     public const string ConnectionVariable = "SCRIPE_VENUE_POSTGRESQL_TEST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_VENUE_TEST";
     private const string EncryptedReservationId = "venue-postgresql-acceptance-reservation";
@@ -282,11 +287,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
         var actorId = Guid.NewGuid();
         await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
             await migrationContext.Database.MigrateAsync();
+        await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
 
-        var auditService = Substitute.For<IAuditService>();
-        var services = new ServiceCollection()
-            .AddSingleton<IAuditService>(auditService)
-            .BuildServiceProvider();
+        await using var services = new ServiceCollection().BuildServiceProvider();
         var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
         var failOnceInterceptor = new FailOnceBeforeSaveInterceptor();
         var resourceId = Guid.NewGuid();
@@ -297,6 +300,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
             FacilityResourceProfileId = Guid.NewGuid(),
             Name = "synthetic initial value",
         };
+        var failedAttemptEventId = Guid.Empty;
 
         try
         {
@@ -309,26 +313,35 @@ public sealed class VenuePostgreSqlAcceptanceTests
             {
                 context.SchedulableResources.Add(resource);
                 await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
-                await auditService.DidNotReceiveWithAnyArgs().LogEntityChangeAsync(
-                    default!, default!, default, default, default, default, default);
+                Assert.Empty(await context.OutboxMessages.AsNoTracking()
+                    .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                    .ToListAsync());
+                var failedAttemptMessage = Assert.Single(context.OutboxMessages.Local);
+                var failedAttemptEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                    failedAttemptMessage.Content,
+                    OutboxJsonOptions);
+                Assert.NotNull(failedAttemptEvent);
+                failedAttemptEventId = failedAttemptEvent.EventId;
 
                 resource.Name = "synthetic retry final value";
                 await context.SaveChangesAsync();
             }
 
-            var auditCalls = auditService.ReceivedCalls()
-                .Where(call => call.GetMethodInfo().Name == nameof(IAuditService.LogEntityChangeAsync))
-                .ToArray();
-            Assert.Single(auditCalls);
-            var auditArguments = auditCalls[0].GetArguments();
-            Assert.Equal(AuditEventTypes.Create, auditArguments[0]);
-            Assert.Equal(nameof(SchedulableResource), auditArguments[1]);
-            Assert.Equal(resourceId.ToString(), auditArguments[2]);
-            Assert.Contains("synthetic retry final value", Assert.IsType<string>(auditArguments[4]), StringComparison.Ordinal);
-
             await using var verification = CreateContext(connectionString, tenantId, actorId);
             Assert.Equal("synthetic retry final value", (await verification.SchedulableResources.AsNoTracking()
                 .SingleAsync(row => row.Id == resourceId)).Name);
+            var message = await verification.OutboxMessages.AsNoTracking()
+                .SingleAsync(row =>
+                    row.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                    row.Content.Contains(resourceId.ToString()));
+            var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions);
+            Assert.NotNull(auditEvent);
+            Assert.Equal(failedAttemptEventId, message.Id);
+            Assert.Equal(message.Id, auditEvent.EventId);
+            Assert.Equal(AuditEventTypes.Create, auditEvent.AuditLog.EventType);
+            Assert.Equal(resourceId.ToString(), auditEvent.AuditLog.EntityId);
+            Assert.Contains("synthetic retry final value", auditEvent.AuditLog.NewValues, StringComparison.Ordinal);
+            Assert.DoesNotContain("synthetic initial value", auditEvent.AuditLog.NewValues, StringComparison.Ordinal);
         }
         finally
         {
@@ -336,7 +349,85 @@ public sealed class VenuePostgreSqlAcceptanceTests
             await cleanup.SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
-            await services.DisposeAsync();
+            await CleanupAuditOutboxAsync(cleanup, resourceId);
+        }
+    }
+
+    [VenuePostgreSqlFact]
+    public async Task Failed_save_retry_after_explicit_transaction_commit_persists_one_audit_event()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var committedResource = NewResource(tenantId);
+        var retriedResource = NewResource(tenantId);
+        retriedResource.Name = "synthetic explicit transaction retry";
+
+        await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
+            await migrationContext.Database.MigrateAsync();
+        await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
+
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+        var failRetryOnce = new FailNamedResourceOnceInterceptor(retriedResource.Name);
+        var pendingEventId = Guid.Empty;
+
+        try
+        {
+            await using (var context = CreateContext(
+                             connectionString,
+                             tenantId,
+                             actorId,
+                             auditInterceptor,
+                             transactionInterceptor,
+                             failRetryOnce))
+            {
+                await using (var transaction = await context.Database.BeginTransactionAsync())
+                {
+                    context.SchedulableResources.Add(committedResource);
+                    await context.SaveChangesAsync();
+
+                    context.SchedulableResources.Add(retriedResource);
+                    await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+                    pendingEventId = context.Set<OutboxMessage>().Local
+                        .Single(message => message.Content.Contains(retriedResource.Id.ToString(), StringComparison.Ordinal))
+                        .Id;
+
+                    await transaction.CommitAsync();
+                }
+
+                // A later successful SaveChanges on the same context retries the failed entity.
+                await context.SaveChangesAsync();
+            }
+
+            await using var verification = CreateContext(connectionString, tenantId, actorId);
+            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
+                .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
+            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
+                .AnyAsync(row => row.TenantId == tenantId && row.Id == retriedResource.Id));
+
+            var messages = await verification.OutboxMessages.AsNoTracking()
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .ToListAsync();
+            Assert.Equal(2, messages.Count);
+            var payloads = messages
+                .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
+                .Where(auditEvent => auditEvent is not null)
+                .Cast<EntityChangeAuditCommittedEvent>()
+                .ToArray();
+            Assert.Single(payloads, auditEvent => auditEvent.AuditLog.EntityId == committedResource.Id.ToString());
+            var retryEvent = Assert.Single(payloads, auditEvent => auditEvent.AuditLog.EntityId == retriedResource.Id.ToString());
+            Assert.Equal(pendingEventId, retryEvent.EventId);
+        }
+        finally
+        {
+            await using var cleanup = CreateContext(connectionString, tenantId, actorId);
+            await cleanup.SchedulableResources.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId &&
+                              (row.Id == committedResource.Id || row.Id == retriedResource.Id))
+                .ExecuteDeleteAsync();
+            await CleanupAuditOutboxAsync(cleanup, committedResource.Id, retriedResource.Id);
         }
     }
 
@@ -348,9 +439,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
         var actorId = Guid.NewGuid();
         await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
             await migrationContext.Database.MigrateAsync();
+        await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
 
-        var auditService = Substitute.For<IAuditService>();
-        var services = new ServiceCollection().AddSingleton<IAuditService>(auditService).BuildServiceProvider();
+        await using var services = new ServiceCollection().BuildServiceProvider();
         var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var committedResource = NewResource(tenantId);
@@ -365,26 +456,46 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 {
                     context.SchedulableResources.Add(committedResource);
                     await context.SaveChangesAsync();
-                    Assert.Equal(0, AuditCallCount(auditService));
+                    Assert.Single(await context.OutboxMessages.AsNoTracking()
+                        .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                        .ToListAsync());
+
+                    committedResource.Name = "Synthetic transaction audit committed update";
+                    await context.SaveChangesAsync();
+                    Assert.Equal(2, await context.OutboxMessages.AsNoTracking()
+                        .CountAsync(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName));
+
                     await transaction.CommitAsync();
-                    Assert.Equal(1, AuditCallCount(auditService));
                 }
 
                 await using (var transaction = await context.Database.BeginTransactionAsync())
                 {
                     context.SchedulableResources.Add(rolledBackResource);
                     await context.SaveChangesAsync();
-                    Assert.Equal(1, AuditCallCount(auditService));
                     await transaction.RollbackAsync();
                 }
             }
 
-            Assert.Equal(1, AuditCallCount(auditService));
             await using var verification = CreateContext(connectionString, tenantId, actorId);
             Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
                 .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
             Assert.False(await verification.SchedulableResources.IgnoreQueryFilters()
                 .AnyAsync(row => row.TenantId == tenantId && row.Id == rolledBackResource.Id));
+            var committedAuditMessages = await verification.OutboxMessages.AsNoTracking()
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .ToListAsync();
+            Assert.Equal(2, committedAuditMessages.Count);
+            var auditPayloads = committedAuditMessages
+                .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
+                .Where(auditEvent => auditEvent is not null)
+                .Cast<EntityChangeAuditCommittedEvent>()
+                .Select(auditEvent => auditEvent.AuditLog)
+                .ToArray();
+            Assert.Contains(auditPayloads, audit => audit.EventType == AuditEventTypes.Create &&
+                audit.EntityId == committedResource.Id.ToString());
+            Assert.Contains(auditPayloads, audit => audit.EventType == AuditEventTypes.Update &&
+                audit.EntityId == committedResource.Id.ToString() &&
+                audit.NewValues!.Contains("Synthetic transaction audit committed update", StringComparison.Ordinal));
         }
         finally
         {
@@ -393,7 +504,30 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .Where(row => row.TenantId == tenantId &&
                               (row.Id == committedResource.Id || row.Id == rolledBackResource.Id))
                 .ExecuteDeleteAsync();
-            await services.DisposeAsync();
+            await CleanupAuditOutboxAsync(cleanup, committedResource.Id, rolledBackResource.Id);
+        }
+    }
+
+    private static async Task CleanupAuditOutboxAsync(VenueDbContext context, params Guid[] entityIds)
+    {
+        var entityIdSet = entityIds.Select(id => id.ToString()).ToHashSet(StringComparer.Ordinal);
+        var candidates = await context.OutboxMessages.AsNoTracking()
+            .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+            .ToListAsync();
+        var messageIds = candidates
+            .Where(message =>
+            {
+                var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions);
+                return auditEvent is not null && entityIdSet.Contains(auditEvent.AuditLog.EntityId ?? string.Empty);
+            })
+            .Select(message => message.Id)
+            .ToArray();
+
+        if (messageIds.Length > 0)
+        {
+            await context.OutboxMessages
+                .Where(message => messageIds.Contains(message.Id))
+                .ExecuteDeleteAsync();
         }
     }
 
@@ -405,9 +539,22 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Name = $"Synthetic transaction audit {Guid.NewGuid():N}",
     };
 
-    private static int AuditCallCount(IAuditService auditService) => auditService.ReceivedCalls()
-        .Where(call => call.GetMethodInfo().Name == nameof(IAuditService.LogEntityChangeAsync))
-        .Count();
+    private static async Task EnsureOutboxTablesAsync(string connectionString, Guid tenantId, Guid actorId)
+    {
+        var services = new ServiceCollection()
+            .AddScoped<PostgreSqlVenueDbContext>(_ => CreateContext(connectionString, tenantId, actorId))
+            .BuildServiceProvider();
+        await using (services)
+        {
+            var registry = new OutboxContextRegistry(
+                [new OutboxContextRegistration(typeof(PostgreSqlVenueDbContext))]);
+            var initializer = new OutboxTableInitializer(
+                services.GetRequiredService<IServiceScopeFactory>(),
+                registry,
+                NullLogger<OutboxTableInitializer>.Instance);
+            await initializer.StartAsync(CancellationToken.None);
+        }
+    }
 
     private static CheckInReservationCommandHandler CreateCheckInHandler(
         VenueDbContext context,
@@ -545,6 +692,26 @@ public sealed class VenuePostgreSqlAcceptanceTests
         }
     }
 
+    private sealed class FailNamedResourceOnceInterceptor(string resourceName) : SaveChangesInterceptor
+    {
+        private int _hasFailed;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var shouldFail = eventData.Context?.ChangeTracker
+                .Entries<SchedulableResource>()
+                .Any(entry => entry.State == EntityState.Added && entry.Entity.Name == resourceName) == true;
+
+            if (shouldFail && Interlocked.Exchange(ref _hasFailed, 1) == 0)
+                throw new InvalidOperationException("Synthetic persistence failure.");
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
     private static string RequireApprovedConnection()
     {
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
@@ -567,5 +734,445 @@ public sealed class VenuePostgreSqlFactAttribute : FactAttribute
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(VenuePostgreSqlAcceptanceTests.ConnectionVariable)))
             Skip = $"Set {VenuePostgreSqlAcceptanceTests.ConnectionVariable} to run against the approved disposable PostgreSQL database.";
+    }
+}
+
+public sealed class VenueSqlServerAcceptanceTests
+{
+    private static readonly JsonSerializerOptions OutboxJsonOptions = new(JsonSerializerDefaults.Web);
+    public const string ConnectionVariable = "SCRIPE_VENUE_SQLSERVER_TEST";
+    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_VENUE_SQLSERVER_TEST";
+
+    [VenueSqlServerFact]
+    public async Task Audit_outbox_commits_with_business_change_and_rolls_back_with_it()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var committedResource = NewSqlServerResource(tenantId);
+        var rolledBackResource = NewSqlServerResource(tenantId);
+
+        await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
+            await migrationContext.Database.MigrateAsync();
+        await InitializeOutboxTablesAsync(connectionString, tenantId, actorId);
+
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+
+        try
+        {
+            await using (var context = CreateContext(
+                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            {
+                await using (var transaction = await context.Database.BeginTransactionAsync())
+                {
+                    context.SchedulableResources.Add(committedResource);
+                    await context.SaveChangesAsync();
+                    Assert.Single(await context.OutboxMessages.AsNoTracking()
+                        .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                        .ToListAsync());
+
+                    committedResource.Name = "Synthetic SQL Server committed audit update";
+                    await context.SaveChangesAsync();
+                    Assert.Equal(2, await context.OutboxMessages.AsNoTracking()
+                        .CountAsync(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName));
+                    await transaction.CommitAsync();
+                }
+
+                await using (var transaction = await context.Database.BeginTransactionAsync())
+                {
+                    context.SchedulableResources.Add(rolledBackResource);
+                    await context.SaveChangesAsync();
+                    await transaction.RollbackAsync();
+                }
+            }
+
+            await using var verification = CreateContext(connectionString, tenantId, actorId);
+            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
+                .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
+            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters()
+                .AnyAsync(row => row.TenantId == tenantId && row.Id == rolledBackResource.Id));
+
+            var auditMessages = await verification.OutboxMessages.AsNoTracking()
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .ToListAsync();
+            Assert.Equal(2, auditMessages.Count);
+            var auditLogs = auditMessages
+                .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
+                .Where(auditEvent => auditEvent is not null)
+                .Select(auditEvent => auditEvent!.AuditLog)
+                .ToArray();
+            Assert.Contains(auditLogs, audit => audit.EventType == AuditEventTypes.Create &&
+                audit.EntityId == committedResource.Id.ToString());
+            Assert.Contains(auditLogs, audit => audit.EventType == AuditEventTypes.Update &&
+                audit.EntityId == committedResource.Id.ToString() &&
+                audit.NewValues!.Contains("Synthetic SQL Server committed audit update", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await using var cleanup = CreateContext(connectionString, tenantId, actorId);
+            await cleanup.SchedulableResources.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId &&
+                              (row.Id == committedResource.Id || row.Id == rolledBackResource.Id))
+                .ExecuteDeleteAsync();
+            await CleanupSqlServerAuditOutboxAsync(cleanup, committedResource.Id, rolledBackResource.Id);
+        }
+    }
+
+    [VenueSqlServerFact]
+    public async Task Failed_save_retry_after_explicit_transaction_commit_persists_one_audit_event()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var committedResource = NewSqlServerResource(tenantId);
+        var retriedResource = NewSqlServerResource(tenantId);
+        retriedResource.Name = $"Synthetic retry after transaction commit {Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
+            await migrationContext.Database.MigrateAsync();
+        await InitializeOutboxTablesAsync(connectionString, tenantId, actorId);
+
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+        var failRetryOnce = new FailNamedResourceOnceInterceptor(retriedResource.Name);
+        var pendingEventId = Guid.Empty;
+
+        try
+        {
+            await using (var context = CreateContext(
+                             connectionString,
+                             tenantId,
+                             actorId,
+                             auditInterceptor,
+                             transactionInterceptor,
+                             failRetryOnce))
+            {
+                await using (var transaction = await context.Database.BeginTransactionAsync())
+                {
+                    context.SchedulableResources.Add(committedResource);
+                    await context.SaveChangesAsync();
+
+                    context.SchedulableResources.Add(retriedResource);
+                    await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+                    pendingEventId = context.Set<OutboxMessage>().Local
+                        .Single(message => message.Content.Contains(retriedResource.Id.ToString(), StringComparison.Ordinal))
+                        .Id;
+
+                    await transaction.CommitAsync();
+                }
+
+                await context.SaveChangesAsync();
+            }
+
+            await using var verification = CreateContext(connectionString, tenantId, actorId);
+            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
+                .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
+            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
+                .AnyAsync(row => row.TenantId == tenantId && row.Id == retriedResource.Id));
+            var messages = await verification.OutboxMessages.AsNoTracking()
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .ToListAsync();
+            Assert.Equal(2, messages.Count);
+            var payloads = messages
+                .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
+                .Where(auditEvent => auditEvent is not null)
+                .Cast<EntityChangeAuditCommittedEvent>()
+                .ToArray();
+            Assert.Single(payloads, auditEvent => auditEvent.AuditLog.EntityId == committedResource.Id.ToString());
+            var retryEvent = Assert.Single(payloads, auditEvent => auditEvent.AuditLog.EntityId == retriedResource.Id.ToString());
+            Assert.Equal(pendingEventId, retryEvent.EventId);
+        }
+        finally
+        {
+            await using var cleanup = CreateContext(connectionString, tenantId, actorId);
+            await cleanup.SchedulableResources.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId &&
+                              (row.Id == committedResource.Id || row.Id == retriedResource.Id))
+                .ExecuteDeleteAsync();
+            await CleanupSqlServerAuditOutboxAsync(cleanup, committedResource.Id, retriedResource.Id);
+        }
+    }
+
+    [VenueSqlServerFact]
+    public async Task Create_draft_same_key_concurrency_and_payload_conflict_are_atomic()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var resourceId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var key = $"sqlserver-draft-{Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await using (var seed = CreateContext(connectionString, tenantId, actorId))
+            {
+                seed.SchedulableResources.Add(new SchedulableResource
+                {
+                    Id = resourceId,
+                    TenantId = tenantId,
+                    FacilityResourceProfileId = Guid.NewGuid(),
+                    Name = "Synthetic SQL Server booking-key resource",
+                });
+                await seed.SaveChangesAsync();
+            }
+
+            var saveBarrier = new TwoSaveBarrierInterceptor();
+            var command = new CreateBookingDraftCommand(
+                "encrypted-resource",
+                "encrypted-party",
+                null,
+                null,
+                new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc),
+                1,
+                key);
+            var results = await Task.WhenAll(
+                ExecuteDraftAsync(connectionString, tenantId, actorId, resourceId, partyId, command, saveBarrier),
+                ExecuteDraftAsync(connectionString, tenantId, actorId, resourceId, partyId, command, saveBarrier));
+
+            Assert.All(results, result => Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null));
+            Assert.Equal(results[0].Value, results[1].Value);
+
+            await using (var verification = CreateContext(connectionString, tenantId, actorId))
+            {
+                var reservations = await verification.Reservations.AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
+                    .ToListAsync();
+                var reservation = Assert.Single(reservations);
+                Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.ReservationId == reservation.Id && row.TransitionCode == "T01")
+                    .ToListAsync());
+                Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
+                    .Where(row => row.TenantId == tenantId &&
+                                  row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft" && row.Key == key)
+                    .ToListAsync());
+            }
+
+            var conflict = await ExecuteDraftAsync(
+                connectionString, tenantId, actorId, resourceId, partyId, command with { Quantity = 2 });
+            Assert.False(conflict.IsSuccess);
+            Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
+        }
+        finally
+        {
+            await RemoveDraftRowsAsync(connectionString, tenantId, resourceId, key);
+        }
+    }
+
+    private static async Task<Core.Application.Common.Result<string>> ExecuteDraftAsync(
+        string connectionString,
+        Guid tenantId,
+        Guid actorId,
+        Guid resourceId,
+        Guid partyId,
+        CreateBookingDraftCommand command,
+        IInterceptor? interceptor = null)
+    {
+        await using var context = CreateContext(
+            connectionString,
+            tenantId,
+            actorId,
+            interceptor is null ? [] : [interceptor]);
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        currentUser.Id.Returns(actorId);
+        currentUser.HasPermission("reservations.create").Returns(true);
+
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.TryDecrypt("encrypted-resource").Returns(resourceId);
+        ids.TryDecrypt("encrypted-party").Returns(partyId);
+        ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
+
+        var partyReader = Substitute.For<IPartyReader>();
+        partyReader.GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new PartySummary(partyId, tenantId, "Synthetic SQL Server customer")));
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns(call => call.Arg<string>());
+        localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
+
+        var handler = new CreateBookingDraftCommandHandler(
+            new ReservationRepository(context),
+            new SchedulableResourceRepository(context),
+            new BookingStatusHistoryRepository(context),
+            partyReader,
+            ids,
+            new VenueUnitOfWork(context),
+            localizer,
+            currentUser,
+            VenueOperationalScopeGuardTestDouble.Allow(),
+            featureChecker,
+            new BookingIdempotencyRecordRepository(context));
+        return await handler.Handle(command, CancellationToken.None);
+    }
+
+    private static async Task RemoveDraftRowsAsync(
+        string connectionString,
+        Guid tenantId,
+        Guid resourceId,
+        string key)
+    {
+        await using var context = CreateContext(connectionString, tenantId, Guid.NewGuid());
+        var reservationIds = await context.Reservations.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
+            .Select(row => row.Id)
+            .ToListAsync();
+        await context.BookingIdempotencyRecords.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId &&
+                          row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft" && row.Key == key)
+            .ExecuteDeleteAsync();
+        await context.BookingStatusHistories.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId))
+            .ExecuteDeleteAsync();
+        await context.Reservations.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.Id))
+            .ExecuteDeleteAsync();
+        await context.SchedulableResources.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && row.Id == resourceId)
+            .ExecuteDeleteAsync();
+    }
+
+    private static SchedulableResource NewSqlServerResource(Guid tenantId) => new()
+    {
+        Id = Guid.NewGuid(),
+        TenantId = tenantId,
+        FacilityResourceProfileId = Guid.NewGuid(),
+        Name = "Synthetic SQL Server transaction audit resource",
+    };
+
+    private static async Task InitializeOutboxTablesAsync(
+        string connectionString,
+        Guid tenantId,
+        Guid actorId)
+    {
+        var services = new ServiceCollection();
+        services.AddScoped<SqlServerVenueDbContext>(
+            _ => CreateContext(connectionString, tenantId, actorId));
+        using var provider = services.BuildServiceProvider();
+        var initializer = new OutboxTableInitializer(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new OutboxContextRegistry([new OutboxContextRegistration(typeof(SqlServerVenueDbContext))]),
+            NullLogger<OutboxTableInitializer>.Instance);
+        await initializer.StartAsync(CancellationToken.None);
+    }
+
+    private static async Task CleanupSqlServerAuditOutboxAsync(
+        SqlServerVenueDbContext context,
+        params Guid[] entityIds)
+    {
+        var entityIdSet = entityIds.Select(id => id.ToString()).ToHashSet(StringComparer.Ordinal);
+        var candidates = await context.OutboxMessages.AsNoTracking()
+            .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+            .ToListAsync();
+        var messageIds = candidates
+            .Where(message =>
+            {
+                var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                    message.Content, OutboxJsonOptions);
+                return auditEvent is not null && entityIdSet.Contains(auditEvent.AuditLog.EntityId ?? string.Empty);
+            })
+            .Select(message => message.Id)
+            .ToArray();
+        if (messageIds.Length > 0)
+            await context.OutboxMessages.Where(message => messageIds.Contains(message.Id)).ExecuteDeleteAsync();
+    }
+
+    private static SqlServerVenueDbContext CreateContext(
+        string connectionString,
+        Guid tenantId,
+        Guid actorId,
+        params IInterceptor[] interceptors)
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<SqlServerVenueDbContext>()
+            .UseSqlServer(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(SqlServerVenueDbContext).Assembly.GetName().Name));
+        if (interceptors.Length > 0)
+            optionsBuilder.AddInterceptors(interceptors);
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        currentUser.Id.Returns(actorId);
+        return new SqlServerVenueDbContext(optionsBuilder.Options, new DatabaseOptions
+        {
+            Mode = "Multi",
+            Provider = "SqlServer",
+            ConnectionString = connectionString,
+            EnableRetryOnFailure = false,
+        }, currentUser);
+    }
+
+    private static string RequireApprovedConnection()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved disposable LocalDB database.");
+        var builder = new SqlConnectionStringBuilder(connectionString);
+        if (!builder.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(builder.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal) ||
+            !builder.IntegratedSecurity)
+        {
+            throw new InvalidOperationException(
+                $"{ConnectionVariable} requires LocalDB, integrated security, and database {ApprovedDatabase}.");
+        }
+
+        return connectionString;
+    }
+
+    private sealed class FailNamedResourceOnceInterceptor(string resourceName) : SaveChangesInterceptor
+    {
+        private int _hasFailed;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var shouldFail = eventData.Context?.ChangeTracker
+                .Entries<SchedulableResource>()
+                .Any(entry => entry.State == EntityState.Added && entry.Entity.Name == resourceName) == true;
+
+            if (shouldFail && Interlocked.Exchange(ref _hasFailed, 1) == 0)
+                throw new InvalidOperationException("Synthetic persistence failure.");
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class TwoSaveBarrierInterceptor : SaveChangesInterceptor
+    {
+        private int _arrivals;
+        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _arrivals) == 2)
+                _bothArrived.TrySetResult();
+            await _bothArrived.Task.WaitAsync(cancellationToken);
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+}
+
+public sealed class VenueSqlServerFactAttribute : FactAttribute
+{
+    public VenueSqlServerFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
+                VenueSqlServerAcceptanceTests.ConnectionVariable)))
+        {
+            Skip = "Requires the explicitly configured disposable Venue SQL Server LocalDB database.";
+        }
     }
 }

@@ -45,7 +45,11 @@ public sealed class PartyPersonMappingRule : IDeclaredObjectMappingRule
                 entity.DateOfBirth,
                 entity.IsMinor,
                 entity.CreatedAt,
-                entity.FullName
+                entity.FullName,
+                entity.GivenName,
+                entity.MiddleNames,
+                entity.FamilyName,
+                entity.ModifiedAt
             );
         }
 

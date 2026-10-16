@@ -38,12 +38,20 @@ public sealed class GetPartyRelationshipsQueryHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            tenantId.Value,
-            request.Page,
-            request.PageSize,
-            request.Search,
-            ct);
+        var (items, totalCount) = request.PartyId.HasValue
+            ? await _repository.GetPagedAsync(
+                tenantId.Value,
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.PartyId,
+                ct)
+            : await _repository.GetPagedAsync(
+                tenantId.Value,
+                request.Page,
+                request.PageSize,
+                request.Search,
+                ct);
 
         var dtos = _mapper.Map<List<PartyRelationshipListResponse>>(items);
         return new PagedResult<PartyRelationshipListResponse>(

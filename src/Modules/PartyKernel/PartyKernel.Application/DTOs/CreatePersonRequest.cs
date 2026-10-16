@@ -19,4 +19,9 @@ public sealed class CreatePersonRequest
 
     [StringLength(150)]
     public string? FamilyName { get; set; }
+
+    public DateTime? DateOfBirth { get; set; }
+
+    public bool IsMinor { get; set; }
 }
+

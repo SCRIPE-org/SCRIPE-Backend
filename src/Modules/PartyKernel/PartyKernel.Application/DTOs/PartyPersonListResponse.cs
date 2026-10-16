@@ -11,5 +11,10 @@ public sealed record PartyPersonListResponse(
     DateTime? DateOfBirth,
     bool IsMinor,
     DateTime CreatedAt,
-    string? FullName = null
+    string? FullName = null,
+    string? GivenName = null,
+    string? MiddleNames = null,
+    string? FamilyName = null,
+    DateTime? ModifiedAt = null
 );
+

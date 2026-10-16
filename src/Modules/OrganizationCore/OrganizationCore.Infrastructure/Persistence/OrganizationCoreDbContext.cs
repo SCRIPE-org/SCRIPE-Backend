@@ -4,7 +4,6 @@ using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Core.Application.Search;
 using OrganizationCore.Infrastructure.Persistence.Entities;
-using System.Text;
 
 namespace OrganizationCore.Infrastructure.Persistence;
 
@@ -95,10 +94,13 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
 
             branch.NormalizedSearchName = normalized.Value;
             branch.SearchProfileVersion = MultilingualSearchNormalizer.CurrentProfileVersion;
+            entry.Property<int?>("CandidateIndexVersion").CurrentValue =
+                BranchSearchCandidateTerms.CurrentIndexVersion;
             if (entry.State == EntityState.Modified)
             {
                 entry.Property(entity => entity.NormalizedSearchName).IsModified = true;
                 entry.Property(entity => entity.SearchProfileVersion).IsModified = true;
+                entry.Property<int?>("CandidateIndexVersion").IsModified = true;
             }
 
             if (branch.IsDeleted)
@@ -120,25 +122,7 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
     }
 
     private static IReadOnlyCollection<string> BuildSearchTerms(IReadOnlyList<string> tokens)
-    {
-        var terms = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var token in tokens)
-        {
-            var runes = token.EnumerateRunes().ToArray();
-            if (runes.Length < 3)
-            {
-                terms.Add(token);
-                continue;
-            }
-
-            for (var index = 0; index <= runes.Length - 3; index++)
-            {
-                terms.Add(string.Concat(runes.Skip(index).Take(3).Select(rune => rune.ToString())));
-            }
-        }
-
-        return terms;
-    }
+        => BranchSearchCandidateTerms.BuildIndexTerms(tokens);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

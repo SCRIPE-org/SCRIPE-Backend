@@ -99,7 +99,9 @@ namespace Identity.Application.Services;
 /// enumerate, and neither is needed in order to grey out a row.
 /// </para>
 /// </summary>
-public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEntityLookupProvider
+public sealed class IdentityAdminLookupProvider(
+    IAdminRepository admins,
+    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
 {
     public const string AdminKey = "identity.admin";
 
@@ -110,6 +112,14 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        if (restricted.Overlaps(AdminSearchOrProjectionFields))
+        {
+            // Admin search also matches Email, even though Email is intentionally not projected.
+            // A protected predicate field must not influence candidates or TotalCount.
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         if (!string.Equals(request.EntityTypeKey, AdminKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
@@ -169,6 +179,12 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
     public async Task<EntityLookupRow?> ResolveAsync(
         string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        if (restricted.Overlaps(AdminProjectionFields))
+        {
+            return null;
+        }
+
         if (!string.Equals(entityTypeKey, AdminKey, StringComparison.OrdinalIgnoreCase))
         {
             // Same fail-closed guard as SearchAsync's, for the same reason.
@@ -207,6 +223,20 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
         // here substitutes the caller's own tenant for a missing one, which is the only way a row
         // could be smuggled past EntityLookupScope.Permits.
         admin.TenantId);
+
+    private static readonly HashSet<string> AdminProjectionFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(Domain.Entities.Admin.FirstName),
+        nameof(Domain.Entities.Admin.LastName),
+        nameof(Domain.Entities.Admin.Username),
+        nameof(Domain.Entities.Admin.IsActive),
+    };
+
+    private static readonly HashSet<string> AdminSearchOrProjectionFields =
+        new(AdminProjectionFields, StringComparer.OrdinalIgnoreCase)
+        {
+            nameof(Domain.Entities.Admin.Email),
+        };
 
     /// <summary>
     /// Never returns blank. Falls back through the username before the id, like

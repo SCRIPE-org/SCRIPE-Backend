@@ -25,4 +25,12 @@ public interface ITeamRepository : IRepository<Team, Guid>
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Resolve a team only within the tenant set authorized by the entity lookup registry.
+    /// </summary>
+    Task<Team?> GetLookupByIdAsync(
+        Guid teamId,
+        IReadOnlyList<Guid>? tenantIds,
+        CancellationToken ct = default);
 }

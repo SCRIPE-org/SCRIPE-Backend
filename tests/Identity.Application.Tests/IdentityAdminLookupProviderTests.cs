@@ -49,6 +49,7 @@ public class IdentityAdminLookupProviderTests
         EntityLookupScope.ForTenants([CallerTenant]);
 
     private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
 
@@ -64,11 +65,53 @@ public class IdentityAdminLookupProviderTests
 
     public IdentityAdminLookupProviderTests()
     {
+        _restrictedFields.GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         new IdentityEntityTypeCatalog().Register(_entityTypes);
         ScopedTo(DataScope.OwnTenant, CallerTenant);
     }
 
-    private IdentityAdminLookupProvider Provider() => new(_admins);
+    private IdentityAdminLookupProvider Provider() => new(_admins, _restrictedFields);
+
+    private void Restrict(params string[] fields) =>
+        _restrictedFields.GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
+
+    [Theory]
+    [InlineData(nameof(Admin.Email))]
+    [InlineData(nameof(Admin.FirstName))]
+    [InlineData(nameof(Admin.Username))]
+    [InlineData(nameof(Admin.IsActive))]
+    public async Task Search_fails_closed_before_matching_or_counting_restricted_fields(string field)
+    {
+        Restrict(field);
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, "protected", 1, 20),
+            EntityLookupScope.ForTenants([CallerTenant]),
+            default);
+
+        page.Items.Should().BeEmpty();
+        page.TotalCount.Should().Be(0);
+        await _admins.DidNotReceive().GetPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
+            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Resolve_does_not_return_a_label_when_a_projected_admin_field_is_restricted()
+    {
+        Restrict(nameof(Admin.FirstName));
+        var admin = MakeAdmin();
+        _admins.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var row = await Provider().ResolveAsync(
+            IdentityAdminLookupProvider.AdminKey, admin.Id,
+            EntityLookupScope.ForTenants([CallerTenant]), default);
+
+        row.Should().BeNull();
+        await _admins.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 
     private EntityLookupRegistry Registry() => new(
         [Provider()], _entityTypes, _currentUser, _dataScope,

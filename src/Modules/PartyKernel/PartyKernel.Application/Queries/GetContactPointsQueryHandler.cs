@@ -56,11 +56,18 @@ public sealed class GetContactPointsQueryHandler
                 "Contact point search is unavailable because the contact value field is restricted.");
         }
 
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            ct);
+        var (items, totalCount) = request.PartyId.HasValue
+            ? await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.PartyId,
+                ct)
+            : await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                ct);
 
         var dtos = _mapper.Map<List<ContactPointListResponse>>(items);
         if (valueRestricted)

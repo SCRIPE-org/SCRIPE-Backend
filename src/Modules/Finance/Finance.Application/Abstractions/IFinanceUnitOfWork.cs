@@ -9,6 +9,15 @@ namespace Finance.Application.Abstractions;
 /// </summary>
 public interface IFinanceUnitOfWork : IUnitOfWork
 {
+    /// <summary>Checks whether this Finance consumer durably handled the event.</summary>
+    Task<bool> HasConsumedEventAsync(Guid eventId, string consumerName, CancellationToken ct = default);
+
+    /// <summary>
+    /// Tracks the consumer receipt in the Finance context. The receipt is committed atomically
+    /// with the handler's business changes by the next SaveChanges call.
+    /// </summary>
+    void RecordConsumedEvent(Guid eventId, string consumerName);
+
     /// <summary>Returns true only for a provider-confirmed unique-key violation.</summary>
     bool IsUniqueConstraintViolation(DbUpdateException exception);
 

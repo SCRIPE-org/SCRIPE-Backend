@@ -132,28 +132,117 @@ public class OutboxTableInitializer : IHostedService
 
     private async Task EnsurePostgreSqlTablesAsync(BaseDbContext db, string ctx, CancellationToken ct)
     {
+        // Earlier initializer versions created quoted PascalCase names, while
+        // DatabaseConventions maps PostgreSQL entities and columns to snake_case. Rename the
+        // legacy objects in place so pending messages remain visible to EF and the processor.
+        // If both layouts exist, stop rather than silently choosing one and stranding messages.
         await db.Database.ExecuteSqlRawAsync("""
-            CREATE TABLE IF NOT EXISTS "OutboxMessages" (
-                "Id"          UUID            NOT NULL,
-                "Type"        VARCHAR(500)    NOT NULL,
-                "Content"     TEXT            NOT NULL,
-                "OccurredOn"  TIMESTAMP       NOT NULL,
-                "ProcessedOn" TIMESTAMP       NULL,
-                "RetryCount"  INTEGER         NOT NULL DEFAULT 0,
-                "Error"       TEXT            NULL,
-                CONSTRAINT "PK_OutboxMessages" PRIMARY KEY ("Id")
-            );
-            CREATE INDEX IF NOT EXISTS "IX_OutboxMessages_ProcessedOn" ON "OutboxMessages" ("ProcessedOn");
+            DO $$
+            BEGIN
+                IF to_regclass('"OutboxMessages"') IS NOT NULL
+                   AND to_regclass('outbox_messages') IS NOT NULL THEN
+                    RAISE EXCEPTION 'Both legacy and current outbox tables exist; operator reconciliation is required.';
+                END IF;
+
+                IF to_regclass('"InboxMessages"') IS NOT NULL
+                   AND to_regclass('inbox_messages') IS NOT NULL THEN
+                    RAISE EXCEPTION 'Both legacy and current inbox tables exist; operator reconciliation is required.';
+                END IF;
+
+                IF to_regclass('"OutboxMessages"') IS NOT NULL THEN
+                    ALTER TABLE "OutboxMessages" RENAME TO outbox_messages;
+                END IF;
+
+                IF to_regclass('"InboxMessages"') IS NOT NULL THEN
+                    ALTER TABLE "InboxMessages" RENAME TO inbox_messages;
+                END IF;
+
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'outbox_messages'
+                             AND column_name = 'Id') THEN
+                    ALTER TABLE outbox_messages RENAME COLUMN "Id" TO id;
+                END IF;
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'outbox_messages'
+                             AND column_name = 'Type') THEN
+                    ALTER TABLE outbox_messages RENAME COLUMN "Type" TO type;
+                END IF;
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'outbox_messages'
+                             AND column_name = 'Content') THEN
+                    ALTER TABLE outbox_messages RENAME COLUMN "Content" TO content;
+                END IF;
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'outbox_messages'
+                             AND column_name = 'OccurredOn') THEN
+                    ALTER TABLE outbox_messages RENAME COLUMN "OccurredOn" TO occurred_on;
+                END IF;
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'outbox_messages'
+                             AND column_name = 'ProcessedOn') THEN
+                    ALTER TABLE outbox_messages RENAME COLUMN "ProcessedOn" TO processed_on;
+                END IF;
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'outbox_messages'
+                             AND column_name = 'RetryCount') THEN
+                    ALTER TABLE outbox_messages RENAME COLUMN "RetryCount" TO retry_count;
+                END IF;
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'outbox_messages'
+                             AND column_name = 'Error') THEN
+                    ALTER TABLE outbox_messages RENAME COLUMN "Error" TO error;
+                END IF;
+
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'inbox_messages'
+                             AND column_name = 'EventId') THEN
+                    ALTER TABLE inbox_messages RENAME COLUMN "EventId" TO event_id;
+                END IF;
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'inbox_messages'
+                             AND column_name = 'HandlerName') THEN
+                    ALTER TABLE inbox_messages RENAME COLUMN "HandlerName" TO handler_name;
+                END IF;
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = current_schema()
+                             AND table_name = 'inbox_messages'
+                             AND column_name = 'ProcessedOn') THEN
+                    ALTER TABLE inbox_messages RENAME COLUMN "ProcessedOn" TO processed_on;
+                END IF;
+            END $$;
             """, ct);
 
         await db.Database.ExecuteSqlRawAsync("""
-            CREATE TABLE IF NOT EXISTS "InboxMessages" (
-                "EventId"     UUID            NOT NULL,
-                "HandlerName" VARCHAR(500)    NOT NULL,
-                "ProcessedOn" TIMESTAMP       NOT NULL,
-                CONSTRAINT "PK_InboxMessages" PRIMARY KEY ("EventId", "HandlerName")
+            CREATE TABLE IF NOT EXISTS "outbox_messages" (
+                "id"          UUID            NOT NULL,
+                "type"        VARCHAR(500)    NOT NULL,
+                "content"     TEXT            NOT NULL,
+                "occurred_on" TIMESTAMP       NOT NULL,
+                "processed_on" TIMESTAMP      NULL,
+                "retry_count" INTEGER         NOT NULL DEFAULT 0,
+                "error"       TEXT            NULL,
+                CONSTRAINT "PK_OutboxMessages" PRIMARY KEY ("id")
             );
-            CREATE INDEX IF NOT EXISTS "IX_InboxMessages_ProcessedOn" ON "InboxMessages" ("ProcessedOn");
+            CREATE INDEX IF NOT EXISTS "IX_OutboxMessages_ProcessedOn" ON "outbox_messages" ("processed_on");
+            """, ct);
+
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "inbox_messages" (
+                "event_id"     UUID            NOT NULL,
+                "handler_name" VARCHAR(500)    NOT NULL,
+                "processed_on" TIMESTAMP       NOT NULL,
+                CONSTRAINT "PK_InboxMessages" PRIMARY KEY ("event_id", "handler_name")
+            );
+            CREATE INDEX IF NOT EXISTS "IX_InboxMessages_ProcessedOn" ON "inbox_messages" ("processed_on");
             """, ct);
 
         _logger.LogDebug("Outbox tables ensured for {Context} (PostgreSql)", ctx);

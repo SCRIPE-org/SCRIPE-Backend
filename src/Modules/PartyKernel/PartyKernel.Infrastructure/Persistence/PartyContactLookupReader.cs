@@ -18,7 +18,8 @@ public sealed class PartyContactLookupReader(PartyKernelDbContext context) : IPa
         string? search,
         CancellationToken ct = default)
     {
-        var queryText = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var rawQuery = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var queryText = rawQuery?.ToLowerInvariant();
         IQueryable<PartyContactLookupRecord> query;
 
         if (type == PartyType.Person)
@@ -30,14 +31,15 @@ public sealed class PartyContactLookupReader(PartyKernelDbContext context) : IPa
                     party => party.Id,
                     person => person.PartyId,
                     (party, person) => new { party, person })
-                .Where(pair => queryText == null ||
-                    pair.party.DisplayName.Contains(queryText) ||
-                    (pair.person.FullName != null && pair.person.FullName.Contains(queryText)) ||
-                    (pair.person.FullName == null && pair.person.FirstName != null && pair.person.FirstName.Contains(queryText)) ||
-                    (pair.person.FullName == null && pair.person.LastName != null && pair.person.LastName.Contains(queryText)) ||
-                    (pair.person.GivenName != null && pair.person.GivenName.Contains(queryText)) ||
-                    (pair.person.MiddleNames != null && pair.person.MiddleNames.Contains(queryText)) ||
-                    (pair.person.FamilyName != null && pair.person.FamilyName.Contains(queryText)))
+                .Where(pair => rawQuery == null ||
+                    pair.party.DisplayName.Contains(rawQuery) ||
+                    pair.party.DisplayName.ToLower().Contains(queryText!) ||
+                    (pair.person.FullName != null && (pair.person.FullName.Contains(rawQuery) || pair.person.FullName.ToLower().Contains(queryText!))) ||
+                    (pair.person.FullName == null && pair.person.FirstName != null && (pair.person.FirstName.Contains(rawQuery) || pair.person.FirstName.ToLower().Contains(queryText!))) ||
+                    (pair.person.FullName == null && pair.person.LastName != null && (pair.person.LastName.Contains(rawQuery) || pair.person.LastName.ToLower().Contains(queryText!))) ||
+                    (pair.person.GivenName != null && (pair.person.GivenName.Contains(rawQuery) || pair.person.GivenName.ToLower().Contains(queryText!))) ||
+                    (pair.person.MiddleNames != null && (pair.person.MiddleNames.Contains(rawQuery) || pair.person.MiddleNames.ToLower().Contains(queryText!))) ||
+                    (pair.person.FamilyName != null && (pair.person.FamilyName.Contains(rawQuery) || pair.person.FamilyName.ToLower().Contains(queryText!))))
                 .OrderByDescending(pair => pair.party.CreatedAt)
                 .ThenBy(pair => pair.party.Id)
                 .Select(pair => new PartyContactLookupRecord(
@@ -53,8 +55,11 @@ public sealed class PartyContactLookupReader(PartyKernelDbContext context) : IPa
                     party => party.Id,
                     organization => organization.PartyId,
                     (party, organization) => new { party, organization })
-                .Where(pair => queryText == null || pair.party.DisplayName.Contains(queryText) ||
-                    pair.organization.LegalName.Contains(queryText))
+                .Where(pair => rawQuery == null ||
+                    pair.party.DisplayName.Contains(rawQuery) ||
+                    pair.party.DisplayName.ToLower().Contains(queryText!) ||
+                    pair.organization.LegalName.Contains(rawQuery) ||
+                    pair.organization.LegalName.ToLower().Contains(queryText!))
                 .OrderByDescending(pair => pair.party.CreatedAt)
                 .ThenBy(pair => pair.party.Id)
                 .Select(pair => new PartyContactLookupRecord(

@@ -1,0 +1,151 @@
+using Core.Infrastructure.Architecture;
+using Hrms.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Hrms.Infrastructure.Persistence.Seeding;
+
+/// <summary>
+/// Development data seeder for HRMS module.
+/// Seeds staff members, employment records, qualifications, and department assignments
+/// for coaches and sports medical personnel across clubs.
+/// </summary>
+public class HrmsDevDataSeeder : IModuleDevDataSeeder
+{
+    public string ModuleName => "Hrms";
+    public int Order => 90;
+
+    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
+    {
+        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("HrmsDevDataSeeder");
+        using var scope = serviceProvider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<HrmsDbContext>();
+
+        var staffConfigs = new[]
+        {
+            new
+            {
+                Id = DevSeedConstants.CoachTarekStaffId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                FirstName = "Tarek",
+                LastName = "El-Sayed",
+                Email = "tarek.sayed@scripe-dev.local",
+                JobTitle = "Head Academy Football Coach",
+                EmploymentType = "FullTime",
+                QualificationTitle = "UEFA Pro Coaching License",
+                Institution = "UEFA / Royal Dutch Football Association (KNVB)",
+                UnitId = "ORG-AHLY-FOOTBALL-ACADEMY"
+            },
+            new
+            {
+                Id = DevSeedConstants.PhysioSarahStaffId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                FirstName = "Sarah",
+                LastName = "Jenkins",
+                Email = "sarah.jenkins@scripe-dev.local",
+                JobTitle = "Lead Sports Physiotherapist",
+                EmploymentType = "FullTime",
+                QualificationTitle = "Doctor of Physical Therapy (DPT)",
+                Institution = "King's College London - Sports Medicine Institute",
+                UnitId = "ORG-FALCON-MED-PERF"
+            },
+            new
+            {
+                Id = DevSeedConstants.CoachKarimStaffId,
+                TenantId = DevSeedConstants.FalconTenantId,
+                FirstName = "Karim",
+                LastName = "Bennani",
+                Email = "karim.bennani@scripe-dev.local",
+                JobTitle = "Senior Racquet & Padel Director",
+                EmploymentType = "Contract",
+                QualificationTitle = "FIP Master Padel Coach Certification",
+                Institution = "International Padel Federation (FIP)",
+                UnitId = "ORG-FALCON-RACQUET-DEPT"
+            }
+        };
+
+        foreach (var sc in staffConfigs)
+        {
+            // 1. Staff Member
+            var staff = await context.StaffMembers.FirstOrDefaultAsync(s => s.Id == sc.Id, ct);
+            if (staff == null)
+            {
+                staff = new StaffMember
+                {
+                    Id = sc.Id,
+                    TenantId = sc.TenantId,
+                    FirstName = sc.FirstName,
+                    LastName = sc.LastName,
+                    Email = sc.Email,
+                    JobTitle = sc.JobTitle,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-12)
+                };
+                await context.StaffMembers.AddAsync(staff, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            // 2. Employment Record
+            var staffIdStr = sc.Id.ToString();
+            var empRecord = await context.EmploymentRecords
+                .FirstOrDefaultAsync(e => e.StaffMemberId == staffIdStr && e.TenantId == sc.TenantId, ct);
+            if (empRecord == null)
+            {
+                empRecord = new EmploymentRecord
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = sc.TenantId,
+                    StaffMemberId = staffIdStr,
+                    EmploymentType = sc.EmploymentType,
+                    StartDate = DateTime.UtcNow.AddYears(-2),
+                    EndDate = null,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-12)
+                };
+                await context.EmploymentRecords.AddAsync(empRecord, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            // 3. Qualification
+            var qualification = await context.Qualifications
+                .FirstOrDefaultAsync(q => q.StaffMemberId == staffIdStr && q.Title == sc.QualificationTitle, ct);
+            if (qualification == null)
+            {
+                qualification = new Qualification
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = sc.TenantId,
+                    StaffMemberId = staffIdStr,
+                    Title = sc.QualificationTitle,
+                    Institution = sc.Institution,
+                    AwardedOn = DateTime.UtcNow.AddYears(-3),
+                    CreatedAt = DateTime.UtcNow.AddMonths(-12)
+                };
+                await context.Qualifications.AddAsync(qualification, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            // 4. Staff Assignment
+            var assignment = await context.StaffAssignments
+                .FirstOrDefaultAsync(a => a.StaffMemberId == staffIdStr && a.OrganizationUnitId == sc.UnitId, ct);
+            if (assignment == null)
+            {
+                assignment = new StaffAssignment
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = sc.TenantId,
+                    StaffMemberId = staffIdStr,
+                    OrganizationUnitId = sc.UnitId,
+                    AssignmentType = "PrimaryDepartment",
+                    ValidFrom = DateTime.UtcNow.AddYears(-2),
+                    ValidTo = null,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-12)
+                };
+                await context.StaffAssignments.AddAsync(assignment, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        logger.LogInformation("Hrms dev data seeding complete ✅");
+    }
+}

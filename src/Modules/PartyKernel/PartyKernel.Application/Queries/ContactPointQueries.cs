@@ -11,7 +11,8 @@ namespace PartyKernel.Application.Queries;
 public sealed record GetContactPointsQuery(
 int Page = 1,
 int PageSize = 20,
-string? Search = null
+string? Search = null,
+Guid? PartyId = null
 ) : IQuery<Result<PagedResult<ContactPointListResponse>>>;
 
 /// <summary>
