@@ -57,9 +57,12 @@ public static class ContactSearchNormalizer
         }
 
         string asciiDomain;
+        string unicodeDomain;
         try
         {
-            asciiDomain = new IdnMapping().GetAscii(domain).ToLowerInvariant();
+            var idn = new IdnMapping();
+            asciiDomain = idn.GetAscii(domain).ToLowerInvariant();
+            unicodeDomain = idn.GetUnicode(asciiDomain).ToLowerInvariant();
         }
         catch (ArgumentException)
         {
@@ -76,7 +79,8 @@ public static class ContactSearchNormalizer
 
         normalized = new NormalizedSearchEmail(
             CurrentEmailProfileVersion,
-            localPart + "@" + asciiDomain);
+            localPart + "@" + asciiDomain,
+            localPart + "@" + unicodeDomain);
         return true;
     }
 
@@ -205,7 +209,11 @@ public static class ContactSearchNormalizer
 /// <summary>A versioned, conservative email search key; it is not a verified mailbox identity.</summary>
 /// <param name="ProfileVersion">The normalization rules used to produce the key.</param>
 /// <param name="SearchKey">The unchanged local part joined to a lower-case IDNA ASCII domain.</param>
-public readonly record struct NormalizedSearchEmail(int ProfileVersion, string SearchKey);
+/// <param name="UnicodeSearchKey">The unchanged local part joined to the equivalent lower-case Unicode domain; a query alias, not an identity key.</param>
+public readonly record struct NormalizedSearchEmail(
+    int ProfileVersion,
+    string SearchKey,
+    string UnicodeSearchKey);
 
 /// <summary>Describes whether a phone value is safe to use as an exact region-scoped search key.</summary>
 public enum PhoneSearchNormalizationStatus

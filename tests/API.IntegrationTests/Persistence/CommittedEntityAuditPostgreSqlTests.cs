@@ -8,6 +8,7 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -102,6 +103,30 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
     public async Task Venue_change_flows_through_its_postgresql_outbox_to_central_audit_and_redelivers_once()
     {
         var venueConnectionString = RequireVenueScratchConnection();
+        await VerifyCommittedAuditOutboxRedeliveryAsync(
+            venueConnectionString,
+            typeof(PostgreSqlVenueDbContext),
+            (tenantId, actorId, interceptors) =>
+                CreateVenueContext(venueConnectionString, tenantId, actorId, interceptors));
+    }
+
+    [ApiPostgreSqlScratchFact]
+    public async Task Venue_change_flows_through_its_sqlserver_outbox_to_central_audit_and_redelivers_once()
+    {
+        var venueConnectionString = RequireVenueSqlServerScratchConnection();
+        await VerifyCommittedAuditOutboxRedeliveryAsync(
+            venueConnectionString,
+            typeof(SqlServerVenueDbContext),
+            (tenantId, actorId, interceptors) =>
+                CreateSqlServerVenueContext(venueConnectionString, tenantId, actorId, interceptors));
+    }
+
+    private async Task VerifyCommittedAuditOutboxRedeliveryAsync<TContext>(
+        string venueConnectionString,
+        Type contextType,
+        Func<Guid, Guid, IInterceptor[], TContext> createVenueContext)
+        where TContext : BaseDbContext
+    {
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         var resource = new SchedulableResource
@@ -112,7 +137,7 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
             Name = $"Synthetic Venue audit delivery {Guid.NewGuid():N}",
         };
 
-        await using (var migrationContext = CreateVenueContext(venueConnectionString, tenantId, actorId))
+        await using (var migrationContext = createVenueContext(tenantId, actorId, []))
         {
             await migrationContext.Database.MigrateAsync();
         }
@@ -121,12 +146,13 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
             Factory.Services.GetRequiredService<IServiceScopeFactory>());
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var auditEventId = Guid.Empty;
+        var sensitiveSentinel = $"outbox-sensitive-{Guid.NewGuid():N}";
+        var processorLogger = new OutboxProcessorFailureLogger();
         try
         {
-            await using (var venueContext = CreateVenueContext(
-                             venueConnectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (var venueContext = createVenueContext(tenantId, actorId, [auditInterceptor, transactionInterceptor]))
             {
-                venueContext.SchedulableResources.Add(resource);
+                venueContext.Set<SchedulableResource>().Add(resource);
                 await venueContext.SaveChangesAsync();
                 var message = await venueContext.OutboxMessages.AsNoTracking()
                     .Where(row => row.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
@@ -141,33 +167,39 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 
             await using var apiPublisherScope = Factory.Services.CreateAsyncScope();
             var apiPublisher = apiPublisherScope.ServiceProvider.GetRequiredService<IDomainEventPublisher>();
-            var failOnceAfterCommitPublisher = new FailOnceAfterCommitDomainEventPublisher(apiPublisher);
+            var failOnceAfterCommitPublisher = new FailOnceAfterCommitDomainEventPublisher(apiPublisher, sensitiveSentinel);
             var processorServices = new ServiceCollection();
             processorServices.AddSingleton<IDistributedLock>(
                 new Core.Infrastructure.Locking.InMemoryDistributedLock(
                     NullLogger<Core.Infrastructure.Locking.InMemoryDistributedLock>.Instance));
-            processorServices.AddScoped<PostgreSqlVenueDbContext>(
-                _ => CreateVenueContext(venueConnectionString, tenantId, actorId, auditInterceptor, transactionInterceptor));
+            processorServices.AddScoped(
+                contextType,
+                _ => createVenueContext(tenantId, actorId, [auditInterceptor, transactionInterceptor]));
             processorServices.AddScoped<IDomainEventPublisher>(_ => failOnceAfterCommitPublisher);
             await using var processorProvider = processorServices.BuildServiceProvider();
             var registry = new OutboxContextRegistry(
-                [new OutboxContextRegistration(typeof(PostgreSqlVenueDbContext))]);
+                [new OutboxContextRegistration(contextType)]);
             var processor = new OutboxProcessorJob(
                 processorProvider.GetRequiredService<IServiceScopeFactory>(),
                 registry,
                 processorProvider.GetRequiredService<IDistributedLock>(),
-                NullLogger<OutboxProcessorJob>.Instance);
+                processorLogger);
 
             await processor.ExecuteAsync();
 
-            await using (var verification = CreateVenueContext(venueConnectionString, tenantId, actorId))
+            await using (var verification = createVenueContext(tenantId, actorId, []))
             {
                 var message = await verification.OutboxMessages.AsNoTracking()
                     .SingleAsync(row => row.Id == auditEventId);
                 Assert.Null(message.ProcessedOn);
                 Assert.Equal(1, message.RetryCount);
-                Assert.StartsWith("TimeoutException", message.Error);
+                Assert.Equal("TimeoutException", message.Error);
+                Assert.DoesNotContain(sensitiveSentinel, message.Error, StringComparison.Ordinal);
             }
+
+            Assert.DoesNotContain(processorLogger.Entries,
+                entry => entry.Contains(sensitiveSentinel, StringComparison.Ordinal));
+            Assert.All(processorLogger.Exceptions, exception => Assert.Null(exception));
 
             await using (var centralScope = Factory.Services.CreateAsyncScope())
             {
@@ -180,7 +212,7 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 
             await processor.ExecuteAsync();
 
-            await using (var verification = CreateVenueContext(venueConnectionString, tenantId, actorId))
+            await using (var verification = createVenueContext(tenantId, actorId, []))
             {
                 var message = await verification.OutboxMessages.AsNoTracking()
                     .SingleAsync(row => row.Id == auditEventId);
@@ -198,8 +230,8 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
         }
         finally
         {
-            await using var venueCleanup = CreateVenueContext(venueConnectionString, tenantId, actorId);
-            await venueCleanup.SchedulableResources.IgnoreQueryFilters()
+            await using var venueCleanup = createVenueContext(tenantId, actorId, []);
+            await venueCleanup.Set<SchedulableResource>().IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resource.Id)
                 .ExecuteDeleteAsync();
             await venueCleanup.OutboxMessages
@@ -244,6 +276,33 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
         }, currentUser);
     }
 
+    private static SqlServerVenueDbContext CreateSqlServerVenueContext(
+        string connectionString,
+        Guid tenantId,
+        Guid actorId,
+        params IInterceptor[] interceptors)
+    {
+        var options = new DbContextOptionsBuilder<SqlServerVenueDbContext>()
+            .UseSqlServer(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(SqlServerVenueDbContext).Assembly.GetName().Name));
+        if (interceptors.Length > 0)
+        {
+            options.AddInterceptors(interceptors);
+        }
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        currentUser.Id.Returns(actorId);
+        return new SqlServerVenueDbContext(options.Options, new DatabaseOptions
+        {
+            Mode = "Multi",
+            Provider = "SqlServer",
+            ConnectionString = connectionString,
+            EnableRetryOnFailure = false,
+        }, currentUser);
+    }
+
     private static string RequireVenueScratchConnection()
     {
         var connectionString = Environment.GetEnvironmentVariable("SCRIPE_VENUE_POSTGRESQL_TEST");
@@ -265,6 +324,27 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
         return connectionString;
     }
 
+    private static string RequireVenueSqlServerScratchConnection()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("SCRIPE_VENUE_SQLSERVER_TEST");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Set SCRIPE_VENUE_SQLSERVER_TEST to the approved disposable Venue SQL Server LocalDB database.");
+        }
+
+        var parsed = new SqlConnectionStringBuilder(connectionString);
+        if (!parsed.DataSource.Contains("(localdb)\\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase) ||
+            !parsed.IntegratedSecurity ||
+            !string.Equals(parsed.InitialCatalog, "SCRIPE_SHARED_SF_VENUE_SQLSERVER_TEST", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "Venue audit delivery acceptance requires the exact approved SQL Server LocalDB scratch database.");
+        }
+
+        return connectionString;
+    }
+
     private static string GetErrorType(string? error) =>
         string.IsNullOrWhiteSpace(error) ? "none" : error.Split(':', 2)[0];
 }
@@ -272,6 +352,8 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 internal sealed class OutboxProcessorFailureLogger : ILogger<OutboxProcessorJob>
 {
     public List<string> Failures { get; } = [];
+    public List<string> Entries { get; } = [];
+    public List<Exception?> Exceptions { get; } = [];
 
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -284,9 +366,11 @@ internal sealed class OutboxProcessorFailureLogger : ILogger<OutboxProcessorJob>
         Exception? exception,
         Func<TState, Exception?, string> formatter)
     {
-        if (exception is not null)
+        Entries.Add(formatter(state, exception));
+        Exceptions.Add(exception);
+        if (logLevel >= LogLevel.Warning)
         {
-            Failures.Add($"{state}: {exception.GetType().Name}");
+            Failures.Add(Entries[^1]);
         }
     }
 }
@@ -303,7 +387,9 @@ public sealed class ApiPostgreSqlScratchFactAttribute : FactAttribute
 }
 
 /// <summary>Simulates a lost publish acknowledgment after the receiver's database commit.</summary>
-internal sealed class FailOnceAfterCommitDomainEventPublisher(IDomainEventPublisher inner)
+internal sealed class FailOnceAfterCommitDomainEventPublisher(
+    IDomainEventPublisher inner,
+    string sensitiveSentinel)
     : IDomainEventPublisher
 {
     private int _shouldFail = 1;
@@ -314,7 +400,7 @@ internal sealed class FailOnceAfterCommitDomainEventPublisher(IDomainEventPublis
         await inner.PublishAsync(domainEvent, ct);
         if (Interlocked.Exchange(ref _shouldFail, 0) == 1)
         {
-            throw new TimeoutException("Synthetic acknowledgment loss after central audit commit.");
+            throw new TimeoutException($"Synthetic acknowledgment loss {sensitiveSentinel} after central audit commit.");
         }
     }
 

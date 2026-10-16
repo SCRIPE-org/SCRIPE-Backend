@@ -113,6 +113,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         foreach (var sub in subscriptions)
         {
             var existing = await context.TenantSubscriptions
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(s => s.TenantId == sub.TenantId, ct);
 
             if (existing == null)
@@ -143,7 +144,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        var features = await context.Features.AsNoTracking().ToListAsync(ct);
+        var features = await context.Features.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
         if (features.Count == 0) return;
 
         var maxResourceFeature = features.FirstOrDefault(f =>
@@ -158,6 +159,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         }
 
         var existingOverride = await context.TenantFeatureOverrides
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(o => o.TenantId == DevSeedConstants.AhlyTenantId && o.FeatureId == maxResourceFeature.Id, ct);
 
         if (existingOverride == null)
@@ -233,7 +235,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var lead in sampleLeads)
         {
-            if (!await context.PlatformLeads.AnyAsync(l => l.Email == lead.Email, ct))
+            if (!await context.PlatformLeads.IgnoreQueryFilters().AnyAsync(l => l.Email == lead.Email, ct))
             {
                 await context.PlatformLeads.AddAsync(new PlatformLead
                 {
@@ -313,7 +315,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         // 2. Tenant Plans
         var ahlyProPlan = new TenantPlan
         {
-            Id = new("11111111-c1a1-c1a1-c1a1-111111111111"),
+            Id = new("52df5c32-b7a1-4328-9844-42b78b056157"),
             TenantId = DevSeedConstants.AhlyTenantId,
             Name = "Academy Pro Annual",
             DisplayNameEn = "Academy Annual Pro",
@@ -331,7 +333,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
 
         var ahlyYouthPlan = new TenantPlan
         {
-            Id = new("11111111-c1a2-c1a2-c1a2-111111111111"),
+            Id = new("a1f1e9c2-5e69-4250-93bf-474cbe1f1bcf"),
             TenantId = DevSeedConstants.AhlyTenantId,
             Name = "Youth Academy Starter",
             DisplayNameEn = "Youth Academy Starter",
@@ -349,7 +351,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
 
         var falconProPlan = new TenantPlan
         {
-            Id = new("33333333-c1a1-c1a1-c1a1-333333333333"),
+            Id = new("e8b15d9a-5b1b-4171-8bc6-df9195b0f4ef"),
             TenantId = DevSeedConstants.FalconTenantId,
             Name = "Falcon Pro Racquet",
             DisplayNameEn = "Falcon Pro Tennis & Padel",
@@ -451,9 +453,9 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             return;
         }
 
-        var ahlyYouthPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("11111111-c1a2-c1a2-c1a2-111111111111"), ct);
-        var ahlyProPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("11111111-c1a1-c1a1-c1a1-111111111111"), ct);
-        var falconPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("33333333-c1a1-c1a1-c1a1-333333333333"), ct);
+        var ahlyYouthPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("a1f1e9c2-5e69-4250-93bf-474cbe1f1bcf"), ct);
+        var ahlyProPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("52df5c32-b7a1-4328-9844-42b78b056157"), ct);
+        var falconPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("e8b15d9a-5b1b-4171-8bc6-df9195b0f4ef"), ct);
 
         if (ahlyYouthPlan == null || ahlyProPlan == null || falconPlan == null)
         {

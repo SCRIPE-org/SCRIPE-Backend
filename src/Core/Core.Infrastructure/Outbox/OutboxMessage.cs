@@ -37,7 +37,7 @@ public class OutboxMessage
     public int RetryCount { get; set; }
 
     /// <summary>
-    /// Last error message (if publish failed)
+    /// Safe failure diagnostic, such as an exception type or fixed code. Never stores exception message text.
     /// </summary>
     public string? Error { get; set; }
 }

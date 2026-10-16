@@ -49,7 +49,7 @@ public class HrmsStaffLookupProviderTests
         _staff.GetLookupPagedAsync(
                 Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
                 Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
-                Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                Arg.Any<bool>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<StaffMember>)items, items.Length));
 
     private static StaffMember Staff(string first, string last, string? jobTitle = null) =>
@@ -82,7 +82,7 @@ public class HrmsStaffLookupProviderTests
         await _staff.DidNotReceive().GetLookupPagedAsync(
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<string?>(),
             Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -140,7 +140,31 @@ public class HrmsStaffLookupProviderTests
         await _staff.Received(1).GetLookupPagedAsync(
             2, 15, "ahm", Arg.Any<string?>(), Arg.Any<string?>(),
             Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { TenantId })),
-            false, Arg.Any<CancellationToken>());
+            false, Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Search_adds_profiled_ascii_and_unicode_aliases_for_a_valid_idn_email()
+    {
+        Returns(Staff("Amina", "Coach"));
+        const string asciiEmail = "amina@xn--bcher-kva.de";
+
+        await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, asciiEmail, 1, 20),
+            Scope,
+            default);
+
+        await _staff.Received(1).GetLookupPagedAsync(
+            1,
+            20,
+            asciiEmail,
+            "FirstName",
+            "asc",
+            Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual([TenantId])),
+            false,
+            Arg.Is<IReadOnlyList<string>?>(aliases => aliases is not null &&
+                aliases.SequenceEqual([asciiEmail, "amina@bücher.de"])),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -157,6 +181,7 @@ public class HrmsStaffLookupProviderTests
             sortDirection: Arg.Is<string?>(s => !string.IsNullOrWhiteSpace(s)),
             tenantIds: Arg.Any<IReadOnlyList<Guid>?>(),
             includePlatformRows: Arg.Any<bool>(),
+            emailSearchAliases: Arg.Any<IReadOnlyList<string>?>(),
             ct: Arg.Any<CancellationToken>());
     }
 
@@ -277,7 +302,7 @@ public class HrmsStaffLookupProviderTests
         await _staff.DidNotReceive().GetLookupPagedAsync(
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
             Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
-            Arg.Any<bool>(), Arg.Any<CancellationToken>());
+            Arg.Any<bool>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -286,7 +311,7 @@ public class HrmsStaffLookupProviderTests
         _staff.GetLookupPagedAsync(
                 Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
                 Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
-                Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                Arg.Any<bool>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<StaffMember>)[Staff("Ahmed", "Ali")], 137));
 
         var page = await Provider().SearchAsync(

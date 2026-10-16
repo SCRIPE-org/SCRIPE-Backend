@@ -110,6 +110,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
         {
             // 1. Legal Entity
             var legalEntity = await context.LegalEntities
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(l => l.TenantId == tc.TenantId, ct);
 
             if (legalEntity == null)
@@ -130,6 +131,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 
             // 2. Business Unit
             var bu = await context.BusinessUnits
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
 
             if (bu == null)
@@ -148,6 +150,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 
             // 3. Branch
             var branch = await context.Branches
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
 
             if (branch == null)
@@ -167,7 +170,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
             }
 
             // 4. Sites (Deterministic IDs for VenueProfile cross-module linkage)
-            var mainSite = await context.Sites.FirstOrDefaultAsync(s => s.Id == tc.MainSiteId, ct);
+            var mainSite = await context.Sites.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == tc.MainSiteId, ct);
             if (mainSite == null)
             {
                 mainSite = new Site
@@ -186,7 +189,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 
             if (tc.SecondSiteId.HasValue && tc.SecondSiteName != null)
             {
-                var secondSite = await context.Sites.FirstOrDefaultAsync(s => s.Id == tc.SecondSiteId.Value, ct);
+                var secondSite = await context.Sites.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == tc.SecondSiteId.Value, ct);
                 if (secondSite == null)
                 {
                     secondSite = new Site
@@ -206,6 +209,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 
             // 5. Department
             var dept = await context.Departments
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(d => d.TenantId == tc.TenantId, ct);
 
             if (dept == null)
@@ -224,6 +228,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 
             // 6. Team
             var team = await context.Teams
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(t => t.TenantId == tc.TenantId, ct);
 
             if (team == null)

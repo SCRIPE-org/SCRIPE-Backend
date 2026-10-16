@@ -28,7 +28,6 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
         {
             new
             {
-                Id = Guid.Parse("11111111-0000-anal-0000-000000000001"),
                 TenantId = (Guid?)DevSeedConstants.AhlyTenantId,
                 EventName = "facility.booking.created",
                 SourceModule = "Venue",
@@ -43,7 +42,6 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("33333333-0000-anal-0000-000000000001"),
                 TenantId = (Guid?)DevSeedConstants.FalconTenantId,
                 EventName = "facility.booking.created",
                 SourceModule = "Venue",
@@ -58,7 +56,6 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("22222222-0000-anal-0000-000000000001"),
                 TenantId = (Guid?)DevSeedConstants.CityTenantId,
                 EventName = "academy.attendance.recorded",
                 SourceModule = "Academy",
@@ -75,12 +72,12 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var ev in events)
         {
-            var existing = await context.AnalyticsEvents.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == ev.Id, ct);
+            var existing = await context.AnalyticsEvents.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.IdempotencyKey == ev.IdempotencyKey, ct);
             if (existing == null)
             {
                 var analyticsEvent = new AnalyticsEvent
                 {
-                    Id = ev.Id,
+                    Id = Guid.NewGuid(),
                     TenantId = ev.TenantId,
                     EventName = ev.EventName,
                     SchemaVersion = 1,
@@ -105,7 +102,6 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
         {
             new
             {
-                Id = Guid.Parse("11111111-0001-anal-0000-000000000001"),
                 TenantId = (Guid?)DevSeedConstants.AhlyTenantId,
                 EventName = "facility.booking.created",
                 BucketDateUtc = yesterdayUtc,
@@ -117,7 +113,6 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("11111111-0001-anal-0000-000000000002"),
                 TenantId = (Guid?)DevSeedConstants.AhlyTenantId,
                 EventName = "finance.invoice.issued",
                 BucketDateUtc = yesterdayUtc,
@@ -129,7 +124,6 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("33333333-0001-anal-0000-000000000001"),
                 TenantId = (Guid?)DevSeedConstants.FalconTenantId,
                 EventName = "facility.booking.created",
                 BucketDateUtc = yesterdayUtc,
@@ -141,7 +135,6 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("22222222-0001-anal-0000-000000000001"),
                 TenantId = (Guid?)DevSeedConstants.CityTenantId,
                 EventName = "academy.attendance.recorded",
                 BucketDateUtc = yesterdayUtc,
@@ -155,12 +148,12 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var dm in metrics)
         {
-            var existing = await context.AnalyticsDailyMetrics.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == dm.Id, ct);
+            var existing = await context.AnalyticsDailyMetrics.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == dm.TenantId && x.EventName == dm.EventName && x.BucketDateUtc == dm.BucketDateUtc, ct);
             if (existing == null)
             {
                 var dailyMetric = new AnalyticsDailyMetric
                 {
-                    Id = dm.Id,
+                    Id = Guid.NewGuid(),
                     TenantId = dm.TenantId,
                     EventName = dm.EventName,
                     BucketDateUtc = dm.BucketDateUtc,

@@ -22,7 +22,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
 
-        var purposes = await context.ConsentPurposes.AsNoTracking().ToListAsync(ct);
+        var purposes = await context.ConsentPurposes.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
         if (purposes.Count == 0)
         {
             logger.LogWarning("No consent purposes found. Skipping compliance dev consent records.");
@@ -104,7 +104,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var c in consentEntries)
         {
-            var exists = await context.ConsentRecords.AnyAsync(
+            var exists = await context.ConsentRecords.IgnoreQueryFilters().AnyAsync(
                 r => r.TenantId == c.TenantId && r.SubjectId == c.SubjectId && r.PurposeId == c.PurposeId, ct);
 
             if (!exists)

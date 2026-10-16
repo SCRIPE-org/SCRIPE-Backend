@@ -43,28 +43,50 @@ public sealed class FinanceUnitOfWork : UnitOfWork, IFinanceUnitOfWork
         _context.ChangeTracker.Clear();
     }
 
-    public bool IsUniqueConstraintViolation(DbUpdateException exception)
+    public bool IsUniqueConstraintViolation(DbUpdateException exception, FinanceUniqueConstraint constraint)
     {
         ArgumentNullException.ThrowIfNull(exception);
+        var expectedNames = GetProviderConstraintNames(constraint);
 
         for (var current = exception.InnerException; current is not null; current = current.InnerException)
         {
             if (current is PostgresException postgres)
             {
-                return postgres.SqlState == PostgresErrorCodes.UniqueViolation;
+                return postgres.SqlState == PostgresErrorCodes.UniqueViolation &&
+                    expectedNames.Contains(postgres.ConstraintName, StringComparer.OrdinalIgnoreCase);
             }
 
             if (current is SqlException sqlServer)
             {
-                return sqlServer.Number is 2601 or 2627;
+                return sqlServer.Number is 2601 or 2627 && ContainsExpectedConstraint(sqlServer.Message, expectedNames);
             }
 
             if (current is OracleException oracle)
             {
-                return oracle.Number == 1;
+                return oracle.Number == 1 && ContainsExpectedConstraint(oracle.Message, expectedNames);
             }
         }
 
         return false;
     }
+
+    private static string[] GetProviderConstraintNames(FinanceUniqueConstraint constraint) => constraint switch
+    {
+        FinanceUniqueConstraint.CustomerInvoiceNumber =>
+        ["IX_customer_invoices_tenant_id_invoice_number", "IX_CustomerInvoices_TenantId_InvoiceNumber", "IX_CUSTOMER_INVOICES_TENANT_ID_INVOICE_NUMBER"],
+        FinanceUniqueConstraint.CustomerInvoiceReservation =>
+        ["IX_customer_invoices_tenant_id_reservation_id", "IX_CustomerInvoices_TenantId_ReservationId", "IX_CUSTOMER_INVOICES_TENANT_ID_RESERVATION_ID"],
+        FinanceUniqueConstraint.RecordedPaymentIdempotencyKey =>
+        ["IX_recorded_payments_tenant_id_idempotency_key", "IX_RecordedPayments_TenantId_IdempotencyKey", "IX_RECORDED_PAYMENTS_TENANT_ID_IDEMPOTENCY_KEY"],
+        FinanceUniqueConstraint.PaymentAllocationIdempotencyKey =>
+        ["IX_payment_allocations_tenant_id_idempotency_key", "IX_PaymentAllocations_TenantId_IdempotencyKey", "IX_PAYMENT_ALLOCATIONS_TENANT_ID_IDEMPOTENCY_KEY"],
+        FinanceUniqueConstraint.PaymentReceiptIdempotencyKey =>
+        ["IX_payment_receipts_tenant_id_idempotency_key", "IX_PaymentReceipts_TenantId_IdempotencyKey", "IX_PAYMENT_RECEIPTS_TENANT_ID_IDEMPOTENCY_KEY"],
+        FinanceUniqueConstraint.PaymentRefundIdempotencyKey =>
+        ["IX_payment_refunds_tenant_id_idempotency_key", "IX_PaymentRefunds_TenantId_IdempotencyKey", "IX_PAYMENT_REFUNDS_TENANT_ID_IDEMPOTENCY_KEY"],
+        _ => throw new ArgumentOutOfRangeException(nameof(constraint), constraint, "Unknown Finance uniqueness boundary."),
+    };
+
+    private static bool ContainsExpectedConstraint(string providerMessage, IReadOnlyCollection<string> expectedNames) =>
+        expectedNames.Any(name => providerMessage.Contains(name, StringComparison.OrdinalIgnoreCase));
 }

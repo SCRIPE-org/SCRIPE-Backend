@@ -242,7 +242,8 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
         var adminProbe = $"admin-fls-{Guid.NewGuid():N}@example.test";
         var foreignAdminProbe = $"foreign-admin-{Guid.NewGuid():N}@example.test";
         var platformAdminProbe = $"platform-admin-{Guid.NewGuid():N}@example.test";
-        var staffProbe = $"hrms-fls-{Guid.NewGuid():N}@example.test";
+        var staffProbe = $"hrms-fls-{Guid.NewGuid():N}@bücher.de";
+        var staffProbeAsciiDomain = staffProbe.Replace("bücher.de", "xn--bcher-kva.de", StringComparison.Ordinal);
         var foreignStaffProbe = $"foreign-hrms-fls-{Guid.NewGuid():N}@example.test";
         var tenant = NewTenant(
             tenantId,
@@ -351,6 +352,18 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             CreatedAt = DateTime.UtcNow,
             CreatedBy = LookupPermissionCache.GrantedAdminId,
         };
+        var foreignTenantDuplicateEmail = new StaffMember
+        {
+            Id = Guid.NewGuid(),
+            TenantId = foreignTenantId,
+            FirstName = "Foreign",
+            LastName = "DuplicateEmail",
+            Email = staffProbe,
+            JobTitle = "Synthetic foreign duplicate email",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = LookupPermissionCache.GrantedAdminId,
+        };
 
         await using (var scope = _apiFactory.Services.CreateAsyncScope())
         {
@@ -361,7 +374,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             await identity.SaveChangesAsync();
 
             var hrms = scope.ServiceProvider.GetRequiredService<Hrms.Infrastructure.Persistence.HrmsDbContext>();
-            hrms.StaffMembers.AddRange(staff, foreignStaff);
+            hrms.StaffMembers.AddRange(staff, foreignStaff, foreignTenantDuplicateEmail);
             await hrms.SaveChangesAsync();
         }
 
@@ -469,6 +482,15 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
         Assert.Equal(1, visibleStaffPage.TotalCount);
         Assert.Single(visibleStaffPage.Names);
 
+        using var idnEquivalentStaffSearch = SearchRequest(
+            tenantId, hierarchyPath, staffProbeAsciiDomain, hierarchy: false, entityTypeKey: "hrms.staff-member");
+        using var idnEquivalentStaffResponse = await _client.SendAsync(idnEquivalentStaffSearch);
+        var idnEquivalentStaffPage = await ReadPageAsync(idnEquivalentStaffResponse);
+        // The HRMS provider derives both U-label and A-label query aliases through the shared profile.
+        // The same email exists in a foreign tenant; its row must not change this tenant's count.
+        Assert.Equal(1, idnEquivalentStaffPage.TotalCount);
+        Assert.Equal(["Synthetic Staff"], idnEquivalentStaffPage.Names);
+
         using var hiddenStaffSearch = SearchRequest(
             tenantId,
             hierarchyPath,
@@ -480,6 +502,18 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
         var hiddenStaffPage = await ReadPageAsync(hiddenStaffResponse);
         Assert.Equal(0, hiddenStaffPage.TotalCount);
         Assert.Empty(hiddenStaffPage.Names);
+
+        using var hiddenIdnStaffSearch = SearchRequest(
+            tenantId,
+            hierarchyPath,
+            staffProbeAsciiDomain,
+            hierarchy: false,
+            LookupPermissionCache.HrmsEmailRestrictedAdminId,
+            entityTypeKey: "hrms.staff-member");
+        using var hiddenIdnStaffResponse = await _client.SendAsync(hiddenIdnStaffSearch);
+        var hiddenIdnStaffPage = await ReadPageAsync(hiddenIdnStaffResponse);
+        Assert.Equal(0, hiddenIdnStaffPage.TotalCount);
+        Assert.Empty(hiddenIdnStaffPage.Names);
 
         using var scopedStaffSearch = SearchRequest(
             tenantId,

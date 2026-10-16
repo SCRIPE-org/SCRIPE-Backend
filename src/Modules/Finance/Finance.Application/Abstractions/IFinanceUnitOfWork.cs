@@ -3,6 +3,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Application.Abstractions;
 
+/// <summary>Finance uniqueness boundaries that have explicit conflict or replay behavior.</summary>
+public enum FinanceUniqueConstraint
+{
+    CustomerInvoiceNumber,
+    CustomerInvoiceReservation,
+    RecordedPaymentIdempotencyKey,
+    PaymentAllocationIdempotencyKey,
+    PaymentReceiptIdempotencyKey,
+    PaymentRefundIdempotencyKey,
+}
+
 /// <summary>
 /// Module-specific Unit of Work to prevent DI collisions in multi-database architectures.
 /// Ensures that Finance module handlers strictly commit transactions to the FinanceDbContext.
@@ -18,8 +29,8 @@ public interface IFinanceUnitOfWork : IUnitOfWork
     /// </summary>
     void RecordConsumedEvent(Guid eventId, string consumerName);
 
-    /// <summary>Returns true only for a provider-confirmed unique-key violation.</summary>
-    bool IsUniqueConstraintViolation(DbUpdateException exception);
+    /// <summary>Returns true only when the named Finance uniqueness boundary was violated.</summary>
+    bool IsUniqueConstraintViolation(DbUpdateException exception, FinanceUniqueConstraint constraint);
 
     /// <summary>
     /// Detaches pending entities after a failed save so a replay result cannot leave stale

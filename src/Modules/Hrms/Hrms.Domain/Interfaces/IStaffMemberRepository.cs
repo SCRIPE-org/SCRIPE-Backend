@@ -28,5 +28,6 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         string? sortDirection,
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
+        IReadOnlyList<string>? emailSearchAliases = null,
         CancellationToken ct = default);
 }

@@ -105,7 +105,7 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         );
 
         // ── 5. Parent-Child Relationship (Guardian) ──────────────────────────
-        if (!await context.PartyRelationships.AnyAsync(r =>
+        if (!await context.PartyRelationships.IgnoreQueryFilters().AnyAsync(r =>
             r.SourcePartyId == DevSeedConstants.ParentFaroukPartyId &&
             r.TargetPartyId == DevSeedConstants.AthleteOmarPartyId, ct))
         {
@@ -124,7 +124,7 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         }
 
         // ── 6. Shared Vendor Organization (Ahly + City FC) ────────────────────
-        var vendor = await context.Parties.FirstOrDefaultAsync(p => p.Id == DevSeedConstants.VendorProSportPartyId, ct);
+        var vendor = await context.Parties.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == DevSeedConstants.VendorProSportPartyId, ct);
         if (vendor == null)
         {
             vendor = new Party
@@ -206,8 +206,8 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         // ── 9. Initialize PartyTenantUsage ────────────────────────────────────
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
-            var count = await context.Parties.CountAsync(p => p.TenantId == tenantId, ct);
-            var usage = await context.PartyTenantUsages.FirstOrDefaultAsync(u => u.TenantId == tenantId, ct);
+            var count = await context.Parties.IgnoreQueryFilters().CountAsync(p => p.TenantId == tenantId, ct);
+            var usage = await context.PartyTenantUsages.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.TenantId == tenantId, ct);
             if (usage == null)
             {
                 await context.PartyTenantUsages.AddAsync(PartyTenantUsage.Initialize(tenantId, count), ct);
@@ -233,7 +233,7 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        var existing = await context.Parties.FirstOrDefaultAsync(p => p.Id == partyId, ct);
+        var existing = await context.Parties.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == partyId, ct);
         if (existing != null) return;
 
         var party = new Party
@@ -310,7 +310,7 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        var duplicateCandidateId = new Guid("aaaaaaaa-3333-3333-3333-bbbbbbbbbbbb");
+        var duplicateCandidateId = DevSeedConstants.DuplicateOmarPartyId;
         if (await context.Parties.IgnoreQueryFilters().AnyAsync(p => p.Id == duplicateCandidateId, ct))
         {
             return;

@@ -79,6 +79,26 @@ public sealed class FinanceCommandHandlersTests
     }
 
     [Fact]
+    public async Task IssueInvoice_ConcurrentReservationInvoiceReturnsOperationConflict()
+    {
+        _ids.TryDecrypt("reservation").Returns(Guid.NewGuid());
+        var uniqueViolation = new DbUpdateException("The reservation already has an invoice.");
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceNumber).Returns(false);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceReservation).Returns(true);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(uniqueViolation));
+
+        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
+            "customer", "payer", "reservation", null, null, null, "USD", null, null, null,
+            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, 1m, 20m, 0m, 0m)]), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        _unitOfWork.Received(1).IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceNumber);
+        _unitOfWork.Received(1).IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceReservation);
+    }
+
+    [Fact]
     public async Task IssueInvoice_FailsClosedWhenPayerDoesNotBelongToEffectiveTenant()
     {
         _parties.GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
@@ -184,7 +204,7 @@ public sealed class FinanceCommandHandlersTests
         var uniqueViolation = new DbUpdateException("Unique payment key was committed by a concurrent request.");
         _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
             .Returns((RecordedPayment?)null, winner);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation).Returns(true);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
@@ -203,7 +223,7 @@ public sealed class FinanceCommandHandlersTests
         var persistenceFailure = new DbUpdateException("Unclassified persistence failure.");
         _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
             .Returns((RecordedPayment?)null);
-        _unitOfWork.IsUniqueConstraintViolation(persistenceFailure).Returns(false);
+        _unitOfWork.IsUniqueConstraintViolation(persistenceFailure, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(false);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(persistenceFailure));
 
@@ -219,7 +239,7 @@ public sealed class FinanceCommandHandlersTests
         var uniqueViolation = new DbUpdateException("An unrelated unique constraint was violated.");
         _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
             .Returns((RecordedPayment?)null);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation).Returns(true);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
@@ -251,7 +271,7 @@ public sealed class FinanceCommandHandlersTests
         var uniqueViolation = new DbUpdateException("A competing payment won the idempotency key.");
         _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
             .Returns((RecordedPayment?)null, winner);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation).Returns(true);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
@@ -512,7 +532,7 @@ public sealed class FinanceCommandHandlersTests
         _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
             .Returns((PaymentReceipt?)null);
         var uniqueViolation = new DbUpdateException("An unrelated receipt-number constraint was violated.");
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation).Returns(true);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.PaymentReceiptIdempotencyKey).Returns(false);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
@@ -558,7 +578,7 @@ public sealed class FinanceCommandHandlersTests
         var uniqueViolation = new DbUpdateException("A competing receipt won the idempotency key.");
         _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
             .Returns((PaymentReceipt?)null, winner);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation).Returns(true);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.PaymentReceiptIdempotencyKey).Returns(true);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 

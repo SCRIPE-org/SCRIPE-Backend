@@ -59,7 +59,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        var existingSuper = await context.Admins.FirstOrDefaultAsync(
+        var existingSuper = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(
             a => a.Id == DevSeedConstants.PlatformSuperAdminId || a.Username == "superadmin", ct);
         Guid superAdminId;
         if (existingSuper == null)
@@ -92,7 +92,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             superAdminId = existingSuper.Id;
         }
 
-        var existingOps = await context.Admins.FirstOrDefaultAsync(
+        var existingOps = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(
             a => a.Id == DevSeedConstants.PlatformOpsAdminId || a.Username == "opsadmin", ct);
         Guid opsAdminId;
         if (existingOps == null)
@@ -125,7 +125,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             opsAdminId = existingOps.Id;
         }
 
-        var existingAuditor = await context.Admins.FirstOrDefaultAsync(
+        var existingAuditor = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(
             a => a.Id == DevSeedConstants.PlatformAuditorAdminId || a.Username == "auditor", ct);
         Guid auditorAdminId;
         if (existingAuditor == null)
@@ -161,10 +161,10 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
         await context.SaveChangesAsync(ct);
 
         // Platform Roles
-        var superAdminRole = await context.Roles.FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", ct);
+        var superAdminRole = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", ct);
         if (superAdminRole != null)
         {
-            if (!await context.AdminRoles.AnyAsync(ar => ar.AdminId == superAdminId && ar.RoleId == superAdminRole.Id, ct))
+            if (!await context.AdminRoles.IgnoreQueryFilters().AnyAsync(ar => ar.AdminId == superAdminId && ar.RoleId == superAdminRole.Id, ct))
             {
                 await context.AdminRoles.AddAsync(new AdminRole
                 {
@@ -178,7 +178,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 }, ct);
             }
 
-            if (!await context.AdminRoles.AnyAsync(ar => ar.AdminId == opsAdminId && ar.RoleId == superAdminRole.Id, ct))
+            if (!await context.AdminRoles.IgnoreQueryFilters().AnyAsync(ar => ar.AdminId == opsAdminId && ar.RoleId == superAdminRole.Id, ct))
             {
                 await context.AdminRoles.AddAsync(new AdminRole
                 {
@@ -193,10 +193,10 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             }
         }
 
-        var defaultRole = await context.Roles.FirstOrDefaultAsync(r => r.Code == "SYSTEM_DEFAULT", ct);
+        var defaultRole = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == "SYSTEM_DEFAULT", ct);
         if (defaultRole != null)
         {
-            if (!await context.AdminRoles.AnyAsync(ar => ar.AdminId == auditorAdminId && ar.RoleId == defaultRole.Id, ct))
+            if (!await context.AdminRoles.IgnoreQueryFilters().AnyAsync(ar => ar.AdminId == auditorAdminId && ar.RoleId == defaultRole.Id, ct))
             {
                 await context.AdminRoles.AddAsync(new AdminRole
                 {
@@ -212,7 +212,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
         }
 
         // Platform User Groups
-        var opsGroup = await context.UserGroups.FirstOrDefaultAsync(g => g.Code == "GLOBAL_OPS" && g.TenantId == null, ct);
+        var opsGroup = await context.UserGroups.IgnoreQueryFilters().FirstOrDefaultAsync(g => g.Code == "GLOBAL_OPS" && g.TenantId == null, ct);
         if (opsGroup == null)
         {
             opsGroup = new UserGroup
@@ -231,7 +231,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             await context.SaveChangesAsync(ct);
         }
 
-        if (!await context.AdminUserGroups.AnyAsync(aug => aug.AdminId == opsAdminId && aug.UserGroupId == opsGroup.Id, ct))
+        if (!await context.AdminUserGroups.IgnoreQueryFilters().AnyAsync(aug => aug.AdminId == opsAdminId && aug.UserGroupId == opsGroup.Id, ct))
         {
             await context.AdminUserGroups.AddAsync(new AdminUserGroup
             {
@@ -351,7 +351,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var def in tenantDefinitions)
         {
-            var existing = await context.Tenants.FirstOrDefaultAsync(t => t.Id == def.Id, ct);
+            var existing = await context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == def.Id, ct);
             if (existing == null)
             {
                 var tenant = new Tenant
@@ -371,8 +371,19 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     CreatedAt = DateTime.UtcNow.AddMonths(-10)
                 };
                 await context.Tenants.AddAsync(tenant, ct);
+                logger.LogInformation("Seeded Tenant: {Name} [{Code}]", def.Name, def.Code);
+            }
+            else
+            {
+                existing.CountryCode = def.CountryCode;
+                existing.TimeZone = def.Timezone;
+                existing.EditionName = def.EditionName;
+            }
 
-                var settings = new TenantSettings
+            var settings = await context.TenantSettings.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.TenantId == def.Id, ct);
+            if (settings == null)
+            {
+                settings = new TenantSettings
                 {
                     Id = Guid.NewGuid(),
                     TenantId = def.Id,
@@ -390,45 +401,14 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     CreatedAt = DateTime.UtcNow.AddMonths(-10)
                 };
                 await context.TenantSettings.AddAsync(settings, ct);
-
-                logger.LogInformation("Seeded Tenant: {Name} [{Code}]", def.Name, def.Code);
             }
             else
             {
-                existing.CountryCode = def.CountryCode;
-                existing.TimeZone = def.Timezone;
-                existing.EditionName = def.EditionName;
-
-                var settings = await context.TenantSettings.FirstOrDefaultAsync(s => s.TenantId == def.Id, ct);
-                if (settings == null)
-                {
-                    settings = new TenantSettings
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = def.Id,
-                        VenueOperatorScopeMode = VenueOperatorScopeMode.TenantWide,
-                        CompanyName = def.CompanyName,
-                        PrimaryColor = def.PrimaryColor,
-                        SecondaryColor = def.SecondaryColor,
-                        LoginHeadline = def.LoginHeadline,
-                        LoginSubtitle = def.LoginSubtitle,
-                        MaxAdmins = 50,
-                        MaxRoles = 20,
-                        PasswordMinLength = 8,
-                        PasswordRequireUppercase = true,
-                        PasswordRequireNumber = true,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
-                    };
-                    await context.TenantSettings.AddAsync(settings, ct);
-                }
-                else
-                {
-                    settings.CompanyName = def.CompanyName;
-                    settings.PrimaryColor = def.PrimaryColor;
-                    settings.SecondaryColor = def.SecondaryColor;
-                    settings.LoginHeadline = def.LoginHeadline;
-                    settings.LoginSubtitle = def.LoginSubtitle;
-                }
+                settings.CompanyName = def.CompanyName;
+                settings.PrimaryColor = def.PrimaryColor;
+                settings.SecondaryColor = def.SecondaryColor;
+                settings.LoginHeadline = def.LoginHeadline;
+                settings.LoginSubtitle = def.LoginSubtitle;
             }
         }
 
@@ -477,7 +457,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 TenantId = DevSeedConstants.FalconTenantId,
                 Code = "FALCON",
                 SuperAdminId = DevSeedConstants.FalconSuperAdminId,
-                PendingAdminId = Guid.NewGuid(),
+                PendingAdminId = DevSeedConstants.FalconPendingAdminId,
                 AdminEmail = "falcon.admin@scripe-dev.local",
                 PendingEmail = "falcon.assistant@scripe-dev.local",
                 AdminFirst = "Rashid",
@@ -490,7 +470,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 TenantId = DevSeedConstants.ApexTenantId,
                 Code = "APEX",
                 SuperAdminId = DevSeedConstants.ApexSuperAdminId,
-                PendingAdminId = Guid.NewGuid(),
+                PendingAdminId = DevSeedConstants.ApexPendingAdminId,
                 AdminEmail = "apex.admin@scripe-dev.local",
                 PendingEmail = "apex.assistant@scripe-dev.local",
                 AdminFirst = "Sarah",
@@ -503,7 +483,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 TenantId = DevSeedConstants.CommunityTenantId,
                 Code = "COMMUNITY",
                 SuperAdminId = DevSeedConstants.CommunitySuperAdminId,
-                PendingAdminId = Guid.NewGuid(),
+                PendingAdminId = DevSeedConstants.CommunityPendingAdminId,
                 AdminEmail = "community.admin@scripe-dev.local",
                 PendingEmail = "community.assistant@scripe-dev.local",
                 AdminFirst = "Youssef",
@@ -521,12 +501,16 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 .ToList();
 
             var existingTenantPermIds = await context.TenantPermissions
+                .IgnoreQueryFilters()
                 .Where(tp => tp.TenantId == tc.TenantId)
                 .Select(tp => tp.PermissionId)
                 .ToListAsync(ct);
+            var existingTenantPermSet = existingTenantPermIds.ToHashSet();
 
             var missingTenantPerms = tenantEligiblePerms
-                .Where(p => !existingTenantPermIds.Contains(p.Id))
+                .Where(p => !existingTenantPermSet.Contains(p.Id))
+                .GroupBy(p => p.Id)
+                .Select(g => g.First())
                 .Select(p => new TenantPermission
                 {
                     Id = Guid.NewGuid(),
@@ -545,7 +529,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
 
             // ── 2. Roles for Tenant ──
             var superRoleCode = $"T_{tc.Code}_SA";
-            var superRole = await context.Roles.FirstOrDefaultAsync(r => r.Code == superRoleCode && r.TenantId == tc.TenantId, ct);
+            var superRole = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == superRoleCode && r.TenantId == tc.TenantId, ct);
             if (superRole == null)
             {
                 superRole = new Role
@@ -566,9 +550,21 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 };
                 await context.Roles.AddAsync(superRole, ct);
                 await context.SaveChangesAsync(ct);
+            }
 
-                // Assign all tenant-eligible permissions to Tenant Super Admin role
-                var rolePerms = tenantEligiblePerms.Select(p => new RolePermission
+            // Assign all tenant-eligible permissions to Tenant Super Admin role (idempotently)
+            var existingSuperRolePermIds = await context.RolePermissions
+                .IgnoreQueryFilters()
+                .Where(rp => rp.RoleId == superRole.Id)
+                .Select(rp => rp.PermissionId)
+                .ToListAsync(ct);
+            var existingSuperRolePermSet = existingSuperRolePermIds.ToHashSet();
+
+            var missingSuperRolePerms = tenantEligiblePerms
+                .Where(p => !existingSuperRolePermSet.Contains(p.Id))
+                .GroupBy(p => p.Id)
+                .Select(g => g.First())
+                .Select(p => new RolePermission
                 {
                     Id = Guid.NewGuid(),
                     RoleId = superRole.Id,
@@ -577,13 +573,17 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     RestrictedFieldsJson = "[]",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow.AddMonths(-10)
-                });
-                await context.RolePermissions.AddRangeAsync(rolePerms, ct);
+                })
+                .ToList();
+
+            if (missingSuperRolePerms.Count > 0)
+            {
+                await context.RolePermissions.AddRangeAsync(missingSuperRolePerms, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             var venueMgrCode = $"T_{tc.Code}_VM";
-            var venueMgrRole = await context.Roles.FirstOrDefaultAsync(r => r.Code == venueMgrCode && r.TenantId == tc.TenantId, ct);
+            var venueMgrRole = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == venueMgrCode && r.TenantId == tc.TenantId, ct);
             if (venueMgrRole == null)
             {
                 venueMgrRole = new Role
@@ -603,30 +603,48 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 };
                 await context.Roles.AddAsync(venueMgrRole, ct);
                 await context.SaveChangesAsync(ct);
+            }
 
-                // Assign relevant venue/scheduling permissions
-                var venuePerms = tenantEligiblePerms
-                    .Where(p => p.Resource.Contains("venue", StringComparison.OrdinalIgnoreCase)
-                             || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase)
-                             || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase)
-                             || p.Resource.Contains("schedul", StringComparison.OrdinalIgnoreCase))
-                    .Select(p => new RolePermission
-                    {
-                        Id = Guid.NewGuid(),
-                        RoleId = venueMgrRole.Id,
-                        PermissionId = p.Id,
-                        ScopeOverride = "own_tenant",
-                        RestrictedFieldsJson = "[]",
-                        IsActive = true,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-9)
-                    });
-                await context.RolePermissions.AddRangeAsync(venuePerms, ct);
+            // Assign relevant venue/scheduling permissions (idempotently)
+            var venuePermCandidates = tenantEligiblePerms
+                .Where(p => p.Resource.Contains("venue", StringComparison.OrdinalIgnoreCase)
+                         || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase)
+                         || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase)
+                         || p.Resource.Contains("schedul", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(p => p.Id)
+                .Select(g => g.First())
+                .ToList();
+
+            var existingVenueRolePermIds = await context.RolePermissions
+                .IgnoreQueryFilters()
+                .Where(rp => rp.RoleId == venueMgrRole.Id)
+                .Select(rp => rp.PermissionId)
+                .ToListAsync(ct);
+            var existingVenueRolePermSet = existingVenueRolePermIds.ToHashSet();
+
+            var missingVenueRolePerms = venuePermCandidates
+                .Where(p => !existingVenueRolePermSet.Contains(p.Id))
+                .Select(p => new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    RoleId = venueMgrRole.Id,
+                    PermissionId = p.Id,
+                    ScopeOverride = "own_tenant",
+                    RestrictedFieldsJson = "[]",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                })
+                .ToList();
+
+            if (missingVenueRolePerms.Count > 0)
+            {
+                await context.RolePermissions.AddRangeAsync(missingVenueRolePerms, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // ── 3. Admins for Tenant ──
             // 1. ACTIVATED Super Admin
-            var existingSuperAdmin = await context.Admins.FirstOrDefaultAsync(
+            var existingSuperAdmin = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(
                 a => a.Id == tc.SuperAdminId || a.Username == $"{tc.Code.ToLower()}admin" || (a.TenantId == tc.TenantId && a.Email == tc.AdminEmail), ct);
             Guid actualSuperAdminId;
             if (existingSuperAdmin == null)
@@ -673,8 +691,9 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 existingSuperAdmin.IsActive = true;
                 existingSuperAdmin.IsAccountActivated = true;
                 actualSuperAdminId = existingSuperAdmin.Id;
+                await context.SaveChangesAsync(ct);
 
-                if (!await context.AdminRoles.AnyAsync(ar => ar.AdminId == actualSuperAdminId && ar.RoleId == superRole.Id, ct))
+                if (!await context.AdminRoles.IgnoreQueryFilters().AnyAsync(ar => ar.AdminId == actualSuperAdminId && ar.RoleId == superRole.Id, ct))
                 {
                     await context.AdminRoles.AddAsync(new AdminRole
                     {
@@ -691,7 +710,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             }
 
             // 2. UNACTIVATED / PENDING SETUP Admin (for testing activation & invite resend)
-            var existingPending = await context.Admins.FirstOrDefaultAsync(
+            var existingPending = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(
                 a => a.Id == tc.PendingAdminId || a.Username == $"{tc.Code.ToLower()}assistant" || (a.TenantId == tc.TenantId && a.Email == tc.PendingEmail), ct);
             if (existingPending == null)
             {
@@ -740,6 +759,22 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 existingPending.MustChangePassword = true;
                 existingPending.AccountSetupTokenHash = "dev_pending_setup_token_hash_value_123456";
                 existingPending.AccountSetupTokenExpiry = DateTime.UtcNow.AddDays(7);
+                await context.SaveChangesAsync(ct);
+
+                if (!await context.AdminRoles.IgnoreQueryFilters().AnyAsync(ar => ar.AdminId == existingPending.Id && ar.RoleId == venueMgrRole.Id, ct))
+                {
+                    await context.AdminRoles.AddAsync(new AdminRole
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = existingPending.Id,
+                        RoleId = venueMgrRole.Id,
+                        TenantId = tc.TenantId,
+                        InheritToChildren = false,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    }, ct);
+                    await context.SaveChangesAsync(ct);
+                }
             }
 
             // ── 4. Tenant User Groups ──
@@ -752,7 +787,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
 
             foreach (var gd in groupDefs)
             {
-                var grp = await context.UserGroups.FirstOrDefaultAsync(g => g.Code == gd.Code && g.TenantId == tc.TenantId, ct);
+                var grp = await context.UserGroups.IgnoreQueryFilters().FirstOrDefaultAsync(g => g.Code == gd.Code && g.TenantId == tc.TenantId, ct);
                 if (grp == null)
                 {
                     grp = new UserGroup
@@ -771,7 +806,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     await context.SaveChangesAsync(ct);
                 }
 
-                if (!await context.AdminUserGroups.AnyAsync(aug => aug.AdminId == actualSuperAdminId && aug.UserGroupId == grp.Id, ct))
+                if (!await context.AdminUserGroups.IgnoreQueryFilters().AnyAsync(aug => aug.AdminId == actualSuperAdminId && aug.UserGroupId == grp.Id, ct))
                 {
                     await context.AdminUserGroups.AddAsync(new AdminUserGroup
                     {
@@ -825,7 +860,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 Email = "sarah.physio@falcon-dev.local",
                 FirstName = "Sarah",
                 LastName = "Mansour",
-                MiddleName = "Ahmed",
+                MiddleName = (string?)"Ahmed",
                 BirthDate = (DateTime?)DateTime.UtcNow.AddYears(-34),
                 PhoneNumber = "+971501112233",
                 TenantId = DevSeedConstants.FalconTenantId

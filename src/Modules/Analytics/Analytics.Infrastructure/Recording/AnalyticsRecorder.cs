@@ -5,6 +5,9 @@ using Analytics.Application.Abstractions;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
+using Npgsql;
+using Oracle.ManagedDataAccess.Client;
 using Microsoft.Extensions.Logging;
 
 namespace Analytics.Infrastructure.Recording;
@@ -172,16 +175,47 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
     }
 
     /// <summary>
-    /// Cross-provider heuristic for "this <see cref="DbUpdateException"/> is a
-    /// unique/duplicate-key violation", as opposed to some other failure (connection
-    /// loss, truncated column, etc.) that must keep propagating rather than being
-    /// silently swallowed. Same message-content check already used for this exact
-    /// purpose elsewhere in the codebase (e.g. CreateCustomFieldCommandHandler.cs).
+    /// Only the two known races documented by <see cref="RecoverFromConcurrentWriteAsync"/>
+    /// are ignorable. A different unique index can signal a real Analytics invariant
+    /// violation and must not be silently converted into a telemetry drop.
     /// </summary>
-    private static bool IsUniqueConstraintViolation(DbUpdateException dbEx) =>
-        dbEx.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
-        || dbEx.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
-        || dbEx.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true;
+    private static bool IsUniqueConstraintViolation(DbUpdateException dbEx)
+    {
+        var expectedNames = new[]
+        {
+            "IX_analytics_events_tenant_id_idempotency_key",
+            "IX_AnalyticsEvents_TenantId_IdempotencyKey",
+            "IX_ANALYTICS_EVENTS_TENANT_ID_IDEMPOTENCY_KEY",
+            "IX_analytics_daily_metrics_tenant_id_event_name_bucket_date_utc",
+            "IX_AnalyticsDailyMetrics_TenantId_EventName_BucketDateUtc",
+            "IX_ANALYTICS_DAILY_METRICS_TENANT_ID_EVENT_NAME_BUCKET_DATE_UTC",
+        };
+
+        for (var current = dbEx.InnerException; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException postgres)
+            {
+                if (postgres.SqlState != PostgresErrorCodes.UniqueViolation)
+                    continue;
+
+                return expectedNames.Contains(postgres.ConstraintName, StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (current is SqlException sqlServer)
+            {
+                return (sqlServer.Number is 2601 or 2627) &&
+                    expectedNames.Any(name => sqlServer.Message.Contains(name, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (current is OracleException oracle)
+            {
+                return oracle.Number == 1 &&
+                    expectedNames.Any(name => oracle.Message.Contains(name, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Read-or-create the (tenant, event name, UTC day) bucket and fold the event

@@ -27,6 +27,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
     private readonly ILogger<OutboxProcessorJob> _logger;
     private const int BatchSize = 50;
     private const int MaxRetries = 5;
+    private const int MaxSafeExceptionTypeLength = 128;
     private static readonly TimeSpan DispatchLockLease = TimeSpan.FromMinutes(10);
     private const string DispatchLockKey = "job:outbox-processor:dispatch-lock";
 
@@ -79,10 +80,10 @@ public class OutboxProcessorJob : IAutoRegisteredJob
             catch (Exception ex)
             {
                 _logger.LogError(
-                    ex,
-                    "[{JobId}] Error processing outbox for context {ContextType}",
+                    "[{JobId}] Error processing outbox for context {ContextType} ({ExceptionType})",
                     JobId,
-                    contextType.Name);
+                    contextType.Name,
+                    GetSafeExceptionType(ex));
             }
         }
     }
@@ -114,10 +115,9 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 if (eventType is null)
                 {
                     _logger.LogError(
-                        "Cannot resolve type {TypeName} for outbox message {MessageId}. Marking as dead-letter.",
-                        message.Type,
+                        "Cannot resolve the event type for outbox message {MessageId}. Marking as dead-letter.",
                         message.Id);
-                    message.Error = $"Type not found: {message.Type}";
+                    message.Error = "UnresolvableEventType";
                     message.RetryCount = MaxRetries; // Dead-letter
                     continue;
                 }
@@ -160,24 +160,23 @@ public class OutboxProcessorJob : IAutoRegisteredJob
             catch (Exception ex)
             {
                 message.RetryCount++;
-                message.Error = $"{ex.GetType().Name}: {ex.Message}";
+                var exceptionType = GetSafeExceptionType(ex);
+                message.Error = exceptionType;
 
                 if (message.RetryCount >= MaxRetries)
                 {
                     _logger.LogError(
-                        ex,
-                        "Outbox message {MessageId} ({EventType}) exceeded max retries ({MaxRetries}). Dead-lettered.",
+                        "Outbox message {MessageId} failed with {ExceptionType}; exceeded max retries ({MaxRetries}). Dead-lettered.",
                         message.Id,
-                        message.Type,
+                        exceptionType,
                         MaxRetries);
                 }
                 else
                 {
                     _logger.LogWarning(
-                        ex,
-                        "Outbox message {MessageId} ({EventType}) failed (attempt {Attempt}/{MaxRetries}). Will retry.",
+                        "Outbox message {MessageId} failed with {ExceptionType} (attempt {Attempt}/{MaxRetries}). Will retry.",
                         message.Id,
-                        message.Type,
+                        exceptionType,
                         message.RetryCount,
                         MaxRetries);
                 }
@@ -194,5 +193,13 @@ public class OutboxProcessorJob : IAutoRegisteredJob
             contextType.Name,
             processed,
             failed);
+    }
+
+    private static string GetSafeExceptionType(Exception exception)
+    {
+        var exceptionType = exception.GetType().Name;
+        return exceptionType.Length <= MaxSafeExceptionTypeLength
+            ? exceptionType
+            : exceptionType[..MaxSafeExceptionTypeLength];
     }
 }

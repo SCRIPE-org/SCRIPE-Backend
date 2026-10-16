@@ -1,4 +1,5 @@
 using Core.Infrastructure.Database;
+using Finance.Application.Abstractions;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Persistence;
 using AwesomeAssertions;
@@ -11,9 +12,10 @@ namespace Finance.Application.Tests.Persistence;
 public sealed class FinanceUnitOfWorkTests
 {
     [Theory]
-    [InlineData(PostgresErrorCodes.UniqueViolation, true)]
-    [InlineData(PostgresErrorCodes.ForeignKeyViolation, false)]
-    public void IsUniqueConstraintViolation_UsesPostgreSqlSqlState(string sqlState, bool expected)
+    [InlineData(PostgresErrorCodes.UniqueViolation, "IX_recorded_payments_tenant_id_idempotency_key", true)]
+    [InlineData(PostgresErrorCodes.UniqueViolation, "IX_recorded_payments_tenant_id_payment_number", false)]
+    [InlineData(PostgresErrorCodes.ForeignKeyViolation, "IX_recorded_payments_tenant_id_idempotency_key", false)]
+    public void IsUniqueConstraintViolation_RequiresExpectedPostgreSqlConstraint(string sqlState, string? constraintName, bool expected)
     {
         var options = new DbContextOptionsBuilder<TestFinanceDbContext>()
             .UseNpgsql("Host=localhost;Database=unused;Username=unused;Password=unused")
@@ -21,10 +23,10 @@ public sealed class FinanceUnitOfWorkTests
         using var context = new TestFinanceDbContext(options);
         var unitOfWork = new FinanceUnitOfWork(context);
         var providerException = new PostgresException(
-            "Synthetic provider failure.", "ERROR", "ERROR", sqlState);
+            "Synthetic provider failure.", "ERROR", "ERROR", sqlState, constraintName: constraintName);
         var updateException = new DbUpdateException("Provider rejected the update.", providerException);
 
-        unitOfWork.IsUniqueConstraintViolation(updateException).Should().Be(expected);
+        unitOfWork.IsUniqueConstraintViolation(updateException, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Should().Be(expected);
     }
 
     [Fact]

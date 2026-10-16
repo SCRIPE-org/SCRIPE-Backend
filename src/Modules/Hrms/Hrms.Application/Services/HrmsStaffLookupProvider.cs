@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Search;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -58,6 +59,17 @@ public sealed class HrmsStaffLookupProvider(
 
         // Sort explicitly rather than relying on the repository's default: an unstable order makes
         // page 2 of a picker repeat rows the caller already saw on page 1.
+        IReadOnlyList<string>? emailSearchAliases = null;
+        if (ContactSearchNormalizer.TryNormalizeEmail(request.Search, out var normalizedEmail))
+        {
+            emailSearchAliases = string.Equals(
+                    normalizedEmail.SearchKey,
+                    normalizedEmail.UnicodeSearchKey,
+                    StringComparison.OrdinalIgnoreCase)
+                ? [normalizedEmail.SearchKey]
+                : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
+        }
+
         var (items, totalCount) = await staffMembers.GetLookupPagedAsync(
             request.Page,
             request.PageSize,
@@ -66,6 +78,7 @@ public sealed class HrmsStaffLookupProvider(
             sortDirection: "asc",
             tenantIds: scope.TenantIds,
             includePlatformRows: scope.AllowsPlatformRows,
+            emailSearchAliases,
             ct);
 
         var includeJobTitle = !restricted.Contains(nameof(StaffMember.JobTitle));

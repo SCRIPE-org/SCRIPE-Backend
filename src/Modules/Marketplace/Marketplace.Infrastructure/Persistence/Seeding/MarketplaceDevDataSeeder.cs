@@ -24,6 +24,7 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
 
         // 1. Developer Profile (Scripe Labs)
         var devProfile = await context.DeveloperProfiles
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(d => d.Id == DevSeedConstants.ScripeLabsDevProfileId, ct);
         if (devProfile == null)
         {
@@ -83,7 +84,7 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var ac in appConfigs)
         {
-            var listing = await context.AppListings.FirstOrDefaultAsync(l => l.Id == ac.Id, ct);
+            var listing = await context.AppListings.IgnoreQueryFilters().FirstOrDefaultAsync(l => l.Id == ac.Id, ct);
             if (listing == null)
             {
                 listing = new AppListing
@@ -164,7 +165,7 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var cat in categories)
         {
-            if (!await context.AppCategories.AnyAsync(c => c.Slug == cat.Slug, ct))
+            if (!await context.AppCategories.IgnoreQueryFilters().AnyAsync(c => c.Slug == cat.Slug, ct))
             {
                 await context.AppCategories.AddAsync(cat, ct);
                 await context.SaveChangesAsync(ct);
@@ -172,10 +173,10 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
         }
 
         // 4. Category Mappings
-        var tacticsCat = await context.AppCategories.FirstOrDefaultAsync(c => c.Slug == "analytics-tactics", ct);
+        var tacticsCat = await context.AppCategories.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Slug == "analytics-tactics", ct);
         if (tacticsCat != null)
         {
-            if (!await context.AppCategoryMappings.AnyAsync(m => m.AppListingId == DevSeedConstants.PitchHeatmapAppId && m.AppCategoryId == tacticsCat.Id, ct))
+            if (!await context.AppCategoryMappings.IgnoreQueryFilters().AnyAsync(m => m.AppListingId == DevSeedConstants.PitchHeatmapAppId && m.AppCategoryId == tacticsCat.Id, ct))
             {
                 await context.AppCategoryMappings.AddAsync(new AppCategoryMapping
                 {
@@ -186,7 +187,7 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
                 }, ct);
             }
 
-            if (!await context.AppCategoryMappings.AnyAsync(m => m.AppListingId == DevSeedConstants.TacticsBoardAppId && m.AppCategoryId == tacticsCat.Id, ct))
+            if (!await context.AppCategoryMappings.IgnoreQueryFilters().AnyAsync(m => m.AppListingId == DevSeedConstants.TacticsBoardAppId && m.AppCategoryId == tacticsCat.Id, ct))
             {
                 await context.AppCategoryMappings.AddAsync(new AppCategoryMapping
                 {
@@ -226,7 +227,7 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var sub in submissions)
         {
-            if (!await context.AppSubmissions.AnyAsync(s => s.AppListingId == sub.AppListingId && s.Status == sub.Status, ct))
+            if (!await context.AppSubmissions.IgnoreQueryFilters().AnyAsync(s => s.AppListingId == sub.AppListingId && s.Status == sub.Status, ct))
             {
                 await context.AppSubmissions.AddAsync(sub, ct);
             }

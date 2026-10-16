@@ -120,6 +120,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
         {
             // 1. Tax Category
             var tax = await context.TaxCategories
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(t => t.TenantId == c.TenantId && t.Code == c.TaxCode, ct);
             if (tax == null)
             {
@@ -140,6 +141,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 
             // 2. Catalog Item
             var catalogItem = await context.CatalogItems
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(ci => ci.TenantId == c.TenantId && ci.Code == c.CatalogCode, ct);
             if (catalogItem == null)
             {
@@ -160,6 +162,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 
             // 3. Offering
             var offering = await context.Offerings
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(o => o.TenantId == c.TenantId && o.CatalogItemId == catalogItem.Id, ct);
             if (offering == null)
             {
@@ -183,6 +186,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 
             // 4. Price Book
             var priceBook = await context.PriceBooks
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(pb => pb.TenantId == c.TenantId && pb.Code == c.PriceBookCode, ct);
             if (priceBook == null)
             {
@@ -203,6 +207,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 
             // 5. Price Book Version
             var version = await context.PriceBookVersions
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(v => v.PriceBookId == priceBook.Id && v.VersionNumber == 1, ct);
             if (version == null)
             {
@@ -224,6 +229,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 
             // 6. Price Entry
             var priceEntry = await context.PriceEntries
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(pe => pe.PriceBookVersionId == version.Id && pe.OfferingId == offering.Id, ct);
             if (priceEntry == null)
             {
@@ -244,6 +250,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 
             // 7. Resource Rental Offering
             var rentalOffering = await context.ResourceRentalOfferings
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(r => r.TenantId == c.TenantId && r.OfferingId == offering.Id, ct);
             if (rentalOffering == null)
             {
@@ -266,6 +273,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 
             // 8. Discount Rule (e.g. 15% off-peak promotional discount)
             var discount = await context.DiscountRules
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(d => d.TenantId == c.TenantId && d.OfferingId == offering.Id, ct);
             if (discount == null)
             {

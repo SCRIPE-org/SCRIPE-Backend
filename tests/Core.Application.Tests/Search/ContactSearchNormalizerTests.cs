@@ -11,8 +11,22 @@ public sealed class ContactSearchNormalizerTests
 
         Assert.Equal(ContactSearchNormalizer.CurrentEmailProfileVersion, email.ProfileVersion);
         Assert.Equal("First.Last+Tag@xn--bcher-kva.de", email.SearchKey);
+        Assert.Equal("First.Last+Tag@bücher.de", email.UnicodeSearchKey);
         Assert.True(ContactSearchNormalizer.TryNormalizeEmail("first.last+tag@bücher.de", out var differentLocal));
         Assert.NotEqual(email.SearchKey, differentLocal.SearchKey);
+    }
+
+    [Fact]
+    public void Email_idna_aliases_do_not_collapse_distinct_sharp_s_and_double_s_domains()
+    {
+        Assert.True(ContactSearchNormalizer.TryNormalizeEmail("user@faß.de", out var sharpS));
+        Assert.True(ContactSearchNormalizer.TryNormalizeEmail("user@fass.de", out var doubleS));
+
+        Assert.Equal("user@xn--fa-hia.de", sharpS.SearchKey);
+        Assert.Equal("user@faß.de", sharpS.UnicodeSearchKey);
+        Assert.Equal("user@fass.de", doubleS.SearchKey);
+        Assert.Equal("user@fass.de", doubleS.UnicodeSearchKey);
+        Assert.NotEqual(sharpS.SearchKey, doubleS.SearchKey);
     }
 
     [Fact]

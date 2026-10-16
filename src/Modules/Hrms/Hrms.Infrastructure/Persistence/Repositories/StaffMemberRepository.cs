@@ -24,7 +24,7 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
           string? sortDirection = null,
           CancellationToken ct = default) =>
         GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection,
-            tenantIds: null, includePlatformRows: true, ct);
+            tenantIds: null, includePlatformRows: true, emailSearchAliases: null, ct);
 
     public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetLookupPagedAsync(
         int page,
@@ -34,8 +34,9 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         string? sortDirection,
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
+        IReadOnlyList<string>? emailSearchAliases = null,
         CancellationToken ct = default) =>
-        GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection, tenantIds, includePlatformRows, ct);
+        GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection, tenantIds, includePlatformRows, emailSearchAliases, ct);
 
     private async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetPagedCoreAsync(
           int page,
@@ -45,6 +46,7 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
           string? sortDirection,
           IReadOnlyList<Guid>? tenantIds,
           bool includePlatformRows,
+          IReadOnlyList<string>? emailSearchAliases,
           CancellationToken ct)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -66,7 +68,7 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
 
         if (!string.IsNullOrEmpty(search))
         {
-            query = query.Where(new StaffMemberSearchSpec(search));
+            query = query.Where(new StaffMemberSearchSpec(search, emailSearchAliases));
         }
 
         var totalCount = await query.CountAsync(ct);

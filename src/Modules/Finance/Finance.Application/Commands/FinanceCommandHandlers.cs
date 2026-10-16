@@ -169,9 +169,13 @@ public sealed class IssueCustomerInvoiceCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
+        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception, FinanceUniqueConstraint.CustomerInvoiceNumber))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["finance.invoiceNumberConflict"]);
+        }
+        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception, FinanceUniqueConstraint.CustomerInvoiceReservation))
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.reservationInvoiceConflict"]);
         }
 
         _logger.LogInformation(
@@ -308,7 +312,7 @@ public sealed class RecordExternalPaymentCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
+        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey))
         {
             _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _payments.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
@@ -476,7 +480,7 @@ public sealed class AllocatePaymentCommandHandler
 
             return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["finance.allocationStale"]);
         }
-        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
+        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception, FinanceUniqueConstraint.PaymentAllocationIdempotencyKey))
         {
             _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _allocations.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
@@ -594,7 +598,7 @@ public sealed class IssuePaymentReceiptCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
+        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception, FinanceUniqueConstraint.PaymentReceiptIdempotencyKey))
         {
             _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _receipts.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
@@ -777,7 +781,7 @@ public sealed class RefundPaymentCommandHandler
 
             return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["finance.refundStale"]);
         }
-        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception))
+        catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception, FinanceUniqueConstraint.PaymentRefundIdempotencyKey))
         {
             _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _refunds.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);

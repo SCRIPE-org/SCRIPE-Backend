@@ -68,7 +68,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
         foreach (var sc in staffConfigs)
         {
             // 1. Staff Member
-            var staff = await context.StaffMembers.FirstOrDefaultAsync(s => s.Id == sc.Id, ct);
+            var staff = await context.StaffMembers.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == sc.Id, ct);
             if (staff == null)
             {
                 staff = new StaffMember
@@ -89,6 +89,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
             // 2. Employment Record
             var staffIdStr = sc.Id.ToString();
             var empRecord = await context.EmploymentRecords
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(e => e.StaffMemberId == staffIdStr && e.TenantId == sc.TenantId, ct);
             if (empRecord == null)
             {
@@ -108,6 +109,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
 
             // 3. Qualification
             var qualification = await context.Qualifications
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(q => q.StaffMemberId == staffIdStr && q.Title == sc.QualificationTitle, ct);
             if (qualification == null)
             {
@@ -127,6 +129,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
 
             // 4. Staff Assignment
             var assignment = await context.StaffAssignments
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(a => a.StaffMemberId == staffIdStr && a.OrganizationUnitId == sc.UnitId, ct);
             if (assignment == null)
             {
@@ -165,7 +168,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
 
             foreach (var cert in certs)
             {
-                if (!await context.Certifications.AnyAsync(c => c.StaffMemberId == staffIdStr && c.Name == cert.Name, ct))
+                if (!await context.Certifications.IgnoreQueryFilters().AnyAsync(c => c.StaffMemberId == staffIdStr && c.Name == cert.Name, ct))
                 {
                     await context.Certifications.AddAsync(new Certification
                     {
@@ -190,7 +193,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
 
             foreach (var (compName, level) in comps)
             {
-                if (!await context.StaffCompetencies.AnyAsync(c => c.StaffMemberId == staffIdStr && c.CompetencyName == compName, ct))
+                if (!await context.StaffCompetencies.IgnoreQueryFilters().AnyAsync(c => c.StaffMemberId == staffIdStr && c.CompetencyName == compName, ct))
                 {
                     await context.StaffCompetencies.AddAsync(new StaffCompetency
                     {
@@ -213,7 +216,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
 
             foreach (var (day, start, end) in windows)
             {
-                if (!await context.StaffAvailabilities.AnyAsync(a => a.StaffMemberId == staffIdStr && a.DayOfWeek == day, ct))
+                if (!await context.StaffAvailabilities.IgnoreQueryFilters().AnyAsync(a => a.StaffMemberId == staffIdStr && a.DayOfWeek == day, ct))
                 {
                     await context.StaffAvailabilities.AddAsync(new StaffAvailability
                     {

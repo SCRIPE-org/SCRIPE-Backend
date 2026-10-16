@@ -26,7 +26,6 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
         {
             new
             {
-                Id = DevSeedConstants.AhlyTurfWorkItemId,
                 TenantId = DevSeedConstants.AhlyTenantId,
                 Title = "FIFA Natural Turf Aeration & Reseeding",
                 Description = "Seasonal pitch preservation, root aeration, and laser leveling for pitch 1",
@@ -40,7 +39,6 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = DevSeedConstants.FalconPadelWorkItemId,
                 TenantId = DevSeedConstants.FalconTenantId,
                 Title = "Panoramic Padel Glass Inspection & Torque Check",
                 Description = "Inspect panoramic tempered glass fixings, net tension, and LED floodlight alignment",
@@ -54,7 +52,6 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = DevSeedConstants.ApexPoolWorkItemId,
                 TenantId = DevSeedConstants.ApexTenantId,
                 Title = "Olympic 50m Pool Chlorination & Filter Backwash",
                 Description = "Water quality testing, pH balancing, and automated chemical dosing verification",
@@ -68,7 +65,6 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("22222222-0000-work-0000-222222222222"),
                 TenantId = DevSeedConstants.CityTenantId,
                 Title = "Under-soil Heating Diagnostic & Match Readiness Check",
                 Description = "Inspect pitch heating loops and ground sensors prior to weekend fixtures",
@@ -82,7 +78,6 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("55555555-0000-work-0000-555555555555"),
                 TenantId = DevSeedConstants.CommunityTenantId,
                 Title = "Perimeter Fencing & Goalpost Safety Audit",
                 Description = "Inspect perimeter barriers and goalpost anchors for grassroots tournament",
@@ -98,12 +93,14 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var tc in taskConfigs)
         {
-            var existing = await context.WorkItems.FirstOrDefaultAsync(w => w.Id == tc.Id, ct);
+            var existing = await context.WorkItems
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(w => w.TenantId == tc.TenantId && w.Title == tc.Title, ct);
             if (existing == null)
             {
                 var workItem = new WorkItem
                 {
-                    Id = tc.Id,
+                    Id = Guid.NewGuid(),
                     TenantId = tc.TenantId,
                     Title = tc.Title,
                     Description = tc.Description,

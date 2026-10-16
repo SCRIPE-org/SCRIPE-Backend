@@ -81,6 +81,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
         {
             // 1. Channel Configuration
             var existingConfig = await context.ChannelConfigurations
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(c => c.TenantId == cfg.TenantId && c.Channel == cfg.Channel, ct);
             if (existingConfig == null)
             {
@@ -102,6 +103,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
 
             // 2. Sent SMS Log
             var existingLog = await context.SentSmsLogs
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(l => l.TenantId == cfg.TenantId && l.CorrelationId == cfg.CorrelationId, ct);
             if (existingLog == null)
             {
@@ -127,7 +129,6 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
         {
             new
             {
-                Id = Guid.Parse("00000000-0001-comm-0000-000000000001"),
                 Key = "venue_booking_confirmed",
                 Channel = MessageChannel.Email,
                 Subject = "Booking Confirmed: {{facilityName}} ({{reservationNumber}})",
@@ -141,7 +142,6 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("00000000-0001-comm-0000-000000000002"),
                 Key = "venue_booking_confirmed",
                 Channel = MessageChannel.Email,
                 Subject = "تأكيد الحجز: {{facilityName}} ({{reservationNumber}})",
@@ -155,7 +155,6 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("00000000-0001-comm-0000-000000000003"),
                 Key = "finance_invoice_receipt",
                 Channel = MessageChannel.Email,
                 Subject = "Official Payment Receipt: {{invoiceNumber}}",
@@ -171,12 +170,12 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var t in templates)
         {
-            var existing = await context.MessageTemplates.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == t.Id, ct);
+            var existing = await context.MessageTemplates.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Key == t.Key && x.Language == t.Language, ct);
             if (existing == null)
             {
                 var template = new Core.Domain.Entities.MessageTemplate
                 {
-                    Id = t.Id,
+                    Id = Guid.NewGuid(),
                     Key = t.Key,
                     Channel = t.Channel,
                     Subject = t.Subject,
@@ -198,7 +197,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 var version = new MessageTemplateVersion
                 {
                     Id = Guid.NewGuid(),
-                    TemplateId = t.Id,
+                    TemplateId = template.Id,
                     VersionNumber = 1,
                     Subject = t.Subject,
                     BodyHtml = t.Body,
@@ -219,7 +218,6 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
         {
             new
             {
-                Id = Guid.Parse("11111111-0001-comm-0000-000000000001"),
                 TenantId = (Guid?)DevSeedConstants.AhlyTenantId,
                 To = "omar.farouk@ahlyclub.eg",
                 Subject = "Al-Ahly SC — Booking Confirmation RES-AHLY-1002",
@@ -230,7 +228,6 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("11111111-0001-comm-0000-000000000002"),
                 TenantId = (Guid?)DevSeedConstants.AhlyTenantId,
                 To = "farouk.rahman@consulting-eg.com",
                 Subject = "Al-Ahly SC — Payment Receipt REC-AHLY-2026-001",
@@ -241,7 +238,6 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
             },
             new
             {
-                Id = Guid.Parse("33333333-0001-comm-0000-000000000001"),
                 TenantId = (Guid?)DevSeedConstants.FalconTenantId,
                 To = "sarah.mansour@falconclub.ae",
                 Subject = "Desert Falcons — Medical Clearance Acknowledged",
@@ -254,12 +250,12 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var em in emails)
         {
-            var existing = await context.SentEmailLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == em.Id, ct);
+            var existing = await context.SentEmailLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == em.TenantId && x.Subject == em.Subject && x.To == em.To, ct);
             if (existing == null)
             {
                 var emailLog = new Core.Domain.Entities.SentEmailLog
                 {
-                    Id = em.Id,
+                    Id = Guid.NewGuid(),
                     TenantId = em.TenantId,
                     To = em.To,
                     Subject = em.Subject,
@@ -276,7 +272,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 var attempt = new DeliveryAttempt
                 {
                     Id = Guid.NewGuid(),
-                    SentEmailLogId = em.Id,
+                    SentEmailLogId = emailLog.Id,
                     AttemptNumber = 1,
                     AttemptedAt = em.SentAt ?? DateTime.UtcNow,
                     ResultCode = "250",

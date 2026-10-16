@@ -140,10 +140,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Id = Guid.NewGuid(),
                 TenantId = DevSeedConstants.AhlyTenantId,
                 CustomerInvoiceId = inv1.Id,
-                PreviousPriceSnapshotId = Guid.Parse("11111111-0002-fina-0000-000000000001"),
-                ReplacementPriceSnapshotId = Guid.Parse("11111111-0002-fina-0000-000000000002"),
+                PreviousPriceSnapshotId = Guid.NewGuid(),
+                ReplacementPriceSnapshotId = Guid.NewGuid(),
                 Amount = -250m,
-                TransitionCode = "SIBLING_DISCOUNT_APPROVED",
+                TransitionCode = "SIBLING_DISC",
                 AdjustedAtUtc = utcNow.AddDays(-9),
                 AdjustedByActorId = DevSeedConstants.AhlySuperAdminId,
                 CreatedAt = utcNow.AddDays(-9)

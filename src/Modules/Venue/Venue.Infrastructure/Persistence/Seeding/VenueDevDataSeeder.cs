@@ -102,7 +102,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         foreach (var vc in venueConfigs)
         {
             // 1. Venue Profile
-            var venue = await context.VenueProfiles.FirstOrDefaultAsync(v => v.SiteId == vc.SiteId, ct);
+            var venue = await context.VenueProfiles.IgnoreQueryFilters().FirstOrDefaultAsync(v => v.SiteId == vc.SiteId, ct);
             if (venue == null)
             {
                 venue = new VenueProfile
@@ -120,7 +120,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             }
 
             // 2. Physical Facility
-            var facility = await context.Facilities.FirstOrDefaultAsync(f => f.Id == vc.FacilityId, ct);
+            var facility = await context.Facilities.IgnoreQueryFilters().FirstOrDefaultAsync(f => f.Id == vc.FacilityId, ct);
             if (facility == null)
             {
                 facility = new Facility
@@ -139,6 +139,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
 
             // 3. Facility Resource Profile
             var resProfile = await context.FacilityResourceProfiles
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(p => p.FacilityId == facility.Id && p.Code == vc.ResourceCode, ct);
 
             if (resProfile == null)
@@ -160,6 +161,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
 
             // 4. Schedulable Resource
             var schedResource = await context.SchedulableResources
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(r => r.FacilityResourceProfileId == resProfile.Id, ct);
 
             if (schedResource == null)
@@ -181,7 +183,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             }
 
             // 4b. Availability Calendar & Weekly Windows
-            var cal = await context.AvailabilityCalendars.FirstOrDefaultAsync(c => c.ResourceId == schedResource.Id, ct);
+            var cal = await context.AvailabilityCalendars.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.ResourceId == schedResource.Id, ct);
             if (cal == null)
             {
                 cal = new AvailabilityCalendar
@@ -245,7 +247,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         if (resources.TryGetValue(DevSeedConstants.AhlyTenantId, out var ahlyResource))
         {
             // Past Completed Booking
-            if (!await context.Reservations.AnyAsync(r => r.ReservationNumber == "RES-AHLY-1001", ct))
+            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-AHLY-1001", ct))
             {
                 var reservation = new Reservation
                 {
@@ -270,7 +272,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             }
 
             // Future Confirmed Booking
-            if (!await context.Reservations.AnyAsync(r => r.ReservationNumber == "RES-AHLY-1002", ct))
+            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-AHLY-1002", ct))
             {
                 var reservation = new Reservation
                 {
@@ -292,7 +294,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             }
 
             // In-Review Booking
-            if (!await context.Reservations.AnyAsync(r => r.ReservationNumber == "RES-AHLY-1003", ct))
+            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-AHLY-1003", ct))
             {
                 var reservation = new Reservation
                 {
@@ -316,7 +318,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         // CITY Reservations (Coach Tarek coaching at City)
         if (resources.TryGetValue(DevSeedConstants.CityTenantId, out var cityResource))
         {
-            if (!await context.Reservations.AnyAsync(r => r.ReservationNumber == "RES-CITY-2001", ct))
+            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-CITY-2001", ct))
             {
                 var reservation = new Reservation
                 {
@@ -342,7 +344,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         if (resources.TryGetValue(DevSeedConstants.FalconTenantId, out var falconResource))
         {
             // Confirmed Padel Match
-            if (!await context.Reservations.AnyAsync(r => r.ReservationNumber == "RES-FALCON-3001", ct))
+            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-FALCON-3001", ct))
             {
                 var reservation = new Reservation
                 {
@@ -364,7 +366,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             }
 
             // Active Hold (Reservation in checkout state with countdown)
-            if (!await context.Reservations.AnyAsync(r => r.ReservationNumber == "RES-FALCON-3002", ct))
+            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-FALCON-3002", ct))
             {
                 var heldResId = Guid.NewGuid();
                 var reservation = new Reservation
@@ -400,7 +402,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         // APEX Reservations (Dr. Sarah Jenkins booking pool lane)
         if (resources.TryGetValue(DevSeedConstants.ApexTenantId, out var apexResource))
         {
-            if (!await context.Reservations.AnyAsync(r => r.ReservationNumber == "RES-APEX-4001", ct))
+            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-APEX-4001", ct))
             {
                 var reservation = new Reservation
                 {
@@ -435,7 +437,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
     {
         if (resources.TryGetValue(DevSeedConstants.AhlyTenantId, out var ahlyResource))
         {
-            if (!await context.MaintenanceBlocks.AnyAsync(m => m.ResourceId == ahlyResource.Id, ct))
+            if (!await context.MaintenanceBlocks.IgnoreQueryFilters().AnyAsync(m => m.ResourceId == ahlyResource.Id, ct))
             {
                 await context.MaintenanceBlocks.AddAsync(new MaintenanceBlock
                 {
@@ -454,7 +456,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
 
         if (resources.TryGetValue(DevSeedConstants.FalconTenantId, out var falconResource))
         {
-            if (!await context.Blackouts.AnyAsync(b => b.ResourceId == falconResource.Id, ct))
+            if (!await context.Blackouts.IgnoreQueryFilters().AnyAsync(b => b.ResourceId == falconResource.Id, ct))
             {
                 await context.Blackouts.AddAsync(new Blackout
                 {
