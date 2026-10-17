@@ -33,7 +33,11 @@ namespace Finance.Application.Tests.Integration;
 public sealed class FinanceSqlServerAcceptanceTests
 {
     private const string ConnectionVariable = "SCRIPE_FINANCE_SQLSERVER_TEST";
-    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_STAGE227_TEST";
+    private static readonly string[] ApprovedDatabases =
+    [
+        "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_STAGE227_TEST",
+        "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_STAGE231_TEST",
+    ];
 
     [SqlServerScratchFact]
     public async Task Outbox_receiver_failure_does_not_leak_tracked_changes_to_next_delivery()
@@ -679,11 +683,11 @@ public sealed class FinanceSqlServerAcceptanceTests
 
         var builder = new SqlConnectionStringBuilder(connectionString);
         if (!builder.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(builder.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal) ||
+            !ApprovedDatabases.Contains(builder.InitialCatalog, StringComparer.Ordinal) ||
             !builder.IntegratedSecurity)
         {
             throw new InvalidOperationException(
-                $"{ConnectionVariable} must use LocalDB, integrated security, and database {ApprovedDatabase}.");
+                $"{ConnectionVariable} must use LocalDB, integrated security, and an approved disposable Finance test database.");
         }
 
         return connectionString;

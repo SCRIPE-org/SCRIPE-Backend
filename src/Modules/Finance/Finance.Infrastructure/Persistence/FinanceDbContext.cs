@@ -41,6 +41,15 @@ public abstract class FinanceDbContext : BaseDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Temporary SQL Server model transition used only to let the SCRIPE
+        // migration generator record the pre-ADR-011 snapshot state.
+        if (Provider == DatabaseProvider.SqlServer && !IncludeOutboxInMigrations)
+        {
+            modelBuilder.Ignore<Core.Infrastructure.Outbox.OutboxMessage>();
+            modelBuilder.Ignore<Core.Infrastructure.Outbox.InboxMessage>();
+        }
+
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FinanceDbContext).Assembly);
         ApplyTenantFilters(modelBuilder);
     }

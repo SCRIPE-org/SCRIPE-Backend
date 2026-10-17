@@ -74,6 +74,10 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.Add("User-Agent", "SCRIPE-PluginGateway/1.0");
         });
 
+        // Register HealthCheck Options
+        services.AddOptions<PluginHealthCheckOptions>()
+            .BindConfiguration(PluginHealthCheckOptions.SectionName);
+
         // Short-timeout, low-retry client used by the staggered health-check job (G9)
         services.AddHttpClient("PluginHealthCheck", client =>
         {
