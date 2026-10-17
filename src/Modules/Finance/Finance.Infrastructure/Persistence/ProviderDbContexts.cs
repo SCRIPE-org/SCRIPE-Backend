@@ -9,8 +9,6 @@ namespace Finance.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqlServerFinanceDbContext : FinanceDbContext
 {
-    protected override bool IncludeOutboxInMigrations => true;
-
     public SqlServerFinanceDbContext(
         DbContextOptions<SqlServerFinanceDbContext> options,
         DatabaseOptions databaseOptions,
