@@ -33,7 +33,7 @@ namespace Finance.Application.Tests.Integration;
 public sealed class FinanceSqlServerAcceptanceTests
 {
     private const string ConnectionVariable = "SCRIPE_FINANCE_SQLSERVER_TEST";
-    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_STAGE220_TEST";
+    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_STAGE227_TEST";
 
     [SqlServerScratchFact]
     public async Task Outbox_receiver_failure_does_not_leak_tracked_changes_to_next_delivery()

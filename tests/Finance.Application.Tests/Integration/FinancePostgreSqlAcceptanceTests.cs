@@ -852,6 +852,110 @@ public sealed class FinancePostgreSqlAcceptanceTests
     }
 
     [PostgreSqlScratchFact]
+    public async Task Same_key_is_isolated_across_payment_and_allocation_operation_namespaces()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var sharedKey = $"pg-cross-operation-{Guid.NewGuid():N}";
+        (Guid PaymentId, Guid InvoiceId)? fixture = null;
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        await using (var versionContext = CreateContext(connectionString, CurrentUser(tenantId)))
+        {
+            await versionContext.Database.OpenConnectionAsync();
+            try
+            {
+                _output.WriteLine($"postgresql_server_version={versionContext.Database.GetDbConnection().ServerVersion}");
+            }
+            finally
+            {
+                await versionContext.Database.CloseConnectionAsync();
+            }
+        }
+
+        try
+        {
+            fixture = await SeedAllocationFixtureAsync(
+                connectionString, tenantId, customerId, payerId, "cross-operation");
+
+            var payment = await HandlePaymentAsync(
+                connectionString, tenantId, payerId, sharedKey, amount: 90m);
+            Assert.True(payment.IsSuccess);
+            Assert.False(payment.Value.WasIdempotentReplay);
+
+            await using (var allocationContext = CreateContext(
+                             connectionString, AllocationUser(tenantId)))
+            {
+                var allocation = await BuildAllocationHandler(
+                        allocationContext, AllocationUser(tenantId))
+                    .Handle(
+                        new AllocatePaymentCommand(
+                            fixture.Value.PaymentId.ToString("D"),
+                            fixture.Value.InvoiceId.ToString("D"),
+                            60m,
+                            sharedKey),
+                        CancellationToken.None);
+
+                Assert.True(allocation.IsSuccess);
+                Assert.False(allocation.Value.WasIdempotentReplay);
+            }
+
+            var paymentReplay = await HandlePaymentAsync(
+                connectionString, tenantId, payerId, sharedKey, amount: 90m);
+            Assert.True(paymentReplay.IsSuccess);
+            Assert.True(paymentReplay.Value.WasIdempotentReplay);
+
+            await using (var allocationContext = CreateContext(
+                             connectionString, AllocationUser(tenantId)))
+            {
+                var allocationReplay = await BuildAllocationHandler(
+                        allocationContext, AllocationUser(tenantId))
+                    .Handle(
+                        new AllocatePaymentCommand(
+                            fixture.Value.PaymentId.ToString("D"),
+                            fixture.Value.InvoiceId.ToString("D"),
+                            60m,
+                            sharedKey),
+                        CancellationToken.None);
+
+                Assert.True(allocationReplay.IsSuccess);
+                Assert.True(allocationReplay.Value.WasIdempotentReplay);
+            }
+
+            await using var verification = CreateContext(connectionString, CurrentUser(tenantId));
+            var payments = await verification.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => row.TenantId == tenantId && row.IdempotencyKey == sharedKey)
+                .ToListAsync();
+            Assert.Single(payments);
+            Assert.Equal(90m, payments[0].Amount);
+
+            var allocations = await verification.PaymentAllocations.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => row.TenantId == tenantId && row.IdempotencyKey == sharedKey)
+                .ToListAsync();
+            Assert.Single(allocations);
+            Assert.Equal(60m, allocations[0].Amount);
+
+            var paymentAggregate = await verification.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == fixture.Value.PaymentId);
+            Assert.Equal(60m, paymentAggregate.AllocatedAmount);
+            var invoice = await verification.CustomerInvoices.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == fixture.Value.InvoiceId);
+            Assert.Equal(60m, invoice.PaidAmount);
+        }
+        finally
+        {
+            if (fixture.HasValue)
+                await RemoveAllocationFixtureAsync(
+                    connectionString, tenantId, fixture.Value.PaymentId, fixture.Value.InvoiceId);
+            await RemoveTestPaymentAsync(connectionString, tenantId, sharedKey);
+        }
+    }
+
+    [PostgreSqlScratchFact]
     public async Task RecordPayment_ConcurrentReplayAndPayloadConflict_AreDurableAndAtomic()
     {
         var connectionString = RequireApprovedConnection();

@@ -43,10 +43,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_finance_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "finance", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "finance");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -88,10 +85,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_finance_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "finance", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.CustomerInvoice", b =>

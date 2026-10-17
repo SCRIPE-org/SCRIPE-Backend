@@ -42,7 +42,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", t =>
+                    b.ToTable("InboxMessages", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", t =>
+                    b.ToTable("OutboxMessages", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -259,7 +259,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
-                    b.ToTable("CustomerInvoices");
+                    b.ToTable("CustomerInvoices", (string)null);
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.CustomerInvoiceAdjustment", b =>
@@ -351,7 +351,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "CustomerInvoiceId", "AdjustedAtUtc");
 
-                    b.ToTable("CustomerInvoiceAdjustments");
+                    b.ToTable("CustomerInvoiceAdjustments", (string)null);
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.CustomerInvoiceLine", b =>
@@ -459,7 +459,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "InvoiceId", "SortOrder");
 
-                    b.ToTable("CustomerInvoiceLines");
+                    b.ToTable("CustomerInvoiceLines", (string)null);
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.PaymentAllocation", b =>
@@ -549,7 +549,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "PaymentId");
 
-                    b.ToTable("PaymentAllocations");
+                    b.ToTable("PaymentAllocations", (string)null);
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.PaymentReceipt", b =>
@@ -643,7 +643,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "RecordedPaymentId");
 
-                    b.ToTable("PaymentReceipts");
+                    b.ToTable("PaymentReceipts", (string)null);
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.PaymentRefund", b =>
@@ -751,7 +751,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "RecordedPaymentId", "CustomerInvoiceId");
 
-                    b.ToTable("PaymentRefunds");
+                    b.ToTable("PaymentRefunds", (string)null);
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.RecordedPayment", b =>
@@ -898,7 +898,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
-                    b.ToTable("RecordedPayments");
+                    b.ToTable("RecordedPayments", (string)null);
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.CustomerInvoiceAdjustment", b =>

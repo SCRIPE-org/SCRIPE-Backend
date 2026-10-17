@@ -33,7 +33,7 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
 {
     public const string ConnectionVariable = "SCRIPE_ORGCORE_POSTGRESQL_TEST";
     public const string ApprovedDevelopmentHostVariable = "SCRIPE_ORGCORE_POSTGRESQL_APPROVED_TEST_HOST";
-    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_ORGCORE_TEST";
+    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_ORGCORE_OUTBOX_TEST";
     private readonly ITestOutputHelper _output;
 
     public OrganizationCorePostgreSqlAcceptanceTests(ITestOutputHelper output) => _output = output;

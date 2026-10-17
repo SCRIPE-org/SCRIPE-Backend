@@ -3,6 +3,7 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Primitives;
 using Core.Infrastructure.Outbox;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -63,9 +64,10 @@ public abstract class BaseDbContext : DbContext
 
     /// <summary>
     /// Whether EF migrations for this context create the outbox and inbox tables.
-    /// In the dual-mode schema-isolated architecture, every module owns its outbox/inbox tables within its own schema.
+    /// In the dual-mode schema-isolated architecture, outbox/inbox tables are provisioned
+    /// by OutboxTableInitializer unless a context explicitly overrides this to true.
     /// </summary>
-    protected virtual bool IncludeOutboxInMigrations => true;
+    protected virtual bool IncludeOutboxInMigrations => false;
 
     /// <summary>
     /// Whether this context uses the shared database mode.
@@ -224,6 +226,21 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     private void CaptureOutboxMessages()
     {
+        if (SeedingScope.IsActive)
+        {
+            var seededAggregates = ChangeTracker
+                .Entries<Core.Domain.Primitives.IHasDomainEvents>()
+                .Where(e => e.Entity.DomainEvents.Count > 0)
+                .Select(e => e.Entity)
+                .ToList();
+
+            foreach (var aggregate in seededAggregates)
+            {
+                aggregate.ClearDomainEvents();
+            }
+            return;
+        }
+
         var aggregatesWithEvents = ChangeTracker
             .Entries<Core.Domain.Primitives.IHasDomainEvents>()
             .Where(e => e.Entity.DomainEvents.Count > 0)

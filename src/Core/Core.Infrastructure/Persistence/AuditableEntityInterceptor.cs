@@ -60,6 +60,9 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
+        if (SeedingScope.IsActive)
+            return base.SavedChanges(eventData, result);
+
         if (eventData.Context is not null)
         {
             RecordSuccessfulSave(eventData.Context);
@@ -75,6 +78,9 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         int result,
         CancellationToken cancellationToken = default)
     {
+        if (SeedingScope.IsActive)
+            return await base.SavedChangesAsync(eventData, result, cancellationToken);
+
         if (eventData.Context is not null)
         {
             RecordSuccessfulSave(eventData.Context);
@@ -121,6 +127,9 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     private void CapturePendingChanges(DbContext context)
     {
+        if (SeedingScope.IsActive)
+            return;
+
         if (context.Model.FindEntityType(typeof(OutboxMessage)) is null)
             return;
 

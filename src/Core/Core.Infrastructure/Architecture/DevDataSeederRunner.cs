@@ -1,5 +1,6 @@
 namespace Core.Infrastructure.Architecture;
 
+using Core.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -23,8 +24,10 @@ public class DevDataSeederRunner
     /// </summary>
     public async Task RunDevSeedersAsync(string? targetModule = null, CancellationToken ct = default)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var seeders = scope.ServiceProvider.GetServices<IModuleDevDataSeeder>()
+        using (SeedingScope.Begin())
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var seeders = scope.ServiceProvider.GetServices<IModuleDevDataSeeder>()
             .OrderBy(s => s.Order)
             .ToList();
 
@@ -77,5 +80,6 @@ public class DevDataSeederRunner
         _logger.LogInformation("══════════════════════════════════════════════════════════");
         _logger.LogInformation("  ALL DEV DATA SEEDING FINISHED in {Elapsed:F2}s", totalStopwatch.Elapsed.TotalSeconds);
         _logger.LogInformation("══════════════════════════════════════════════════════════");
+        }
     }
 }

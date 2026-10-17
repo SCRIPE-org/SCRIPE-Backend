@@ -1,5 +1,6 @@
 using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Persistence;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -52,9 +53,11 @@ public class DatabaseSeeder : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        using (SeedingScope.Begin())
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
         // Resolve all registered module providers from DI
         var permissionProviders = scope
@@ -285,6 +288,7 @@ public class DatabaseSeeder : IHostedService
         if (isCliSeedMode)
         {
             _logger.LogInformation("CLI seed operation finished.");
+        }
         }
     }
 

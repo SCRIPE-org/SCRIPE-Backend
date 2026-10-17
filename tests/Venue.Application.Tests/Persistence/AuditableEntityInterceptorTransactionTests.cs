@@ -199,6 +199,60 @@ public sealed class AuditableEntityInterceptorTransactionTests
             .ToListAsync());
     }
 
+    /// <summary>Suppresses all outbox message creation when SeedingScope is active.</summary>
+    [Fact]
+    public async Task SeedingScope_suppresses_outbox_message_creation_during_saves()
+    {
+        await using var database = new ReservationRepositoryTestHarness();
+        await using var services = new ServiceCollection().BuildServiceProvider();
+
+        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+        var tenantId = Guid.NewGuid();
+        var resource = NewResource(tenantId, "seeded resource without outbox");
+
+        using (SeedingScope.Begin())
+        {
+            Assert.True(SeedingScope.IsActive);
+
+            await using var context = database.CreateContext(tenantId, auditInterceptor, transactionInterceptor);
+            await EnsureOutboxTableAsync(context);
+
+            context.SchedulableResources.Add(resource);
+            await context.SaveChangesAsync();
+        }
+
+        Assert.False(SeedingScope.IsActive);
+
+        await using var verification = database.CreateContext(tenantId);
+        Assert.True(await verification.SchedulableResources.AsNoTracking()
+            .AnyAsync(row => row.Id == resource.Id));
+        Assert.Empty(await verification.OutboxMessages.AsNoTracking()
+            .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+            .ToListAsync());
+    }
+
+    /// <summary>Ensures SeedingScope ambient state restores cleanly across nested scopes.</summary>
+    [Fact]
+    public void SeedingScope_ambient_state_restores_cleanly_across_nested_scopes()
+    {
+        Assert.False(SeedingScope.IsActive);
+
+        using (SeedingScope.Begin())
+        {
+            Assert.True(SeedingScope.IsActive);
+
+            using (SeedingScope.Begin())
+            {
+                Assert.True(SeedingScope.IsActive);
+            }
+
+            Assert.True(SeedingScope.IsActive);
+        }
+
+        Assert.False(SeedingScope.IsActive);
+    }
+
     private static SchedulableResource NewResource(Guid tenantId, string name) => new()
     {
         Id = Guid.NewGuid(),

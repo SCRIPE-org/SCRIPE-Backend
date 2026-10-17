@@ -37,6 +37,10 @@ public sealed class OracleOrganizationCoreDbContext : OrganizationCoreDbContext
 /// </summary>
 public sealed class PostgreSqlOrganizationCoreDbContext : OrganizationCoreDbContext
 {
+    // OrganizationCore's PostgreSQL migrations own the module's outbox/inbox schema.
+    // Keep the Core startup initializer from becoming a second schema owner.
+    protected override bool IncludeOutboxInMigrations => true;
+
     public PostgreSqlOrganizationCoreDbContext(
         DbContextOptions<PostgreSqlOrganizationCoreDbContext> options,
         DatabaseOptions databaseOptions,
