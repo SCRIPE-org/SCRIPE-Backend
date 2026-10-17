@@ -33,7 +33,7 @@ namespace Finance.Application.Tests.Integration;
 public sealed class FinanceSqlServerAcceptanceTests
 {
     private const string ConnectionVariable = "SCRIPE_FINANCE_SQLSERVER_TEST";
-    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_TEST";
+    private const string ApprovedDatabase = "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_STAGE220_TEST";
 
     [SqlServerScratchFact]
     public async Task Outbox_receiver_failure_does_not_leak_tracked_changes_to_next_delivery()
@@ -286,6 +286,56 @@ public sealed class FinanceSqlServerAcceptanceTests
                 .Where(payment => payment.TenantId == tenantId &&
                                   (payment.IdempotencyKey == intentKey ||
                                    payment.IdempotencyKey == changedPayloadKey))
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [SqlServerScratchFact]
+    public async Task RecordPayment_ReplayRequiresCurrentPermissionAndDoesNotExposeTheStoredResult()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var idempotencyKey = $"revoked-permission-{Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await using (var createContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                var created = await BuildHandler(createContext, tenantId, payerId)
+                    .Handle(Command(payerId, idempotencyKey, 73m), CancellationToken.None);
+                Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+                Assert.False(created.Value.WasIdempotentReplay);
+            }
+
+            var revokedUser = FakeCurrentUser.Authenticated()
+                .WithUsername("finance-sqlserver-replay-permission-revoked")
+                .ForTenant(tenantId);
+            await using (var replayContext = CreateContext(connectionString, revokedUser))
+            {
+                var replay = await BuildHandler(replayContext, tenantId, payerId, revokedUser)
+                    .Handle(Command(payerId, idempotencyKey, 73m), CancellationToken.None);
+
+                Assert.True(replay.IsFailure);
+                Assert.Equal(ErrorCodes.Forbidden, replay.Error.Code);
+            }
+
+            await using var verificationContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var matchingPayments = await verificationContext.RecordedPayments.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(payment => payment.TenantId == tenantId && payment.IdempotencyKey == idempotencyKey)
+                .ToListAsync();
+            var payment = Assert.Single(matchingPayments);
+            Assert.Equal(73m, payment.Amount);
+        }
+        finally
+        {
+            await using var cleanupContext = CreateContext(connectionString, CurrentUser(tenantId));
+            await cleanupContext.RecordedPayments.IgnoreQueryFilters()
+                .Where(payment => payment.TenantId == tenantId && payment.IdempotencyKey == idempotencyKey)
                 .ExecuteDeleteAsync();
         }
     }
@@ -829,9 +879,10 @@ public sealed class FinanceSqlServerAcceptanceTests
     private static RecordExternalPaymentCommandHandler BuildHandler(
         SqlServerFinanceDbContext context,
         Guid tenantId,
-        Guid payerId)
+        Guid payerId,
+        ICurrentUser? currentUserOverride = null)
     {
-        var currentUser = CurrentUser(tenantId);
+        var currentUser = currentUserOverride ?? CurrentUser(tenantId);
         var parties = Substitute.For<IPartyReader>();
         parties.GetByIdAsync(tenantId, payerId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Result.Success(new PartySummary(payerId, tenantId, "Synthetic payer"))));

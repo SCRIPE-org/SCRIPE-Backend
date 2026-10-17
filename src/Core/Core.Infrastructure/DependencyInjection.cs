@@ -404,7 +404,8 @@ public static class DependencyInjection
 
         // ── Outbox Pattern ──
         services.AddSingleton<OutboxContextRegistry>();
-        services.AddHostedService<OutboxTableInitializer>();
+        services.AddSingleton<OutboxTableInitializer>();
+        services.AddHostedService<OutboxTableInitializer>(sp => sp.GetRequiredService<OutboxTableInitializer>());
         services.AddScoped<OutboxProcessorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();

@@ -25,6 +25,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NSubstitute;
 using TestCommon.Authorization;
+using Xunit.Abstractions;
 
 namespace Finance.Application.Tests.Integration;
 
@@ -44,6 +45,9 @@ public sealed class FinancePostgreSqlAcceptanceTests
     internal const string ConnectionVariable = "SCRIPE_API_TEST_POSTGRESQL";
     private const string ApprovedDevelopmentHostVariable = "SCRIPE_FINANCE_POSTGRESQL_APPROVED_TEST_HOST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_API_TEST";
+    private readonly ITestOutputHelper _output;
+
+    public FinancePostgreSqlAcceptanceTests(ITestOutputHelper output) => _output = output;
 
     [PostgreSqlScratchFact]
     public async Task MaterializeReceivable_DuplicateOutboxDeliveryCreatesOneInvoiceAndLineSet()
@@ -731,11 +735,11 @@ public sealed class FinancePostgreSqlAcceptanceTests
             }
 
             var services = new ServiceCollection();
-            services.AddScoped<PostgreSqlFinanceDbContext>(
-                _ => CreateContext(scopedConnection, CurrentUser(tenantId)));
+            services.AddScoped<LegacySchemaFinanceDbContext>(
+                _ => CreateContextInSchema(scopedConnection, CurrentUser(tenantId), schemaName));
             using var serviceProvider = services.BuildServiceProvider();
             var registry = new OutboxContextRegistry(
-                [new OutboxContextRegistration(typeof(PostgreSqlFinanceDbContext))]);
+                [new OutboxContextRegistration(typeof(LegacySchemaFinanceDbContext))]);
             var initializer = new OutboxTableInitializer(
                 serviceProvider.GetRequiredService<IServiceScopeFactory>(),
                 registry,
@@ -743,7 +747,8 @@ public sealed class FinancePostgreSqlAcceptanceTests
 
             await initializer.StartAsync(CancellationToken.None);
 
-            await using var verificationContext = CreateContext(scopedConnection, CurrentUser(tenantId));
+            await using var verificationContext = CreateContextInSchema(
+                scopedConnection, CurrentUser(tenantId), schemaName);
             var preserved = await verificationContext.OutboxMessages.AsNoTracking()
                 .SingleAsync(message => message.Id == outboxMessageId);
             Assert.Equal("Legacy.Event", preserved.Type);
@@ -911,6 +916,115 @@ public sealed class FinancePostgreSqlAcceptanceTests
         {
             await RemoveTestPaymentAsync(connectionString, tenantId, samePayloadKey);
             await RemoveTestPaymentAsync(connectionString, tenantId, changedPayloadKey);
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task RecordPayment_ReplayRequiresCurrentPermissionAndDoesNotExposeTheStoredResult()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var idempotencyKey = $"revoked-permission-{Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+        {
+            await migrationContext.Database.MigrateAsync();
+            await migrationContext.Database.OpenConnectionAsync();
+            try
+            {
+                _output.WriteLine($"postgresql_server_version={migrationContext.Database.GetDbConnection().ServerVersion}");
+            }
+            finally
+            {
+                await migrationContext.Database.CloseConnectionAsync();
+            }
+        }
+        await InitializeOutboxTablesAsync(connectionString, tenantId);
+
+        try
+        {
+            var created = await HandlePaymentAsync(connectionString, tenantId, payerId, idempotencyKey, 73m);
+            created.IsSuccess.Should().BeTrue();
+            created.Value.WasIdempotentReplay.Should().BeFalse();
+
+            var revokedUser = FakeCurrentUser.Authenticated()
+                .WithUsername("finance-replay-permission-revoked")
+                .ForTenant(tenantId);
+            await using (var replayContext = CreateContext(connectionString, revokedUser))
+            {
+                var replay = await BuildHandler(replayContext, tenantId, payerId, revokedUser)
+                    .Handle(Command(payerId, idempotencyKey, 73m), CancellationToken.None);
+
+                replay.IsFailure.Should().BeTrue();
+                replay.Error.Code.Should().Be(ErrorCodes.Forbidden);
+            }
+
+            await using var verificationContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var matchingPayments = await verificationContext.RecordedPayments.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(payment => payment.TenantId == tenantId && payment.IdempotencyKey == idempotencyKey)
+                .ToListAsync();
+            matchingPayments.Should().ContainSingle();
+            matchingPayments[0].Amount.Should().Be(73m);
+        }
+        finally
+        {
+            await RemoveTestPaymentAsync(connectionString, tenantId, idempotencyKey);
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task RecordPayment_CommitAcknowledgmentLoss_ReplayReturnsTheSingleCommittedPayment()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var idempotencyKey = $"commit-ack-loss-{Guid.NewGuid():N}";
+        var committedPaymentId = Guid.Empty;
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await using (var lostAcknowledgmentContext = CreateContext(
+                             connectionString,
+                             CurrentUser(tenantId),
+                             new ThrowOnceAfterPaymentCommitInterceptor(idempotencyKey)))
+            {
+                var handler = BuildHandler(lostAcknowledgmentContext, tenantId, payerId);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(
+                    Command(payerId, idempotencyKey, 79m), CancellationToken.None));
+            }
+
+            await using (var verifyCommittedContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                var committed = await verifyCommittedContext.RecordedPayments.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(payment => payment.TenantId == tenantId && payment.IdempotencyKey == idempotencyKey)
+                    .ToListAsync();
+                var payment = Assert.Single(committed);
+                Assert.Equal(79m, payment.Amount);
+                committedPaymentId = payment.Id;
+            }
+
+            var replay = await HandlePaymentAsync(connectionString, tenantId, payerId, idempotencyKey, 79m);
+            Assert.True(replay.IsSuccess, replay.IsFailure ? replay.Error.Message : null);
+            Assert.True(replay.Value.WasIdempotentReplay);
+            Assert.Equal(committedPaymentId.ToString("D"), replay.Value.Id);
+
+            await using var verifyReplayContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var finalPayments = await verifyReplayContext.RecordedPayments.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(payment => payment.TenantId == tenantId && payment.IdempotencyKey == idempotencyKey)
+                .ToListAsync();
+            Assert.Single(finalPayments);
+            Assert.Equal(79m, finalPayments[0].Amount);
+        }
+        finally
+        {
+            await RemoveTestPaymentAsync(connectionString, tenantId, idempotencyKey);
         }
     }
 
@@ -1407,9 +1521,10 @@ public sealed class FinancePostgreSqlAcceptanceTests
     private static RecordExternalPaymentCommandHandler BuildHandler(
         PostgreSqlFinanceDbContext context,
         Guid tenantId,
-        Guid payerId)
+        Guid payerId,
+        ICurrentUser? currentUserOverride = null)
     {
-        var currentUser = CurrentUser(tenantId);
+        var currentUser = currentUserOverride ?? CurrentUser(tenantId);
         var parties = Substitute.For<IPartyReader>();
         parties.GetByIdAsync(tenantId, payerId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Result.Success(new PartySummary(payerId, tenantId, "Synthetic payer"))));
@@ -1607,6 +1722,40 @@ public sealed class FinancePostgreSqlAcceptanceTests
             currentUser);
     }
 
+    private static LegacySchemaFinanceDbContext CreateContextInSchema(
+        string connectionString,
+        ICurrentUser currentUser,
+        string schema)
+    {
+        var options = new DbContextOptionsBuilder<LegacySchemaFinanceDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+
+        return new LegacySchemaFinanceDbContext(
+            options,
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = connectionString,
+                Modules =
+                {
+                    ["Finance"] = new ModuleDatabaseOptions { Schema = schema },
+                },
+            },
+            currentUser);
+    }
+
+    private sealed class LegacySchemaFinanceDbContext : FinanceDbContext
+    {
+        public LegacySchemaFinanceDbContext(
+            DbContextOptions<LegacySchemaFinanceDbContext> options,
+            DatabaseOptions databaseOptions,
+            ICurrentUser? currentUser = null)
+            : base(options, databaseOptions, currentUser)
+        {
+        }
+    }
+
     private static async Task RemoveTestPaymentAsync(string connectionString, Guid tenantId, string key)
     {
         await using var context = CreateContext(connectionString, CurrentUser(tenantId));
@@ -1698,6 +1847,26 @@ public sealed class FinancePostgreSqlAcceptanceTests
                 throw new InvalidOperationException("Synthetic failed Finance save before database commit.");
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class ThrowOnceAfterPaymentCommitInterceptor(string idempotencyKey) : SaveChangesInterceptor
+    {
+        private int _hasThrown;
+
+        public override ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default)
+        {
+            var savedTargetPayment = eventData.Context?.ChangeTracker
+                .Entries<RecordedPayment>()
+                .Any(entry => entry.Entity.IdempotencyKey == idempotencyKey) == true;
+
+            if (savedTargetPayment && Interlocked.Exchange(ref _hasThrown, 1) == 0)
+                throw new InvalidOperationException("Synthetic acknowledgment loss after Finance save completed.");
+
+            return base.SavedChangesAsync(eventData, result, cancellationToken);
         }
     }
 

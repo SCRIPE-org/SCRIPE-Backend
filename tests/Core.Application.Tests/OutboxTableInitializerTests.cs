@@ -9,12 +9,12 @@ namespace Core.Application.Tests;
 public sealed class OutboxTableInitializerTests
 {
     [Fact]
-    public async Task Single_database_mode_leaves_schema_creation_to_identity_migrations()
+    public async Task Single_database_mode_skips_the_context_that_owns_outbox_migrations()
     {
         var log = new RecordingLogger<OutboxTableInitializer>();
         await RunInitializerAsync(
             new DatabaseOptions { Mode = "Single" },
-            ownsOutboxMigrations: false,
+            ownsOutboxMigrations: true,
             log);
 
         Assert.DoesNotContain(log.Levels, level => level >= LogLevel.Warning);

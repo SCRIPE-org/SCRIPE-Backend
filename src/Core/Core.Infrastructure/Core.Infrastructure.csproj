@@ -42,6 +42,7 @@
     <PackageReference Include="QuestPDF" Version="2026.8.0" />
     <PackageReference Include="Scriban" Version="7.4.0" />
     <PackageReference Include="SkiaSharp" Version="3.119.2" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
 
     <!-- OpenTelemetry: Observability (Phase 9) -->
     <PackageReference Include="OpenTelemetry.Api" Version="1.18.0" />

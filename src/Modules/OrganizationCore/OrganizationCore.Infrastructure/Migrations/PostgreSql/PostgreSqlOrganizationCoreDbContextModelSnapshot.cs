@@ -17,6 +17,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("organizationcore")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -40,9 +41,9 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_organizationcore_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", t =>
+                    b.ToTable("inbox_messages", "organizationcore", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -85,9 +86,9 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_organizationcore_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", t =>
+                    b.ToTable("outbox_messages", "organizationcore", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -179,7 +180,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "SearchProfileVersion", "NormalizedSearchName");
 
-                    b.ToTable("branches");
+                    b.ToTable("branches", "organizationcore");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.BusinessUnit", b =>
@@ -252,7 +253,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("business_units");
+                    b.ToTable("business_units", "organizationcore");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Department", b =>
@@ -325,7 +326,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("departments");
+                    b.ToTable("departments", "organizationcore");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.LegalEntity", b =>
@@ -402,7 +403,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("legal_entities");
+                    b.ToTable("legal_entities", "organizationcore");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Site", b =>
@@ -479,7 +480,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("sites");
+                    b.ToTable("sites", "organizationcore");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Team", b =>
@@ -546,7 +547,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("teams");
+                    b.ToTable("teams", "organizationcore");
                 });
 
             modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
@@ -572,7 +573,7 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "ProfileVersion", "Term", "BranchId");
 
-                    b.ToTable("BranchSearchTerms", (string)null);
+                    b.ToTable("BranchSearchTerms", "organizationcore");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Branch", b =>

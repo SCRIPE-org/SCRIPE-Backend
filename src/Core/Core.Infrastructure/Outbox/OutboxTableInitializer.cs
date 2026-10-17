@@ -38,9 +38,8 @@ public class OutboxTableInitializer : IHostedService
                 using var scope = _scopeFactory.CreateScope();
                 var dbContext = (BaseDbContext)scope.ServiceProvider.GetRequiredService(contextType);
 
-                // In both Single and Multi database modes, every module DbContext that owns
-                // outbox migrations handles table creation through its EF migrations in its dedicated schema.
-                // This initializer provisions contexts whose migrations do not own the outbox tables.
+                // When the context owns outbox migrations (e.g. Identity),
+                // outbox and inbox tables are provisioned through migrations.
                 if (dbContext.OwnsOutboxMigrations)
                 {
                     _logger.LogDebug(
@@ -60,6 +59,15 @@ public class OutboxTableInitializer : IHostedService
                     contextType.Name);
             }
         }
+    }
+
+    /// <summary>
+    /// Explicitly provisions outbox and inbox tables across all registered context schemas.
+    /// Can be invoked directly during pre-seeding or CLI seed execution.
+    /// </summary>
+    public async Task EnsureAllTablesAsync(CancellationToken cancellationToken = default)
+    {
+        await StartAsync(cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

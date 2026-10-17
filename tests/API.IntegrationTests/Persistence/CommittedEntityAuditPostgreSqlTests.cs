@@ -11,6 +11,8 @@ using Identity.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -455,6 +457,239 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 
     private static string GetErrorType(string? error) =>
         string.IsNullOrWhiteSpace(error) ? "none" : error.Split(':', 2)[0];
+
+}
+
+[CollectionDefinition("Identity PostgreSQL outbox migration", DisableParallelization = true)]
+public sealed class IdentityPostgreSqlOutboxMigrationCollection;
+
+[Collection("Identity PostgreSQL outbox migration")]
+public sealed class IdentityPostgreSqlOutboxMigrationTests
+{
+    private const string PreviousMigration = "20261016142645_AddSchemaPartitioning";
+    private const string OutboxEventType = "Synthetic.LegacyEvent";
+    private const string InboxHandlerName = "Synthetic.LegacyHandler";
+
+    [ApiPostgreSqlScratchFact]
+    public async Task Schema_partitioning_preserves_legacy_outbox_and_inbox_rows()
+    {
+        var connectionString = RequireApprovedScratchConnection();
+        var outboxId = Guid.NewGuid();
+        var inboxEventId = Guid.NewGuid();
+        var occurredOn = DateTime.UtcNow;
+
+        await using var context = CreateContext(connectionString);
+        var migrator = context.Database.GetService<IMigrator>();
+
+        // Rewind only the latest additive migration in the explicitly guarded local scratch database.
+        // This recreates the historical public-schema state without dropping the database or data.
+        await migrator.MigrateAsync(PreviousMigration);
+
+        try
+        {
+            // Simulate an earlier application start that provisioned empty destination tables before
+            // the migration ran. The upgrade must merge into these tables instead of hiding history.
+            await context.Database.ExecuteSqlRawAsync("""
+                CREATE TABLE identity.outbox_messages (
+                    id uuid NOT NULL PRIMARY KEY,
+                    type character varying(500) NOT NULL,
+                    content text NOT NULL,
+                    occurred_on timestamp with time zone NOT NULL,
+                    processed_on timestamp with time zone NULL,
+                    retry_count integer NOT NULL DEFAULT 0,
+                    error text NULL);
+                CREATE INDEX "IX_identity_OutboxMessages_ProcessedOn"
+                    ON identity.outbox_messages (processed_on);
+                CREATE TABLE identity.inbox_messages (
+                    event_id uuid NOT NULL,
+                    handler_name character varying(500) NOT NULL,
+                    processed_on timestamp with time zone NOT NULL,
+                    CONSTRAINT "PK_identity_InboxMessages" PRIMARY KEY (event_id, handler_name));
+                CREATE INDEX "IX_identity_InboxMessages_ProcessedOn"
+                    ON identity.inbox_messages (processed_on);
+                """);
+
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public.outbox_messages
+                    (id, type, content, occurred_on, processed_on, retry_count, error)
+                VALUES ({outboxId}, {OutboxEventType}, {"{}"}, {occurredOn}, {(DateTime?)null}, {0}, {(string?)null});
+                """);
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public.inbox_messages (event_id, handler_name, processed_on)
+                VALUES ({inboxEventId}, {InboxHandlerName}, {occurredOn});
+                """);
+
+            await migrator.MigrateAsync();
+
+            var outbox = await context.OutboxMessages.AsNoTracking().SingleAsync(message => message.Id == outboxId);
+            var inbox = await context.InboxMessages.AsNoTracking().SingleAsync(message =>
+                message.EventId == inboxEventId && message.HandlerName == InboxHandlerName);
+            Assert.Equal(OutboxEventType, outbox.Type);
+            Assert.Null(outbox.ProcessedOn);
+            Assert.Equal(inboxEventId, inbox.EventId);
+
+            var legacyTablesRemain = await context.Database.SqlQueryRaw<bool>("""
+                SELECT to_regclass('public.outbox_messages') IS NOT NULL
+                    OR to_regclass('public.inbox_messages') IS NOT NULL AS "Value"
+                """).SingleAsync();
+            Assert.False(legacyTablesRemain);
+        }
+        finally
+        {
+            // Return the shared scratch schema to the current migration and remove only this fact's rows.
+            await migrator.MigrateAsync();
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM identity.outbox_messages WHERE id = {outboxId};");
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM identity.inbox_messages WHERE event_id = {inboxEventId} AND handler_name = {InboxHandlerName};");
+        }
+    }
+
+    internal static PostgreSqlIdentityDbContext CreateContext(string connectionString, string mode = "Multi")
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name))
+            .Options;
+
+        return new PostgreSqlIdentityDbContext(
+            options,
+            new DatabaseOptions { Provider = nameof(DatabaseProvider.PostgreSql), Mode = mode });
+    }
+
+    internal static string RequireApprovedScratchConnection()
+    {
+        var value = Environment.GetEnvironmentVariable(TestWebApplicationFactory.ConnectionVariable);
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidOperationException("Set the guarded API PostgreSQL scratch connection for migration acceptance.");
+
+        var builder = new NpgsqlConnectionStringBuilder(value);
+        var isLoopback = string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            (IPAddress.TryParse(builder.Host, out var address) && IPAddress.IsLoopback(address));
+        if (!isLoopback || !string.Equals(builder.Database, "SCRIPE_SHARED_SF_API_TEST", StringComparison.Ordinal))
+            throw new InvalidOperationException("Identity migration acceptance requires the exact local API scratch database.");
+
+        return value;
+    }
+}
+
+/// <summary>
+/// Verifies the PostgreSQL Core initializer provisions a non-migration-owned queue in single-database
+/// mode without starting the API host or migrating any PartyKernel context.
+/// </summary>
+public sealed class IdentityPostgreSqlOutboxInitializerTests
+{
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+
+    public IdentityPostgreSqlOutboxInitializerTests(Xunit.Abstractions.ITestOutputHelper output)
+    {
+        _output = output;
+    }
+
+    [ApiPostgreSqlScratchFact]
+    public async Task Single_database_mode_initializes_the_identity_outbox_schema_when_migrations_exclude_it()
+    {
+        var connectionString = IdentityPostgreSqlOutboxMigrationTests.RequireApprovedScratchConnection();
+        var schema = $"s{Guid.NewGuid():N}";
+        var log = new RecordingOutboxInitializerLogger();
+
+        await using var initializerServices = new ServiceCollection()
+            .AddScoped(_ => CreateContext(connectionString, schema))
+            .BuildServiceProvider();
+
+        var registry = new OutboxContextRegistry(
+            [new OutboxContextRegistration(typeof(OutboxInitializerProbeDbContext))]);
+        var initializer = new OutboxTableInitializer(
+            initializerServices.GetRequiredService<IServiceScopeFactory>(),
+            registry,
+            log);
+
+        try
+        {
+            await initializer.StartAsync(CancellationToken.None);
+
+            await using var verification = CreateProbeContext(connectionString, schema);
+            var serverVersion = await verification.Database
+                .SqlQueryRaw<string>("SELECT current_setting('server_version') AS \"Value\"")
+                .SingleAsync();
+            _output.WriteLine($"PostgreSQL server version: {serverVersion}");
+
+            Assert.DoesNotContain(log.Levels, level => level >= LogLevel.Warning);
+            Assert.True(await ExistsAsync(verification, schema, "outbox_messages"));
+            Assert.True(await ExistsAsync(verification, schema, "inbox_messages"));
+            Assert.True(await IndexExistsAsync(verification, schema, $"IX_{schema}_OutboxMessages_ProcessedOn"));
+            Assert.True(await IndexExistsAsync(verification, schema, $"IX_{schema}_InboxMessages_ProcessedOn"));
+
+            var timestampTypes = await verification.Database.SqlQueryRaw<string>("""
+                SELECT data_type AS "Value"
+                FROM information_schema.columns
+                WHERE table_schema = {0}
+                  AND ((table_name = 'outbox_messages' AND column_name IN ('occurred_on', 'processed_on'))
+                    OR (table_name = 'inbox_messages' AND column_name = 'processed_on'))
+                ORDER BY table_name, column_name
+                """, schema).ToListAsync();
+
+            Assert.Equal(3, timestampTypes.Count);
+            Assert.All(timestampTypes, type => Assert.Equal("timestamp with time zone", type));
+        }
+        finally
+        {
+            // The schema name is generated in this test and contains only a fixed prefix plus a GUID.
+            await using var cleanup = CreateProbeContext(connectionString, schema);
+            await cleanup.Database.ExecuteSqlRawAsync($"DROP SCHEMA IF EXISTS \"{schema}\" CASCADE;");
+        }
+    }
+
+    private static OutboxInitializerProbeDbContext CreateContext(string connectionString, string schema) =>
+        CreateProbeContext(connectionString, schema);
+
+    private static OutboxInitializerProbeDbContext CreateProbeContext(string connectionString, string schema)
+    {
+        var options = new DbContextOptionsBuilder<OutboxInitializerProbeDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+
+        return new OutboxInitializerProbeDbContext(
+            options,
+            new DatabaseOptions { Provider = nameof(DatabaseProvider.PostgreSql), Mode = "Single" },
+            schema);
+    }
+
+    private static Task<bool> ExistsAsync(DbContext context, string schema, string table) =>
+        context.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.tables
+                WHERE table_schema = {0} AND table_name = {1}
+            ) AS "Value"
+            """, schema, table).SingleAsync();
+
+    private static Task<bool> IndexExistsAsync(DbContext context, string schema, string index) =>
+        context.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_indexes
+                WHERE schemaname = {0} AND indexname = {1}
+            ) AS "Value"
+            """, schema, index).SingleAsync();
+
+    private sealed class RecordingOutboxInitializerLogger : ILogger<OutboxTableInitializer>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Levels.Add(logLevel);
+    }
+
+    private sealed class OutboxInitializerProbeDbContext(
+        DbContextOptions<OutboxInitializerProbeDbContext> options,
+        DatabaseOptions databaseOptions,
+        string schema) : BaseDbContext(options, databaseOptions)
+    {
+        protected override string? ModuleName => "OutboxInitializerProbe";
+        protected override string? Schema => schema;
+        protected override bool IncludeOutboxInMigrations => false;
+    }
 }
 
 internal sealed class OutboxProcessorFailureLogger : ILogger<OutboxProcessorJob>

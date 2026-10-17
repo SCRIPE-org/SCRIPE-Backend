@@ -198,6 +198,21 @@ public static class PostBuildInitialization
                 startupLogger.LogWarning(ex, "Failed to ensure schema for {ContextType}. Startup will continue.", contextType.Name);
             }
         }
+
+        // Also ensure outbox and inbox tables exist in all schemas so CLI seeders and early writes succeed immediately
+        var outboxInitializer = sp.GetService<Core.Infrastructure.Outbox.OutboxTableInitializer>();
+        if (outboxInitializer is not null)
+        {
+            try
+            {
+                await outboxInitializer.EnsureAllTablesAsync();
+                startupLogger.LogInformation("Ensured outbox and inbox tables exist across all module schemas.");
+            }
+            catch (Exception ex)
+            {
+                startupLogger.LogWarning(ex, "Failed to ensure outbox tables during startup database initialization.");
+            }
+        }
     }
 }
 

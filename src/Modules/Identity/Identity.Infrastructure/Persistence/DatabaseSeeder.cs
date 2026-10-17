@@ -107,6 +107,13 @@ public class DatabaseSeeder : IHostedService
             menuProviders.Count
         );
 
+        // ── 0. Outbox & Inbox Tables — ensure exist across all module schemas ──
+        var outboxInitializer = scope.ServiceProvider.GetService<Core.Infrastructure.Outbox.OutboxTableInitializer>();
+        if (outboxInitializer != null)
+        {
+            await outboxInitializer.EnsureAllTablesAsync(cancellationToken);
+        }
+
         // ── 1. Guardian triggers (idempotent — CREATE OR REPLACE) ──────────
         await GuardianTriggerSeeder.EnsureAsync(context, _logger, cancellationToken);
 

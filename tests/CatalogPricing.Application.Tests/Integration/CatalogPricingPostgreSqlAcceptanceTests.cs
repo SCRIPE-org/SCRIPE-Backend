@@ -11,9 +11,12 @@ using CatalogPricing.Infrastructure.Persistence.Repositories;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Outbox;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NSubstitute;
@@ -27,6 +30,93 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
     public const string SqlServerConnectionVariable = "SCRIPE_CATALOGPRICING_SQLSERVER_TEST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_CATALOG_TEST";
     private const string ApprovedSqlServerDatabase = "SCRIPE_SHARED_SF_CATALOG_SQLSERVER_TEST";
+
+    [CatalogPricingPostgreSqlFact]
+    public async Task Failed_save_retry_coalesces_audit_snapshot_in_catalogpricing_context()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var catalogItemId = Guid.NewGuid();
+        const string failedSnapshot = "Synthetic failed CatalogPricing save";
+        const string retriedSnapshot = "Synthetic retried CatalogPricing save";
+
+        await using (var migrationContext = CreateContext(connectionString, tenantId))
+            await migrationContext.Database.MigrateAsync();
+        await EnsureOutboxTablesAsync(connectionString, tenantId);
+
+        var currentUser = FakeCurrentUser.Authenticated()
+            .WithUsername("catalog-pricing-audit-retry-acceptance")
+            .ForTenant(tenantId);
+        var auditServices = new ServiceCollection();
+        auditServices.AddScoped<ICurrentUser>(_ => currentUser);
+        using var auditProvider = auditServices.BuildServiceProvider();
+        var auditInterceptor = new AuditableEntityInterceptor(auditProvider.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+        var failOnce = new FailOnceCatalogItemSaveInterceptor(catalogItemId);
+        var auditEventId = Guid.Empty;
+
+        try
+        {
+            await using (var context = CreateContext(
+                             connectionString,
+                             tenantId,
+                             auditInterceptor,
+                             transactionInterceptor,
+                             failOnce))
+            {
+                context.CatalogItems.Add(new CatalogItem
+                {
+                    Id = catalogItemId,
+                    TenantId = tenantId,
+                    Name = failedSnapshot,
+                    Code = $"AUD-{Guid.NewGuid():N}",
+                });
+
+                await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+                var pendingAudit = Assert.Single(context.OutboxMessages.Local, message =>
+                    message.Type == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                    message.Content.Contains(catalogItemId.ToString("D"), StringComparison.Ordinal));
+                auditEventId = pendingAudit.Id;
+
+                var item = Assert.Single(context.CatalogItems.Local, row => row.Id == catalogItemId);
+                item.Name = retriedSnapshot;
+                await context.SaveChangesAsync();
+            }
+
+            await using var verification = CreateContext(connectionString, tenantId);
+            var persistedItem = await verification.CatalogItems.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == catalogItemId);
+            Assert.Equal(retriedSnapshot, persistedItem.Name);
+
+            var auditMessages = await verification.OutboxMessages.IgnoreQueryFilters().AsNoTracking()
+                .Where(message => message.Type == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                                  message.Content.Contains(catalogItemId.ToString("D")))
+                .ToListAsync();
+            var committedAudit = Assert.Single(auditMessages);
+            Assert.Equal(auditEventId, committedAudit.Id);
+            Assert.Contains(retriedSnapshot, committedAudit.Content, StringComparison.Ordinal);
+            Assert.DoesNotContain(failedSnapshot, committedAudit.Content, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await using var cleanup = CreateContext(connectionString, tenantId);
+            await cleanup.CatalogItems.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId && row.Id == catalogItemId)
+                .ExecuteDeleteAsync();
+
+            try
+            {
+                await cleanup.OutboxMessages.IgnoreQueryFilters()
+                    .Where(message => message.Type == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                                      message.Content.Contains(catalogItemId.ToString("D")))
+                    .ExecuteDeleteAsync();
+            }
+            catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UndefinedTable)
+            {
+                // The CatalogItem must still be removed if outbox provisioning failed.
+            }
+        }
+    }
 
     [CatalogPricingSqlServerFact]
     public async Task CalculateQuote_persists_replays_and_resolves_same_and_changed_payload_races_on_localdb()
@@ -633,13 +723,13 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
     private static PostgreSqlCatalogPricingDbContext CreateContext(
         string connectionString,
         Guid tenantId,
-        SaveChangesInterceptor? interceptor = null)
+        params IInterceptor[] interceptors)
     {
         var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCatalogPricingDbContext>()
             .UseNpgsql(connectionString, provider =>
                 provider.MigrationsAssembly(typeof(PostgreSqlCatalogPricingDbContext).Assembly.GetName().Name));
-        if (interceptor is not null)
-            optionsBuilder.AddInterceptors(interceptor);
+        if (interceptors.Length > 0)
+            optionsBuilder.AddInterceptors(interceptors);
 
         return new PostgreSqlCatalogPricingDbContext(
             optionsBuilder.Options,
@@ -651,6 +741,21 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 EnableRetryOnFailure = false,
             },
             FakeCurrentUser.Authenticated().WithUsername("catalog-pricing-postgresql-acceptance").ForTenant(tenantId));
+    }
+
+    private static async Task EnsureOutboxTablesAsync(string connectionString, Guid tenantId)
+    {
+        var services = new ServiceCollection();
+        services.AddScoped<PostgreSqlCatalogPricingDbContext>(
+            _ => CreateContext(connectionString, tenantId));
+        await using var provider = services.BuildServiceProvider();
+        var initializer = new OutboxTableInitializer(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new OutboxContextRegistry(
+                [new OutboxContextRegistration(typeof(PostgreSqlCatalogPricingDbContext))]),
+            NullLogger<OutboxTableInitializer>.Instance);
+
+        await initializer.EnsureAllTablesAsync();
     }
 
     private static async Task RemoveSyntheticGraphAsync(string connectionString, SyntheticGraph graph)
@@ -720,6 +825,26 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             throw new InvalidOperationException("CatalogPricing acceptance requires the exact approved LocalDB scratch database with integrated security.");
 
         return connectionString;
+    }
+
+    private sealed class FailOnceCatalogItemSaveInterceptor(Guid catalogItemId) : SaveChangesInterceptor
+    {
+        private int _hasFailed;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var isTargetItemAdded = eventData.Context?.ChangeTracker
+                .Entries<CatalogItem>()
+                .Any(entry => entry.State == EntityState.Added && entry.Entity.Id == catalogItemId) == true;
+
+            if (isTargetItemAdded && Interlocked.Exchange(ref _hasFailed, 1) == 0)
+                throw new InvalidOperationException("Synthetic failed CatalogPricing save before database commit.");
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     private sealed class BothSavesBarrier(int expectedArrivals) : SaveChangesInterceptor

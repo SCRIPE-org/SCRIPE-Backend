@@ -17,6 +17,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("organizationcore")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -572,7 +573,7 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "ProfileVersion", "Term", "BranchId");
 
-                    b.ToTable("BranchSearchTerms", (string)null);
+                    b.ToTable("BranchSearchTerms");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Branch", b =>

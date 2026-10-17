@@ -7,10 +7,15 @@ using Core.Application.Services;
 using System.Diagnostics;
 using System.Data.Common;
 using System.Net;
+using System.Text.Json;
+using Core.Domain.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Core.Infrastructure.Outbox;
+using Core.Infrastructure.Persistence;
 using Npgsql;
 using NpgsqlTypes;
 using NSubstitute;
@@ -32,6 +37,116 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
     private readonly ITestOutputHelper _output;
 
     public OrganizationCorePostgreSqlAcceptanceTests(ITestOutputHelper output) => _output = output;
+
+    [OrganizationCorePostgreSqlFact]
+    public async Task Failed_save_retry_coalesces_audit_snapshot_in_organizationcore_context()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable)!;
+        AssertApprovedConnection(connectionString);
+        var tenantId = Guid.NewGuid();
+        var legalEntityId = Guid.NewGuid();
+        var initialName = $"Synthetic failed-save entity {Guid.NewGuid():N}";
+        var latestName = $"Synthetic committed entity {Guid.NewGuid():N}";
+        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId);
+        using var services = new ServiceCollection()
+            .AddSingleton<ICurrentUser>(currentUser)
+            .BuildServiceProvider();
+        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+        var failureInterceptor = new FailOnceLegalEntitySaveInterceptor(legalEntityId);
+        var databaseOptions = new DatabaseOptions
+        {
+            Mode = "Multi",
+            Provider = "PostgreSql",
+            ConnectionString = connectionString,
+            EnableRetryOnFailure = false,
+        };
+        var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name))
+            .AddInterceptors(auditInterceptor, transactionInterceptor, failureInterceptor)
+            .Options;
+
+        try
+        {
+            await using (var migrationContext = new PostgreSqlOrganizationCoreDbContext(options, databaseOptions, currentUser))
+                await migrationContext.Database.MigrateAsync();
+
+            using (var initializerServices = new ServiceCollection()
+                       .AddScoped<PostgreSqlOrganizationCoreDbContext>(
+                           _ => new PostgreSqlOrganizationCoreDbContext(options, databaseOptions, currentUser))
+                       .BuildServiceProvider())
+            {
+                var initializer = new OutboxTableInitializer(
+                    initializerServices.GetRequiredService<IServiceScopeFactory>(),
+                    new OutboxContextRegistry(
+                        [new OutboxContextRegistration(typeof(PostgreSqlOrganizationCoreDbContext))]),
+                    NullLogger<OutboxTableInitializer>.Instance);
+                await initializer.EnsureAllTablesAsync();
+            }
+
+            await using (var context = new PostgreSqlOrganizationCoreDbContext(options, databaseOptions, currentUser))
+            {
+                var legalEntity = new LegalEntity
+                {
+                    Id = legalEntityId,
+                    TenantId = tenantId,
+                    Name = initialName,
+                    Country = "EG",
+                };
+                context.LegalEntities.Add(legalEntity);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+
+                legalEntity.Name = latestName;
+                await context.SaveChangesAsync();
+            }
+
+            await using var verification = new PostgreSqlOrganizationCoreDbContext(options, databaseOptions, currentUser);
+            var persistedEntity = await verification.LegalEntities.IgnoreQueryFilters()
+                .AsNoTracking()
+                .SingleAsync(entity => entity.Id == legalEntityId);
+            Assert.Equal(latestName, persistedEntity.Name);
+
+            var auditMessages = await verification.OutboxMessages.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .ToListAsync();
+            var matching = Assert.Single(auditMessages.Select(message => new
+                {
+                    Message = message,
+                    Event = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                        message.Content,
+                        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                }), item => item.Event?.AuditLog.EntityId == legalEntityId.ToString("D"));
+
+            Assert.Equal(matching.Event!.EventId, matching.Message.Id);
+            Assert.Equal("Create", matching.Event.AuditLog.EventType);
+            Assert.Contains(latestName, matching.Event.AuditLog.NewValues);
+            Assert.DoesNotContain(initialName, matching.Event.AuditLog.NewValues);
+            _output.WriteLine("organizationcore_failed_save_retry_audit_events=1");
+        }
+        finally
+        {
+            await using var cleanup = new PostgreSqlOrganizationCoreDbContext(options, databaseOptions, currentUser);
+            var eventMessages = await cleanup.OutboxMessages.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .ToListAsync();
+            var eventIds = eventMessages
+                .Where(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                                      message.Content,
+                                      new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })?
+                                  .AuditLog.EntityId == legalEntityId.ToString("D"))
+                .Select(message => message.Id)
+                .ToArray();
+            if (eventIds.Length > 0)
+                await cleanup.OutboxMessages.IgnoreQueryFilters().Where(message => eventIds.Contains(message.Id)).ExecuteDeleteAsync();
+
+            await cleanup.LegalEntities.IgnoreQueryFilters()
+                .Where(entity => entity.Id == legalEntityId)
+                .ExecuteDeleteAsync();
+        }
+    }
 
     [OrganizationCorePostgreSqlFact]
     public async Task Branch_search_runs_against_postgresql_and_is_transactionally_isolated()
@@ -909,6 +1024,25 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             isLoopback || isExplicitlyApprovedDevelopmentHost,
             $"PostgreSQL host must be loopback or explicitly allowlisted through {ApprovedDevelopmentHostVariable}.");
         Assert.Equal(ApprovedDatabase, parsed.Database);
+    }
+
+    private sealed class FailOnceLegalEntitySaveInterceptor(Guid legalEntityId) : SaveChangesInterceptor
+    {
+        private int _failed;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var targetIsBeingAdded = eventData.Context?.ChangeTracker
+                .Entries<LegalEntity>()
+                .Any(entry => entry.Entity.Id == legalEntityId && entry.State == EntityState.Added) == true;
+            if (targetIsBeingAdded && Interlocked.Exchange(ref _failed, 1) == 0)
+                throw new InvalidOperationException("Synthetic OrganizationCore pre-write failure.");
+
+            return ValueTask.FromResult(result);
+        }
     }
 
     private sealed class CapturingCandidateQueryInterceptor : DbCommandInterceptor

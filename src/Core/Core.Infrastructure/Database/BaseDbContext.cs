@@ -63,9 +63,9 @@ public abstract class BaseDbContext : DbContext
 
     /// <summary>
     /// Whether EF migrations for this context create the outbox and inbox tables.
-    /// The default is false because <see cref="OutboxTableInitializer"/> provisions these tables.
+    /// In the dual-mode schema-isolated architecture, every module owns its outbox/inbox tables within its own schema.
     /// </summary>
-    protected virtual bool IncludeOutboxInMigrations => false;
+    protected virtual bool IncludeOutboxInMigrations => true;
 
     /// <summary>
     /// Whether this context uses the shared database mode.
@@ -127,11 +127,8 @@ public abstract class BaseDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // In Single-DB mode with default schema, all module tables reside in the database's default schema (public in PostgreSQL, dbo in SQL Server).
-        // Only apply HasDefaultSchema if an explicit global schema was configured or in Multi-DB mode.
-        var effectiveSchema = (UsesSingleDatabaseMode && string.IsNullOrWhiteSpace(_databaseOptions.Schema))
-            ? null
-            : Schema;
+        // Apply module-specific schema isolation across Single and Multi database modes per AGENTS.md.
+        var effectiveSchema = Schema;
 
         if (!string.IsNullOrWhiteSpace(effectiveSchema))
         {
@@ -165,11 +162,14 @@ public abstract class BaseDbContext : DbContext
     {
         modelBuilder.Entity<OutboxMessage>(entity =>
         {
-            entity.ToTable("outbox_messages", schema, table =>
+            if (!string.IsNullOrWhiteSpace(schema))
             {
-                if (!IncludeOutboxInMigrations)
-                    table.ExcludeFromMigrations();
-            });
+                entity.ToTable("outbox_messages", schema);
+            }
+            else
+            {
+                entity.ToTable("outbox_messages");
+            }
 
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Type).IsRequired().HasMaxLength(500);
@@ -181,11 +181,14 @@ public abstract class BaseDbContext : DbContext
 
         modelBuilder.Entity<InboxMessage>(entity =>
         {
-            entity.ToTable("inbox_messages", schema, table =>
+            if (!string.IsNullOrWhiteSpace(schema))
             {
-                if (!IncludeOutboxInMigrations)
-                    table.ExcludeFromMigrations();
-            });
+                entity.ToTable("inbox_messages", schema);
+            }
+            else
+            {
+                entity.ToTable("inbox_messages");
+            }
 
             entity.HasKey(x => new { x.EventId, x.HandlerName });
             entity.Property(x => x.HandlerName).IsRequired().HasMaxLength(500);
@@ -296,9 +299,7 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     public async Task EnsureSchemaCreatedAsync(CancellationToken cancellationToken = default)
     {
-        var schema = (UsesSingleDatabaseMode && string.IsNullOrWhiteSpace(_databaseOptions.Schema))
-            ? null
-            : Schema;
+        var schema = Schema;
 
         if (string.IsNullOrWhiteSpace(schema))
             return;

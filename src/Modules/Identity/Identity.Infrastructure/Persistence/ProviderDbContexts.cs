@@ -41,8 +41,8 @@ public sealed class OracleIdentityDbContext : IdentityDbContext
 /// </summary>
 public sealed class PostgreSqlIdentityDbContext : IdentityDbContext
 {
-    // The PostgreSQL Identity snapshot excludes these tables; Core provisions them at startup.
-    protected override bool IncludeOutboxInMigrations => false;
+    // In the dual-mode schema-isolated architecture, outbox/inbox are kept in identity schema.
+    protected override bool IncludeOutboxInMigrations => true;
 
     public PostgreSqlIdentityDbContext(
         DbContextOptions<PostgreSqlIdentityDbContext> options,
