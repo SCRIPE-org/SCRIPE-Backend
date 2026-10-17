@@ -193,7 +193,7 @@ public sealed class SmtpEmailSender : IEmailSender
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send email via SMTP to {Recipient}", recipient);
+            _logger.LogError("Failed to send email via SMTP to {Recipient}: {Reason}", recipient, ex.Message);
             throw;
         }
     }

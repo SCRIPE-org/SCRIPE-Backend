@@ -202,7 +202,7 @@ public sealed class ResendEmailSender : IEmailSender
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send email via Resend to {Recipient}", recipient);
+            _logger.LogError("Failed to send email via Resend to {Recipient}: {Reason}", recipient, ex.Message);
             throw;
         }
     }
