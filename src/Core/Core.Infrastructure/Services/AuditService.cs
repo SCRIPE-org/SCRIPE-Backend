@@ -149,11 +149,12 @@ public class AuditService : IAuditService
                     "Committed entity audit delivery requires an audit database context.");
 
             // Outbox workers run without a tenant context. Ignore the tenant query filter only
-            // for this exact ID + owning-tenant lookup so a redelivery can find its prior write.
+            // for this exact ID lookup so a redelivery can find its prior write regardless of
+            // whether TenantId is populated or null (system/platform seed events).
             if (await context.AuditLogs
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .AnyAsync(log => log.Id == auditLog.Id && log.TenantId == auditLog.TenantId, ct))
+                .AnyAsync(log => log.Id == auditLog.Id, ct))
                 return;
 
             context.AuditLogs.Add(auditLog);
@@ -173,7 +174,7 @@ public class AuditService : IAuditService
                 if (await verificationContext.AuditLogs
                     .IgnoreQueryFilters()
                     .AsNoTracking()
-                    .AnyAsync(log => log.Id == auditLog.Id && log.TenantId == auditLog.TenantId, ct))
+                    .AnyAsync(log => log.Id == auditLog.Id, ct))
                 {
                     return;
                 }

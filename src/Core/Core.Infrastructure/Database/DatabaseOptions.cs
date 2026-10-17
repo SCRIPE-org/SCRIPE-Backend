@@ -14,7 +14,7 @@ public enum DatabaseProvider
 /// Database configuration - single source of truth.
 /// Supports two modes:
 ///   "Multi"  (default) — modules can have their own databases via Database.Modules overrides
-///   "Single" — all modules share the shared ConnectionString (module overrides are ignored)
+///   "Single" — all modules share the physical database (ConnectionString), while strictly retaining their own isolated schemas
 /// </summary>
 public class DatabaseOptions
 {
@@ -22,14 +22,14 @@ public class DatabaseOptions
 
     /// <summary>
     /// Database isolation mode:
-    ///   "Single" — all modules share one database (module overrides are ignored)
-    ///   "Multi"  — modules can have their own databases (default, backward-compatible)
+    ///   "Single" — all modules share one physical database while maintaining isolated schemas
+    ///   "Multi"  — modules can point to independent databases (default, backward-compatible)
     /// </summary>
     public string Mode { get; set; } = "Multi";
 
     /// <summary>
     /// Whether single-database mode is active.
-    /// When true, all modules use the shared ConnectionString/Schema/Provider.
+    /// When true, all modules share the physical ConnectionString while strictly enforcing per-module isolated schemas.
     /// </summary>
     public bool IsSingleDatabase =>
         Mode.Equals("Single", StringComparison.OrdinalIgnoreCase);

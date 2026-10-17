@@ -975,6 +975,141 @@ public sealed class FinancePostgreSqlAcceptanceTests
     }
 
     [PostgreSqlScratchFact]
+    public async Task AllocatePayment_ReplayRequiresCurrentPermissionAndDoesNotExposeTheStoredResult()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var idempotencyKey = $"revoked-allocation-permission-{Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        var fixture = await SeedAllocationFixtureAsync(
+            connectionString, tenantId, customerId, payerId, "revoked-permission");
+        try
+        {
+            var authorizedUser = AllocationUser(tenantId);
+            await using (var createContext = CreateContext(connectionString, authorizedUser))
+            {
+                var created = await BuildAllocationHandler(createContext, authorizedUser).Handle(
+                    new AllocatePaymentCommand(
+                        fixture.PaymentId.ToString("D"), fixture.InvoiceId.ToString("D"), 40m, idempotencyKey),
+                    CancellationToken.None);
+
+                created.IsSuccess.Should().BeTrue();
+                created.Value.WasIdempotentReplay.Should().BeFalse();
+            }
+
+            var revokedUser = FakeCurrentUser.Authenticated()
+                .WithUsername("finance-allocation-replay-permission-revoked")
+                .ForTenant(tenantId);
+            await using (var replayContext = CreateContext(connectionString, revokedUser))
+            {
+                var replay = await BuildAllocationHandler(replayContext, revokedUser).Handle(
+                    new AllocatePaymentCommand(
+                        fixture.PaymentId.ToString("D"), fixture.InvoiceId.ToString("D"), 40m, idempotencyKey),
+                    CancellationToken.None);
+
+                replay.IsFailure.Should().BeTrue();
+                replay.Error.Code.Should().Be(ErrorCodes.Forbidden);
+            }
+
+            await using var verificationContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var allocations = await verificationContext.PaymentAllocations.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => row.TenantId == tenantId && row.IdempotencyKey == idempotencyKey)
+                .ToListAsync();
+            allocations.Should().ContainSingle();
+            allocations[0].Amount.Should().Be(40m);
+
+            var payment = await verificationContext.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == fixture.PaymentId);
+            payment.AllocatedAmount.Should().Be(40m);
+            var invoice = await verificationContext.CustomerInvoices.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == fixture.InvoiceId);
+            invoice.PaidAmount.Should().Be(40m);
+        }
+        finally
+        {
+            await RemoveAllocationFixtureAsync(
+                connectionString, tenantId, fixture.PaymentId, fixture.InvoiceId);
+        }
+    }
+
+    [PostgreSqlScratchFact]
+    public async Task RefundPayment_ReplayRequiresCurrentPermissionAndDoesNotExposeTheStoredResult()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var idempotencyKey = $"revoked-refund-permission-{Guid.NewGuid():N}";
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        await RemoveRefundReplayAuthorizationFixturesAsync(connectionString);
+        var fixture = await SeedAllocationFixtureAsync(
+            connectionString, tenantId, customerId, payerId, "refund-revoked-permission");
+        try
+        {
+            var allocationUser = AllocationUser(tenantId);
+            await using (var allocationContext = CreateContext(connectionString, allocationUser))
+            {
+                var allocation = await BuildAllocationHandler(allocationContext, allocationUser).Handle(
+                    new AllocatePaymentCommand(
+                        fixture.PaymentId.ToString("D"), fixture.InvoiceId.ToString("D"), 100m,
+                        $"refund-origin-allocation-{Guid.NewGuid():N}"),
+                    CancellationToken.None);
+                allocation.IsSuccess.Should().BeTrue();
+            }
+
+            var authorizedUser = RefundUser(tenantId);
+            await using (var createContext = CreateContext(connectionString, authorizedUser))
+            {
+                var created = await BuildRefundHandler(createContext, authorizedUser).Handle(
+                    RefundCommand(fixture.PaymentId, fixture.InvoiceId, 20m, idempotencyKey),
+                    CancellationToken.None);
+
+                created.IsSuccess.Should().BeTrue();
+                created.Value.WasIdempotentReplay.Should().BeFalse();
+            }
+
+            var revokedUser = FakeCurrentUser.Authenticated()
+                .WithUsername("finance-refund-replay-permission-revoked")
+                .ForTenant(tenantId);
+            await using (var replayContext = CreateContext(connectionString, revokedUser))
+            {
+                var replay = await BuildRefundHandler(replayContext, revokedUser).Handle(
+                    RefundCommand(fixture.PaymentId, fixture.InvoiceId, 20m, idempotencyKey),
+                    CancellationToken.None);
+
+                replay.IsFailure.Should().BeTrue();
+                replay.Error.Code.Should().Be(ErrorCodes.Forbidden);
+            }
+
+            await using var verificationContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var refunds = await verificationContext.PaymentRefunds.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => row.TenantId == tenantId && row.IdempotencyKey == idempotencyKey)
+                .ToListAsync();
+            refunds.Should().ContainSingle();
+            refunds[0].Amount.Should().Be(20m);
+
+            var payment = await verificationContext.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == fixture.PaymentId);
+            payment.AllocatedAmount.Should().Be(80m);
+            var invoice = await verificationContext.CustomerInvoices.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.TenantId == tenantId && row.Id == fixture.InvoiceId);
+            invoice.PaidAmount.Should().Be(80m);
+        }
+        finally
+        {
+            await RemoveRefundReplayAuthorizationFixturesAsync(connectionString);
+        }
+    }
+
+    [PostgreSqlScratchFact]
     public async Task RecordPayment_CommitAcknowledgmentLoss_ReplayReturnsTheSingleCommittedPayment()
     {
         var connectionString = RequireApprovedConnection();
@@ -1504,6 +1639,39 @@ public sealed class FinancePostgreSqlAcceptanceTests
         await context.RecordedPayments.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.Id == paymentId)
             .ExecuteDeleteAsync();
+    }
+
+    private static async Task RemoveRefundReplayAuthorizationFixturesAsync(string connectionString)
+    {
+        await using var context = CreateContext(connectionString, CurrentUser(Guid.Empty));
+        var invoices = await context.CustomerInvoices.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.InvoiceNumber.StartsWith("INV-refund-revoked-permission-"))
+            .Select(row => new { row.TenantId, row.Id })
+            .ToArrayAsync();
+
+        foreach (var invoice in invoices)
+        {
+            var payment = await context.RecordedPayments.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => row.TenantId == invoice.TenantId &&
+                              row.PaymentNumber.StartsWith("PAY-refund-revoked-permission-"))
+                .Select(row => new { row.TenantId, row.Id })
+                .FirstOrDefaultAsync();
+            if (payment is null)
+                continue;
+
+            await context.PaymentRefunds.IgnoreQueryFilters()
+                .Where(row => row.TenantId == payment.TenantId && row.RecordedPaymentId == payment.Id)
+                .ExecuteDeleteAsync();
+            await context.PaymentAllocations.IgnoreQueryFilters()
+                .Where(row => row.TenantId == payment.TenantId && row.PaymentId == payment.Id)
+                .ExecuteDeleteAsync();
+            await context.CustomerInvoices.IgnoreQueryFilters()
+                .Where(row => row.TenantId == invoice.TenantId && row.Id == invoice.Id)
+                .ExecuteDeleteAsync();
+            await context.RecordedPayments.IgnoreQueryFilters()
+                .Where(row => row.TenantId == payment.TenantId && row.Id == payment.Id)
+                .ExecuteDeleteAsync();
+        }
     }
 
     private static async Task<Result<global::Finance.Application.DTOs.RecordedPaymentResponse>> HandlePaymentAsync(

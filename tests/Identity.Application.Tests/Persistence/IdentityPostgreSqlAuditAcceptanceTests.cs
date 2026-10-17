@@ -28,7 +28,7 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
     /// A failed pre-write save followed by a same-context retry persists one stable audit event with
     /// the final entity snapshot in the Identity-owned transactional outbox.
     /// </summary>
-    [Fact]
+    [IdentityPostgreSqlFact]
     public async Task Failed_save_retry_coalesces_audit_snapshot_in_identity_context()
     {
         var connectionString = RequireApprovedConnection();
@@ -184,6 +184,17 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
             }
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+}
+
+public sealed class IdentityPostgreSqlFactAttribute : FactAttribute
+{
+    public IdentityPostgreSqlFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SCRIPE_IDENTITY_POSTGRESQL_TEST")))
+        {
+            Skip = "Set SCRIPE_IDENTITY_POSTGRESQL_TEST to run against the approved loopback scratch database.";
         }
     }
 }
