@@ -81,17 +81,6 @@ public class CurrentUserService : ICurrentUser
                 return _claimTenantId.Value;
             }
 
-            // Platform superadmin fallback: automatically use the active tenant
-            // so tenant-scoped operations (Sites, Facilities, Resources) succeed
-            if (IsSuperAdmin || IsSystemProtectedAdmin || string.Equals(Username, "superadmin", StringComparison.OrdinalIgnoreCase))
-            {
-                var defaultTenant = _permissionCache.GetDefaultTenantIdAsync().GetAwaiter().GetResult();
-                if (defaultTenant.HasValue)
-                {
-                    return defaultTenant.Value;
-                }
-            }
-
             return null;
         }
     }
