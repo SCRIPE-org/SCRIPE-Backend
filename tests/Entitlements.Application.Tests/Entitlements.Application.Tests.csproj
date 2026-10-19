@@ -17,7 +17,7 @@
     <PackageReference Include="AstraFlow.Testing" Version="1.12.0" />
     <!-- VEN-01A: a relational provider is required to verify the guarded-UPDATE quota CAS.
          EF InMemory does not implement ExecuteUpdate and cannot express concurrency at all. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />
     <!-- EF 10.0.2 pulls SQLitePCLRaw 2.1.11 transitively, which carries GHSA-2m69-gcr7-jv3q
          (high severity). Pinned forward to the patched 2.1.13 so this test-only dependency does
          not add a vulnerability warning to the solution build. -->
