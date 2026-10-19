@@ -24,6 +24,7 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     );
     Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default);
     Task<Admin?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
+    Task<Admin?> GetByIdTrackedIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
     Task<bool> ExistsIgnoreFiltersAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default);
     Task<IReadOnlyList<Guid>> GetExistingIdsIgnoreFiltersAsync(IReadOnlyCollection<Guid> ids, Guid? tenantId = null, CancellationToken ct = default);
 

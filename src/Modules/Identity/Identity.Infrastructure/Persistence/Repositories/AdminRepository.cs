@@ -248,6 +248,12 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
+    public async Task<Admin?> GetByIdTrackedIgnoreFiltersAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsQueryableIgnoreFilters()
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+    }
+
     public async Task<Admin?> GetByIdForAccountSetupAsync(Guid id, CancellationToken ct = default)
     {
         return await AsQueryableIgnoreFilters()
