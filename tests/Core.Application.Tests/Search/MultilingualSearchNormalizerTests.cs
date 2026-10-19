@@ -37,6 +37,34 @@ public sealed class MultilingualSearchNormalizerTests
     }
 
     [Fact]
+    public void Previous_profile_preserves_its_historical_combining_mark_behavior()
+    {
+        Assert.True(MultilingualSearchNormalizer.TryNormalize(
+            "कि", out var previous, MultilingualSearchNormalizer.PreviousProfileVersion));
+
+        Assert.Equal("क", previous.Value);
+        Assert.Equal(MultilingualSearchNormalizer.PreviousProfileVersion, previous.ProfileVersion);
+    }
+
+    [Fact]
+    public void Current_profile_preserves_non_latin_marks_but_normalizes_latin_accents_and_arabic_harakat()
+    {
+        Assert.True(MultilingualSearchNormalizer.TryNormalize("CAFÉ", out var latin));
+        Assert.Equal("cafe", latin.Value);
+
+        Assert.True(MultilingualSearchNormalizer.TryNormalize("कि", out var hindi));
+        Assert.Equal("कि", hindi.Value);
+        Assert.Equal("कि", Assert.Single(hindi.Tokens));
+
+        Assert.True(MultilingualSearchNormalizer.TryNormalize("Ёж", out var cyrillic));
+        Assert.Equal("ёж", cyrillic.Value.Normalize(System.Text.NormalizationForm.FormC));
+        Assert.Equal("ёж", Assert.Single(cyrillic.Tokens).Normalize(System.Text.NormalizationForm.FormC));
+
+        Assert.True(MultilingualSearchNormalizer.TryNormalize("إِسْم", out var arabic));
+        Assert.Equal("اسم", arabic.Value);
+    }
+
+    [Fact]
     public void Ta_marbuta_is_not_equated_with_ha()
     {
         Assert.True(MultilingualSearchNormalizer.TryNormalize("مدرسة", out var school));
@@ -57,7 +85,7 @@ public sealed class MultilingualSearchNormalizerTests
     [Fact]
     public void Unsupported_profile_and_unbounded_queries_fail_closed()
     {
-        Assert.False(MultilingualSearchNormalizer.TryNormalize("name", out _, profileVersion: 3));
+        Assert.False(MultilingualSearchNormalizer.TryNormalize("name", out _, profileVersion: 4));
         Assert.False(MultilingualSearchNormalizer.TryNormalize("\uD800", out _));
         Assert.False(MultilingualSearchNormalizer.TryNormalize(
             new string('x', MultilingualSearchNormalizer.MaximumInputLength + 1), out _));

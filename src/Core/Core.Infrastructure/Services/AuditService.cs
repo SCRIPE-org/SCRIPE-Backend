@@ -157,54 +157,29 @@ public class AuditService : IAuditService
                 .AnyAsync(log => log.Id == auditLog.Id, ct))
                 return;
 
-            if (context is DbContext dbContext &&
-                dbContext.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
+            context.AuditLogs.Add(auditLog);
+            try
             {
-                var utcTimestamp = auditLog.Timestamp.Kind == DateTimeKind.Utc
-                    ? auditLog.Timestamp
-                    : DateTime.SpecifyKind(auditLog.Timestamp, DateTimeKind.Utc);
-
-                await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO identity.audit_logs (
-                        id, changed_properties, correlation_id, duration_ms, endpoint, entity_id, entity_type,
-                        error_message, event_type, http_method, ip_address, is_admin, is_success, metadata,
-                        module_tag, new_values, old_values, status_code, tenant_id, "timestamp", user_agent,
-                        user_id, username
-                    ) VALUES (
-                        {auditLog.Id}, {auditLog.ChangedProperties}, {auditLog.CorrelationId}, {auditLog.DurationMs}, {auditLog.Endpoint}, {auditLog.EntityId}, {auditLog.EntityType},
-                        {auditLog.ErrorMessage}, {auditLog.EventType}, {auditLog.HttpMethod}, {auditLog.IpAddress}, {auditLog.IsAdmin}, {auditLog.IsSuccess}, {auditLog.Metadata},
-                        {auditLog.ModuleTag}, {auditLog.NewValues}, {auditLog.OldValues}, {auditLog.StatusCode}, {auditLog.TenantId}, {utcTimestamp}, {auditLog.UserAgent},
-                        {auditLog.UserId}, {auditLog.Username}
-                    )
-                    ON CONFLICT (id) DO NOTHING;
-                """, ct);
+                await context.SaveChangesAsync(ct);
             }
-            else
+            catch (DbUpdateException)
             {
-                context.AuditLogs.Add(auditLog);
-                try
-                {
-                    await context.SaveChangesAsync(ct);
-                }
-                catch (DbUpdateException)
-                {
-                    // Two outbox workers may deliver the same event concurrently. A fresh context is
-                    // required because a failed provider transaction cannot safely issue this check.
-                    using var verifyScope = _scopeFactory.CreateScope();
-                    var verificationContext = verifyScope.ServiceProvider.GetService<IAuditDbContext>()
-                        ?? throw new InvalidOperationException(
-                            "Committed entity audit delivery requires an audit database context.");
+                // Two outbox workers may deliver the same event concurrently. A fresh context is
+                // required because a failed provider transaction cannot safely issue this check.
+                using var verifyScope = _scopeFactory.CreateScope();
+                var verificationContext = verifyScope.ServiceProvider.GetService<IAuditDbContext>()
+                    ?? throw new InvalidOperationException(
+                        "Committed entity audit delivery requires an audit database context.");
 
-                    if (await verificationContext.AuditLogs
-                        .IgnoreQueryFilters()
-                        .AsNoTracking()
-                        .AnyAsync(log => log.Id == auditLog.Id, ct))
-                    {
-                        return;
-                    }
-
-                    throw;
+                if (await verificationContext.AuditLogs
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(log => log.Id == auditLog.Id, ct))
+                {
+                    return;
                 }
+
+                throw;
             }
         }
 

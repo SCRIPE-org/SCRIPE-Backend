@@ -17,6 +17,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("VENUE")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -40,12 +41,9 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_VENUE_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "VENUE");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_VENUE_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -183,7 +178,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ResourceId", "EffectiveFrom", "EffectiveTo", "Status");
 
-                    b.ToTable("AvailabilityCalendars", (string)null);
+                    b.ToTable("AvailabilityCalendars", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityException", b =>
@@ -285,7 +280,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("AvailabilityExceptions", (string)null);
+                    b.ToTable("AvailabilityExceptions", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityWindow", b =>
@@ -377,7 +372,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("AvailabilityWindows", (string)null);
+                    b.ToTable("AvailabilityWindows", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Blackout", b =>
@@ -478,7 +473,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("Blackouts", (string)null);
+                    b.ToTable("Blackouts", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingHold", b =>
@@ -572,7 +567,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("BookingHolds", (string)null);
+                    b.ToTable("BookingHolds", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingIdempotencyRecord", b =>
@@ -678,7 +673,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("BookingIdempotencyRecords", (string)null);
+                    b.ToTable("BookingIdempotencyRecords", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingRequest", b =>
@@ -746,7 +741,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("BookingRequests", (string)null);
+                    b.ToTable("BookingRequests", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingStatusHistory", b =>
@@ -841,7 +836,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ReservationId", "CreatedAt");
 
-                    b.ToTable("BookingStatusHistories", (string)null);
+                    b.ToTable("BookingStatusHistories", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.CapacityLedgerEntry", b =>
@@ -933,7 +928,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ResourceId", "BucketStartUtc", "CreatedAt");
 
-                    b.ToTable("CapacityLedgerEntries", (string)null);
+                    b.ToTable("CapacityLedgerEntries", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Facility", b =>
@@ -1019,7 +1014,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("VenueProfileId", "Code")
                         .IsUnique();
 
-                    b.ToTable("Facilities", (string)null);
+                    b.ToTable("Facilities", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.FacilityResourceProfile", b =>
@@ -1111,7 +1106,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("FacilityId", "Code")
                         .IsUnique();
 
-                    b.ToTable("FacilityResourceProfiles", (string)null);
+                    b.ToTable("FacilityResourceProfiles", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.MaintenanceBlock", b =>
@@ -1212,7 +1207,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("MaintenanceBlocks", (string)null);
+                    b.ToTable("MaintenanceBlocks", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Reservation", b =>
@@ -1326,7 +1321,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ResourceId", "Status", "RequestedStartUtc", "RequestedEndUtc");
 
-                    b.ToTable("Reservations", (string)null);
+                    b.ToTable("Reservations", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.ResourceCapacityBucket", b =>
@@ -1414,7 +1409,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("ResourceCapacityBuckets", null, t =>
+                    b.ToTable("ResourceCapacityBuckets", "VENUE", t =>
                         {
                             t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "\"CONSUMED_QUANTITY\" >= 0");
                         });
@@ -1527,7 +1522,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SchedulableResources", (string)null);
+                    b.ToTable("SchedulableResources", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.VenueProfile", b =>
@@ -1620,7 +1615,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("VenueProfiles", (string)null);
+                    b.ToTable("VenueProfiles", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -1775,7 +1770,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                             b1.HasIndex("FacilityResourceProfileId", "Code")
                                 .IsUnique();
 
-                            b1.ToTable("FacilityResourceUsageType");
+                            b1.ToTable("FacilityResourceUsageType", "VENUE");
 
                             b1.WithOwner()
                                 .HasForeignKey("FacilityResourceProfileId");
@@ -1824,7 +1819,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("FacilityResourceProfiles");
+                            b1.ToTable("FacilityResourceProfiles", "VENUE");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
@@ -1896,7 +1891,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("SchedulableResources");
+                            b1.ToTable("SchedulableResources", "VENUE");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
@@ -1922,7 +1917,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("SchedulableResources");
+                            b1.ToTable("SchedulableResources", "VENUE");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");

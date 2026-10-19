@@ -4,181 +4,176 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Oracle.EntityFrameworkCore.Metadata;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Venue.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace Venue.Infrastructure.Migrations.Oracle
+namespace Venue.Infrastructure.Migrations.PostgreSql
 {
-    [DbContext(typeof(OracleVenueDbContext))]
-    [Migration("20261007193705_FixVenueIssues")]
-    partial class FixVenueIssues
+    [DbContext(typeof(PostgreSqlVenueDbContext))]
+    [Migration("20261019133103_AdoptVenueOutboxInboxTables")]
+    partial class AdoptVenueOutboxInboxTables
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("venue")
                 .HasAnnotation("ProductVersion", "10.0.12")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLER_NAME");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("handler_name");
 
                     b.Property<DateTime>("ProcessedOn")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSED_ON");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_on");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_venue_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "venue");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<string>("Content")
                         .IsRequired()
-                        .HasColumnType("CLOB")
-                        .HasColumnName("CONTENT");
+                        .HasColumnType("text")
+                        .HasColumnName("content");
 
                     b.Property<string>("Error")
-                        .HasColumnType("CLOB")
-                        .HasColumnName("ERROR");
+                        .HasColumnType("text")
+                        .HasColumnName("error");
 
                     b.Property<DateTime>("OccurredOn")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURRED_ON");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_on");
 
                     b.Property<DateTime?>("ProcessedOn")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSED_ON");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_on");
 
                     b.Property<int>("RetryCount")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRY_COUNT");
+                        .HasColumnType("integer")
+                        .HasColumnName("retry_count");
 
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("TYPE");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("type");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_venue_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<DateTime>("EffectiveFrom")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("EFFECTIVE_FROM");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from");
 
                     b.Property<DateTime?>("EffectiveTo")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("EFFECTIVE_TO");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_to");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<Guid>("ResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<int>("Status")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("STATUS");
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("TimeZoneId")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("TIME_ZONE_ID");
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("time_zone_id");
 
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("NUMBER(19)")
+                        .HasColumnType("bigint")
                         .HasDefaultValue(1L)
-                        .HasColumnName("VERSION");
+                        .HasColumnName("version");
 
                     b.HasKey("Id");
 
@@ -186,99 +181,99 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ResourceId", "EffectiveFrom", "EffectiveTo", "Status");
 
-                    b.ToTable("AvailabilityCalendars", (string)null);
+                    b.ToTable("AvailabilityCalendars", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityException", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<DateTime>("EndUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("END_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_utc");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<int>("Mode")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("MODE");
+                        .HasColumnType("integer")
+                        .HasColumnName("mode");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<int>("Priority")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("PRIORITY");
+                        .HasColumnType("integer")
+                        .HasColumnName("priority");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("REASON");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
 
                     b.Property<Guid>("ResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<int>("Source")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("SOURCE");
+                        .HasColumnType("integer")
+                        .HasColumnName("source");
 
                     b.Property<DateTime>("StartUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("START_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_utc");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("TimeZoneId")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("TIME_ZONE_ID");
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("time_zone_id");
 
                     b.HasKey("Id");
 
@@ -288,89 +283,87 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("AvailabilityExceptions", (string)null);
+                    b.ToTable("AvailabilityExceptions", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityWindow", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<Guid>("AvailabilityCalendarId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("AVAILABILITY_CALENDAR_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("availability_calendar_id");
 
                     b.Property<int?>("CapacityOverride")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("CAPACITY_OVERRIDE");
+                        .HasColumnType("integer")
+                        .HasColumnName("capacity_override");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<int>("DayOfWeek")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("DAY_OF_WEEK");
+                        .HasColumnType("integer")
+                        .HasColumnName("day_of_week");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
-                    b.Property<string>("EndLocal")
-                        .IsRequired()
-                        .HasColumnType("NVARCHAR2(48)")
-                        .HasColumnName("END_LOCAL");
+                    b.Property<TimeOnly>("EndLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_local");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<Guid>("ResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
-                    b.Property<string>("StartLocal")
-                        .IsRequired()
-                        .HasColumnType("NVARCHAR2(48)")
-                        .HasColumnName("START_LOCAL");
+                    b.Property<TimeOnly>("StartLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_local");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id");
 
@@ -380,98 +373,98 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("AvailabilityWindows", (string)null);
+                    b.ToTable("AvailabilityWindows", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Blackout", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<DateTime>("EndUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("END_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_utc");
 
                     b.Property<bool>("HardBlock")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("HARD_BLOCK");
+                        .HasColumnType("boolean")
+                        .HasColumnName("hard_block");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("REASON");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
 
                     b.Property<Guid>("ResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<DateTime>("StartUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("START_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_utc");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("TimeZoneId")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("TIME_ZONE_ID");
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("time_zone_id");
 
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("NUMBER(19)")
+                        .HasColumnType("bigint")
                         .HasDefaultValue(1L)
-                        .HasColumnName("VERSION");
+                        .HasColumnName("version");
 
                     b.HasKey("Id");
 
@@ -481,85 +474,85 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("Blackouts", (string)null);
+                    b.ToTable("Blackouts", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingHold", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<Guid?>("BookingRequestId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("BOOKING_REQUEST_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_request_id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<DateTime>("ExpiresAtUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("EXPIRES_AT_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
 
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(128)
-                        .HasColumnType("VARCHAR2(128)")
-                        .HasColumnName("IDEMPOTENCY_KEY");
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("idempotency_key");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<Guid>("ReservationId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESERVATION_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<int>("Status")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("STATUS");
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id");
 
@@ -572,176 +565,174 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("ExpiresAtUtc", "Status");
 
                     b.HasIndex("TenantId", "IdempotencyKey")
-                        .IsUnique()
-                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+                        .IsUnique();
 
-                    b.ToTable("BookingHolds", (string)null);
+                    b.ToTable("BookingHolds", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingIdempotencyRecord", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<string>("ErrorCode")
                         .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("ERROR_CODE");
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
 
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("ERROR_MESSAGE");
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("error_message");
 
                     b.Property<string>("ErrorType")
                         .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("ERROR_TYPE");
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("error_type");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<bool>("IsSuccess")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_SUCCESS");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_success");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(128)
-                        .HasColumnType("VARCHAR2(128)")
-                        .HasColumnName("KEY");
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("key");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<string>("OperationName")
                         .IsRequired()
                         .HasMaxLength(128)
-                        .HasColumnType("VARCHAR2(128)")
-                        .HasColumnName("OPERATION_NAME");
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("operation_name");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("ValueJson")
-                        .HasColumnType("CLOB")
-                        .HasColumnName("VALUE_JSON");
+                        .HasColumnType("text")
+                        .HasColumnName("value_json");
 
                     b.Property<string>("ValueTypeName")
                         .HasMaxLength(300)
-                        .HasColumnType("VARCHAR2(300)")
-                        .HasColumnName("VALUE_TYPE_NAME");
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("value_type_name");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "OperationName", "Key")
-                        .IsUnique()
-                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+                        .IsUnique();
 
-                    b.ToTable("BookingIdempotencyRecords", (string)null);
+                    b.ToTable("BookingIdempotencyRecords", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingRequest", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<Guid>("ReservationId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESERVATION_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id");
 
@@ -749,94 +740,94 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("BookingRequests", (string)null);
+                    b.ToTable("BookingRequests", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingStatusHistory", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<Guid?>("ActorId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ACTOR_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
 
                     b.Property<Guid>("CorrelationId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CORRELATION_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<int?>("FromStatus")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("FROM_STATUS");
+                        .HasColumnType("integer")
+                        .HasColumnName("from_status");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(1000)
-                        .HasColumnType("VARCHAR2(1000)")
-                        .HasColumnName("REASON");
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reason");
 
                     b.Property<Guid>("ReservationId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESERVATION_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<int>("ToStatus")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("TO_STATUS");
+                        .HasColumnType("integer")
+                        .HasColumnName("to_status");
 
                     b.Property<string>("TransitionCode")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("VARCHAR2(10)")
-                        .HasColumnName("TRANSITION_CODE");
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("transition_code");
 
                     b.HasKey("Id");
 
@@ -844,87 +835,87 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ReservationId", "CreatedAt");
 
-                    b.ToTable("BookingStatusHistories", (string)null);
+                    b.ToTable("BookingStatusHistories", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.CapacityLedgerEntry", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<Guid?>("BookingHoldId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("BOOKING_HOLD_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_hold_id");
 
                     b.Property<DateTime>("BucketStartUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("BUCKET_START_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bucket_start_utc");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<int>("DeltaQuantity")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("DELTA_QUANTITY");
+                        .HasColumnType("integer")
+                        .HasColumnName("delta_quantity");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<int>("Reason")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("REASON");
+                        .HasColumnType("integer")
+                        .HasColumnName("reason");
 
                     b.Property<Guid>("ReservationId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESERVATION_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
 
                     b.Property<Guid>("ResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id");
 
@@ -936,84 +927,84 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ResourceId", "BucketStartUtc", "CreatedAt");
 
-                    b.ToTable("CapacityLedgerEntries", (string)null);
+                    b.ToTable("CapacityLedgerEntries", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Facility", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("CODE");
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
-                        .HasColumnType("VARCHAR2(1000)")
-                        .HasColumnName("DESCRIPTION");
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("NAME");
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<Guid>("VenueProfileId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("VENUE_PROFILE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("venue_profile_id");
 
                     b.HasKey("Id");
 
@@ -1022,90 +1013,90 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("VenueProfileId", "Code")
                         .IsUnique();
 
-                    b.ToTable("Facilities", (string)null);
+                    b.ToTable("Facilities", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.FacilityResourceProfile", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("CODE");
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
-                        .HasColumnType("VARCHAR2(1000)")
-                        .HasColumnName("DESCRIPTION");
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
 
                     b.Property<Guid>("FacilityId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("FACILITY_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("NAME");
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<string>("ResourceKindCode")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("RESOURCE_KIND_CODE");
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("resource_kind_code");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id");
 
@@ -1114,98 +1105,98 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("FacilityId", "Code")
                         .IsUnique();
 
-                    b.ToTable("FacilityResourceProfiles", (string)null);
+                    b.ToTable("FacilityResourceProfiles", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.MaintenanceBlock", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<DateTime>("EndUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("END_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_utc");
 
                     b.Property<bool>("HardBlock")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("HARD_BLOCK");
+                        .HasColumnType("boolean")
+                        .HasColumnName("hard_block");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("REASON");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
 
                     b.Property<Guid>("ResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<DateTime>("StartUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("START_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_utc");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("TimeZoneId")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("TIME_ZONE_ID");
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("time_zone_id");
 
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("NUMBER(19)")
+                        .HasColumnType("bigint")
                         .HasDefaultValue(1L)
-                        .HasColumnName("VERSION");
+                        .HasColumnName("version");
 
                     b.HasKey("Id");
 
@@ -1215,105 +1206,105 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("MaintenanceBlocks", (string)null);
+                    b.ToTable("MaintenanceBlocks", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Reservation", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<Guid>("BookerPartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("BOOKER_PARTY_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("booker_party_id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<Guid>("CustomerPartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CUSTOMER_PARTY_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_party_id");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<Guid>("PayerPartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PAYER_PARTY_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("payer_party_id");
 
                     b.Property<Guid?>("PriceSnapshotId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PRICE_SNAPSHOT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_snapshot_id");
 
                     b.Property<int>("Quantity")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("QUANTITY");
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
 
                     b.Property<DateTime>("RequestedEndUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("REQUESTED_END_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_end_utc");
 
                     b.Property<DateTime>("RequestedStartUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("REQUESTED_START_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_start_utc");
 
                     b.Property<string>("ReservationNumber")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("RESERVATION_NUMBER");
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reservation_number");
 
                     b.Property<Guid>("ResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<int>("Status")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("STATUS");
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id");
 
@@ -1322,90 +1313,89 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "ReservationNumber")
-                        .IsUnique()
-                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "Status");
 
                     b.HasIndex("ResourceId", "Status", "RequestedStartUtc", "RequestedEndUtc");
 
-                    b.ToTable("Reservations", (string)null);
+                    b.ToTable("Reservations", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.ResourceCapacityBucket", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime>("BucketStartUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("BUCKET_START_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bucket_start_utc");
 
                     b.Property<int>("ConsumedQuantity")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("CONSUMED_QUANTITY");
+                        .HasColumnType("integer")
+                        .HasColumnName("consumed_quantity");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<Guid>("ResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<DateTime>("UpdatedAtUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("UPDATED_AT_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
 
                     b.Property<int>("Version")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("VERSION");
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
 
                     b.HasKey("Id");
 
@@ -1414,12 +1404,11 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "ResourceId", "BucketStartUtc")
-                        .IsUnique()
-                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+                        .IsUnique();
 
-                    b.ToTable("ResourceCapacityBuckets", null, t =>
+                    b.ToTable("ResourceCapacityBuckets", "venue", t =>
                         {
-                            t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "\"CONSUMED_QUANTITY\" >= 0");
+                            t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "\"consumed_quantity\" >= 0");
                         });
                 });
 
@@ -1427,100 +1416,100 @@ namespace Venue.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime?>("ArchivedAtUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("ARCHIVED_AT_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at_utc");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
-                        .HasColumnType("VARCHAR2(1000)")
-                        .HasColumnName("DESCRIPTION");
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
 
                     b.Property<Guid>("FacilityResourceProfileId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("FACILITY_RESOURCE_PROFILE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_resource_profile_id");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsComposite")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_COMPOSITE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_composite");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("NAME");
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
 
                     b.Property<string>("NamedUnitLabel")
                         .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("NAMED_UNIT_LABEL");
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("named_unit_label");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<Guid?>("ParentSchedulableResourceId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PARENT_SCHEDULABLE_RESOURCE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_schedulable_resource_id");
 
                     b.Property<int>("PublicationStatus")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("PUBLICATION_STATUS");
+                        .HasColumnType("integer")
+                        .HasColumnName("publication_status");
 
                     b.Property<DateTime?>("PublishedAtUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PUBLISHED_AT_UTC");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at_utc");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<int>("UnitCount")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("UNIT_COUNT");
+                        .HasColumnType("integer")
+                        .HasColumnName("unit_count");
 
                     b.HasKey("Id");
 
@@ -1530,84 +1519,84 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SchedulableResources", (string)null);
+                    b.ToTable("SchedulableResources", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.VenueProfile", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("CODE");
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
-                        .HasColumnType("VARCHAR2(1000)")
-                        .HasColumnName("DESCRIPTION");
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ACTIVE");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_DELETED");
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("NAME");
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid>("SiteId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("SITE_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id");
 
@@ -1616,14 +1605,12 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Code")
-                        .IsUnique()
-                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "Name")
-                        .IsUnique()
-                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+                        .IsUnique();
 
-                    b.ToTable("VenueProfiles", (string)null);
+                    b.ToTable("VenueProfiles", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -1745,40 +1732,40 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         {
                             b1.Property<int>("Id")
                                 .ValueGeneratedOnAdd()
-                                .HasColumnType("NUMBER(10)")
-                                .HasColumnName("ID");
+                                .HasColumnType("integer")
+                                .HasColumnName("id");
 
-                            OraclePropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
 
                             b1.Property<string>("Code")
                                 .IsRequired()
                                 .HasMaxLength(50)
-                                .HasColumnType("VARCHAR2(50)")
-                                .HasColumnName("CODE");
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("code");
 
                             b1.Property<Guid>("FacilityResourceProfileId")
-                                .HasColumnType("RAW(16)")
-                                .HasColumnName("FACILITY_RESOURCE_PROFILE_ID");
+                                .HasColumnType("uuid")
+                                .HasColumnName("facility_resource_profile_id");
 
                             b1.Property<string>("Label")
                                 .IsRequired()
                                 .HasMaxLength(200)
-                                .HasColumnType("VARCHAR2(200)")
-                                .HasColumnName("LABEL");
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("label");
 
                             b1.Property<byte[]>("RowVersion")
                                 .IsConcurrencyToken()
                                 .IsRequired()
                                 .ValueGeneratedOnAddOrUpdate()
-                                .HasColumnType("RAW(8)")
-                                .HasColumnName("ROW_VERSION");
+                                .HasColumnType("bytea")
+                                .HasColumnName("row_version");
 
                             b1.HasKey("Id");
 
                             b1.HasIndex("FacilityResourceProfileId", "Code")
                                 .IsUnique();
 
-                            b1.ToTable("FacilityResourceUsageType");
+                            b1.ToTable("FacilityResourceUsageType", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("FacilityResourceProfileId");
@@ -1787,47 +1774,45 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.OwnsOne("Venue.Domain.Entities.OperatingPolicy", "OperatingPolicy", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .HasColumnType("RAW(16)")
-                                .HasColumnName("ID");
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
 
                             b1.Property<int>("CleanupBufferMinutes")
-                                .HasColumnType("NUMBER(10)")
+                                .HasColumnType("integer")
                                 .HasColumnName("OperatingPolicy_CleanupBufferMinutes");
 
-                            b1.Property<string>("ClosesAt")
-                                .IsRequired()
-                                .HasColumnType("NVARCHAR2(48)")
+                            b1.Property<TimeOnly>("ClosesAt")
+                                .HasColumnType("time without time zone")
                                 .HasColumnName("OperatingPolicy_ClosesAt");
 
                             b1.Property<int>("Days")
-                                .HasColumnType("NUMBER(10)")
+                                .HasColumnType("integer")
                                 .HasColumnName("OperatingPolicy_Days");
 
-                            b1.Property<string>("OpensAt")
-                                .IsRequired()
-                                .HasColumnType("NVARCHAR2(48)")
+                            b1.Property<TimeOnly>("OpensAt")
+                                .HasColumnType("time without time zone")
                                 .HasColumnName("OperatingPolicy_OpensAt");
 
                             b1.Property<byte[]>("RowVersion")
                                 .IsConcurrencyToken()
                                 .IsRequired()
                                 .ValueGeneratedOnAddOrUpdate()
-                                .HasColumnType("RAW(8)")
-                                .HasColumnName("ROW_VERSION");
+                                .HasColumnType("bytea")
+                                .HasColumnName("row_version");
 
                             b1.Property<int>("SetupBufferMinutes")
-                                .HasColumnType("NUMBER(10)")
+                                .HasColumnType("integer")
                                 .HasColumnName("OperatingPolicy_SetupBufferMinutes");
 
                             b1.Property<string>("TimeZoneId")
                                 .IsRequired()
                                 .HasMaxLength(100)
-                                .HasColumnType("VARCHAR2(100)")
+                                .HasColumnType("character varying(100)")
                                 .HasColumnName("OperatingPolicy_TimeZoneId");
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("FacilityResourceProfiles");
+                            b1.ToTable("FacilityResourceProfiles", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
@@ -1877,29 +1862,29 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.OwnsOne("Venue.Domain.Entities.BookingSlotPolicy", "SlotPolicy", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .HasColumnType("RAW(16)")
-                                .HasColumnName("ID");
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
 
                             b1.Property<bool>("AllowMultiSlot")
-                                .HasColumnType("NUMBER(1)")
+                                .HasColumnType("boolean")
                                 .HasColumnName("SlotPolicy_AllowMultiSlot");
 
                             b1.Property<int>("SlotDurationMinutes")
-                                .HasColumnType("NUMBER(10)")
+                                .HasColumnType("integer")
                                 .HasColumnName("SlotPolicy_SlotDurationMinutes");
 
                             b1.Property<int>("StartIncrementMinutes")
-                                .HasColumnType("NUMBER(10)")
+                                .HasColumnType("integer")
                                 .HasColumnName("SlotPolicy_StartIncrementMinutes");
 
                             b1.Property<string>("TimeZoneId")
                                 .HasMaxLength(100)
-                                .HasColumnType("VARCHAR2(100)")
+                                .HasColumnType("character varying(100)")
                                 .HasColumnName("SlotPolicy_TimeZoneId");
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("SchedulableResources");
+                            b1.ToTable("SchedulableResources", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
@@ -1908,24 +1893,24 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.OwnsOne("Venue.Domain.Entities.CapacityPolicy", "Capacity", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .HasColumnType("RAW(16)")
-                                .HasColumnName("ID");
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
 
                             b1.Property<int>("AllocationMode")
-                                .HasColumnType("NUMBER(10)")
+                                .HasColumnType("integer")
                                 .HasColumnName("Capacity_AllocationMode");
 
                             b1.Property<int>("MaxConcurrentUsage")
-                                .HasColumnType("NUMBER(10)")
+                                .HasColumnType("integer")
                                 .HasColumnName("Capacity_MaxConcurrentUsage");
 
                             b1.Property<bool>("OverbookingAllowed")
-                                .HasColumnType("NUMBER(1)")
+                                .HasColumnType("boolean")
                                 .HasColumnName("Capacity_OverbookingAllowed");
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("SchedulableResources");
+                            b1.ToTable("SchedulableResources", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Search;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Services;
@@ -99,13 +100,24 @@ public sealed class IdentityUserLookupProvider(
         // referenced by, and hiding them would make an existing reference unresolvable rather than
         // merely dormant. IsActive on the projection carries that state instead, which is what it is
         // for.
-        var (items, totalCount) = await users.GetPagedAsync(
+        IReadOnlyList<string>? emailSearchAliases = null;
+        if (ContactSearchNormalizer.TryNormalizeEmail(request.Search, out var normalizedEmail))
+        {
+            emailSearchAliases = string.Equals(
+                    normalizedEmail.SearchKey,
+                    normalizedEmail.UnicodeSearchKey,
+                    StringComparison.OrdinalIgnoreCase)
+                ? [normalizedEmail.SearchKey]
+                : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
+        }
+
+        var (items, totalCount) = await users.GetLookupPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            isActive: null,
             accessibleTenantIds: scope.TenantIds,
-            ct);
+            ct,
+            emailSearchAliases);
 
         var projected = items
             .Select(Project)
@@ -133,12 +145,10 @@ public sealed class IdentityUserLookupProvider(
             return null;
         }
 
-        var user = await users.GetByIdAsync(entityId, ct);
+        var user = await users.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
 
-        // GetByIdAsync takes no tenant list, so unlike the paged path this one cannot push the scope
-        // down: the row comes back subject to the ambient filter only, and the registry applies the
-        // scope to it. Null still covers deleted, soft-deleted and another tenant's row
-        // indistinguishably, which is what IEntityLookupRegistry.ResolveAsync's contract requires.
+        // The owning repository applies the same exact tenant set as paged search while restoring
+        // the soft-delete predicate after bypassing the narrower ambient home-tenant filter.
         return user is null ? null : Project(user);
     }
 

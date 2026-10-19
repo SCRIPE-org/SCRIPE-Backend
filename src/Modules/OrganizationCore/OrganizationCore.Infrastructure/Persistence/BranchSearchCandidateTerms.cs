@@ -1,4 +1,5 @@
 using System.Text;
+using Core.Application.Search;
 
 namespace OrganizationCore.Infrastructure.Persistence;
 
@@ -68,6 +69,33 @@ internal static class BranchSearchCandidateTerms
         }
 
         return terms.ToArray();
+    }
+
+    /// <summary>
+    /// Writes current and immediately previous profile terms. The previous profile is retained
+    /// during the manual backfill window and supports rollback to the prior application version.
+    /// </summary>
+    public static IReadOnlyList<(int ProfileVersion, string[] Terms)> BuildVersionedIndexTerms(string? input)
+    {
+        var profiles = new List<(int ProfileVersion, string[] Terms)>(capacity: 2);
+        if (MultilingualSearchNormalizer.TryNormalize(input, out var current))
+        {
+            profiles.Add((current.ProfileVersion, BuildIndexTerms(current.Tokens).ToArray()));
+        }
+        else
+        {
+            profiles.Add((MultilingualSearchNormalizer.CurrentProfileVersion, BuildIndexTerms([]).ToArray()));
+        }
+
+        if (MultilingualSearchNormalizer.TryNormalize(
+                input,
+                out var previous,
+                MultilingualSearchNormalizer.PreviousProfileVersion))
+        {
+            profiles.Add((previous.ProfileVersion, BuildIndexTerms(previous.Tokens).ToArray()));
+        }
+
+        return profiles;
     }
 
     private static void AddNgrams(HashSet<string> terms, IReadOnlyList<Rune> runes, int length)

@@ -103,14 +103,14 @@ public class IdentityAdminLookupProviderTests
     {
         Restrict(nameof(Admin.FirstName));
         var admin = MakeAdmin();
-        _admins.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
 
         var row = await Provider().ResolveAsync(
             IdentityAdminLookupProvider.AdminKey, admin.Id,
             EntityLookupScope.ForTenants([CallerTenant]), default);
 
         row.Should().BeNull();
-        await _admins.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _admins.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     private EntityLookupRegistry Registry() => new(
@@ -435,7 +435,7 @@ public class IdentityAdminLookupProviderTests
         // the reference is not broken -- but flagged so a picker can grey it out.
         var admin = MakeAdmin();
         admin.IsActive = false;
-        _admins.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
 
         var row = await Provider().ResolveAsync(AdminKey, admin.Id, TenantScope, default);
 
@@ -478,14 +478,14 @@ public class IdentityAdminLookupProviderTests
     public async Task Resolve_reads_through_the_same_repository_and_projects_the_same_shape()
     {
         var admin = MakeAdmin("Sara", "Nabil", "snabil");
-        _admins.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
         Paged(admin);
 
         var pagedItem = (await Provider().SearchAsync(
             new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default)).Items[0].Item;
         var resolvedItem = (await Provider().ResolveAsync(AdminKey, admin.Id, TenantScope, default))!.Item;
 
-        await _admins.Received(1).GetByIdAsync(admin.Id, Arg.Any<CancellationToken>());
+        await _admins.Received(1).GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
 
         // The two paths share one Project method; this asserts the OBSERVABLE consequence, so that
         // splitting them into two inline projections later has to break a test rather than merely
@@ -497,19 +497,19 @@ public class IdentityAdminLookupProviderTests
     public async Task Resolve_reports_the_tenant_that_owns_the_row_too()
     {
         var admin = PlatformAdmin();
-        _admins.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
 
         var row = await Provider().ResolveAsync(AdminKey, admin.Id, TenantScope, default);
 
-        // Reported, not filtered, at this layer -- GetByIdAsync goes through the ambient filter, which
-        // admits TenantId == null to every tenant. The registry is what refuses it; see below.
+        // The repository method returns only platform rows for platform scope; tenant scope is
+        // separately proven to reject this row in the registry integration tests below.
         row!.TenantId.Should().BeNull();
     }
 
     [Fact]
     public async Task Resolve_returns_null_when_the_repository_does_not_return_the_row()
     {
-        _admins.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Admin?)null);
+        _admins.GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns((Admin?)null);
 
         var row = await Provider().ResolveAsync(AdminKey, Guid.NewGuid(), TenantScope, default);
 
@@ -522,7 +522,7 @@ public class IdentityAdminLookupProviderTests
         var row = await Provider().ResolveAsync("identity.user", Guid.NewGuid(), TenantScope, default);
 
         row.Should().BeNull();
-        await _admins.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _admins.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -535,7 +535,7 @@ public class IdentityAdminLookupProviderTests
     public async Task Resolve_matches_its_key_without_regard_to_case()
     {
         var admin = MakeAdmin();
-        _admins.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
 
         var row = await Provider().ResolveAsync("IDENTITY.ADMIN", admin.Id, TenantScope, default);
 
@@ -635,7 +635,7 @@ public class IdentityAdminLookupProviderTests
         // platform.
         _currentUser.HasPermission(AdminPermission).Returns(true);
         var platform = PlatformAdmin();
-        _admins.GetByIdAsync(platform.Id, Arg.Any<CancellationToken>()).Returns(platform);
+        _admins.GetLookupByIdAsync(platform.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(platform);
 
         var result = await Registry().ResolveAsync(AdminKey, platform.Id, default);
 
@@ -648,8 +648,8 @@ public class IdentityAdminLookupProviderTests
     {
         _currentUser.HasPermission(AdminPermission).Returns(true);
         var theirs = MakeAdmin("Foreign", "Admin", "fadmin", ForeignTenant);
-        _admins.GetByIdAsync(theirs.Id, Arg.Any<CancellationToken>()).Returns(theirs);
-        _admins.GetByIdAsync(Arg.Is<Guid>(id => id != theirs.Id), Arg.Any<CancellationToken>())
+        _admins.GetLookupByIdAsync(theirs.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(theirs);
+        _admins.GetLookupByIdAsync(Arg.Is<Guid>(id => id != theirs.Id), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns((Admin?)null);
 
         var foreign = await Registry().ResolveAsync(AdminKey, theirs.Id, default);
@@ -668,7 +668,7 @@ public class IdentityAdminLookupProviderTests
         // The grant direction, so the refusals above are not passing because everything is refused.
         _currentUser.HasPermission(AdminPermission).Returns(true);
         var mine = MakeAdmin("Sara", "Nabil", "snabil");
-        _admins.GetByIdAsync(mine.Id, Arg.Any<CancellationToken>()).Returns(mine);
+        _admins.GetLookupByIdAsync(mine.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(mine);
 
         var result = await Registry().ResolveAsync(AdminKey, mine.Id, default);
 
@@ -686,6 +686,6 @@ public class IdentityAdminLookupProviderTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _admins.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _admins.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
     }
 }

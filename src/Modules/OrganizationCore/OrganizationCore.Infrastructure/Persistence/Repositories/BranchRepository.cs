@@ -86,6 +86,10 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         if (!MultilingualSearchNormalizer.TryNormalize(search, out var normalized) ||
             !MultilingualSearchNormalizer.TryNormalize(
                 search,
+                out var previousNormalized,
+                MultilingualSearchNormalizer.PreviousProfileVersion) ||
+            !MultilingualSearchNormalizer.TryNormalize(
+                search,
                 out var legacyNormalized,
                 MultilingualSearchNormalizer.LegacyProfileVersion))
         {
@@ -98,6 +102,7 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         }
 
         var currentTerms = ExpandCandidateTerms(normalized.Tokens);
+        var previousTerms = ExpandCandidateTerms(previousNormalized.Tokens);
         var legacyTerms = ExpandCandidateTerms(legacyNormalized.Tokens);
         var termQuery = Context.Set<BranchSearchTerm>().AsNoTracking();
 
@@ -120,6 +125,8 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
             .Where(term =>
                 (term.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion &&
                  currentTerms.Contains(term.Term)) ||
+                (term.ProfileVersion == MultilingualSearchNormalizer.PreviousProfileVersion &&
+                 previousTerms.Contains(term.Term)) ||
                 (term.ProfileVersion == MultilingualSearchNormalizer.LegacyProfileVersion &&
                  legacyTerms.Contains(term.Term)))
             .GroupBy(term => term.BranchId)
@@ -151,7 +158,11 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                     (EF.Property<int?>(branch, "CandidateIndexVersion") < BranchSearchCandidateTerms.CurrentIndexVersion ||
                      EF.Property<int?>(branch, "CandidateIndexVersion") == null) &&
                     !candidateIds.Contains(branch.Id))
-                .Where(BuildFuzzyCandidatePredicate(currentTerms, legacyTerms, search.ToLowerInvariant()))
+                .Where(BuildFuzzyCandidatePredicate(
+                    currentTerms,
+                    previousTerms,
+                    legacyTerms,
+                    search.ToLowerInvariant()))
                 .OrderByDescending(branch => branch.CreatedAt)
                 .ThenBy(branch => branch.Id)
                 .Take(remainingCandidateCapacity)
@@ -204,6 +215,7 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
 
     private static Expression<Func<Branch, bool>> BuildFuzzyCandidatePredicate(
         IReadOnlyList<string> currentTerms,
+        IReadOnlyList<string> previousTerms,
         IReadOnlyList<string> legacyTerms,
         string rawSearch)
     {
@@ -232,10 +244,13 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         }
 
         var currentMatches = ProfileMatches(MultilingualSearchNormalizer.CurrentProfileVersion, currentTerms);
+        var previousMatches = ProfileMatches(MultilingualSearchNormalizer.PreviousProfileVersion, previousTerms);
         var legacyMatches = ProfileMatches(MultilingualSearchNormalizer.LegacyProfileVersion, legacyTerms);
         var unsupportedProfile = Expression.AndAlso(
             Expression.NotEqual(profileVersion, Expression.Constant((int?)MultilingualSearchNormalizer.CurrentProfileVersion, typeof(int?))),
-            Expression.NotEqual(profileVersion, Expression.Constant((int?)MultilingualSearchNormalizer.LegacyProfileVersion, typeof(int?))));
+            Expression.AndAlso(
+                Expression.NotEqual(profileVersion, Expression.Constant((int?)MultilingualSearchNormalizer.PreviousProfileVersion, typeof(int?))),
+                Expression.NotEqual(profileVersion, Expression.Constant((int?)MultilingualSearchNormalizer.LegacyProfileVersion, typeof(int?)))));
         var missingNormalizedName = Expression.Equal(normalizedName, Expression.Constant(null, typeof(string)));
         var legacyRawMatch = Expression.AndAlso(
             Expression.OrElse(unsupportedProfile, missingNormalizedName),
@@ -245,7 +260,9 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                 Expression.Constant(rawSearch)));
 
         return Expression.Lambda<Func<Branch, bool>>(
-            Expression.OrElse(Expression.OrElse(currentMatches, legacyMatches), legacyRawMatch),
+            Expression.OrElse(
+                Expression.OrElse(Expression.OrElse(currentMatches, previousMatches), legacyMatches),
+                legacyRawMatch),
             branch);
     }
 
@@ -293,10 +310,20 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                     return (Array.Empty<Branch>(), 0);
                 }
 
+                if (!MultilingualSearchNormalizer.TryNormalize(
+                        search,
+                        out var previousNormalized,
+                        MultilingualSearchNormalizer.PreviousProfileVersion))
+                {
+                    return (Array.Empty<Branch>(), 0);
+                }
+
                 query = query.Where(new BranchSearchSpec(
                     normalized.Value,
+                    previousNormalized.Value,
                     legacyNormalized.Value,
                     normalized.ProfileVersion,
+                    previousNormalized.ProfileVersion,
                     search.ToLowerInvariant()));
             }
             else

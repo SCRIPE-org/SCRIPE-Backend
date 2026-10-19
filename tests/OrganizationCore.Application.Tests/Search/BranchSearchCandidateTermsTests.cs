@@ -47,4 +47,17 @@ public sealed class BranchSearchCandidateTermsTests
 
         Assert.Equal([BranchSearchCandidateTerms.CurrentIndexMarker], terms);
     }
+
+    [Fact]
+    public void Profile_upgrade_dual_writes_current_and_previous_search_terms_for_rollback()
+    {
+        var profileTerms = BranchSearchCandidateTerms.BuildVersionedIndexTerms("कि");
+
+        Assert.Contains(profileTerms, profile =>
+            profile.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion &&
+            profile.Terms.Contains("कि", StringComparer.Ordinal));
+        Assert.Contains(profileTerms, profile =>
+            profile.ProfileVersion == MultilingualSearchNormalizer.PreviousProfileVersion &&
+            profile.Terms.Contains("क", StringComparer.Ordinal));
+    }
 }

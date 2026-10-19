@@ -30,4 +30,11 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         bool includePlatformRows,
         IReadOnlyList<string>? emailSearchAliases = null,
         CancellationToken ct = default);
+
+    /// <summary>Resolve a lookup row against the same registry-authorized tenant scope as paged search.</summary>
+    Task<StaffMember?> GetLookupByIdAsync(
+        Guid staffMemberId,
+        IReadOnlyList<Guid>? tenantIds,
+        bool includePlatformRows,
+        CancellationToken ct = default);
 }

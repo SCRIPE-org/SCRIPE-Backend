@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Search;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Services;
@@ -139,6 +140,17 @@ public sealed class IdentityAdminLookupProvider(
         //
         // systemAdminsOnly: false, explicitly rather than by default -- see the class comment for what
         // true actually does, which is not what its name suggests.
+        IReadOnlyList<string>? emailSearchAliases = null;
+        if (ContactSearchNormalizer.TryNormalizeEmail(request.Search, out var normalizedEmail))
+        {
+            emailSearchAliases = string.Equals(
+                    normalizedEmail.SearchKey,
+                    normalizedEmail.UnicodeSearchKey,
+                    StringComparison.OrdinalIgnoreCase)
+                ? [normalizedEmail.SearchKey]
+                : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
+        }
+
         var (items, totalCount) = await admins.GetPagedAsync(
             request.Page,
             request.PageSize,
@@ -146,7 +158,8 @@ public sealed class IdentityAdminLookupProvider(
             isActive: null,
             accessibleTenantIds: scope.TenantIds,
             systemAdminsOnly: false,
-            ct);
+            ct,
+            emailSearchAliases);
 
         var projected = items.Select(Project).ToList();
 
@@ -191,11 +204,10 @@ public sealed class IdentityAdminLookupProvider(
             return null;
         }
 
-        var admin = await admins.GetByIdAsync(entityId, ct);
+        var admin = await admins.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
 
-        // Null covers deleted, soft-deleted and another tenant's row indistinguishably, which is what
-        // IEntityLookupRegistry.ResolveAsync's contract requires. GetByIdAsync takes no tenant list, so
-        // this path cannot push the scope down; the registry applies it to the row instead.
+        // Resolution uses the exact registry scope and soft-delete predicate, matching the paged path
+        // even when authorized hierarchy tenants extend beyond the ambient home-tenant filter.
         return admin is null ? null : Project(admin);
     }
 

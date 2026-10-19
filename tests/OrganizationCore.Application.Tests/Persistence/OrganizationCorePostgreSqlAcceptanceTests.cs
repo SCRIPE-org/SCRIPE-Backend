@@ -23,6 +23,7 @@ using OrganizationCore.Application.Services;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Infrastructure.Persistence;
+using OrganizationCore.Infrastructure.Persistence.Entities;
 using OrganizationCore.Infrastructure.Persistence.Repositories;
 using TestCommon.Authorization;
 using Xunit.Abstractions;
@@ -234,15 +235,37 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             term.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion &&
             term.Term == BranchSearchCandidateTerms.CurrentIndexMarker));
 
+        Assert.True(MultilingualSearchNormalizer.TryNormalize(
+            branchName,
+            out var previousProfileName,
+            MultilingualSearchNormalizer.PreviousProfileVersion));
         await context.BranchSearchTerms.IgnoreQueryFilters()
             .Where(term => term.BranchId == branchId)
             .ExecuteDeleteAsync();
+        foreach (var trackedTerm in context.ChangeTracker.Entries<BranchSearchTerm>()
+                     .Where(entry => entry.Entity.BranchId == branchId)
+                     .ToArray())
+        {
+            trackedTerm.State = EntityState.Detached;
+        }
+
         await context.Branches.IgnoreQueryFilters()
             .Where(candidate => candidate.Id == branchId)
             .ExecuteUpdateAsync(update => update
-                .SetProperty(candidate => candidate.NormalizedSearchName, (string?)null)
-                .SetProperty(candidate => candidate.SearchProfileVersion, (int?)null)
-                .SetProperty(candidate => EF.Property<int?>(candidate, "CandidateIndexVersion"), (int?)null));
+                .SetProperty(candidate => candidate.NormalizedSearchName, (string?)previousProfileName.Value)
+                .SetProperty(candidate => candidate.SearchProfileVersion, (int?)previousProfileName.ProfileVersion)
+                .SetProperty(candidate => EF.Property<int?>(candidate, "CandidateIndexVersion"),
+                    (int?)BranchSearchCandidateTerms.CurrentIndexVersion));
+        await context.Entry(branch).ReloadAsync();
+        context.BranchSearchTerms.AddRange(BranchSearchCandidateTerms.BuildIndexTerms(previousProfileName.Tokens)
+            .Select(term => new BranchSearchTerm
+            {
+                BranchId = branchId,
+                TenantId = branch.TenantId,
+                ProfileVersion = previousProfileName.ProfileVersion,
+                Term = term,
+            }));
+        await context.SaveChangesAsync();
         await context.BranchSearchTerms.IgnoreQueryFilters()
             .Where(term => term.BranchId == legacyBranch.Id)
             .ExecuteDeleteAsync();
@@ -253,6 +276,15 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
                 .SetProperty(candidate => candidate.SearchProfileVersion, legacyNormalized.ProfileVersion));
 
         var repository = new BranchRepository(context);
+        var preBackfillSearch = await repository.GetPagedAsync(
+            1, 10, $"ادارة القاهرة cafe {uniqueSearchTerm}");
+        Assert.Equal(1, preBackfillSearch.TotalCount);
+        Assert.Collection(preBackfillSearch.Items, item => Assert.Equal(branchId, item.Id));
+        var preBackfillFuzzySearch = await repository.GetFuzzyLookupPagedAsync(
+            1, 10, $"ادارة القاهرة cafe {uniqueSearchTerm}", tenantIds: null, includePlatformRows: true);
+        Assert.Equal(1, preBackfillFuzzySearch.TotalCount);
+        Assert.Collection(preBackfillFuzzySearch.Items, item => Assert.Equal(branchId, item.Id));
+
         var platformOperator = Substitute.For<ICurrentUser>();
         platformOperator.IsSuperAdmin.Returns(true);
         var backfillResult = await new BackfillBranchSearchNamesCommandHandler(repository, platformOperator)
@@ -275,6 +307,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
 
         Assert.Equal(1, totalCount);
         Assert.Collection(items, item => Assert.Equal(branchId, item.Id));
+        var postBackfillFuzzySearch = await repository.GetFuzzyLookupPagedAsync(
+            1, 10, $"ادارة القاهرة cafe {uniqueSearchTerm}", tenantIds: null, includePlatformRows: true);
+        Assert.Equal(1, postBackfillFuzzySearch.TotalCount);
+        Assert.Collection(postBackfillFuzzySearch.Items, item => Assert.Equal(branchId, item.Id));
 
         var (legacyItems, legacyCount) = await repository.GetPagedAsync(1, 10, "احمدى");
         Assert.Equal(1, legacyCount);

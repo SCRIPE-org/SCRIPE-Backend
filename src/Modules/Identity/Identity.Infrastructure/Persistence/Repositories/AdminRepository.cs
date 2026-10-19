@@ -299,7 +299,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         bool? isActive = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
         bool systemAdminsOnly = false,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        IReadOnlyList<string>? emailSearchAliases = null
     )
     {
         var query = AsNoTrackingIgnoreFilters()
@@ -334,7 +335,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         }
 
         if (!string.IsNullOrEmpty(search))
-            query = query.Where(new AdminSearchSpec(search));
+            query = query.Where(new AdminSearchSpec(search, emailSearchAliases));
 
         if (isActive.HasValue)
             query = query.Where(new AdminStatusSpec(isActive.Value));
@@ -348,6 +349,32 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    public async Task<Admin?> GetLookupByIdAsync(
+        Guid adminId,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default)
+    {
+        var query = AsNoTrackingIgnoreFilters();
+
+        if (accessibleTenantIds is null)
+        {
+            // Platform-wide scope may resolve only platform-owned admins.
+            query = query.Where(admin => admin.TenantId == null);
+        }
+        else if (accessibleTenantIds.Count == 0)
+        {
+            return null;
+        }
+        else
+        {
+            // The exact registry-resolved tenant set replaces the narrower ambient home-tenant
+            // filter, while AsNoTrackingIgnoreFilters restores the soft-delete predicate.
+            query = query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
+        }
+
+        return await query.FirstOrDefaultAsync(admin => admin.Id == adminId, ct);
     }
 
     public async Task<int> BulkUpdateStatusAsync(

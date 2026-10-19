@@ -33,4 +33,4 @@ No claim of provider runtime parity is made from a model snapshot or from migrat
 - `scripe build backend`: PASS, build succeeded, 0 warnings, 0 errors, 21m16s reported by CLI.
 - Targeted PartyKernel and security test results are recorded in [PARTY_PLATFORM_INTEGRATION_CLOSURE.md](PARTY_PLATFORM_INTEGRATION_CLOSURE.md).
 
-Root governance text has stale .NET 9/10 references; the actual backend projects and successful CLI output target .NET 10. Root `AGENTS.md` and `.agents` rules were followed; backend-local `AGENTS.md` and `CODEX.md` are absent.
+Root governance text has stale .NET 10/10 references; the actual backend projects and successful CLI output target .NET 10. Root `AGENTS.md` and `.agents` rules were followed; backend-local `AGENTS.md` and `CODEX.md` are absent.

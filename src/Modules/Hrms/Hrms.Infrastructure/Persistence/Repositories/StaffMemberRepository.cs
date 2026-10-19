@@ -24,7 +24,8 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
           string? sortDirection = null,
           CancellationToken ct = default) =>
         GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection,
-            tenantIds: null, includePlatformRows: true, emailSearchAliases: null, ct);
+            tenantIds: null, includePlatformRows: true, emailSearchAliases: null,
+            useResolvedLookupScope: false, ct);
 
     public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetLookupPagedAsync(
         int page,
@@ -36,7 +37,40 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         bool includePlatformRows,
         IReadOnlyList<string>? emailSearchAliases = null,
         CancellationToken ct = default) =>
-        GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection, tenantIds, includePlatformRows, emailSearchAliases, ct);
+        GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection, tenantIds, includePlatformRows,
+            emailSearchAliases, useResolvedLookupScope: true, ct);
+
+    public async Task<StaffMember?> GetLookupByIdAsync(
+        Guid staffMemberId,
+        IReadOnlyList<Guid>? tenantIds,
+        bool includePlatformRows,
+        CancellationToken ct = default)
+    {
+        var query = Context.Set<StaffMember>()
+            .IgnoreQueryFilters()
+            .Where(staff => !staff.IsDeleted)
+            .AsNoTracking();
+
+        if (tenantIds is not null)
+        {
+            if (tenantIds.Count == 0)
+            {
+                return null;
+            }
+
+            query = query.Where(staff => staff.TenantId.HasValue && tenantIds.Contains(staff.TenantId.Value));
+        }
+        else if (includePlatformRows)
+        {
+            query = query.Where(staff => staff.TenantId == null);
+        }
+        else
+        {
+            return null;
+        }
+
+        return await query.FirstOrDefaultAsync(staff => staff.Id == staffMemberId, ct);
+    }
 
     private async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetPagedCoreAsync(
           int page,
@@ -47,6 +81,7 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
           IReadOnlyList<Guid>? tenantIds,
           bool includePlatformRows,
           IReadOnlyList<string>? emailSearchAliases,
+          bool useResolvedLookupScope,
           CancellationToken ct)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -54,12 +89,23 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
+        if (pageSize > 100) pageSize = 100;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<StaffMember>());
+        var query = useResolvedLookupScope
+            ? Context.Set<StaffMember>().IgnoreQueryFilters().Where(staff => !staff.IsDeleted).AsNoTracking()
+            : AsNoTracking().Where(new NotDeletedSpec<StaffMember>());
 
         if (tenantIds is not null)
         {
             query = query.Where(staff => staff.TenantId.HasValue && tenantIds.Contains(staff.TenantId.Value));
+        }
+        else if (useResolvedLookupScope && includePlatformRows)
+        {
+            query = query.Where(staff => staff.TenantId == null);
+        }
+        else if (useResolvedLookupScope)
+        {
+            return (Array.Empty<StaffMember>(), 0);
         }
         else if (!includePlatformRows)
         {
@@ -72,6 +118,11 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         }
 
         var totalCount = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount)
+        {
+            return (Array.Empty<StaffMember>(), totalCount);
+        }
 
         // Column sort is opt-in via sortBy/sortDirection (F-85). An unset or
         // unrecognized sortBy preserves the original default order exactly, so
@@ -87,7 +138,7 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         };
 
         var items = await query
-        .Skip((page - 1) * pageSize)
+        .Skip((int)offset)
         .Take(pageSize)
         .ToListAsync(ct);
 

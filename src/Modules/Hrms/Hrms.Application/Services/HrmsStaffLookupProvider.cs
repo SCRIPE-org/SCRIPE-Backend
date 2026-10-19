@@ -92,12 +92,9 @@ public sealed class HrmsStaffLookupProvider(
     /// same label the user picked it by.
     ///
     /// <para>
-    /// Reads through <see cref="IStaffMemberRepository.GetByIdAsync"/> -- the base
-    /// <c>IReadRepository</c> method, which goes through the same tenant-filtered, soft-delete-filtered
-    /// DbSet <c>GetPagedAsync</c> above does. No <c>IgnoreQueryFilters</c>, no second context, no raw
-    /// SQL: a staff member the picker would refuse to offer must not become nameable just because
-    /// someone holds their id. That equivalence is the whole reason this method exists here rather
-    /// than in the referencing module.
+    /// Reads through the owning repository with the exact registry-authorized tenant set. The
+    /// repository restores the soft-delete predicate after bypassing a narrower ambient home-tenant
+    /// filter, so authorized hierarchy rows resolve consistently with paged search.
     /// </para>
     ///
     /// <para>
@@ -121,14 +118,11 @@ public sealed class HrmsStaffLookupProvider(
             return null;
         }
 
-        var staff = await staffMembers.GetByIdAsync(entityId, ct);
+        var staff = await staffMembers.GetLookupByIdAsync(
+            entityId, scope.TenantIds, scope.AllowsPlatformRows, ct);
 
-        // Null covers deleted, soft-deleted, and another tenant's row indistinguishably -- the
-        // repository's own filters make those three the same observation from in here, which is
-        // exactly what IEntityLookupRegistry.ResolveAsync's contract requires. A platform-owned row
-        // DOES come back from here (the ambient filter admits TenantId == null to everyone); the
-        // registry is what turns it into the same null-shaped answer for a tenant caller, so that this
-        // path and the paged path cannot disagree about it.
+        // The repository returns only rows in the exact authorized scope. The registry independently
+        // rechecks that scope before projecting a result.
         return staff is null
             ? null
             : Project(staff, includeJobTitle: !restricted.Contains(nameof(StaffMember.JobTitle)));

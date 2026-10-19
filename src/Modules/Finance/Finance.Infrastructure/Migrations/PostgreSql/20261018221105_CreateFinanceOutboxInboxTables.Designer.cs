@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Finance.Infrastructure.Migrations.PostgreSql
 {
     [DbContext(typeof(PostgreSqlFinanceDbContext))]
-    [Migration("20261017025450_CreateFinanceOutboxInboxTables")]
+    [Migration("20261018221105_CreateFinanceOutboxInboxTables")]
     partial class CreateFinanceOutboxInboxTables
     {
         /// <inheritdoc />

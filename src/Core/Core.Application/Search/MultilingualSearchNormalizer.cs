@@ -4,16 +4,17 @@ using System.Text;
 namespace Core.Application.Search;
 
 /// <summary>
-/// Deterministic name-search normalization shared by module-owned search adapters. Profile 1 uses
-/// canonical Unicode decomposition, removes combining marks and Arabic tatweel, folds common Alef
-/// variants and Arabic-Indic digits, folds ya-maqsura to ya, and applies invariant case folding.
-/// Profile 2 preserves ya-maqsura. Both profiles deliberately preserve ta-marbuta and must not be
-/// used to alter phone, email, or legal-ID values.
+/// Deterministic name-search normalization shared by module-owned search adapters. Profiles 1 and 2
+/// preserve their historical canonical-decomposition behavior. Profile 3 removes Arabic harakat and
+/// Latin combining accents while preserving combining marks used by other writing systems. All
+/// profiles fold common Alef variants and Arabic-Indic digits; profile 1 alone folds ya-maqsura to
+/// ya. Every profile preserves ta-marbuta and must not alter phone, email, or legal-ID values.
 /// </summary>
 public static class MultilingualSearchNormalizer
 {
     public const int LegacyProfileVersion = 1;
-    public const int CurrentProfileVersion = 2;
+    public const int PreviousProfileVersion = 2;
+    public const int CurrentProfileVersion = 3;
     public const int MaximumInputLength = 256;
     public const int MaximumTokenCount = 16;
 
@@ -27,7 +28,7 @@ public static class MultilingualSearchNormalizer
         int profileVersion = CurrentProfileVersion)
     {
         normalized = new NormalizedSearchText(profileVersion, string.Empty, Array.Empty<string>());
-        if (profileVersion is not (LegacyProfileVersion or CurrentProfileVersion) ||
+        if (profileVersion is not (LegacyProfileVersion or PreviousProfileVersion or CurrentProfileVersion) ||
             input is { Length: > MaximumInputLength })
         {
             return false;
@@ -46,13 +47,15 @@ public static class MultilingualSearchNormalizer
         }
 
         var normalizedRunes = new StringBuilder(decomposed.Length);
+        var previousBaseWasLatin = false;
         foreach (var rune in decomposed.EnumerateRunes())
         {
             var category = Rune.GetUnicodeCategory(rune);
-            if (category is UnicodeCategory.NonSpacingMark
-                or UnicodeCategory.SpacingCombiningMark
-                or UnicodeCategory.EnclosingMark
-                || rune.Value == 0x0640) // Arabic tatweel
+            var isCombiningMark = IsCombiningMark(category);
+            if (rune.Value == 0x0640 ||
+                IsArabicHarakat(rune.Value) ||
+                (profileVersion != CurrentProfileVersion && isCombiningMark) ||
+                (profileVersion == CurrentProfileVersion && isCombiningMark && previousBaseWasLatin))
             {
                 continue;
             }
@@ -65,13 +68,18 @@ public static class MultilingualSearchNormalizer
             }
 
             normalizedRunes.Append(normalizedRune);
+            if (!isCombiningMark)
+            {
+                previousBaseWasLatin = IsLatinLetter(rune);
+            }
         }
 
         var tokens = new List<string>();
         var token = new StringBuilder();
         foreach (var rune in normalizedRunes.ToString().EnumerateRunes())
         {
-            if (Rune.IsLetterOrDigit(rune))
+            var category = Rune.GetUnicodeCategory(rune);
+            if (Rune.IsLetterOrDigit(rune) || IsCombiningMark(category) && token.Length > 0)
             {
                 token.Append(rune.ToString());
                 continue;
@@ -102,6 +110,23 @@ public static class MultilingualSearchNormalizer
         >= 0x06F0 and <= 0x06F9 => new Rune('0' + rune.Value - 0x06F0),
         _ => rune,
     };
+
+    private static bool IsCombiningMark(UnicodeCategory category) =>
+        category is UnicodeCategory.NonSpacingMark or
+            UnicodeCategory.SpacingCombiningMark or
+            UnicodeCategory.EnclosingMark;
+
+    private static bool IsArabicHarakat(int value) => value is >= 0x064B and <= 0x065F or 0x0670;
+
+    private static bool IsLatinLetter(Rune rune) =>
+        Rune.IsLetter(rune) &&
+        (rune.Value is >= 0x0041 and <= 0x024F or
+            >= 0x1E00 and <= 0x1EFF or
+            >= 0x2C60 and <= 0x2C7F or
+            >= 0xA720 and <= 0xA7FF or
+            >= 0xAB30 and <= 0xAB6F or
+            >= 0x10780 and <= 0x107BF or
+            >= 0x1DF00 and <= 0x1DFFF);
 
     private static void AddToken(List<string> tokens, StringBuilder token)
     {

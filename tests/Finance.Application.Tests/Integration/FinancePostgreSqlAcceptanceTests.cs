@@ -50,6 +50,78 @@ public sealed class FinancePostgreSqlAcceptanceTests
     public FinancePostgreSqlAcceptanceTests(ITestOutputHelper output) => _output = output;
 
     [PostgreSqlScratchFact]
+    public async Task Finance_list_repositories_handle_maximum_page_without_offset_overflow()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var paymentId = Guid.NewGuid();
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                seedContext.CustomerInvoices.Add(new CustomerInvoice
+                {
+                    Id = invoiceId,
+                    TenantId = tenantId,
+                    InvoiceNumber = $"INV-PAGE-{Guid.NewGuid():N}",
+                    CustomerPartyId = customerId,
+                    PayerPartyId = payerId,
+                    CurrencyCode = "USD",
+                    SubtotalAmount = 10m,
+                    DiscountAmount = 0m,
+                    TaxAmount = 0m,
+                    TotalAmount = 10m,
+                    IssuedAtUtc = DateTime.UtcNow,
+                });
+                seedContext.RecordedPayments.Add(new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = tenantId,
+                    PaymentNumber = $"PAY-PAGE-{Guid.NewGuid():N}",
+                    CurrencyCode = "USD",
+                    Amount = 10m,
+                    AllocatedAmount = 0m,
+                    Method = PaymentMethod.Cash,
+                    PayerPartyId = payerId,
+                    RecordedAtUtc = DateTime.UtcNow,
+                    RecordedByActorId = actorId,
+                    IdempotencyKey = $"pg-page-{Guid.NewGuid():N}",
+                });
+                await seedContext.SaveChangesAsync();
+            }
+
+            await using var queryContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var invoices = await new CustomerInvoiceRepository(queryContext)
+                .GetPagedAsync(int.MaxValue, int.MaxValue, payerPartyId: payerId);
+            var payments = await new RecordedPaymentRepository(queryContext)
+                .GetPagedAsync(int.MaxValue, int.MaxValue, payerPartyId: payerId);
+
+            invoices.TotalCount.Should().Be(1);
+            invoices.Items.Should().BeEmpty();
+            payments.TotalCount.Should().Be(1);
+            payments.Items.Should().BeEmpty();
+        }
+        finally
+        {
+            await using var cleanupContext = CreateContext(connectionString, CurrentUser(tenantId));
+            await cleanupContext.CustomerInvoices.IgnoreQueryFilters()
+                .Where(invoice => invoice.Id == invoiceId)
+                .ExecuteDeleteAsync();
+            await cleanupContext.RecordedPayments.IgnoreQueryFilters()
+                .Where(payment => payment.Id == paymentId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [PostgreSqlScratchFact]
     public async Task MaterializeReceivable_DuplicateOutboxDeliveryCreatesOneInvoiceAndLineSet()
     {
         var connectionString = RequireApprovedConnection();

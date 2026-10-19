@@ -100,7 +100,8 @@ public sealed class MultilingualSearchMatcherTests
             "ي", out var currentCandidate, MultilingualSearchNormalizer.CurrentProfileVersion));
 
         Assert.False(MultilingualSearchMatcher.TryMatch(legacyQuery, currentCandidate, out _));
-        var unsupportedProfile = new NormalizedSearchText(3, "cairo", ["cairo"]);
+        var unsupportedProfile = new NormalizedSearchText(
+            MultilingualSearchNormalizer.PreviousProfileVersion, "cairo", ["cairo"]);
         Assert.False(MultilingualSearchMatcher.TryMatch(unsupportedProfile, unsupportedProfile, out _));
     }
 

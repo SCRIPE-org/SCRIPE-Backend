@@ -25,6 +25,8 @@ public sealed class SqlServerFinanceDbContext : FinanceDbContext
 /// </summary>
 public sealed class OracleFinanceDbContext : FinanceDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public OracleFinanceDbContext(
         DbContextOptions<OracleFinanceDbContext> options,
         DatabaseOptions databaseOptions,

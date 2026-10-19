@@ -9,6 +9,8 @@ namespace Venue.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqlServerVenueDbContext : VenueDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public SqlServerVenueDbContext(
         DbContextOptions<SqlServerVenueDbContext> options,
         DatabaseOptions databaseOptions,
@@ -23,6 +25,8 @@ public sealed class SqlServerVenueDbContext : VenueDbContext
 /// </summary>
 public sealed class OracleVenueDbContext : VenueDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public OracleVenueDbContext(
         DbContextOptions<OracleVenueDbContext> options,
         DatabaseOptions databaseOptions,
@@ -37,6 +41,8 @@ public sealed class OracleVenueDbContext : VenueDbContext
 /// </summary>
 public sealed class PostgreSqlVenueDbContext : VenueDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public PostgreSqlVenueDbContext(
         DbContextOptions<PostgreSqlVenueDbContext> options,
         DatabaseOptions databaseOptions,

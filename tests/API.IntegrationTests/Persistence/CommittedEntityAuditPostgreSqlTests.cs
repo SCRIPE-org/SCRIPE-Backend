@@ -1,12 +1,15 @@
 using System.Net;
+using System.Data.Common;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Entities;
 using Core.Domain.Events;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Hubs;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Services;
 using Identity.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +30,45 @@ namespace API.IntegrationTests.Persistence;
 public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 {
     public CommittedEntityAuditPostgreSqlTests(TestWebApplicationFactory factory) : base(factory) { }
+
+    [ApiPostgreSqlScratchFact]
+    public async Task Outbox_processor_dead_letters_null_payload_instead_of_acknowledging_it()
+    {
+        var messageId = Guid.NewGuid();
+        await using (var seedScope = Factory.Services.CreateAsyncScope())
+        {
+            var context = seedScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            context.OutboxMessages.Add(new OutboxMessage
+            {
+                Id = messageId,
+                Type = typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName!,
+                Content = "null",
+                OccurredOn = DateTime.UtcNow,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var registry = new OutboxContextRegistry(
+            [new OutboxContextRegistration(typeof(PostgreSqlIdentityDbContext))]);
+        await using (var processorScope = Factory.Services.CreateAsyncScope())
+        {
+            var processor = new OutboxProcessorJob(
+                Factory.Services.GetRequiredService<IServiceScopeFactory>(),
+                registry,
+                Factory.Services.GetRequiredService<IDistributedLock>(),
+                NullLogger<OutboxProcessorJob>.Instance);
+            await processor.ExecuteAsync();
+        }
+
+        await using var verificationScope = Factory.Services.CreateAsyncScope();
+        var verificationContext = verificationScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var message = await verificationContext.OutboxMessages.AsNoTracking()
+            .SingleAsync(outboxMessage => outboxMessage.Id == messageId);
+
+        Assert.Null(message.ProcessedOn);
+        Assert.Equal(5, message.RetryCount);
+        Assert.Equal("NullOutboxPayload", message.Error);
+    }
 
     [ApiPostgreSqlScratchFact]
     public async Task Outbox_processor_delivers_redelivered_committed_audit_once()
@@ -460,6 +502,89 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 
 }
 
+[Collection("Committed audit concurrency")]
+public sealed class CommittedAuditConcurrencyPostgreSqlTests
+{
+    [ApiPostgreSqlScratchFact]
+    public async Task Concurrent_committed_audit_delivery_with_same_event_id_persists_once()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(TestWebApplicationFactory.ConnectionVariable);
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        var eventId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var entityId = Guid.NewGuid().ToString("D");
+        var timestamp = DateTime.UtcNow;
+        var readBarrier = new AuditLookupReadBarrier();
+        var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+            .UseNpgsql(connectionString!, postgres => postgres.MigrationsAssembly(
+                typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name))
+            .AddInterceptors(readBarrier)
+            .Options;
+        var databaseOptions = new DatabaseOptions
+        {
+            Provider = DatabaseProvider.PostgreSql.ToString(),
+            ConnectionString = connectionString!,
+            Schema = "identity",
+        };
+        var workerUser = Substitute.For<ICurrentUser>();
+        workerUser.TenantId.Returns((Guid?)null);
+        workerUser.ContextTenantId.Returns((Guid?)null);
+
+        var services = new ServiceCollection();
+        services.AddScoped<IAuditDbContext>(_ =>
+            new PostgreSqlIdentityDbContext(options, databaseOptions, workerUser));
+        await using var provider = services.BuildServiceProvider();
+        var auditService = new AuditService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            workerUser,
+            Substitute.For<IHttpContextInfo>(),
+            Substitute.For<Microsoft.AspNetCore.SignalR.IHubContext<AuditHub, IAuditHubClient>>(),
+            NullLogger<AuditService>.Instance);
+
+        AuditLog CreateAuditLog() => new()
+        {
+            Id = eventId,
+            EventType = "Create",
+            EntityType = "OrganizationCore.Branch",
+            EntityId = entityId,
+            TenantId = tenantId,
+            Timestamp = timestamp,
+            IsSuccess = true,
+            NewValues = "{\"name\":\"Synthetic concurrent audit acceptance\"}",
+        };
+
+        async Task DeliverAsync() => await auditService.WriteCommittedEntityChangeAsync(CreateAuditLog());
+
+        try
+        {
+            await Task.WhenAll(DeliverAsync(), DeliverAsync());
+            Assert.True(readBarrier.BothInitialLookupsReached);
+
+            await using var verificationContext = new PostgreSqlIdentityDbContext(options, databaseOptions, workerUser);
+            var persisted = await verificationContext.AuditLogs
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(log => log.Id == eventId && log.TenantId == tenantId)
+                .ToListAsync();
+
+            var auditLog = Assert.Single(persisted);
+            Assert.Equal(entityId, auditLog.EntityId);
+            Assert.Equal("Create", auditLog.EventType);
+            Assert.Equal("{\"name\":\"Synthetic concurrent audit acceptance\"}", auditLog.NewValues);
+        }
+        finally
+        {
+            await using var cleanupContext = new PostgreSqlIdentityDbContext(options, databaseOptions, workerUser);
+            var rows = await cleanupContext.AuditLogs.IgnoreQueryFilters()
+                .Where(log => log.Id == eventId)
+                .ToListAsync();
+            cleanupContext.AuditLogs.RemoveRange(rows);
+            await cleanupContext.SaveChangesAsync();
+        }
+    }
+}
+
 [CollectionDefinition("Identity PostgreSQL outbox migration", DisableParallelization = true)]
 public sealed class IdentityPostgreSqlOutboxMigrationCollection;
 
@@ -689,6 +814,34 @@ public sealed class IdentityPostgreSqlOutboxInitializerTests
         protected override string? ModuleName => "OutboxInitializerProbe";
         protected override string? Schema => schema;
         protected override bool IncludeOutboxInMigrations => false;
+    }
+}
+
+internal sealed class AuditLookupReadBarrier : DbCommandInterceptor
+{
+    private readonly TaskCompletionSource _bothLookupsReached =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _auditLookupCount;
+
+    public bool BothInitialLookupsReached => _bothLookupsReached.Task.IsCompletedSuccessfully;
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        var sql = command.CommandText.TrimStart();
+        if (sql.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) &&
+            sql.Contains("audit_logs", StringComparison.OrdinalIgnoreCase))
+        {
+            if (Interlocked.Increment(ref _auditLookupCount) == 2)
+                _bothLookupsReached.TrySetResult();
+
+            await _bothLookupsReached.Task.WaitAsync(cancellationToken);
+        }
+
+        return result;
     }
 }
 

@@ -123,12 +123,22 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 }
 
                 var @event = JsonSerializer.Deserialize(message.Content, eventType, JsonOptions);
+                if (@event is null)
+                {
+                    _logger.LogError(
+                        "Outbox message {MessageId} contained a null event payload; marking it as dead-letter.",
+                        message.Id);
+                    message.Error = "NullOutboxPayload";
+                    message.RetryCount = MaxRetries;
+                    continue;
+                }
+
                 if (@event is IIntegrationEvent integrationEvent)
                 {
                     var eventBus = scope.ServiceProvider.GetRequiredService<IEventBus>();
                     await eventBus.PublishAsync(integrationEvent, cancellationToken);
                 }
-                else if (@event is not null)
+                else
                 {
                     // A failed consumer may leave tracked changes in its DbContext. Give each
                     // delivery a fresh scope so those changes cannot be flushed by a later event

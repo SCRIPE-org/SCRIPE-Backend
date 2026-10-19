@@ -36,10 +36,12 @@ public interface IAdminRepository : IRepository<Admin, Guid>
 
     /// <summary>
     /// Get paginated list of admins with server-side filtering.
-    /// Supports tenant-scoped filtering via accessibleTenantIds.
+    /// Supports tenant-scoped filtering via accessibleTenantIds. Optional normalized email aliases
+    /// are search-only candidates and are not persisted or treated as identity keys.
     /// </summary>
     /// <param name="accessibleTenantIds">List of tenant IDs user can access, or null for no restriction</param>
     /// <param name="systemAdminsOnly">If true, only return admins with IsSuperAdmin=true and no TenantId</param>
+    /// <param name="emailSearchAliases">At most two normalized ASCII/Unicode IDNA search forms for a complete email query.</param>
     Task<(IReadOnlyList<Admin> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -47,8 +49,15 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         bool? isActive = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
         bool systemAdminsOnly = false,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        IReadOnlyList<string>? emailSearchAliases = null
     );
+
+    /// <summary>Resolve an admin using the exact tenant scope supplied by the shared lookup registry.</summary>
+    Task<Admin?> GetLookupByIdAsync(
+        Guid adminId,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default);
 
     /// <summary>
     /// Bulk update IsActive status for multiple admins

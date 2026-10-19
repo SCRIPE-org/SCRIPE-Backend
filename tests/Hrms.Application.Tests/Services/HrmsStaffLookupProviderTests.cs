@@ -10,8 +10,8 @@ using Xunit;
 namespace Hrms.Application.Tests.Services;
 
 /// <summary>
-/// The provider's contract is narrow: read through the module's own repository (so the ambient
-/// tenant filter and soft-delete filter apply), project the minimum a picker needs, report which
+/// The provider's contract is narrow: read through the module's own repository (so the exact
+/// authorized scope and soft-delete filter apply), project the minimum a picker needs, report which
 /// tenant owns each row so the registry can apply the caller's scope, and never second-guess
 /// authorization. Each of those is pinned here.
 ///
@@ -91,7 +91,7 @@ public class HrmsStaffLookupProviderTests
         Restrict(nameof(StaffMember.JobTitle));
         var staff = Staff("Amina", "Coach", "Head Coach");
         Returns(staff);
-        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+        _staff.GetLookupByIdAsync(staff.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(staff);
 
         var page = await Provider().SearchAsync(
             new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20),
@@ -109,13 +109,13 @@ public class HrmsStaffLookupProviderTests
     {
         Restrict(nameof(StaffMember.FirstName));
         var staff = Staff("Protected", "Member");
-        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+        _staff.GetLookupByIdAsync(staff.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(staff);
 
         var row = await Provider().ResolveAsync(
             HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
 
         row.Should().BeNull();
-        await _staff.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _staff.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -236,10 +236,10 @@ public class HrmsStaffLookupProviderTests
         // carries.
         var staff = Staff("Ahmed", "Ali");
         staff.TenantId = null;
-        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+        _staff.GetLookupByIdAsync(staff.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(staff);
 
         var row = await Provider().ResolveAsync(
-            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, EntityLookupScope.PlatformWide, default);
 
         row!.TenantId.Should().BeNull();
     }
@@ -327,16 +327,19 @@ public class HrmsStaffLookupProviderTests
     public async Task Resolve_reads_through_the_same_repository_the_paged_path_uses()
     {
         // The single-row path is where "it's only a display name" tempts someone into a bespoke
-        // query. It must not be: GetByIdAsync goes through the same tenant-filtered,
-        // soft-delete-filtered DbSet, so a staff member the picker refuses to offer cannot become
-        // nameable just because a caller holds their id.
+        // query. It must carry the exact registry scope, including hierarchy tenants beyond the
+        // ambient tenant filter, so a valid reference remains resolvable without widening access.
         var staff = Staff("Ahmed", "Ali", "Head Coach");
-        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+        _staff.GetLookupByIdAsync(staff.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(staff);
 
         var item = await Provider().ResolveAsync(
             HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
 
-        await _staff.Received(1).GetByIdAsync(staff.Id, Arg.Any<CancellationToken>());
+        await _staff.Received(1).GetLookupByIdAsync(
+            staff.Id,
+            Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { TenantId })),
+            false,
+            Arg.Any<CancellationToken>());
         item.Should().NotBeNull();
         item!.Item.DisplayName.Should().Be("Ahmed Ali");
         item.Item.Secondary.Should().Be("Head Coach");
@@ -348,7 +351,7 @@ public class HrmsStaffLookupProviderTests
         // Deleted, soft-deleted, and another tenant's row are one observation from in here, because
         // the repository's own filters make them one. Fabricating a placeholder item, or reporting
         // which of the three it was, are both wrong for the same reason.
-        _staff.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((StaffMember?)null);
+        _staff.GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns((StaffMember?)null);
 
         var item = await Provider().ResolveAsync(
             HrmsStaffLookupProvider.StaffMemberKey, Guid.NewGuid(), Scope, default);
@@ -362,7 +365,7 @@ public class HrmsStaffLookupProviderTests
         var item = await Provider().ResolveAsync("party.person", Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
-        await _staff.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _staff.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -372,7 +375,7 @@ public class HrmsStaffLookupProviderTests
         // where a projection drifts wider, because one more field always looks affordable.
         var staff = Staff("Ahmed", "Ali", "Head Coach");
         staff.Email = "ahmed.ali@example.test";
-        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+        _staff.GetLookupByIdAsync(staff.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(staff);
 
         var item = await Provider().ResolveAsync(
             HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);

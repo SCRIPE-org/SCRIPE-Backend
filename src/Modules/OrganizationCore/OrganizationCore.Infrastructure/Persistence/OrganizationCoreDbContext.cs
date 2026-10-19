@@ -112,21 +112,18 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
                 continue;
             }
 
-            var terms = BuildSearchTerms(normalized.Tokens)
-                .Select(term => new BranchSearchTerm
+            var terms = BranchSearchCandidateTerms.BuildVersionedIndexTerms(branch.Name)
+                .SelectMany(profile => profile.Terms.Select(term => new BranchSearchTerm
                 {
                     BranchId = branch.Id,
                     TenantId = branch.TenantId,
-                    ProfileVersion = normalized.ProfileVersion,
+                    ProfileVersion = profile.ProfileVersion,
                     Term = term,
-                })
+                }))
                 .ToArray();
             BranchSearchTerms.AddRange(terms);
         }
     }
-
-    private static IReadOnlyCollection<string> BuildSearchTerms(IReadOnlyList<string> tokens)
-        => BranchSearchCandidateTerms.BuildIndexTerms(tokens);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

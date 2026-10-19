@@ -79,6 +79,27 @@ public sealed class FinanceCommandHandlersTests
     }
 
     [Fact]
+    public Task IssueInvoice_RejectsLineInputExceedingFinanceStorageScale() =>
+        AssertInvoiceAmountRejected(quantity: 1m, unitAmount: 12.34567m);
+
+    [Fact]
+    public Task IssueInvoice_RejectsUnrepresentableDerivedLineTotal() =>
+        AssertInvoiceAmountRejected(quantity: 0.0001m, unitAmount: 0.0001m);
+
+    private async Task AssertInvoiceAmountRejected(decimal quantity, decimal unitAmount)
+    {
+        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
+            "customer", "payer", null, null, null, null, "USD", null, null, null,
+            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, quantity, unitAmount, 0m, 0m)]),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.Range);
+        await _invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task IssueInvoice_ConcurrentReservationInvoiceReturnsOperationConflict()
     {
         _ids.TryDecrypt("reservation").Returns(Guid.NewGuid());
@@ -182,6 +203,18 @@ public sealed class FinanceCommandHandlersTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
         await _payments.DidNotReceive().AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPayment_RejectsAmountThatWouldBeRoundedByFinanceStorage()
+    {
+        var result = await CreatePaymentHandler().Handle(
+            ValidPaymentCommand() with { Amount = 12.34567m }, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _payments.DidNotReceive().GetByIdempotencyKeyAsync(
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -309,6 +342,18 @@ public sealed class FinanceCommandHandlersTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
         await _payments.DidNotReceive().AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AllocatePayment_RejectsAmountThatWouldBeRoundedByFinanceStorage()
+    {
+        var result = await CreateAllocationHandler().Handle(
+            new AllocatePaymentCommand("payment", "invoice", 12.34567m, "allocation-key"),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _payments.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -600,6 +645,18 @@ public sealed class FinanceCommandHandlersTests
 
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
         await _receipts.Received(2).GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Refund_RejectsAmountThatWouldBeRoundedByFinanceStorage()
+    {
+        var result = await CreateRefundHandler().Handle(
+            new RefundPaymentCommand("payment", "invoice", 12.34567m, "refund-key", "reason", null),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _payments.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -45,6 +45,26 @@ public interface IUserRepository : IRepository<User, Guid>
     );
 
     /// <summary>
+    /// Lookup-only query using the exact tenant set resolved by the shared lookup registry,
+    /// including hierarchy tenants beyond the ambient home-tenant filter. Applies optional normalized
+    /// email aliases only within the search predicate; it does not persist or treat them as identity keys.
+    /// </summary>
+    /// <param name="emailSearchAliases">At most two normalized ASCII/Unicode IDNA search forms for a complete email query.</param>
+    Task<(IReadOnlyList<User> Items, int TotalCount)> GetLookupPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default,
+        IReadOnlyList<string>? emailSearchAliases = null);
+
+    /// <summary>Lookup-only resolution constrained to the exact registry-authorized tenant set.</summary>
+    Task<User?> GetLookupByIdAsync(
+        Guid userId,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Bulk update IsActive status for multiple users
     /// </summary>
     /// <param name="ids">Specific IDs or null for all matching filter</param>

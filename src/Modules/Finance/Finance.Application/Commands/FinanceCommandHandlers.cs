@@ -105,6 +105,14 @@ public sealed class IssueCustomerInvoiceCommandHandler
         }
 
         var totals = FinanceHandlerSupport.CalculateTotals(calculatedLines.Value);
+        if (!FinanceHandlerSupport.FitsFinanceDecimalStorage(totals.Subtotal) ||
+            !FinanceHandlerSupport.FitsFinanceDecimalStorage(totals.Discount) ||
+            !FinanceHandlerSupport.FitsFinanceDecimalStorage(totals.Tax) ||
+            !FinanceHandlerSupport.FitsFinanceDecimalStorage(totals.Total))
+        {
+            return Error.Validation(ErrorCodes.Range, _l["finance.invoiceLineInvalid"]);
+        }
+
         if (references.Value.PriceSnapshotId.HasValue)
         {
             var snapshot = await _priceSnapshots.GetConfirmedAsync(
@@ -235,6 +243,10 @@ public sealed class RecordExternalPaymentCommandHandler
         var idempotencyKey = FinanceHandlerSupport.NormalizeIdempotencyKey(request.IdempotencyKey, _l);
         if (!idempotencyKey.IsSuccess)
             return idempotencyKey.Error;
+        if (request.Amount <= 0m)
+            return Error.Validation(ErrorCodes.Range, _l["finance.paymentAmountPositive"]);
+        if (!FinanceHandlerSupport.FitsFinanceDecimalStorage(request.Amount))
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["finance.amountPrecisionInvalid"]);
 
         var existing = await _payments.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
 
@@ -264,8 +276,6 @@ public sealed class RecordExternalPaymentCommandHandler
         var currency = FinanceHandlerSupport.NormalizeCurrency(request.CurrencyCode, _l);
         if (!currency.IsSuccess)
             return currency.Error;
-        if (request.Amount <= 0m)
-            return Error.Validation(ErrorCodes.Range, _l["finance.paymentAmountPositive"]);
         if (!Enum.IsDefined(request.Method))
             return Error.Validation(ErrorCodes.InvalidFormat, _l["finance.paymentMethodInvalid"]);
         if (FinanceHandlerSupport.Exceeds(request.ExternalReference, 200) || FinanceHandlerSupport.Exceeds(request.Reason, 500))
@@ -393,6 +403,8 @@ public sealed class AllocatePaymentCommandHandler
             return idempotencyKey.Error;
         if (request.Amount <= 0m)
             return Error.Validation(ErrorCodes.Range, _l["finance.allocationAmountPositive"]);
+        if (!FinanceHandlerSupport.FitsFinanceDecimalStorage(request.Amount))
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["finance.amountPrecisionInvalid"]);
 
         var paymentId = FinanceHandlerSupport.ResolveRequiredId(request.PaymentId, _ids, _l);
         if (!paymentId.IsSuccess)
@@ -688,6 +700,8 @@ public sealed class RefundPaymentCommandHandler
             return idempotencyKey.Error;
         if (request.Amount <= 0m)
             return Error.Validation(ErrorCodes.Range, _l["finance.refundAmountPositive"]);
+        if (!FinanceHandlerSupport.FitsFinanceDecimalStorage(request.Amount))
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["finance.amountPrecisionInvalid"]);
         if (string.IsNullOrWhiteSpace(request.Reason) || FinanceHandlerSupport.Exceeds(request.Reason, 500) ||
             FinanceHandlerSupport.Exceeds(request.ExternalReference, 200))
         {
@@ -812,6 +826,14 @@ public sealed class RefundPaymentCommandHandler
 
 internal static class FinanceHandlerSupport
 {
+    // Finance amount columns use DECIMAL/NUMERIC(18,4) across all supported providers.
+    // Reject values that would be rounded or overflowed by persistence so an idempotent
+    // retry compares against the same semantic amount that was originally accepted.
+    public static bool FitsFinanceDecimalStorage(decimal value) =>
+        value > -100_000_000_000_000m &&
+        value < 100_000_000_000_000m &&
+        value == decimal.Round(value, 4);
+
     public static bool PaymentIntentMatches(
         RecordedPayment payment,
         Guid payerPartyId,
@@ -934,12 +956,19 @@ internal static class FinanceHandlerSupport
             if (string.IsNullOrWhiteSpace(description))
                 return Error.Validation(ErrorCodes.Required, l["finance.lineDescriptionRequired"]);
             if (description.Length > 500 || input.Quantity <= 0m || input.UnitAmount < 0m ||
-                input.DiscountAmount < 0m || input.TaxAmount < 0m || !Enum.IsDefined(input.LineType))
+                input.DiscountAmount < 0m || input.TaxAmount < 0m || !Enum.IsDefined(input.LineType) ||
+                !FitsFinanceDecimalStorage(input.Quantity) ||
+                !FitsFinanceDecimalStorage(input.UnitAmount) ||
+                !FitsFinanceDecimalStorage(input.DiscountAmount) ||
+                !FitsFinanceDecimalStorage(input.TaxAmount))
             {
                 return Error.Validation(ErrorCodes.Range, l["finance.invoiceLineInvalid"]);
             }
 
             var gross = input.Quantity * input.UnitAmount;
+            var total = gross - input.DiscountAmount + input.TaxAmount;
+            if (!FitsFinanceDecimalStorage(gross) || !FitsFinanceDecimalStorage(total))
+                return Error.Validation(ErrorCodes.Range, l["finance.invoiceLineInvalid"]);
             if (input.DiscountAmount > gross)
                 return Error.Validation(ErrorCodes.Range, l["finance.discountExceedsLine"]);
 
@@ -954,7 +983,7 @@ internal static class FinanceHandlerSupport
                 input.UnitAmount,
                 input.DiscountAmount,
                 input.TaxAmount,
-                gross - input.DiscountAmount + input.TaxAmount,
+                total,
                 snapshotLineId.Value));
         }
 
