@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -137,6 +138,19 @@ public sealed class GuestExperienceCommandHandlerTests
             EnableGuestExperience = enableGuest,
             ExposeCancellationToGuests = exposeCancellation,
         };
+    }
+
+    private static string GuestCancellationFingerprint(Guid tenantId, Guid reservationId, string reason)
+    {
+        var canonicalPayload = JsonSerializer.Serialize(new
+        {
+            Version = 1,
+            TenantId = tenantId,
+            ReservationId = reservationId,
+            Reason = reason,
+        });
+
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonicalPayload)));
     }
 
     [Fact]
@@ -330,6 +344,63 @@ public sealed class GuestExperienceCommandHandlerTests
             Arg.Any<CancellationToken>());
 
         await _unitOfWork.Received(1).ExecuteInTransactionAsync(
+            Arg.Any<Func<CancellationToken, Task<Result<CancelGuestReservationResponse>>>>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("Guest emergency", " Guest emergency ", true)]
+    [InlineData("Guest emergency", "Different reason", false)]
+    public async Task CancelGuestReservation_ReplayRequiresSameEffectivePayload(
+        string originalReason,
+        string replayReason,
+        bool shouldReplay)
+    {
+        var reservation = CreateTestReservation(ReservationStatus.Cancelled);
+        var access = CreateTestAccess();
+        var session = new GuestSessionData(_accessId, _tenantId, _reservationId, DateTime.UtcNow.AddHours(2));
+        var storedResult = Result.Success(new CancelGuestReservationResponse(
+            reservation.ReservationNumber,
+            ReservationStatus.Cancelled.ToString()));
+        var receipt = new BookingIdempotencyRecord
+        {
+            TenantId = _tenantId,
+            OperationName = "Venue.GuestCancelReservation",
+            Key = "idem-cancel-replay",
+            IsSuccess = true,
+            ValueJson = JsonSerializer.Serialize(new
+            {
+                RequestFingerprint = GuestCancellationFingerprint(_tenantId, _reservationId, originalReason.Trim()),
+                Response = storedResult.Value,
+            }),
+            ValueTypeName = "Venue.GuestCancelReservation.Receipt.v1",
+        };
+
+        _accessRepository.GetByIdAsync(_accessId, Arg.Any<CancellationToken>()).Returns(access);
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _idempotencyRepository.GetAsync(
+                "Venue.GuestCancelReservation",
+                "idem-cancel-replay",
+                Arg.Any<CancellationToken>())
+            .Returns(receipt);
+
+        var handler = new CancelGuestReservationCommandHandler(
+            _accessRepository, _reservationRepository, _resourceRepository, _profileReader,
+            _facilityRepository, _venueProfileRepository, _holds, _historyRepository,
+            _ledgerRepository, _bucketRepository, _idempotencyRepository, _quota,
+            _unitOfWork, Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(), _l);
+
+        var result = await handler.Handle(
+            new CancelGuestReservationCommand(session, replayReason, "idem-cancel-replay"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().Be(shouldReplay);
+        if (!shouldReplay)
+        {
+            result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        }
+
+        await _unitOfWork.DidNotReceive().ExecuteInTransactionAsync(
             Arg.Any<Func<CancellationToken, Task<Result<CancelGuestReservationResponse>>>>(),
             Arg.Any<CancellationToken>());
     }

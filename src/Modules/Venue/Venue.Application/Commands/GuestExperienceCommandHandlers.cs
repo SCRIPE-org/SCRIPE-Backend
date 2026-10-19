@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -200,6 +201,7 @@ public sealed class CancelGuestReservationCommandHandler
     : IRequestHandler<CancelGuestReservationCommand, Result<CancelGuestReservationResponse>>
 {
     private const string OperationName = "Venue.GuestCancelReservation";
+    private const string ReceiptValueTypeName = "Venue.GuestCancelReservation.Receipt.v1";
     private readonly IGuestReservationAccessRepository _accessRepository;
     private readonly IReservationRepository _reservationRepository;
     private readonly ISchedulableResourceRepository _resourceRepository;
@@ -272,22 +274,29 @@ public sealed class CancelGuestReservationCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
+        var reason = NormalizeCancellationReason(request.Reason);
+        var requestFingerprint = ComputeCancellationFingerprint(session.TenantId, reservation.Id, reason);
+
         // Current guest access is checked before replay, then the ambient tenant filter scopes the
         // receipt lookup. Bind the replayed response to this reservation so a key reused for a
-        // different reservation cannot disclose its reservation number or status.
+        // different reservation cannot disclose its reservation number or status. Compare the
+        // effective request fingerprint as well so a reused key cannot hide a changed audit reason.
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
             var existingRecord = await _idempotencyRepository.GetAsync(
                 OperationName, request.IdempotencyKey, ct);
             if (existingRecord is not null)
             {
-                var replay = BookingIdempotencyRecordMapper.Deserialize<CancelGuestReservationResponse>(existingRecord);
-                if (!replay.IsSuccess || replay.Value.ReservationNumber != reservation.ReservationNumber)
+                var receipt = DeserializeGuestCancellationReceipt(existingRecord);
+                if (receipt is null ||
+                    receipt.Response is null ||
+                    receipt.Response.ReservationNumber != reservation.ReservationNumber ||
+                    !string.Equals(receipt.RequestFingerprint, requestFingerprint, StringComparison.Ordinal))
                 {
                     return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.changeOperationConcurrent"]);
                 }
 
-                return replay;
+                return Result.Success(receipt.Response);
             }
         }
 
@@ -366,9 +375,7 @@ public sealed class CancelGuestReservationCommandHandler
             }
 
             // Record BookingStatusHistory with explicit non-Identity Guest actor (Correction 5)
-            var reasonText = string.IsNullOrWhiteSpace(request.Reason)
-                ? "[Guest Portal] Cancellation initiated by customer via secure link."
-                : $"[Guest Portal] {request.Reason.Trim()}";
+            var reasonText = $"[Guest Portal] {reason}";
 
             await _historyRepository.AddAsync(new BookingStatusHistory
             {
@@ -392,7 +399,7 @@ public sealed class CancelGuestReservationCommandHandler
             if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
             {
                 await _idempotencyRepository.AddAsync(
-                    BookingIdempotencyRecordMapper.ToRecord(session.TenantId, OperationName, request.IdempotencyKey, result),
+                    CreateGuestCancellationReceipt(session.TenantId, request.IdempotencyKey, result.Value, requestFingerprint),
                     txCt);
             }
 
@@ -412,6 +419,66 @@ public sealed class CancelGuestReservationCommandHandler
             return result;
         }, ct);
     }
+
+    private static string NormalizeCancellationReason(string? reason) =>
+        string.IsNullOrWhiteSpace(reason)
+            ? "Cancellation initiated by customer via secure link."
+            : reason.Trim();
+
+    private static string ComputeCancellationFingerprint(Guid tenantId, Guid reservationId, string reason)
+    {
+        var canonicalPayload = JsonSerializer.Serialize(new
+        {
+            Version = 1,
+            TenantId = tenantId,
+            ReservationId = reservationId,
+            Reason = reason,
+        });
+
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonicalPayload)));
+    }
+
+    private static BookingIdempotencyRecord CreateGuestCancellationReceipt(
+        Guid tenantId,
+        string key,
+        CancelGuestReservationResponse response,
+        string requestFingerprint)
+    {
+        var receipt = new GuestCancellationReceiptV1(requestFingerprint, response);
+        return new BookingIdempotencyRecord
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            OperationName = OperationName,
+            Key = key,
+            IsSuccess = true,
+            ValueJson = JsonSerializer.Serialize(receipt),
+            ValueTypeName = ReceiptValueTypeName,
+        };
+    }
+
+    private static GuestCancellationReceiptV1? DeserializeGuestCancellationReceipt(BookingIdempotencyRecord record)
+    {
+        if (!record.IsSuccess ||
+            record.ValueTypeName != ReceiptValueTypeName ||
+            string.IsNullOrWhiteSpace(record.ValueJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<GuestCancellationReceiptV1>(record.ValueJson);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record GuestCancellationReceiptV1(
+        string RequestFingerprint,
+        CancelGuestReservationResponse Response);
 
     private async Task<bool> ReleaseCapacityBucketsAsync(Guid tenantId, Reservation reservation, Guid correlationId, CancellationToken ct)
     {
