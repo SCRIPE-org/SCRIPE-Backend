@@ -254,6 +254,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 ToStatus = transition.ToStatus,
                 TransitionCode = transition.TransitionCode,
                 ActorId = _currentUser.Id,
+                ActorType = "Staff",
                 Reason = transition.RequiresReason ? normalizedReason : null,
                 CorrelationId = correlationId,
             }, ct);

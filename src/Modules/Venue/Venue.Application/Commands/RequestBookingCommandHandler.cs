@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -126,6 +126,7 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
                 ToStatus = ReservationStatus.Requested,
                 TransitionCode = "T02",
                 ActorId = _currentUser.Id,
+                ActorType = "Staff",
                 CorrelationId = Guid.NewGuid(),
             }, ct);
 

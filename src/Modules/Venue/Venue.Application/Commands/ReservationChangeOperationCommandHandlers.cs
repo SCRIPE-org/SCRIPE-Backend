@@ -164,6 +164,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
                 ToStatus = ReservationStatus.Cancelled,
                 TransitionCode = "T13",
                 ActorId = _currentUser.Id,
+                ActorType = "Staff",
                 Reason = reason,
                 CorrelationId = correlationId,
             }, ct);
@@ -417,6 +418,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
                 TransitionCode = transitionCode,
                 ActorId = _currentUser.Id,
                 CorrelationId = correlationId,
+                ActorType = "Staff",
             }, ct);
             var result = Result.Success(new ReservationLifecycleActionResult(_ids.Encrypt(reservation.Id), ReservationStatus.Confirmed.ToString()));
             var receipt = new ChangeIdempotencyReceipt(IdempotencyFingerprintVersion, requestFingerprint, result.Value);

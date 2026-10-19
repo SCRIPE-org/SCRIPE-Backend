@@ -8,4 +8,5 @@ namespace Venue.Application.Abstractions;
 /// </summary>
 public interface IVenueUnitOfWork : IUnitOfWork
 {
+    void SetOriginalRowVersion<TEntity>(TEntity entity, byte[] rowVersion) where TEntity : class;
 }

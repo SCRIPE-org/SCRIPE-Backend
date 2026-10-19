@@ -17,7 +17,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasDefaultSchema("VENUE")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -41,9 +40,12 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_VENUE_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", "VENUE");
+                    b.ToTable("INBOX_MESSAGES", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -83,9 +85,12 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_VENUE_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", "VENUE");
+                    b.ToTable("OUTBOX_MESSAGES", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -144,13 +149,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
@@ -178,7 +176,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ResourceId", "EffectiveFrom", "EffectiveTo", "Status");
 
-                    b.ToTable("AvailabilityCalendars", "VENUE");
+                    b.ToTable("AVAILABILITY_CALENDARS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityException", b =>
@@ -247,13 +245,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<int>("Source")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SOURCE");
@@ -280,7 +271,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("AvailabilityExceptions", "VENUE");
+                    b.ToTable("AVAILABILITY_EXCEPTIONS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityWindow", b =>
@@ -348,13 +339,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<string>("StartLocal")
                         .IsRequired()
                         .HasColumnType("NVARCHAR2(48)")
@@ -372,7 +356,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("AvailabilityWindows", "VENUE");
+                    b.ToTable("AVAILABILITY_WINDOWS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Blackout", b =>
@@ -437,13 +421,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<DateTime>("StartUtc")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("START_UTC");
@@ -473,7 +450,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("Blackouts", "VENUE");
+                    b.ToTable("BLACKOUTS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingHold", b =>
@@ -538,13 +515,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESERVATION_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
@@ -567,7 +537,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("BookingHolds", "VENUE");
+                    b.ToTable("BOOKING_HOLDS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingIdempotencyRecord", b =>
@@ -645,13 +615,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(128)")
                         .HasColumnName("OPERATION_NAME");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -673,7 +636,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("BookingIdempotencyRecords", "VENUE");
+                    b.ToTable("BOOKING_IDEMPOTENCY_RECORDS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingRequest", b =>
@@ -724,13 +687,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESERVATION_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -741,7 +697,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("BookingRequests", "VENUE");
+                    b.ToTable("BOOKING_REQUESTS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingStatusHistory", b =>
@@ -809,13 +765,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESERVATION_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -836,7 +785,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ReservationId", "CreatedAt");
 
-                    b.ToTable("BookingStatusHistories", "VENUE");
+                    b.ToTable("BOOKING_STATUS_HISTORIES", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.CapacityLedgerEntry", b =>
@@ -907,13 +856,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -928,7 +870,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ResourceId", "BucketStartUtc", "CreatedAt");
 
-                    b.ToTable("CapacityLedgerEntries", "VENUE");
+                    b.ToTable("CAPACITY_LEDGER_ENTRIES", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Facility", b =>
@@ -992,13 +934,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -1014,7 +949,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("VenueProfileId", "Code")
                         .IsUnique();
 
-                    b.ToTable("Facilities", "VENUE");
+                    b.ToTable("FACILITIES", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.FacilityResourceProfile", b =>
@@ -1088,13 +1023,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("RESOURCE_KIND_CODE");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -1106,7 +1034,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.HasIndex("FacilityId", "Code")
                         .IsUnique();
 
-                    b.ToTable("FacilityResourceProfiles", "VENUE");
+                    b.ToTable("FACILITY_RESOURCE_PROFILES", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.MaintenanceBlock", b =>
@@ -1171,13 +1099,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<DateTime>("StartUtc")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("START_UTC");
@@ -1207,7 +1128,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("MaintenanceBlocks", "VENUE");
+                    b.ToTable("MAINTENANCE_BLOCKS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Reservation", b =>
@@ -1292,13 +1213,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
@@ -1321,7 +1235,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ResourceId", "Status", "RequestedStartUtc", "RequestedEndUtc");
 
-                    b.ToTable("Reservations", "VENUE");
+                    b.ToTable("RESERVATIONS", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.ResourceCapacityBucket", b =>
@@ -1380,13 +1294,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -1409,7 +1316,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("ResourceCapacityBuckets", "VENUE", t =>
+                    b.ToTable("RESOURCE_CAPACITY_BUCKETS", null, t =>
                         {
                             t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "\"CONSUMED_QUANTITY\" >= 0");
                         });
@@ -1499,13 +1406,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("PUBLISHED_AT_UTC");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -1522,7 +1422,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SchedulableResources", "VENUE");
+                    b.ToTable("SCHEDULABLE_RESOURCES", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.VenueProfile", b =>
@@ -1586,13 +1486,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid>("SiteId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("SITE_ID");
@@ -1615,7 +1508,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("VenueProfiles", "VENUE");
+                    b.ToTable("VENUE_PROFILES", (string)null);
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -1716,18 +1609,18 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
             modelBuilder.Entity("Venue.Domain.Entities.Facility", b =>
                 {
-                    b.HasOne("Venue.Domain.Entities.VenueProfile", "VenueProfile")
+                    b.HasOne("Venue.Domain.Entities.VenueProfile", "VenueProfileNavigation")
                         .WithMany("Facilities")
                         .HasForeignKey("VenueProfileId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("VenueProfile");
+                    b.Navigation("VenueProfileNavigation");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.FacilityResourceProfile", b =>
                 {
-                    b.HasOne("Venue.Domain.Entities.Facility", "Facility")
+                    b.HasOne("Venue.Domain.Entities.Facility", "FacilityNavigation")
                         .WithMany("ResourceProfiles")
                         .HasForeignKey("FacilityId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1758,19 +1651,12 @@ namespace Venue.Infrastructure.Migrations.Oracle
                                 .HasColumnType("VARCHAR2(200)")
                                 .HasColumnName("LABEL");
 
-                            b1.Property<byte[]>("RowVersion")
-                                .IsConcurrencyToken()
-                                .IsRequired()
-                                .ValueGeneratedOnAddOrUpdate()
-                                .HasColumnType("RAW(8)")
-                                .HasColumnName("ROW_VERSION");
-
                             b1.HasKey("Id");
 
                             b1.HasIndex("FacilityResourceProfileId", "Code")
                                 .IsUnique();
 
-                            b1.ToTable("FacilityResourceUsageType", "VENUE");
+                            b1.ToTable("FACILITY_RESOURCE_USAGE_TYPE", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("FacilityResourceProfileId");
@@ -1800,13 +1686,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                                 .HasColumnType("NVARCHAR2(48)")
                                 .HasColumnName("OperatingPolicy_OpensAt");
 
-                            b1.Property<byte[]>("RowVersion")
-                                .IsConcurrencyToken()
-                                .IsRequired()
-                                .ValueGeneratedOnAddOrUpdate()
-                                .HasColumnType("RAW(8)")
-                                .HasColumnName("ROW_VERSION");
-
                             b1.Property<int>("SetupBufferMinutes")
                                 .HasColumnType("NUMBER(10)")
                                 .HasColumnName("OperatingPolicy_SetupBufferMinutes");
@@ -1819,13 +1698,13 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("FacilityResourceProfiles", "VENUE");
+                            b1.ToTable("FACILITY_RESOURCE_PROFILES", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
                         });
 
-                    b.Navigation("Facility");
+                    b.Navigation("FacilityNavigation");
 
                     b.Navigation("OperatingPolicy");
 
@@ -1866,6 +1745,32 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasForeignKey("ParentSchedulableResourceId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.OwnsOne("Venue.Domain.Entities.CapacityPolicy", "Capacity", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("RAW(16)")
+                                .HasColumnName("ID");
+
+                            b1.Property<int>("AllocationMode")
+                                .HasColumnType("NUMBER(10)")
+                                .HasColumnName("Capacity_AllocationMode");
+
+                            b1.Property<int>("MaxConcurrentUsage")
+                                .HasColumnType("NUMBER(10)")
+                                .HasColumnName("Capacity_MaxConcurrentUsage");
+
+                            b1.Property<bool>("OverbookingAllowed")
+                                .HasColumnType("NUMBER(1)")
+                                .HasColumnName("Capacity_OverbookingAllowed");
+
+                            b1.HasKey("Id");
+
+                            b1.ToTable("SCHEDULABLE_RESOURCES", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("Id");
+                        });
+
                     b.OwnsOne("Venue.Domain.Entities.BookingSlotPolicy", "SlotPolicy", b1 =>
                         {
                             b1.Property<Guid>("Id")
@@ -1891,33 +1796,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("SchedulableResources", "VENUE");
-
-                            b1.WithOwner()
-                                .HasForeignKey("Id");
-                        });
-
-                    b.OwnsOne("Venue.Domain.Entities.CapacityPolicy", "Capacity", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .HasColumnType("RAW(16)")
-                                .HasColumnName("ID");
-
-                            b1.Property<int>("AllocationMode")
-                                .HasColumnType("NUMBER(10)")
-                                .HasColumnName("Capacity_AllocationMode");
-
-                            b1.Property<int>("MaxConcurrentUsage")
-                                .HasColumnType("NUMBER(10)")
-                                .HasColumnName("Capacity_MaxConcurrentUsage");
-
-                            b1.Property<bool>("OverbookingAllowed")
-                                .HasColumnType("NUMBER(1)")
-                                .HasColumnName("Capacity_OverbookingAllowed");
-
-                            b1.HasKey("Id");
-
-                            b1.ToTable("SchedulableResources", "VENUE");
+                            b1.ToTable("SCHEDULABLE_RESOURCES", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");

@@ -188,6 +188,9 @@ public sealed class GetMyMenuQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Handle_LocksTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
     {
         // When SuperAdmin is in platform context (no tenant), TenantOnly module workspaces

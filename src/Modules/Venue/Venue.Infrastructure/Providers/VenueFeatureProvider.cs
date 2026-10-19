@@ -69,6 +69,17 @@ public sealed class VenueFeatureProvider : IModuleFeatureProvider
             "Venue Operations",
             50
         ),
+        new(
+            "Venue.GuestExperience.Enabled",
+            "No-App Guest Experience",
+            "تجربة حجز الضيوف بدون تطبيق",
+            "Enables secure, no-app guest reservation management links for customers.",
+            "تفعيل روابط إدارة حجوزات الضيوف بشكل آمن ودون الحاجة لتسجيل حساب أو تحميل تطبيق.",
+            "Boolean",
+            "false",
+            "Venue Operations",
+            55
+        ),
 
         // ── Quotas (Numeric Limits) ──
         new(

@@ -15,5 +15,10 @@ public sealed class VenueUnitOfWork : UnitOfWork, IVenueUnitOfWork, IFacilityOpe
         _dbContext = dbContext;
     }
 
+    public void SetOriginalRowVersion<TEntity>(TEntity entity, byte[] rowVersion) where TEntity : class
+    {
+        _dbContext.Entry(entity).Property("RowVersion").OriginalValue = rowVersion;
+    }
+
     public void ClearTrackingAfterFailedSave() => _dbContext.ChangeTracker.Clear();
 }

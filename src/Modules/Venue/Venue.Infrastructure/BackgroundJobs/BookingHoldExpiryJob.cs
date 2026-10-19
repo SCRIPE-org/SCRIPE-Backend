@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
@@ -37,7 +37,7 @@ namespace Venue.Infrastructure.BackgroundJobs;
 /// <c>ConfirmReservationCommand</c>, composite/named-unit capacity, <c>Domain/Availability</c> and
 /// <c>Domain/ConflictEngine</c>.
 /// </summary>
-[JobOwnership("ResourceSchedulingBooking")]
+[JobOwnership("Venue", "ResourceSchedulingBooking")]
 public class BookingHoldExpiryJob(
     IBookingHoldRepository bookingHoldRepository,
     IResourceCapacityBucketRepository bucketRepository,
@@ -231,6 +231,7 @@ public class BookingHoldExpiryJob(
                 ToStatus = ReservationStatus.Expired,
                 TransitionCode = TransitionCode,
                 ActorId = null, // System-driven transition — Decision Register D-01.
+                ActorType = "System",
                 Reason = "Hold expired without conversion.",
                 CorrelationId = Guid.NewGuid(),
             }, ct);

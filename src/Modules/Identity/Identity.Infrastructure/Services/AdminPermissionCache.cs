@@ -245,6 +245,33 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         return null;
     }
 
+    public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+    {
+        return _cache.TryGetValue(PermissionsKey(adminId), out permissions) && permissions != null;
+    }
+
+    public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+    {
+        return _cache.TryGetValue(RolesKey(adminId), out roles) && roles != null;
+    }
+
+    public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+    {
+        if (_cache.TryGetValue(IsSystemProtectedKey(adminId), out bool? val) && val.HasValue)
+        {
+            isSystemProtected = val.Value;
+            return true;
+        }
+        isSystemProtected = false;
+        return false;
+    }
+
+    public bool TryGetCachedDefaultTenantId(out Guid? tenantId)
+    {
+        const string defaultTenantKey = "catalog:default_active_tenant_id";
+        return _cache.TryGetValue(defaultTenantKey, out tenantId);
+    }
+
     public void PrimeCache(
         Guid adminId,
         IReadOnlyList<string> roles,

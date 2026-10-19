@@ -283,10 +283,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_identity_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "identity", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "identity");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -328,10 +325,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_identity_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "identity", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "identity");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Admin", b =>

@@ -18,14 +18,14 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly VenueOperationalScopeGuard _scope;
 
     public UpdateSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         VenueOperationalScopeGuard scope)
     {
@@ -55,6 +55,15 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
         var scopeResult = await _scope.EnsureCanAccessAsync(entity, ct);
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
+
+        if (request.RowVersion is not null && request.RowVersion.Length > 0)
+        {
+            if (entity.RowVersion is not null && entity.RowVersion.Length > 0 && !entity.RowVersion.SequenceEqual(request.RowVersion))
+            {
+                return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
+            }
+            _unitOfWork.SetOriginalRowVersion(entity, request.RowVersion);
+        }
 
         if (await _repository.NameExistsAsync(request.Name, id, ct))
         {
@@ -130,7 +139,15 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
             };
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
+        }
+
         return Result.Success();
     }
 }

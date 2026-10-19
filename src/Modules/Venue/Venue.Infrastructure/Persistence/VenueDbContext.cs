@@ -50,13 +50,81 @@ public abstract class VenueDbContext : BaseDbContext
     public DbSet<CapacityLedgerEntry> CapacityLedgerEntries => Set<CapacityLedgerEntry>();
     public DbSet<BookingStatusHistory> BookingStatusHistories => Set<BookingStatusHistory>();
     public DbSet<BookingIdempotencyRecord> BookingIdempotencyRecords => Set<BookingIdempotencyRecord>();
+    public DbSet<GuestReservationAccess> GuestReservationAccesses => Set<GuestReservationAccess>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VenueDbContext).Assembly);
+
+        // Optimistic concurrency tokens for Venue entities:
+        // On SQL Server, native rowversion is database-managed.
+        // On PostgreSQL and Oracle, byte[] row_version has no database generator,
+        // so it must be application-managed to prevent null constraint violations.
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            modelBuilder.Entity<VenueProfile>().Property(e => e.RowVersion).IsRowVersion();
+            modelBuilder.Entity<Facility>().Property(e => e.RowVersion).IsRowVersion();
+            modelBuilder.Entity<FacilityResourceProfile>().Property(e => e.RowVersion).IsRowVersion();
+            modelBuilder.Entity<SchedulableResource>().Property(e => e.RowVersion).IsRowVersion();
+        }
+        else
+        {
+            modelBuilder.Entity<VenueProfile>()
+                .Property(e => e.RowVersion)
+                .IsConcurrencyToken()
+                .ValueGeneratedNever();
+
+            modelBuilder.Entity<Facility>()
+                .Property(e => e.RowVersion)
+                .IsConcurrencyToken()
+                .ValueGeneratedNever();
+
+            modelBuilder.Entity<FacilityResourceProfile>()
+                .Property(e => e.RowVersion)
+                .IsConcurrencyToken()
+                .ValueGeneratedNever();
+
+            modelBuilder.Entity<SchedulableResource>()
+                .Property(e => e.RowVersion)
+                .IsConcurrencyToken()
+                .ValueGeneratedNever();
+        }
+
         ApplyTenantFilters(modelBuilder);
         ApplyCapacityBucketInvariant(modelBuilder);
+        DatabaseConventions.ApplyConventions(modelBuilder, Provider, Schema);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        UpdateRowVersions();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        UpdateRowVersions();
+        return base.SaveChanges();
+    }
+
+    private void UpdateRowVersions()
+    {
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            return;
+        }
+
+        var entries = ChangeTracker.Entries()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified);
+
+        foreach (var entry in entries)
+        {
+            if (entry.Entity is IHasRowVersion versioned)
+            {
+                versioned.RowVersion = Guid.NewGuid().ToByteArray();
+            }
+        }
     }
 
     private void ApplyCapacityBucketInvariant(ModelBuilder modelBuilder)

@@ -113,6 +113,7 @@ public class UnitOfWork : IUnitOfWork
             try
             {
                 await operation(cancellationToken);
+                await _context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
             }
             catch
@@ -135,6 +136,13 @@ public class UnitOfWork : IUnitOfWork
             try
             {
                 var result = await operation(cancellationToken);
+                if (result is Result res && !res.IsSuccess)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return result;
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return result;
             }

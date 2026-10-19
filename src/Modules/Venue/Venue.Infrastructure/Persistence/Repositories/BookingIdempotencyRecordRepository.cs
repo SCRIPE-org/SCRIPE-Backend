@@ -1,4 +1,4 @@
-﻿using Venue.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;

@@ -1,10 +1,11 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 
 namespace Venue.Application;
 
 /// <summary>
 /// Represents the FacilityOperationsEntityTypeCatalog type.
 /// </summary>
+[Obsolete("Use VenueEntityTypeCatalog directly.")]
 public sealed class FacilityOperationsEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)

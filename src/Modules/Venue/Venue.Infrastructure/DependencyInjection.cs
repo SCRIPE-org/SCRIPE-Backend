@@ -72,6 +72,7 @@ namespace Venue.Infrastructure
             services.AddScoped<ICapacityLedgerEntryRepository, CapacityLedgerEntryRepository>();
             services.AddScoped<IBookingStatusHistoryRepository, BookingStatusHistoryRepository>();
             services.AddScoped<IBookingIdempotencyRecordRepository, BookingIdempotencyRecordRepository>();
+            services.AddScoped<IGuestReservationAccessRepository, GuestReservationAccessRepository>();
 
             // Background jobs
             services.AddScoped<VenueSoftDeleteCleanupJob>();

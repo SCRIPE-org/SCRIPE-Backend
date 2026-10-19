@@ -1,10 +1,11 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 
 namespace Venue.Application;
 
 /// <summary>
 /// Represents the ResourceSchedulingBookingEntityTypeCatalog type.
 /// </summary>
+[Obsolete("Use VenueEntityTypeCatalog directly.")]
 public sealed class ResourceSchedulingBookingEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)

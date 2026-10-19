@@ -18,6 +18,7 @@ namespace Venue.Application
         public static IServiceCollection AddVenueApplication(this IServiceCollection services)
         {
             // ── Entity-Type Registries ────────────
+            services.AddSingleton<IEntityTypeCatalog, VenueEntityTypeCatalog>();
             services.AddSingleton<IEntityTypeCatalog, FacilityOperationsEntityTypeCatalog>();
             services.AddScoped<IEntityExistenceChecker, FacilityOperationsEntityExistenceChecker>();
             services.AddScoped<FacilityOperationalScopeGuard>();
@@ -35,6 +36,7 @@ namespace Venue.Application
             services.AddScoped<ResourceBlockAuthoringService>();
             services.AddScoped<ISchedulableResourceReader, SchedulableResourceReader>();
             services.AddScoped<IBookingSlotPolicyValidator, BookingSlotPolicyValidator>();
+            services.AddScoped<GuestSessionTokenService>();
 
             return services;
         }

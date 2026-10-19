@@ -1,4 +1,4 @@
-﻿using Core.Application.Common;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
 using Core.Domain.Primitives;
@@ -88,7 +88,11 @@ public sealed class AvailabilityProjectionResolver : IAvailabilityProjectionReso
         // documented Slice B limitation (see work-package report) rather than a silent
         // approximation — reject it with a clear, typed validation error instead of guessing which
         // day's windows should govern it.
-        if (localStart.Date != localEnd.Date)
+        // A booking whose local end falls on the exact midnight boundary of localStart.Date
+        // (i.e. localEnd == localStart.Date.AddDays(1)) concludes the operational day cleanly
+        // and does not span into the second day's operational hours.
+        var isMidnightBoundary = localEnd == localStart.Date.AddDays(1);
+        if (localStart.Date != localEnd.Date && !isMidnightBoundary)
         {
             return Error.Validation(ErrorCodes.Range, _l["booking.crossMidnightNotSupported"]);
         }
@@ -104,7 +108,16 @@ public sealed class AvailabilityProjectionResolver : IAvailabilityProjectionReso
         {
             var startResult = tz.ToUtc(localDate.ToDateTime(window.StartLocal));
             if (!startResult.IsSuccess) return startResult.Error;
-            var endResult = tz.ToUtc(localDate.ToDateTime(window.EndLocal));
+
+            // When a window reaches the end of the day (23:59, 23:59:59, or TimeOnly.MaxValue),
+            // it represents the full-day / midnight boundary [00:00, nextDay 00:00) with zero minute gap.
+            var isEndOfDay = window.EndLocal == TimeOnly.MaxValue ||
+                             (window.EndLocal.Hour == 23 && window.EndLocal.Minute == 59);
+            var localEndDateTime = isEndOfDay
+                ? localDate.AddDays(1).ToDateTime(TimeOnly.MinValue)
+                : localDate.ToDateTime(window.EndLocal);
+
+            var endResult = tz.ToUtc(localEndDateTime);
             if (!endResult.IsSuccess) return endResult.Error;
 
             var clippedStart = startResult.Value > interval.StartUtc ? startResult.Value : interval.StartUtc;

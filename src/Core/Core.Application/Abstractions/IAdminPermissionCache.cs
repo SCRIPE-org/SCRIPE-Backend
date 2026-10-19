@@ -53,6 +53,42 @@ public interface IAdminPermissionCache
     Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// Try get cached permissions synchronously without blocking or querying DB.
+    /// </summary>
+    bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+    {
+        permissions = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Try get cached roles synchronously without blocking or querying DB.
+    /// </summary>
+    bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+    {
+        roles = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Try get cached IsSystemProtectedAdmin status synchronously.
+    /// </summary>
+    bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+    {
+        isSystemProtected = false;
+        return false;
+    }
+
+    /// <summary>
+    /// Try get cached default active tenant ID synchronously.
+    /// </summary>
+    bool TryGetCachedDefaultTenantId(out Guid? tenantId)
+    {
+        tenantId = null;
+        return false;
+    }
+
+    /// <summary>
     /// Prime the cache with pre-extracted token data (called on login, refresh, impersonate).
     /// </summary>
     void PrimeCache(
