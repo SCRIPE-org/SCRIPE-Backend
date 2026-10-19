@@ -19,11 +19,9 @@ namespace Venue.Application
         {
             // ── Entity-Type Registries ────────────
             services.AddSingleton<IEntityTypeCatalog, VenueEntityTypeCatalog>();
-            services.AddSingleton<IEntityTypeCatalog, FacilityOperationsEntityTypeCatalog>();
             services.AddScoped<IEntityExistenceChecker, FacilityOperationsEntityExistenceChecker>();
             services.AddScoped<FacilityOperationalScopeGuard>();
 
-            services.AddSingleton<IEntityTypeCatalog, ResourceSchedulingBookingEntityTypeCatalog>();
             services.AddScoped<IEntityExistenceChecker, ResourceSchedulingBookingEntityExistenceChecker>();
 
             // ── Booking / Scheduling Core Services ────────────

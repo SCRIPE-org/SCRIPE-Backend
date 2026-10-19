@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Venue.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -19,10 +20,12 @@ public class VenueEntityTypeCatalogTests
         var venueProfile = registry.Get("venue.venue-profile");
         Assert.NotNull(venueProfile);
         Assert.Equal("Venue", venueProfile!.OwningModule);
+        Assert.False(venueProfile.HasFrontendScreen);
 
         var facility = registry.Get("venue.facility");
         Assert.NotNull(facility);
         Assert.Equal("Venue", facility!.OwningModule);
+        Assert.False(facility.HasFrontendScreen);
 
         var resourceProfile = registry.Get("venue.facility-resource-profile");
         Assert.NotNull(resourceProfile);
@@ -52,5 +55,26 @@ public class VenueEntityTypeCatalogTests
 
         var legacyReservation = registry.Get("resourceschedulingbooking.reservation");
         Assert.NotNull(legacyReservation);
+    }
+
+    [Fact]
+    public void AddVenueApplication_RegistersUnifiedCatalogAndRetainsLegacyExistenceCheckers()
+    {
+        var services = new ServiceCollection();
+
+        services.AddVenueApplication();
+
+        var catalogTypes = services
+            .Where(descriptor => descriptor.ServiceType == typeof(IEntityTypeCatalog))
+            .Select(descriptor => descriptor.ImplementationType)
+            .ToArray();
+        var checkerTypes = services
+            .Where(descriptor => descriptor.ServiceType == typeof(IEntityExistenceChecker))
+            .Select(descriptor => descriptor.ImplementationType)
+            .ToArray();
+
+        Assert.Equal([typeof(VenueEntityTypeCatalog)], catalogTypes);
+        Assert.Contains(typeof(FacilityOperationsEntityExistenceChecker), checkerTypes);
+        Assert.Contains(typeof(ResourceSchedulingBookingEntityExistenceChecker), checkerTypes);
     }
 }

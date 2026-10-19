@@ -11,8 +11,11 @@ public sealed class VenueEntityTypeCatalog : IEntityTypeCatalog
     public void Register(IEntityTypeRegistry registry)
     {
         // Consolidated authoritative registration under module key "Venue"
-        registry.Register("venue.venue-profile", "Venue", "Venue Profile", "الملف التشغيلي للمنشأة", "venue-profiles");
-        registry.Register("venue.facility", "Venue", "Facility", "المرفق", "facilities");
+        // The frontend currently binds these screens to the legacy keys below.
+        // Keep the canonical aliases available without claiming that the
+        // frontend renders custom fields for them.
+        registry.Register("venue.venue-profile", "Venue", "Venue Profile", "الملف التشغيلي للمنشأة", "venue-profiles", hasFrontendScreen: false);
+        registry.Register("venue.facility", "Venue", "Facility", "المرفق", "facilities", hasFrontendScreen: false);
         registry.Register("venue.facility-resource-profile", "Venue", "Facility Resource Profile", "ملف مورد المرفق", "facility-resource-profiles", hasFrontendScreen: false);
         registry.Register("venue.schedulable-resource", "Venue", "Schedulable Resource", "المورد القابل للجدولة", "schedulable-resources", hasFrontendScreen: false);
         registry.Register("venue.reservation", "Venue", "Reservation", "الحجز", "reservations", hasFrontendScreen: false);

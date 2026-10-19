@@ -22,6 +22,7 @@ public class FacilityOperationsEntityTypeCatalogTests
         Assert.NotNull(item);
         Assert.Equal("FacilityOperations", item!.OwningModule);
         Assert.False(string.IsNullOrWhiteSpace(item.PermissionResource));
+        Assert.True(item.HasFrontendScreen);
     }
 
     [Fact]
@@ -38,6 +39,7 @@ public class FacilityOperationsEntityTypeCatalogTests
         Assert.NotNull(item);
         Assert.Equal("FacilityOperations", item!.OwningModule);
         Assert.False(string.IsNullOrWhiteSpace(item.PermissionResource));
+        Assert.True(item.HasFrontendScreen);
     }
 
     [Fact]
@@ -61,7 +63,7 @@ public class FacilityOperationsEntityTypeCatalogTests
     {
         var checker = new FacilityOperationsEntityExistenceChecker(null!, null!, null!);
         Assert.Equal(
-            ["facilityoperations.venue-profile", "facilityoperations.facility", "facilityoperations.facility-resource-profile"],
+            ["venue.venue-profile", "venue.facility", "venue.facility-resource-profile", "facilityoperations.venue-profile", "facilityoperations.facility", "facilityoperations.facility-resource-profile"],
             checker.HandledKeys
         );
     }

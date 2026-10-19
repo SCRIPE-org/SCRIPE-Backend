@@ -78,6 +78,12 @@ public class ResourceSchedulingBookingEntityTypeCatalogTests
         var checker = new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!, null!, null!);
         Assert.Equal(
             [
+                "venue.schedulable-resource",
+                "venue.reservation",
+                "venue.blackout",
+                "venue.maintenance-block",
+                "venue.availability-calendar",
+                "venue.availability-exception",
                 "resourceschedulingbooking.schedulable-resource",
                 "resourceschedulingbooking.reservation",
                 "resourceschedulingbooking.blackout",
