@@ -519,7 +519,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
     public async Task<int> CountSystemAdminsAsync(CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(new SystemAdminSpec()).CountAsync(ct);
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(new SystemAdminSpec())
+            .CountAsync(ct);
     }
 
     public async Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default)

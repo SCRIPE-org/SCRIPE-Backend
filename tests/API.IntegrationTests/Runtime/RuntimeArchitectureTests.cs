@@ -264,7 +264,7 @@ public sealed class RuntimeArchitectureTests
     {
         {
             null,
-            ["Analytics", "Auth", "CatalogPricing", "Communication", "Compliance", "CustomFields", "Customization", "Entitlements", "Finance", "Hrms", "Identity", "Integrations", "Marketplace", "Media", "OrganizationCore", "PartyKernel", "Plugins", "ResourceSchedulingBooking", "System", "Venue", "WorkManagement"],
+            ["Analytics", "Auth", "CatalogPricing", "Communication", "Compliance", "CustomFields", "Customization", "Entitlements", "Finance", "Hrms", "Identity", "Integrations", "Marketplace", "Media", "OrganizationCore", "PartyKernel", "Plugins", "System", "Venue", "WorkManagement"],
             []
         },
         {

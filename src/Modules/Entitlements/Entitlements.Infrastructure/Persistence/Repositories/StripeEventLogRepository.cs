@@ -30,6 +30,29 @@ public class StripeEventLogRepository
             .FirstOrDefaultAsync(e => e.StripeEventId == stripeEventId, ct);
     }
 
+    public async Task<bool> TryClaimForRetryAsync(
+        string stripeEventId,
+        DateTime staleProcessingCutoffUtc,
+        string safeMetadataJson,
+        DateTime claimedAtUtc,
+        CancellationToken ct = default)
+    {
+        var affected = await DbSet
+            .Where(e => e.StripeEventId == stripeEventId &&
+                (e.Status == "Failed" ||
+                 e.Status == "RecoveryPending" ||
+                 (e.Status == "Processing" && e.ProcessedAt < staleProcessingCutoffUtc)))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(e => e.Status, "Processing")
+                .SetProperty(e => e.ErrorMessage, (string?)null)
+                .SetProperty(e => e.SafeMetadataJson, safeMetadataJson)
+                .SetProperty(e => e.AttemptCount, e => e.AttemptCount < 1 ? 2 : e.AttemptCount + 1)
+                .SetProperty(e => e.ProcessedAt, claimedAtUtc)
+                .SetProperty(e => e.ModifiedAt, claimedAtUtc), ct);
+
+        return affected == 1;
+    }
+
     public async Task<int> CountByStatusAsync(
         string status,
         CancellationToken ct = default)

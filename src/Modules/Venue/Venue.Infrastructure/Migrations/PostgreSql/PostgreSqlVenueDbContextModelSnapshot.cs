@@ -17,6 +17,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("venue")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -40,12 +41,9 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_venue_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "venue");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_venue_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -183,7 +178,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ResourceId", "EffectiveFrom", "EffectiveTo", "Status");
 
-                    b.ToTable("AvailabilityCalendars", (string)null);
+                    b.ToTable("AvailabilityCalendars", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityException", b =>
@@ -285,7 +280,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("AvailabilityExceptions", (string)null);
+                    b.ToTable("AvailabilityExceptions", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityWindow", b =>
@@ -375,7 +370,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("AvailabilityWindows", (string)null);
+                    b.ToTable("AvailabilityWindows", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Blackout", b =>
@@ -476,7 +471,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("Blackouts", (string)null);
+                    b.ToTable("Blackouts", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingHold", b =>
@@ -569,7 +564,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique();
 
-                    b.ToTable("BookingHolds", (string)null);
+                    b.ToTable("BookingHolds", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingIdempotencyRecord", b =>
@@ -674,7 +669,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "OperationName", "Key")
                         .IsUnique();
 
-                    b.ToTable("BookingIdempotencyRecords", (string)null);
+                    b.ToTable("BookingIdempotencyRecords", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingRequest", b =>
@@ -742,7 +737,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("BookingRequests", (string)null);
+                    b.ToTable("BookingRequests", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingStatusHistory", b =>
@@ -837,7 +832,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ReservationId", "CreatedAt");
 
-                    b.ToTable("BookingStatusHistories", (string)null);
+                    b.ToTable("BookingStatusHistories", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.CapacityLedgerEntry", b =>
@@ -929,7 +924,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ResourceId", "BucketStartUtc", "CreatedAt");
 
-                    b.ToTable("CapacityLedgerEntries", (string)null);
+                    b.ToTable("CapacityLedgerEntries", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Facility", b =>
@@ -1015,7 +1010,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("VenueProfileId", "Code")
                         .IsUnique();
 
-                    b.ToTable("Facilities", (string)null);
+                    b.ToTable("Facilities", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.FacilityResourceProfile", b =>
@@ -1107,7 +1102,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("FacilityId", "Code")
                         .IsUnique();
 
-                    b.ToTable("FacilityResourceProfiles", (string)null);
+                    b.ToTable("FacilityResourceProfiles", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.MaintenanceBlock", b =>
@@ -1208,7 +1203,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("MaintenanceBlocks", (string)null);
+                    b.ToTable("MaintenanceBlocks", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Reservation", b =>
@@ -1321,7 +1316,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ResourceId", "Status", "RequestedStartUtc", "RequestedEndUtc");
 
-                    b.ToTable("Reservations", (string)null);
+                    b.ToTable("Reservations", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.ResourceCapacityBucket", b =>
@@ -1408,7 +1403,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "ResourceId", "BucketStartUtc")
                         .IsUnique();
 
-                    b.ToTable("ResourceCapacityBuckets", null, t =>
+                    b.ToTable("ResourceCapacityBuckets", "venue", t =>
                         {
                             t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "\"consumed_quantity\" >= 0");
                         });
@@ -1521,7 +1516,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SchedulableResources", (string)null);
+                    b.ToTable("SchedulableResources", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.VenueProfile", b =>
@@ -1612,7 +1607,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Name")
                         .IsUnique();
 
-                    b.ToTable("VenueProfiles", (string)null);
+                    b.ToTable("VenueProfiles", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -1767,7 +1762,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                             b1.HasIndex("FacilityResourceProfileId", "Code")
                                 .IsUnique();
 
-                            b1.ToTable("FacilityResourceUsageType");
+                            b1.ToTable("FacilityResourceUsageType", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("FacilityResourceProfileId");
@@ -1814,7 +1809,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("FacilityResourceProfiles");
+                            b1.ToTable("FacilityResourceProfiles", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
@@ -1886,7 +1881,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("SchedulableResources");
+                            b1.ToTable("SchedulableResources", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
@@ -1912,7 +1907,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("SchedulableResources");
+                            b1.ToTable("SchedulableResources", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");

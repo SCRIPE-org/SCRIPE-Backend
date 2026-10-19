@@ -7,8 +7,8 @@ public sealed record PartyResponse(
 string Id,
 string Type,
 string DisplayName,
-Guid? LinkedAdminId,
-Guid? LinkedUserId,
+string? LinkedAdminId,
+string? LinkedUserId,
 DateTime CreatedAt,
 DateTime? ModifiedAt
 );

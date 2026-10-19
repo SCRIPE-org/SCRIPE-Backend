@@ -19,7 +19,15 @@ public abstract class PluginsDbContext : BaseDbContext
     {
     }
 
-    protected override string? Schema => null;
+    /// <summary>
+    /// The logical module name used for schema and connection resolution.
+    /// </summary>
+    protected override string? ModuleName => "Plugins";
+
+    /// <summary>
+    /// Dedicated schema for the Plugins module (default: "plugins").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "plugins";
 
     public DbSet<PluginDefinition> PluginDefinitions => Set<PluginDefinition>();
     public DbSet<PluginVersion> PluginVersions => Set<PluginVersion>();

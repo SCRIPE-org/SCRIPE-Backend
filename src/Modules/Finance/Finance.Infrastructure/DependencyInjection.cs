@@ -12,6 +12,7 @@ using Finance.Infrastructure.BackgroundJobs;
 using Finance.Infrastructure.Providers;
 using Finance.Infrastructure.Persistence;
 using Finance.Infrastructure.Persistence.Repositories;
+using Finance.Infrastructure.Persistence.Seeding;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -67,6 +68,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, FinanceModuleSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, FinanceDevDataSeeder>();
 
         // Register feature, permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         services.AddSingleton<IModuleFeatureProvider, FinanceFeatureProvider>();

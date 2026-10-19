@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Search;
 using AwesomeAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Commands;
@@ -50,6 +51,8 @@ public sealed class UpdateBranchCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         existingEntity.Name.Should().Be(command.Name);
+        existingEntity.NormalizedSearchName.Should().Be("updated name");
+        existingEntity.SearchProfileVersion.Should().Be(MultilingualSearchNormalizer.CurrentProfileVersion);
         existingEntity.BusinessUnitId.Should().Be(newBusinessUnitId);
         existingEntity.TimeZone.Should().Be(command.TimeZone);
 

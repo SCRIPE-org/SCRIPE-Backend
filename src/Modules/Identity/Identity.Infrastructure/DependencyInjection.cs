@@ -5,6 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
+using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
@@ -529,7 +530,8 @@ public static class DependencyInjection
         services.AddSingleton<DatabaseSeeder>();
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<DatabaseSeeder>());
 
-
+        // Register Identity Module Dev Data Seeder
+        services.AddSingleton<IModuleDevDataSeeder, IdentityDevDataSeeder>();
 
         return services;
     }

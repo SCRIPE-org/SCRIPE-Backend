@@ -22,6 +22,12 @@ public class Branch : AggregateRoot<Guid>, ITenantAwareEntity
 
     public string Name { get; set; } =
     null!;
+    /// <summary>
+    /// Versioned, name-only search projection maintained by OrganizationCore. Null until the
+    /// operator backfill reaches pre-existing rows; never use this value for identity comparison.
+    /// </summary>
+    public string? NormalizedSearchName { get; set; }
+    public int? SearchProfileVersion { get; set; }
     public Guid BusinessUnitId { get; set; }
     public virtual BusinessUnit BusinessUnitNavigation { get; set; } = null!;
     public string? TimeZone { get; set; }

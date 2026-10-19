@@ -195,7 +195,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     public async Task Delete_ShouldSoftDeleteBothTheCustomFieldAndItsFieldDefinitionTwin()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = ValuesEditor(tenantId);
+        var currentUser = ValuesEditor(tenantId).WithPermissions("custom-fields.delete");
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);

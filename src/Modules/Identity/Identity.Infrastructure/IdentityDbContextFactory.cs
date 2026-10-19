@@ -53,6 +53,11 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        // Match HostConfiguration so process-level SCRIPE_ overrides can safely
+        // target an isolated database when applying Identity migrations.
+        var fileConfiguration = builder.Build();
+        var environmentPrefix = fileConfiguration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
+        builder.AddEnvironmentVariables(environmentPrefix);
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -114,9 +119,11 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
         var candidates = new[]
         {
             Path.Combine(current, "src", "Host", "API"),
+            Path.Combine(current, "SCRIPE-Backend", "src", "Host", "API"),
             Path.Combine(current, "..", "Host", "API"),
             Path.Combine(current, "..", "..", "Host", "API"),
             Path.Combine(current, "..", "..", "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "..", "..", "Host", "API"),
         };
 
         foreach (var candidate in candidates)

@@ -6,6 +6,7 @@ using CatalogPricing.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Tests.Commands;
@@ -139,7 +140,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenIdempotencyKeyWasUsedForDifferentResource_ReturnsConflictWithoutReplayingQuote()
+    public async Task Handle_WhenIdempotencyKeyWasUsedForDifferentPayload_ReturnsConflictWithoutReplayingQuote()
     {
         _quotes.GetByCalculationIdempotencyKeyAsync("quote-key", Arg.Any<CancellationToken>()).Returns(new PriceQuote
         {
@@ -148,9 +149,9 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             QuoteNumber = "QTE-1",
             CalculationIdempotencyKey = "quote-key",
             OfferingId = _offeringId,
-            SchedulableResourceId = Guid.NewGuid(),
+            SchedulableResourceId = _resourceId,
             PartyId = _partyId,
-            Quantity = 2,
+            Quantity = 1,
             RequestedStartUtc = NowUtc.AddDays(1),
             RequestedEndUtc = NowUtc.AddDays(1).AddHours(1),
             CurrencyCode = "USD",
@@ -165,6 +166,68 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
         await _quoteLines.DidNotReceive().GetByQuoteIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _quotes.DidNotReceive().AddAsync(Arg.Any<PriceQuote>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_WhenReplayResourceScopeWasRevoked_ReturnsNotFoundWithoutReadingQuoteLines()
+    {
+        _quotes.GetByCalculationIdempotencyKeyAsync("quote-key", Arg.Any<CancellationToken>())
+            .Returns(ExistingQuote());
+        _scopeResolver.CanAccessAsync(_tenantId, Arg.Any<OperationalScopeTarget>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _quoteLines.DidNotReceive().GetByQuoteIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenConcurrentSameKeyWinnerHasDifferentPayload_ReturnsConflict()
+    {
+        var winner = ExistingQuote();
+        winner.Quantity = 3;
+        var reads = 0;
+        _quotes.GetByCalculationIdempotencyKeyAsync("quote-key", Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(++reads == 1 ? null : winner));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<int>(new DbUpdateException("Synthetic unique-key race.")));
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await _quoteLines.DidNotReceive().GetByQuoteIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenSaveFailsWithoutAReplayWinner_PropagatesDatabaseFailure()
+    {
+        var exception = new DbUpdateException("Synthetic unrelated database failure.");
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<int>(exception));
+
+        var actual = await Assert.ThrowsAsync<DbUpdateException>(
+            () => _handler.Handle(Command(), CancellationToken.None));
+
+        actual.Should().BeSameAs(exception);
+    }
+
+    private PriceQuote ExistingQuote() => new()
+    {
+        Id = Guid.NewGuid(),
+        TenantId = _tenantId,
+        QuoteNumber = "QTE-1",
+        CalculationIdempotencyKey = "quote-key",
+        OfferingId = _offeringId,
+        SchedulableResourceId = _resourceId,
+        PartyId = _partyId,
+        Quantity = 2,
+        RequestedStartUtc = NowUtc.AddDays(1),
+        RequestedEndUtc = NowUtc.AddDays(1).AddHours(1),
+        CurrencyCode = "USD",
+        ExpiresAtUtc = NowUtc.AddMinutes(30),
+        Status = PriceQuoteStatus.Active,
+    };
 
     private static CalculatePriceQuoteCommand Command() => new(
         "offering", "resource", "party", 2,

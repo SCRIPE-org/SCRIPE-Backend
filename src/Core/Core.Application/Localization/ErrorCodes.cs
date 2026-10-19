@@ -179,6 +179,9 @@ public static class ErrorCodes
     /// <summary>A mandatory module dependency is not registered/deployed</summary>
     public const string ModuleDependencyUnavailable = "SYSTEM_MODULE_DEPENDENCY_UNAVAILABLE";
 
+    /// <summary>A lookup provider cannot safely enforce the caller's search scope</summary>
+    public const string LookupScopeUnavailable = "ENTITY_LOOKUP_SCOPE_UNAVAILABLE";
+
     // ──────────────────────────────────────────────
     //  Two-Factor Authentication
     // ──────────────────────────────────────────────

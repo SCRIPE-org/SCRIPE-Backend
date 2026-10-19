@@ -1,0 +1,1054 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using AstraFlow.Mediator;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using PartyKernel.Application.Commands;
+using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Queries;
+
+namespace API.IntegrationTests.PartyKernel;
+
+/// <summary>
+/// Exercises the real MVC and authorization pipeline for Party identity routes without dispatching
+/// into persistence. Refused requests must stop before the mediator, so no database is required.
+/// </summary>
+public sealed class PartyIdentityAuthorizationHttpTests
+    : IClassFixture<PartyIdentityAuthorizationHttpTests.PartyAuthorizationWebApplicationFactory>
+{
+    private const string EncryptedPersonId = "opaque-encrypted-person-id";
+    private const string CanonicalPartyId = "encrypted-canonical-party-id";
+    private static readonly Guid ContactPointId = Guid.Parse("313c794d-43a8-4ce9-819d-870d97b516a2");
+    private static readonly Guid RelationshipId = Guid.Parse("d97a386b-caa3-4829-a5c9-06dd16474dda");
+    private static readonly Guid PersonPartyId = Guid.Parse("0d54e6af-425b-4e5d-82d5-617d831b1d34");
+
+    private readonly PartyAuthorizationWebApplicationFactory _factory;
+    private readonly HttpClient _client;
+
+    public PartyIdentityAuthorizationHttpTests(PartyAuthorizationWebApplicationFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+        });
+    }
+
+    [Fact]
+    public async Task CreatePerson_RequiresAuthenticationBeforeDispatch()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/Parties/people")
+        {
+            Content = JsonContent.Create(new { fullName = "مريم" }),
+        };
+        request.Headers.Add("Idempotency-Key", "http-auth-test");
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task CreatePerson_RequiresBothCreatePermissionsBeforeDispatch()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/Parties/people",
+            "parties.create");
+        request.Content = JsonContent.Create(new { fullName = "مريم" });
+        request.Headers.Add("Idempotency-Key", "http-permission-test");
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task CreatePerson_WithoutIdempotencyKeyDispatchesAnIndependentCreate()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/Parties/people",
+            "parties.create",
+            "party-people.create");
+        request.Headers.Add("X-Test-Dispatch", "person-create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Content = JsonContent.Create(new { fullName = "Same Name" });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var command = _factory.DispatchState.LastCommand.Should().BeOfType<CreatePersonCommand>().Subject;
+        command.IdempotencyKey.Should().BeNull();
+        var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var returnedId = body.GetProperty("id").GetString();
+        returnedId.Should().NotBeNullOrWhiteSpace();
+        _factory.Services.GetRequiredService<IIdEncryptionService>().TryDecrypt(returnedId!)
+            .Should().Be(_factory.DispatchState.CreatedPartyId);
+    }
+
+    [Fact]
+    public async Task LegacyPartyCreate_ForwardsThroughTypedAtomicPersonCommand()
+    {
+        var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/Parties",
+            "parties.create",
+            "party-people.create");
+        request.Headers.Add("X-Test-Dispatch", "legacy-party-create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Headers.Add("Idempotency-Key", "legacy-person-stable-key");
+        request.Content = JsonContent.Create(new { type = "Person", displayName = "مريم" });
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, body);
+        response.Headers.GetValues("Deprecation").Should().ContainSingle().Which.Should().Be("true");
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        ids.TryDecrypt(json.RootElement.GetProperty("id").GetString()!)
+            .Should().Be(_factory.DispatchState.CreatedPartyId);
+        var legacy = Assert.IsType<CreatePartyCommand>(_factory.DispatchState.LastCommand);
+        legacy.Type.Should().Be(global::PartyKernel.Domain.Enums.PartyType.Person);
+        legacy.DisplayName.Should().Be("مريم");
+        legacy.IdempotencyKey.Should().Be("legacy-person-stable-key");
+        var typed = Assert.IsType<CreatePersonCommand>(_factory.DispatchState.LastTypedCommand);
+        typed.FullName.Should().Be("مريم");
+        typed.DisplayName.Should().Be("مريم");
+        typed.IdempotencyKey.Should().Be("legacy-person-stable-key");
+    }
+
+    [Fact]
+    public async Task LegacyPartyCreate_RequiresExplicitTypeAndDoesNotDefaultToPerson()
+    {
+        var callsBefore = _factory.DispatchState.Calls;
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/Parties",
+            "parties.create",
+            "party-people.create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Content = JsonContent.Create(new { displayName = "Missing Type" });
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, body);
+        _factory.DispatchState.Calls.Should().Be(callsBefore);
+    }
+
+    [Fact]
+    public async Task LegacyPartyCreate_RequiresMatchingSubtypeCreatePermission()
+    {
+        var callsBefore = _factory.DispatchState.Calls;
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/Parties",
+            "parties.create");
+        request.Content = JsonContent.Create(new { type = "Person", displayName = "مريم" });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        _factory.DispatchState.Calls.Should().Be(callsBefore);
+    }
+
+    [Fact]
+    public async Task CreateOrganization_RequiresOrganizationCreatePermissionBeforeDispatch()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/Parties/organizations",
+            "parties.create");
+        request.Content = JsonContent.Create(new { legalName = "Northstar LLC" });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task UpdatePerson_RequiresBothPartyAndPersonPermissionsBeforeDispatch()
+    {
+        var callsBefore = _factory.DispatchState.Calls;
+        using var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            "/api/v1/Parties/people/opaque-encrypted-person-id",
+            "parties.update");
+        request.Content = JsonContent.Create(new { fullName = "مريم" });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        _factory.DispatchState.Calls.Should().Be(callsBefore);
+    }
+
+    [Fact]
+    public async Task UpdatePerson_WithBothPermissionsDispatchesCanonicalCommand()
+    {
+        var encryptedPartyId = _factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId);
+        using var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            $"/api/v1/Parties/people/{encryptedPartyId}",
+            "parties.update",
+            "party-people.update");
+        request.Headers.Add("X-Test-Dispatch", "person-update");
+        request.Content = JsonContent.Create(new
+        {
+            fullName = "مريم أحمد",
+            displayName = "Mariam",
+            givenName = "مريم",
+            familyName = "أحمد",
+            rowVersion = new byte[16]
+        });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var command = Assert.IsType<UpdatePersonCommand>(_factory.DispatchState.LastCommand);
+        command.PartyId.Should().Be(PersonPartyId);
+        command.FullName.Should().Be("مريم أحمد");
+        command.DisplayName.Should().Be("Mariam");
+        command.GivenName.Should().Be("مريم");
+        command.FamilyName.Should().Be("أحمد");
+    }
+
+    [Fact]
+    public async Task ProfileRead_RequiresPartyViewPermissionBeforeDispatch()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/Parties/opaque-encrypted-id/profile");
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task PersonLookup_RequiresSubtypeViewPermissionBeforeDispatch()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/Parties/people/lookup",
+            "parties.view");
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task OrganizationLookup_RequiresSubtypeViewPermissionBeforeDispatch()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/Parties/organizations/lookup",
+            "parties.view");
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task PersonLookup_WithBothPermissionsReturnsEncryptedCanonicalPartyProjection()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/Parties/people/lookup?page=1&pageSize=10&search=Mariam",
+            "parties.view",
+            "party-people.view");
+        request.Headers.Add("X-Test-Dispatch", "party-person-lookup");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var item = json.RootElement.GetProperty("items")[0];
+        item.GetProperty("id").GetString().Should().Be("encrypted-canonical-party-id");
+        item.GetProperty("type").GetString().Should().Be("Person");
+        item.GetProperty("fullName").GetString().Should().Be("Mariam");
+        item.TryGetProperty("dateOfBirth", out _).Should().BeFalse();
+        item.TryGetProperty("isMinor", out _).Should().BeFalse();
+        item.TryGetProperty("partyId", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task OrganizationLookup_WithBothPermissionsReturnsLegalNameAndEncryptedCanonicalId()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/Parties/organizations/lookup?page=1&pageSize=10&search=Northstar",
+            "parties.view",
+            "party-organizations.view");
+        request.Headers.Add("X-Test-Dispatch", "party-organization-lookup");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var item = json.RootElement.GetProperty("items")[0];
+        item.GetProperty("id").GetString().Should().Be("encrypted-canonical-party-id");
+        item.GetProperty("type").GetString().Should().Be("Organization");
+        item.GetProperty("legalName").GetString().Should().Be("Northstar Holdings LLC");
+        item.TryGetProperty("taxId", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RelationshipCreate_ConsumesEncryptedCanonicalPartyIds()
+    {
+        var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
+        var sourceId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        var sourceToken = ids.Encrypt(sourceId);
+        var targetToken = ids.Encrypt(targetId);
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/party-relationships",
+            "party-relationships.create");
+        request.Headers.Add("X-Test-Dispatch", "relationship-create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Content = JsonContent.Create(new
+        {
+            sourcePartyId = sourceToken,
+            targetPartyId = targetToken,
+            relationshipType = "Guardian",
+            validFrom = DateTime.UtcNow,
+        });
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, "response body: {0}", body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        ids.TryDecrypt(json.RootElement.GetProperty("id").GetString()!).Should().Be(RelationshipId);
+        var command = Assert.IsType<CreatePartyRelationshipCommand>(_factory.DispatchState.LastCommand);
+        command.SourcePartyId.Should().Be(sourceId);
+        command.TargetPartyId.Should().Be(targetId);
+    }
+
+    [Fact]
+    public async Task ContactPointCreate_ConsumesEncryptedCanonicalPartyId()
+    {
+        var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
+        var partyId = Guid.NewGuid();
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/contact-points",
+            "contact-points.create");
+        request.Headers.Add("X-Test-Dispatch", "contactpoint-create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Headers.Add("Idempotency-Key", "contactpoint-http-key");
+        request.Content = JsonContent.Create(new
+        {
+            partyId = ids.Encrypt(partyId),
+            type = "Email",
+            value = "mariam@example.test",
+            isPrimary = true,
+        });
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(
+            response.StatusCode == HttpStatusCode.Created,
+            $"Expected 201 Created, got {(int)response.StatusCode}: {body}");
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var encryptedContactPointId = json.RootElement.GetProperty("id").GetString();
+        encryptedContactPointId.Should().NotBeNullOrWhiteSpace();
+        ids.TryDecrypt(encryptedContactPointId).Should().Be(ContactPointId);
+        var command = Assert.IsType<CreateContactPointCommand>(_factory.DispatchState.LastCommand);
+        command.PartyId.Should().Be(partyId);
+        command.Value.Should().Be("mariam@example.test");
+        command.IdempotencyKey.Should().Be("contactpoint-http-key");
+    }
+
+    [Fact]
+    public async Task ContactPointRouteIds_AreDecryptedAtControllerBoundaryBeforeDispatch()
+    {
+        var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
+        var contactPointId = Guid.NewGuid();
+        var encryptedId = ids.Encrypt(contactPointId);
+        var partyId = Guid.NewGuid();
+
+        using (var get = AuthenticatedRequest(HttpMethod.Get, $"/api/v1/contact-points/{encryptedId}", "contact-points.view"))
+        {
+            get.Headers.Add("X-Test-Dispatch", "contactpoint-get");
+            get.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+            using var response = await _client.SendAsync(get);
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            Assert.IsType<GetContactPointByIdQuery>(_factory.DispatchState.LastCommand)
+                .Id.Should().Be(contactPointId);
+        }
+
+        using (var update = AuthenticatedRequest(HttpMethod.Put, $"/api/v1/contact-points/{encryptedId}", "contact-points.update"))
+        {
+            update.Headers.Add("X-Test-Dispatch", "contactpoint-update");
+            update.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+            update.Content = JsonContent.Create(new
+            {
+                partyId = ids.Encrypt(partyId), type = "Email", value = "person@example.test", isPrimary = false,
+            });
+            using var response = await _client.SendAsync(update);
+            response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            Assert.IsType<UpdateContactPointCommand>(_factory.DispatchState.LastCommand)
+                .Id.Should().Be(contactPointId);
+        }
+
+        using (var delete = AuthenticatedRequest(HttpMethod.Delete, $"/api/v1/contact-points/{encryptedId}", "contact-points.delete"))
+        {
+            delete.Headers.Add("X-Test-Dispatch", "contactpoint-delete");
+            delete.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+            using var response = await _client.SendAsync(delete);
+            response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            Assert.IsType<DeleteContactPointCommand>(_factory.DispatchState.LastCommand)
+                .Id.Should().Be(contactPointId);
+        }
+    }
+
+    [Theory]
+    [InlineData("GET", "contact-points.view")]
+    [InlineData("PUT", "contact-points.update")]
+    [InlineData("DELETE", "contact-points.delete")]
+    public async Task ContactPointRouteIds_RejectMalformedOrRawGuidBeforeDispatch(string method, string permission)
+    {
+        foreach (var routeId in new[] { "not-an-encrypted-id", Guid.NewGuid().ToString(), new string('x', 129) })
+        {
+            var callsBefore = _factory.DispatchState.Calls;
+            using var request = AuthenticatedRequest(new HttpMethod(method), $"/api/v1/contact-points/{routeId}", permission);
+            request.Headers.Add("X-Test-Dispatch", "contactpoint-invalid-id");
+            request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+            if (method == "PUT")
+            {
+                var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
+                request.Content = JsonContent.Create(new
+                {
+                    partyId = ids.Encrypt(Guid.NewGuid()), type = "Email", value = "person@example.test", isPrimary = false,
+                });
+            }
+
+            using var response = await _client.SendAsync(request);
+            var body = await response.Content.ReadAsStringAsync();
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound, body);
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            json.RootElement.GetProperty("errorCode").GetString().Should().Be(ErrorCodes.InvalidId);
+            _factory.DispatchState.Calls.Should().Be(callsBefore);
+        }
+    }
+
+    [Fact]
+    public async Task ContactPointCreate_RequiresCreatePermissionBeforeDispatch()
+    {
+        var callCountBefore = _factory.DispatchState.Calls;
+        using var request = AuthenticatedRequest(HttpMethod.Post, "/api/v1/contact-points");
+        request.Headers.Add("X-Test-Dispatch", "contactpoint-create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Content = JsonContent.Create(new
+        {
+            partyId = "opaque-token-not-dispatched",
+            type = "Email",
+            value = "mariam@example.test",
+            isPrimary = true,
+        });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        _factory.DispatchState.Calls.Should().Be(callCountBefore);
+    }
+
+    [Fact]
+    public async Task ContactPointCreate_RejectsRawDatabasePartyGuidBeforeDispatch()
+    {
+        var callCountBefore = _factory.DispatchState.Calls;
+        var rawPartyId = Guid.NewGuid().ToString();
+        _factory.Services.GetRequiredService<IIdEncryptionService>()
+            .TryDecrypt(rawPartyId)
+            .Should()
+            .BeNull();
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/contact-points",
+            "contact-points.create");
+        request.Headers.Add("X-Test-Dispatch", "contactpoint-create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Content = JsonContent.Create(new
+        {
+            partyId = rawPartyId,
+            type = "Phone",
+            value = "+201001234567",
+            isPrimary = true,
+        });
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound, body);
+        _factory.DispatchState.Calls.Should().Be(callCountBefore);
+    }
+
+    [Fact]
+    public async Task PartyChildAndMergeCreateRoutes_RejectRawDatabasePartyGuidsBeforeDispatch()
+    {
+        var rawPartyId = Guid.NewGuid().ToString();
+        var cases = new (string Path, string Permission, object Body)[]
+        {
+            ("/api/v1/party-people", "party-people.create", new
+            {
+                partyId = rawPartyId,
+                firstName = "Test",
+                lastName = "Person",
+            }),
+            ("/api/v1/party-organizations", "party-organizations.create", new
+            {
+                partyId = rawPartyId,
+                legalName = "Test Organization",
+            }),
+            ("/api/v1/party-roles", "party-roles.create", new
+            {
+                partyId = rawPartyId,
+                roleType = "Customer",
+                validFrom = DateTime.UtcNow,
+            }),
+            ("/api/v1/merge-candidates", "merge-candidates.create", new
+            {
+                primaryPartyId = rawPartyId,
+                duplicatePartyId = Guid.NewGuid().ToString(),
+                status = "Pending",
+                matchScore = 0.5m,
+            }),
+        };
+
+        foreach (var testCase in cases)
+        {
+            var callCountBefore = _factory.DispatchState.Calls;
+            using var request = AuthenticatedRequest(HttpMethod.Post, testCase.Path, testCase.Permission);
+            request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+            request.Content = JsonContent.Create(testCase.Body);
+
+            using var response = await _client.SendAsync(request);
+
+            var responseBody = await response.Content.ReadAsStringAsync();
+            response.StatusCode.Should().Be(
+                HttpStatusCode.NotFound,
+                $"{testCase.Path} must reject raw Party GUIDs before dispatch. Body: {responseBody}");
+            _factory.DispatchState.Calls.Should().Be(callCountBefore);
+        }
+    }
+
+    [Fact]
+    public async Task RelationshipCreate_RejectsRawDatabasePartyGuids()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/party-relationships",
+            "party-relationships.create");
+        request.Headers.Add("X-Test-Dispatch", "relationship-create");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Content = JsonContent.Create(new
+        {
+            sourcePartyId = Guid.NewGuid(),
+            targetPartyId = Guid.NewGuid(),
+            relationshipType = "Guardian",
+            validFrom = DateTime.UtcNow,
+        });
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound, body);
+    }
+
+    [Fact]
+    public async Task PersonDetail_RequiresPartyPeopleViewPermission()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            $"/api/v1/party-people/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}");
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task PersonDetail_RejectsUnauthenticatedReader()
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/v1/party-people/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}");
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task PersonDetail_AuthorizedUnrestrictedReaderGetsEncryptedAndLegacyFields()
+    {
+        using var request = PersonDetailRequest("person-response", "party-people.view");
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var person = json.RootElement;
+        person.GetProperty("id").GetString().Should().Be(EncryptedPersonId);
+        person.GetProperty("partyId").GetString().Should().Be(CanonicalPartyId);
+        person.GetProperty("encryptedPartyId").GetString().Should().Be(CanonicalPartyId);
+        person.GetProperty("dateOfBirth").GetDateTime().Should().Be(new DateTime(2010, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        person.GetProperty("isMinor").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PersonDetail_RestrictedReaderGetsNullForRawPartyIdDateOfBirthAndIsMinor()
+    {
+        using var request = PersonDetailRequest("person-response", "party-people.view");
+        request.Headers.Add("X-Test-Restricted-Fields", "PartyId,DateOfBirth,IsMinor");
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var person = json.RootElement;
+        person.GetProperty("partyId").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        person.GetProperty("dateOfBirth").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        person.GetProperty("isMinor").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        person.GetProperty("encryptedPartyId").GetString().Should().Be(CanonicalPartyId);
+    }
+
+    [Fact]
+    public async Task ContactPointDetail_RestrictedReaderGetsNullContactValue()
+    {
+        var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            $"/api/v1/contact-points/{ids.Encrypt(Guid.NewGuid())}",
+            "contact-points.view");
+        request.Headers.Add("X-Test-Dispatch", "contactpoint-response");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Headers.Add("X-Test-Restricted-Resource", "contact-points");
+        request.Headers.Add("X-Test-Restricted-Fields", "Value");
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        json.RootElement.GetProperty("value").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task PersonDetail_ForeignTenantIsNotFound()
+    {
+        using var request = PersonDetailRequest("foreign-person", "party-people.view");
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound, body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        json.RootElement.GetProperty("errorCode").GetString().Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task CreatePerson_QuotaBusinessErrorUsesValidationHttpStatus()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Post,
+            "/api/v1/Parties/people",
+            "parties.create",
+            "party-people.create");
+        request.Headers.Add("X-Test-Dispatch", "quota-error");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        request.Headers.Add("Idempotency-Key", "quota-http-key");
+        request.Content = JsonContent.Create(new { fullName = "Mariam" });
+
+        using var response = await _client.SendAsync(request);
+        var bodyText = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, bodyText);
+        using var body = System.Text.Json.JsonDocument.Parse(bodyText);
+        body.RootElement.GetProperty("statusCode").GetInt32().Should().Be(422);
+        body.RootElement.GetProperty("errorCode").GetString().Should().Be(ErrorCodes.QuotaExceeded);
+    }
+
+    [Fact]
+    public async Task GetProfile_ReturnsSafePersonProjectionWithoutSensitiveFacts()
+    {
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            $"/api/v1/Parties/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}/profile",
+            "parties.view");
+        request.Headers.Add("X-Test-Dispatch", "person-profile");
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+
+        using var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "response body: {0}", body);
+        var json = System.Text.Json.JsonDocument.Parse(body).RootElement;
+        json.GetProperty("type").GetString().Should().Be("Person");
+        json.GetProperty("displayName").GetString().Should().Be("Mariam");
+        json.GetProperty("fullName").GetString().Should().Be("مريم");
+        json.TryGetProperty("dateOfBirth", out _).Should().BeFalse();
+        json.TryGetProperty("isMinor", out _).Should().BeFalse();
+        json.TryGetProperty("partyId", out _).Should().BeFalse();
+    }
+
+    private HttpRequestMessage PersonDetailRequest(string dispatch, params string[] permissions)
+    {
+        var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            $"/api/v1/party-people/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}",
+            permissions);
+        request.Headers.Add("X-Test-Dispatch", dispatch);
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+        return request;
+    }
+
+    private static HttpRequestMessage AuthenticatedRequest(
+        HttpMethod method,
+        string path,
+        params string[] permissions)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "test-access-token");
+        request.Headers.Add("X-Test-Authenticated", "true");
+        if (method != HttpMethod.Get && method != HttpMethod.Head && method != HttpMethod.Options)
+        {
+            request.Headers.Add("X-Request-Timestamp", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+            request.Headers.Add("X-Request-Nonce", Guid.NewGuid().ToString());
+        }
+
+        if (permissions.Length > 0)
+        {
+            request.Headers.Add("X-Test-Permissions", string.Join(',', permissions));
+        }
+
+        return request;
+    }
+
+    public sealed class PartyAuthorizationWebApplicationFactory : WebApplicationFactory<Program>
+    {
+        internal PartyHttpDispatchState DispatchState { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["BackgroundJobs:Enabled"] = "false",
+                    ["AstraFlow:Diagnostics:FailOnError"] = "false",
+                }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IHostedService>();
+                services.RemoveAll<ISender>();
+                services.RemoveAll<IAdminPermissionCache>();
+                services.RemoveAll<IAuditService>();
+
+                services.AddSingleton(DispatchState);
+                services.AddSingleton<PartyHttpUnusedSender>();
+                services.AddScoped<ISender>(sp => sp.GetRequiredService<PartyHttpUnusedSender>());
+                services.AddScoped<IAdminPermissionCache, PartyHttpPermissionCache>();
+                services.AddSingleton<IAuditService, PartyHttpNullAuditService>();
+
+                services.AddAuthentication(options =>
+                    {
+                        options.DefaultAuthenticateScheme = PartyHttpAuthenticationHandler.SchemeName;
+                        options.DefaultChallengeScheme = PartyHttpAuthenticationHandler.SchemeName;
+                    })
+                    .AddScheme<AuthenticationSchemeOptions, PartyHttpAuthenticationHandler>(
+                        PartyHttpAuthenticationHandler.SchemeName,
+                        _ => { });
+            });
+        }
+    }
+
+    internal sealed class PartyHttpDispatchState
+    {
+        public int Calls;
+        public object? LastCommand;
+        public object? LastTypedCommand;
+        public Guid CreatedPartyId;
+    }
+
+    private sealed class PartyHttpAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        public const string SchemeName = "PartyHttpAuthorizationTest";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            if (Request.Headers["X-Test-Authenticated"] != "true")
+            {
+                return Task.FromResult(AuthenticateResult.NoResult());
+            }
+
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, "bc0e6c0f-5151-44a5-a05d-9876f0b0b152"),
+                new(ClaimTypes.Name, "party-http-test"),
+                new("admin", "true"),
+            };
+
+            var tenantId = Request.Headers["X-Test-Tenant-Id"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(tenantId))
+            {
+                claims.Add(new Claim("tenantId", tenantId));
+            }
+
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(
+                new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName)),
+                SchemeName)));
+        }
+    }
+
+    private sealed class PartyHttpPermissionCache(IHttpContextAccessor accessor) : IAdminPermissionCache
+    {
+        public Task<HashSet<string>> GetPermissionsAsync(Guid adminId, CancellationToken ct = default)
+        {
+            var raw = accessor.HttpContext?.Request.Headers["X-Test-Permissions"].ToString();
+            var permissions = string.IsNullOrWhiteSpace(raw)
+                ? []
+                : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return Task.FromResult(permissions.ToHashSet(StringComparer.Ordinal));
+        }
+
+        public Task<IReadOnlyList<string>> GetRolesAsync(Guid adminId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
+            Guid adminId,
+            CancellationToken ct = default)
+        {
+            var raw = accessor.HttpContext?.Request.Headers["X-Test-Restricted-Fields"].ToString();
+            var resource = accessor.HttpContext?.Request.Headers["X-Test-Restricted-Resource"].ToString();
+            if (string.IsNullOrWhiteSpace(resource))
+            {
+                resource = "party-people";
+            }
+            var fields = string.IsNullOrWhiteSpace(raw)
+                ? []
+                : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            IReadOnlyDictionary<string, List<string>> restrictions = fields.Length == 0
+                ? new Dictionary<string, List<string>>()
+                : new Dictionary<string, List<string>>
+                {
+                    [resource] = fields.ToList()
+                };
+            return Task.FromResult(restrictions);
+        }
+
+        public Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
+            Guid adminId,
+            CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+        public Task<bool> GetIsSystemProtectedAdminAsync(Guid adminId, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
+        public Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(CancellationToken ct = default) =>
+            Task.FromResult(new HashSet<string>(StringComparer.Ordinal));
+
+        public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
+            Task.FromResult<Guid?>(null);
+
+        public void PrimeCache(
+            Guid adminId,
+            IReadOnlyList<string> roles,
+            IReadOnlyList<string> permissions,
+            IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
+            IReadOnlyDictionary<string, string>? permissionScopes = null,
+            bool isSystemProtectedAdmin = false)
+        {
+        }
+
+        public void InvalidateAdmin(Guid adminId) { }
+        public void InvalidateByRole(Guid roleId) { }
+        public void InvalidateAll() { }
+    }
+
+    private sealed class PartyHttpUnusedSender(PartyHttpDispatchState state, IHttpContextAccessor accessor) : ISender
+    {
+        public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref state.Calls);
+            var testDispatch = accessor.HttpContext?.Request.Headers["X-Test-Dispatch"].ToString();
+            if (testDispatch == "quota-error" && request is CreatePersonCommand)
+            {
+                var error = Error.Validation(ErrorCodes.QuotaExceeded, "quota fixture");
+                return Task.FromResult((TResponse)(object)Result.Failure<Guid>(error));
+            }
+
+            if (testDispatch == "person-create" && request is CreatePersonCommand personCreate)
+            {
+                state.LastCommand = personCreate;
+                state.CreatedPartyId = Guid.NewGuid();
+                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedPartyId));
+            }
+
+            if (testDispatch == "person-update" && request is UpdatePersonCommand personUpdate)
+            {
+                state.LastCommand = personUpdate;
+                return Task.FromResult((TResponse)(object)Result.Success());
+            }
+
+            if (testDispatch == "legacy-party-create" && request is CreatePartyCommand legacyCreate)
+            {
+                state.LastCommand = legacyCreate;
+                state.CreatedPartyId = Guid.NewGuid();
+                return DispatchLegacyCreate<TResponse>(legacyCreate, cancellationToken);
+            }
+
+            if (testDispatch == "legacy-party-create" && request is CreatePersonCommand legacyPerson)
+            {
+                state.LastTypedCommand = legacyPerson;
+                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedPartyId));
+            }
+
+            if (testDispatch == "legacy-party-create" && request is CreateOrganizationCommand legacyOrganization)
+            {
+                state.LastTypedCommand = legacyOrganization;
+                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedPartyId));
+            }
+
+            if (testDispatch == "relationship-create" && request is CreatePartyRelationshipCommand relationship)
+            {
+                state.LastCommand = relationship;
+                return Task.FromResult((TResponse)(object)Result.Success(RelationshipId));
+            }
+
+            if (testDispatch == "contactpoint-create" && request is CreateContactPointCommand contactPoint)
+            {
+                state.LastCommand = contactPoint;
+                return Task.FromResult((TResponse)(object)Result.Success(ContactPointId));
+            }
+
+            if (testDispatch == "contactpoint-get" && request is GetContactPointByIdQuery getContactPoint)
+            {
+                state.LastCommand = getContactPoint;
+                return Task.FromResult((TResponse)(object)Result.Failure<ContactPointResponse>(
+                    Error.NotFound(ErrorCodes.NotFound, "Contact point was not found.")));
+            }
+
+            if (testDispatch == "contactpoint-response" && request is GetContactPointByIdQuery contactPointQuery)
+            {
+                state.LastCommand = contactPointQuery;
+                return Task.FromResult((TResponse)(object)Result.Success(new ContactPointResponse(
+                    "encrypted-contact-point-id", "encrypted-party-id", "Email",
+                    "private@example.test", true, DateTime.UtcNow, null)));
+            }
+
+            if (testDispatch == "contactpoint-update" && request is UpdateContactPointCommand updateContactPoint)
+            {
+                state.LastCommand = updateContactPoint;
+                return Task.FromResult((TResponse)(object)Result.Success());
+            }
+
+            if (testDispatch == "contactpoint-delete" && request is DeleteContactPointCommand deleteContactPoint)
+            {
+                state.LastCommand = deleteContactPoint;
+                return Task.FromResult((TResponse)(object)Result.Success());
+            }
+
+            if (testDispatch == "person-response" && request is GetPartyPersonByIdQuery)
+            {
+                var personResponse = new PartyPersonResponse(
+                    EncryptedPersonId, CanonicalPartyId, "Mariam", null,
+                    new DateTime(2010, 1, 2, 0, 0, 0, DateTimeKind.Utc), true,
+                    DateTime.UtcNow, null, "مريم", "مريم", null, null,
+                    CanonicalPartyId);
+                return Task.FromResult((TResponse)(object)Result.Success(personResponse));
+            }
+
+            if (testDispatch == "foreign-person" && request is GetPartyPersonByIdQuery)
+            {
+                return Task.FromResult((TResponse)(object)Result.Failure<PartyPersonResponse>(
+                    Error.NotFound(ErrorCodes.NotFound, "Person was not found.")));
+            }
+
+            if (testDispatch == "person-profile" && request is GetPartyProfileByIdQuery)
+            {
+                var profile = new PartyProfileResponse(
+                    "encrypted-canonical-party-id", "Person", "Mariam", "مريم", null);
+                return Task.FromResult((TResponse)(object)Result.Success(profile));
+            }
+
+            if (testDispatch == "party-person-lookup" && request is GetPartyContactLookupQuery)
+            {
+                var page = new PagedResult<PartyContactLookupResponse>(
+                    [new("encrypted-canonical-party-id", "Person", "Mariam", "Mariam", null)], 1, 1, 10);
+                return Task.FromResult((TResponse)(object)Result.Success(page));
+            }
+
+            if (testDispatch == "party-organization-lookup" && request is GetPartyContactLookupQuery)
+            {
+                var page = new PagedResult<PartyContactLookupResponse>(
+                    [new("encrypted-canonical-party-id", "Organization", "Northstar", null, "Northstar Holdings LLC")], 1, 1, 10);
+                return Task.FromResult((TResponse)(object)Result.Success(page));
+            }
+
+            throw new InvalidOperationException("Authorization refusal must prevent mediator dispatch.");
+        }
+
+        private async Task<TResponse> DispatchLegacyCreate<TResponse>(
+            CreatePartyCommand command,
+            CancellationToken cancellationToken)
+        {
+            var result = await new CreatePartyCommandHandler(this).Handle(command, cancellationToken);
+            return (TResponse)(object)result;
+        }
+
+        public Task Send(IRequest request, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Authorization refusal must prevent mediator dispatch.");
+
+        public Task<object?> Send(object request, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Authorization refusal must prevent mediator dispatch.");
+    }
+
+    private sealed class PartyHttpNullAuditService : IAuditService
+    {
+        public Task LogRequestAsync(string httpMethod, string endpoint, int statusCode, long durationMs,
+            string? correlationId = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogLoginAttemptAsync(string username, bool isSuccess, bool isAdmin,
+            string? errorMessage = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogEntityChangeAsync(string eventType, string entityType, string? entityId,
+            string? oldValues, string? newValues, string? changedProperties = null,
+            CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogSecurityEventAsync(string eventType, string? details = null,
+            CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogErrorAsync(string endpoint, string errorMessage, string? correlationId = null,
+            CancellationToken ct = default) => Task.CompletedTask;
+        public Task WriteLogAsync(Core.Domain.Entities.AuditLog log, CancellationToken ct = default) =>
+            Task.CompletedTask;
+    }
+}

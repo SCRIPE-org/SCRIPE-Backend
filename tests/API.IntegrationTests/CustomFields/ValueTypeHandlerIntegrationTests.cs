@@ -136,7 +136,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         var values = await GetValuesAsync(tenantId, currentUser, ownerId);
         var stored = values.Single(v => v.Key == "joined_on").Value;
         stored.Should().NotBeNull();
-        ((DateTime)stored!).Should().BeCloseTo(joinedOn, TimeSpan.FromSeconds(1));
+        stored.Should().Be(DateOnly.FromDateTime(joinedOn));
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         rowA["notes"].Should().Be("owner A notes");
         rowA["score"].Should().Be(7.25m);
         rowA["is_active"].Should().Be(true);
-        ((DateTime)rowA["joined_on"]!).Should().BeCloseTo(joinedOn, TimeSpan.FromSeconds(1));
+        rowA["joined_on"].Should().Be(DateOnly.FromDateTime(joinedOn));
         rowA["tier"].Should().Be("Gold");
 
         var rowB = result.Value.ValuesByOwnerId[ownerWithNoValues.ToString()];
@@ -223,7 +223,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task CreateAndUpdate_ShouldRejectTheSameInvalidSelectOptionsPayload_Identically()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = ValuesEditor(tenantId);
+        var currentUser = ValuesEditor(tenantId).WithPermissions("custom-fields.update");
 
         // Case 1: a Select field submitted with no Options at all. Create must reject
         // with Required/optionsRequired; the identical submission through Update

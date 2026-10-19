@@ -161,4 +161,58 @@ public static class PostBuildInitialization
             }
         }
     }
+
+    /// <summary>
+    /// Idempotently ensures all module database schemas exist in the target database.
+    /// Runs on startup for both Monolith (Single-DB) and Microservice (Multi-DB) deployments.
+    /// In Single-DB mode, creates dedicated schemas (identity, venue, analytics, etc.) in the single physical DB.
+    /// In Multi-DB mode, creates the dedicated schema in each independent physical database.
+    /// </summary>
+    public static async Task InitializeDatabaseSchemasAsync(this WebApplication app)
+    {
+        var startupLogger = app.Services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("SCRIPE.Startup.Database");
+
+        using var scope = app.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+
+        var registry = sp.GetService<Core.Infrastructure.Outbox.OutboxContextRegistry>();
+        if (registry is null || registry.ContextTypes.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var contextType in registry.ContextTypes)
+        {
+            try
+            {
+                if (sp.GetService(contextType) is Core.Infrastructure.Database.BaseDbContext dbContext)
+                {
+                    await dbContext.EnsureSchemaCreatedAsync();
+                    startupLogger.LogDebug("Ensured schema exists for {ContextType}", contextType.Name);
+                }
+            }
+            catch (Exception ex)
+            {
+                startupLogger.LogWarning(ex, "Failed to ensure schema for {ContextType}. Startup will continue.", contextType.Name);
+            }
+        }
+
+        // Also ensure outbox and inbox tables exist in all schemas so CLI seeders and early writes succeed immediately
+        var outboxInitializer = sp.GetService<Core.Infrastructure.Outbox.OutboxTableInitializer>();
+        if (outboxInitializer is not null)
+        {
+            try
+            {
+                await outboxInitializer.EnsureAllTablesAsync();
+                startupLogger.LogInformation("Ensured outbox and inbox tables exist across all module schemas.");
+            }
+            catch (Exception ex)
+            {
+                startupLogger.LogWarning(ex, "Failed to ensure outbox tables during startup database initialization.");
+            }
+        }
+    }
 }
+

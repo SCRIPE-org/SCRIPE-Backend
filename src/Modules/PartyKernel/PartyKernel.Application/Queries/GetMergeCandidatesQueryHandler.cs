@@ -28,11 +28,18 @@ public sealed class GetMergeCandidatesQueryHandler
         GetMergeCandidatesQuery request,
         CancellationToken ct)
     {
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            ct);
+        var (items, totalCount) = request.PartyId.HasValue
+            ? await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.PartyId,
+                ct)
+            : await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                ct);
 
         var dtos = _mapper.Map<List<MergeCandidateListResponse>>(items);
         return new PagedResult<MergeCandidateListResponse>(

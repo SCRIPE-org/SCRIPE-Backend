@@ -13,23 +13,24 @@ Guid DuplicatePartyId,
 MergeCandidateStatus Status,
 decimal MatchScore,
 string? Reason
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];
+    public string RestrictableResource => "mergecandidates";
 }
 
 /// <summary>
 /// Update an existing mergeCandidate
 /// </summary>
 public sealed record UpdateMergeCandidateCommand(
-    string Id,
+    Guid Id,
     Guid PrimaryPartyId,
     Guid DuplicatePartyId,
     MergeCandidateStatus Status,
     decimal MatchScore,
     string? Reason
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
@@ -39,15 +40,9 @@ public sealed record UpdateMergeCandidateCommand(
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "mergecandidates" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
-    /// <c>Reason</c> (free-text notes).
-    ///
-    /// Accepted limitation: <c>Reason</c> is nullable and <c>UpdateMergeCandidateCommandHandler</c>
-    /// assigns it unconditionally with no <c>!= null</c> guard, so a caller restricted from
-    /// writing <c>Reason</c> can still send <c>null</c> to silently clear it -- indistinguishable
-    /// from ordinary patch-omission. Same trade-off <c>UpdateAdminCommand</c> documents for its
-    /// own patch-safe fields.
+    /// FLS write-path enforcement resource key -- matches the "mergecandidates" key. This full
+    /// replacement includes nullable Reason and default-valued status/score fields, so any
+    /// restriction on the resource blocks the whole write.
     /// </summary>
     public string RestrictableResource => "mergecandidates";
 }
@@ -55,7 +50,7 @@ public sealed record UpdateMergeCandidateCommand(
 /// <summary>
 /// Delete a mergeCandidate (soft delete)
 /// </summary>
-public sealed record DeleteMergeCandidateCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteMergeCandidateCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];

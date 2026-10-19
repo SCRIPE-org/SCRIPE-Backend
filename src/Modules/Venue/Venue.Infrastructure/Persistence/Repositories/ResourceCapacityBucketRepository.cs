@@ -49,17 +49,42 @@ public class ResourceCapacityBucketRepository : Repository<Entity, Guid>, IResou
         // SaveChangesAsync) so a subsequent TryApplyDeltaAsync in the SAME attempt can find the
         // row via ExecuteUpdateAsync, which bypasses the change tracker entirely.
         //
-        // Known limitation (documented, not fixed here): two concurrent transactions creating the
-        // SAME brand-new bucket for the first time race on the unique (TenantId, ResourceId,
-        // BucketStartUtc) index; the loser's SaveChangesAsync throws DbUpdateException. This
-        // narrow first-use-only race is not caught/retried here because safely doing so is
-        // provider-specific (a failed statement aborts the whole transaction on PostgreSQL until
-        // rollback, but not on SQL Server/Oracle) and cannot be validated without a live database
-        // in this Docker-less environment (D-06) — true concurrency behaviour is explicitly
-        // DEFERRED ENVIRONMENT VALIDATION. Once a bucket exists (the overwhelmingly common case
-        // after the very first booking against a resource/time-slot), this method never writes.
+        // A first-use race is arbitrated by the unique (TenantId, ResourceId, BucketStartUtc)
+        // index. If the insert loses, recovery below is allowed only when EF's transaction
+        // savepoint can isolate the failed SaveChanges and the committed row with this exact key
+        // is visible. Other failures and providers/transactions without savepoint support remain
+        // failures; callers can retry using their existing business-intent key.
         Context.Add(created);
-        await Context.SaveChangesAsync(ct);
+        try
+        {
+            await Context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException saveException)
+        {
+            // EF Core rolls a failed SaveChanges back to its transaction savepoint when the
+            // provider supports savepoints. Without that guarantee, the caller's transaction may
+            // be unusable (notably PostgreSQL), so leave the original failure visible.
+            var transaction = Context.Database.CurrentTransaction;
+            if (transaction is not null && !transaction.SupportsSavepoints)
+                throw;
+
+            // Only recover when this insert was among the failed entries and another context
+            // committed the same natural bucket key. This stays provider-neutral: the unique
+            // index arbitrates the race, and the exact persisted key proves the winner.
+            var failedBucketInsert = saveException.Entries.Any(entry => ReferenceEquals(entry.Entity, created));
+            if (!failedBucketInsert)
+                throw;
+
+            Context.Entry(created).State = EntityState.Detached;
+            var winner = await AsNoTracking().FirstOrDefaultAsync(
+                b => b.TenantId == tenantId && b.ResourceId == resourceId && b.BucketStartUtc == bucketStartUtc,
+                ct);
+            if (winner is null || winner.Id == created.Id)
+                throw;
+
+            return winner;
+        }
+
         Context.Entry(created).State = EntityState.Detached;
         return created;
     }

@@ -49,7 +49,7 @@ namespace Identity.Application.Services;
 /// </para>
 ///
 /// <para>
-/// THIS PROVIDER PUSHES THE SCOPE DOWN, unlike the Hrms and PartyKernel ones, because
+/// THIS PROVIDER PUSHES THE SCOPE DOWN because
 /// <see cref="IUserRepository.GetPagedAsync"/> already takes an <c>accessibleTenantIds</c> list — the
 /// same parameter <c>GetUsersQueryHandler</c> fills from <c>IDataScopeService</c>. Passing
 /// <see cref="EntityLookupScope.TenantIds"/> there costs nothing and buys an exact
@@ -57,18 +57,31 @@ namespace Identity.Application.Services;
 /// rather than on the page afterwards. It cannot widen anything: that method does not call
 /// <c>IgnoreQueryFilters</c>, so the ambient tenant filter still caps the result and an explicit list
 /// can only narrow within it. The registry re-checks every row regardless — this is the accuracy half
-/// of the contract, not the security half.
+/// of the contract. The registry rejects a contradictory out-of-scope page, while query-level scope
+/// protects count and page boundaries.
 /// </para>
 /// </summary>
-public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityLookupProvider
+public sealed class IdentityUserLookupProvider(
+    IUserRepository users,
+    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
 {
     public const string UserKey = "identity.user";
 
     public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
+    public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
+        if (restricted.Overlaps(UserSearchOrProjectionFields))
+        {
+            // The repository predicate reads Email as well as the displayed name and username.
+            // Any protected search/projection field therefore suppresses candidates and counts.
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         if (!string.Equals(request.EntityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
@@ -109,6 +122,12 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
     public async Task<EntityLookupRow?> ResolveAsync(
         string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
+        if (restricted.Overlaps(UserProjectionFields))
+        {
+            return null;
+        }
+
         if (!string.Equals(entityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase))
         {
             return null;
@@ -152,6 +171,20 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
         // row's REAL owner against the caller's tenant list -- "not platform-owned" is a weaker claim
         // and would stop being true the moment this provider grew a second key.
         user.TenantId);
+
+    private static readonly HashSet<string> UserProjectionFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(Domain.Entities.User.FirstName),
+        nameof(Domain.Entities.User.LastName),
+        nameof(Domain.Entities.User.Username),
+        nameof(Domain.Entities.User.IsActive),
+    };
+
+    private static readonly HashSet<string> UserSearchOrProjectionFields =
+        new(UserProjectionFields, StringComparer.OrdinalIgnoreCase)
+        {
+            nameof(Domain.Entities.User.Email),
+        };
 
     /// <summary>
     /// Never returns blank. Falls back through username before the id, unlike the staff/party

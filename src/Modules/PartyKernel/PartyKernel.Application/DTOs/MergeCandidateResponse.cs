@@ -5,8 +5,8 @@ namespace PartyKernel.Application.DTOs;
 /// </summary>
 public sealed record MergeCandidateResponse(
 string Id,
-Guid PrimaryPartyId,
-Guid DuplicatePartyId,
+string PrimaryPartyId,
+string DuplicatePartyId,
 string Status,
 decimal MatchScore,
 string? Reason,

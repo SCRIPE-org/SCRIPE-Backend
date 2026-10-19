@@ -13,13 +13,40 @@ namespace PartyKernel.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, IPartyRelationshipRepository
 {
+    /// <summary>
+    /// Creates a repository for tenant-scoped Party relationship persistence.
+    /// </summary>
+    /// <param name="context">The scoped PartyKernel persistence context.</param>
     public PartyRelationshipRepository(PartyKernelDbContext context)
     : base(context) { }
 
-    public async Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+    /// <summary>
+    /// Finds a relationship only while the relationship and both endpoint Parties remain visible.
+    /// </summary>
+    /// <param name="id">The relationship identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The visible relationship, or null when absent or either Party is deleted.</returns>
+    public override Task<PartyRelationship?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        DbSet.Where(relationship =>
+                !relationship.IsDeleted &&
+                !relationship.SourcePartyNavigation.IsDeleted &&
+                !relationship.TargetPartyNavigation.IsDeleted)
+            .FirstOrDefaultAsync(relationship => relationship.Id == id, ct);
+
+    public Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+          Guid tenantId,
           int page,
           int pageSize,
           string? search = null,
+          CancellationToken ct = default) =>
+        GetPagedAsync(tenantId, page, pageSize, search, null, ct);
+
+    public async Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+          Guid tenantId,
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
           CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -28,7 +55,17 @@ public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, 
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<PartyRelationship>());
+        var query = AsNoTracking()
+            .Where(new NotDeletedSpec<PartyRelationship>())
+            .Where(relationship => relationship.TenantId == tenantId)
+            .Where(relationship =>
+                !relationship.SourcePartyNavigation.IsDeleted &&
+                !relationship.TargetPartyNavigation.IsDeleted);
+
+        if (partyId.HasValue && partyId.Value != Guid.Empty)
+        {
+            query = query.Where(r => r.SourcePartyId == partyId.Value || r.TargetPartyId == partyId.Value);
+        }
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -46,3 +83,4 @@ public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, 
         return (items, totalCount);
     }
 }
+

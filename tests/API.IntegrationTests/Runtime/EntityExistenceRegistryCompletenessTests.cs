@@ -136,12 +136,12 @@ public sealed class EntityExistenceRegistryCompletenessTests
     /// </summary>
     private static List<IEntityLookupProvider> AllLookupProviders() =>
     [
-        new HrmsStaffLookupProvider(null!),
+        new HrmsStaffLookupProvider(null!, null!),
         new PartyPersonLookupProvider(null!),
-        new IdentityUserLookupProvider(null!),
-        new IdentityAdminLookupProvider(null!),
-        new OrganizationTeamLookupProvider(null!),
-        new OrganizationBranchLookupProvider(null!),
+        new IdentityUserLookupProvider(null!, null!),
+        new IdentityAdminLookupProvider(null!, null!),
+        new OrganizationTeamLookupProvider(null!, null!),
+        new OrganizationBranchLookupProvider(null!, null!),
     ];
 
     // Every IModulePermissionProvider behind a key BuildPopulatedTypeRegistry() can produce

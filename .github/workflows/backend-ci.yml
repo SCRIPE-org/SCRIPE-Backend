@@ -26,7 +26,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Verify Formatting
-        run: dotnet format SCRIPE-Backend.sln --verify-no-changes --verbosity diagnostic || echo "::warning::Format check found style deviations. Run 'dotnet format' locally."
+        run: dotnet format SCRIPE-Backend.slnx --verify-no-changes --verbosity diagnostic || echo "::warning::Format check found style deviations. Run 'dotnet format' locally."
 
   build-and-test:
     name: Build & Unit Tests
@@ -49,10 +49,10 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Restore Dependencies
-        run: dotnet restore SCRIPE-Backend.sln
+        run: dotnet restore SCRIPE-Backend.slnx
 
       - name: Build Solution
-        run: dotnet build SCRIPE-Backend.sln --no-restore --configuration Release
+        run: dotnet build SCRIPE-Backend.slnx --no-restore --configuration Release
 
       - name: Run Unit & Application Tests
         shell: bash

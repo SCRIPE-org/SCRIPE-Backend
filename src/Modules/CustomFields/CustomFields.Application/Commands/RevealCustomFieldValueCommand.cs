@@ -13,7 +13,10 @@ public sealed record RevealCustomFieldValueCommand(
     string EntityTypeKey,
     string OwnerId,
     string FieldKey
-) : ICommand<RevealCustomFieldValueResponse>;
+) : ICommand<RevealCustomFieldValueResponse>, IRequireFeature
+{
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}
 
 /// <summary>
 /// Response containing the unmasked, decrypted custom field value.

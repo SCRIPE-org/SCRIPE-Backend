@@ -18,6 +18,17 @@ public static class CoreServiceRegistration
     /// </summary>
     public static void RegisterCoreServices(this WebApplicationBuilder builder)
     {
+        if (builder.Environment.IsProduction() &&
+            !string.Equals(
+                builder.Configuration["Cache:Mode"],
+                "Redis",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Production requires Cache:Mode=Redis for cross-instance replay protection; " +
+                "in-memory cache is limited to local and test environments.");
+        }
+
         // Register API project generated handlers and metadata
         builder.Services.AddAstraFlowGeneratedMediatorRegistrations();
         builder.Services.AddAstraFlowGeneratedMapperMetadata();

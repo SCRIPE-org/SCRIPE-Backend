@@ -21,6 +21,7 @@ public sealed class CreateBookingDraftCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IBookingIdempotencyRecordRepository _idempotencyRepository = Substitute.For<IBookingIdempotencyRecordRepository>();
     private readonly CreateBookingDraftCommandHandler _handler;
 
     private readonly Guid _tenantId = Guid.NewGuid();
@@ -48,14 +49,17 @@ public sealed class CreateBookingDraftCommandHandlerTests
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
 
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _idempotencyRepository.GetAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((BookingIdempotencyRecord?)null);
 
         _handler = new CreateBookingDraftCommandHandler(
             _reservationRepository, _resourceRepository, _historyRepository, _partyReader,
-            _idEncryption, _unitOfWork, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(), _featureChecker);
+            _idEncryption, _unitOfWork, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(),
+            _featureChecker, _idempotencyRepository);
     }
 
     private static CreateBookingDraftCommand ValidCommand(
-        string? bookerPartyId = null, string? payerPartyId = null, int quantity = 1) =>
+        string? bookerPartyId = null, string? payerPartyId = null, int quantity = 1, string? idempotencyKey = null) =>
         new(
             "encrypted-resource-id",
             "encrypted-customer-id",
@@ -63,7 +67,8 @@ public sealed class CreateBookingDraftCommandHandlerTests
             payerPartyId,
             new DateTime(2026, 3, 1, 9, 0, 0, DateTimeKind.Utc),
             new DateTime(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc),
-            quantity);
+            quantity,
+            idempotencyKey);
 
     [Fact]
     public async Task Handle_ShouldCreateDraftReservation_WhenRequestIsValid()
@@ -87,6 +92,86 @@ public sealed class CreateBookingDraftCommandHandlerTests
             Arg.Is<BookingStatusHistory>(h => h.ToStatus == ReservationStatus.Draft && h.FromStatus == null && h.TransitionCode == "T01"),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ReplaysDraftReceipt_ForSameKeyAndPayload()
+    {
+        BookingIdempotencyRecord? receipt = null;
+        await _idempotencyRepository.AddAsync(
+            Arg.Do<BookingIdempotencyRecord>(record => receipt = record), Arg.Any<CancellationToken>());
+        _idempotencyRepository.GetAsync(
+                "ResourceSchedulingBooking.CreateBookingDraft", "draft-intent", Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(receipt));
+        var command = ValidCommand(idempotencyKey: "draft-intent");
+
+        var first = await _handler.Handle(command, CancellationToken.None);
+        var replay = await _handler.Handle(command, CancellationToken.None);
+
+        first.IsSuccess.Should().BeTrue();
+        replay.IsSuccess.Should().BeTrue();
+        replay.Value.Should().Be(first.Value);
+        await _reservationRepository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _historyRepository.Received(1).AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsDifferentPayloadForPreviouslyUsedKey()
+    {
+        BookingIdempotencyRecord? receipt = null;
+        await _idempotencyRepository.AddAsync(
+            Arg.Do<BookingIdempotencyRecord>(record => receipt = record), Arg.Any<CancellationToken>());
+        _idempotencyRepository.GetAsync(
+                "ResourceSchedulingBooking.CreateBookingDraft", "draft-intent", Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(receipt));
+        var command = ValidCommand(idempotencyKey: "draft-intent");
+        (await _handler.Handle(command, CancellationToken.None)).IsSuccess.Should().BeTrue();
+
+        var replay = await _handler.Handle(command with { Quantity = 2 }, CancellationToken.None);
+
+        replay.IsSuccess.Should().BeFalse();
+        replay.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await _reservationRepository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RecoversFromConcurrentReceiptWinner_OnlyWhenCommittedMatchingReceiptExists()
+    {
+        BookingIdempotencyRecord? receipt = null;
+        var lookupCount = 0;
+        await _idempotencyRepository.AddAsync(
+            Arg.Do<BookingIdempotencyRecord>(record => receipt = record), Arg.Any<CancellationToken>());
+        _idempotencyRepository.GetAsync(
+                "ResourceSchedulingBooking.CreateBookingDraft", "draft-intent", Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(++lookupCount == 1 ? null : receipt));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(new InvalidOperationException("simulated receipt uniqueness race")));
+
+        var result = await _handler.Handle(ValidCommand(idempotencyKey: "draft-intent"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("encrypted-reservation-id");
+        _unitOfWork.Received(1).ClearTrackingAfterFailedSave();
+        await _reservationRepository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RethrowsSaveFailure_WhenNoCommittedReceiptCanBeReplayed()
+    {
+        var saveFailure = new InvalidOperationException("unrelated persistence failure");
+        _idempotencyRepository.GetAsync(
+                "ResourceSchedulingBooking.CreateBookingDraft", "draft-intent", Arg.Any<CancellationToken>())
+            .Returns((BookingIdempotencyRecord?)null);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(saveFailure));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _handler.Handle(
+            ValidCommand(idempotencyKey: "draft-intent"), CancellationToken.None));
+
+        exception.Should().BeSameAs(saveFailure);
+        _unitOfWork.Received(1).ClearTrackingAfterFailedSave();
     }
 
     [Fact]

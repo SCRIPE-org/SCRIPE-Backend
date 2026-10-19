@@ -145,13 +145,18 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
             // ── Context Scope Filtering ───────────────────────────────────────────────────
             // Only return workspaces appropriate for the current context:
-            //   Platform (no tenant): Both + PlatformOnly
+            //   Platform (no tenant): Both + PlatformOnly (+ TenantOnly module workspaces if billing-capable admin)
             //   Tenant (drilled/native): Both + TenantOnly
             var hasTenantContext = adminTenantId.HasValue;
+            var canManageSubscriptions = isSuperAdmin
+                || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
+
             var contextFiltered = ordered.Where(w =>
                 w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
                 (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
-                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly)
+                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly) ||
+                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
+                    && w.Type == Identity.Domain.Entities.WorkspaceType.Module && canManageSubscriptions)
             ).ToList();
 
             // ── Pre-compute module unlock status (async) ──────────────────────────────
@@ -191,10 +196,6 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
             // ── Build WorkspaceGroups with 5-Gate Pipeline ────────────────────────────
-            // Can this admin manage subscriptions? (determines locked workspace visibility)
-            var canManageSubscriptions = isSuperAdmin
-                || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
-
             var workspaceGroups = new List<WorkspaceMenuGroup>();
 
             foreach (var w in contextFiltered)

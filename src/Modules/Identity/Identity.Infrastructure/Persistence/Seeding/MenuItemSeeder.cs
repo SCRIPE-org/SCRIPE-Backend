@@ -85,6 +85,9 @@ public static class MenuItemSeeder
 
         // Targeted migration: safely retire legacy "dashboard" in admin workspace
         await MigrateLegacyDashboardMenuItemAsync(context, logger, ct);
+
+        // Targeted migration: safely retire legacy raw join-table items in party-kernel workspace
+        await RetireLegacyPartyKernelMenuItemsAsync(context, logger, ct);
     }
 
     // ── Counter class (ref ints not allowed in async methods in C#) ──
@@ -296,5 +299,90 @@ public static class MenuItemSeeder
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation("Legacy dashboard menu migration complete in admin workspace.");
+    }
+
+    /// <summary>
+    /// Safely retires the 6 raw join-table CRUD menu items in the "party-kernel" workspace
+    /// and ensures roles with access to "parties" also receive access to "contacts-overview".
+    /// </summary>
+    public static async Task RetireLegacyPartyKernelMenuItemsAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var partyWorkspace = await context.Workspaces
+            .AsNoTracking()
+            .FirstOrDefaultAsync(w => w.Key.ToLower() == "party-kernel", ct);
+
+        if (partyWorkspace == null) return;
+
+        var overviewItem = await context.MenuItems
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(m => m.WorkspaceId == partyWorkspace.Id && m.Slug.ToLower() == "contacts-overview" && !m.IsDeleted, ct);
+
+        var directoryItem = await context.MenuItems
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(m => m.WorkspaceId == partyWorkspace.Id && m.Slug.ToLower() == "parties" && !m.IsDeleted, ct);
+
+        var retiredSlugs = new[]
+        {
+            "party-people",
+            "party-organizations",
+            "party-roles",
+            "party-relationships",
+            "contact-points",
+            "merge-candidates"
+        };
+
+        var legacyItems = await context.MenuItems
+            .IgnoreQueryFilters()
+            .Where(m => m.WorkspaceId == partyWorkspace.Id && m.IsSystem && retiredSlugs.Contains(m.Slug.ToLower()) && !m.IsDeleted)
+            .ToListAsync(ct);
+
+        var changed = false;
+
+        foreach (var legacyItem in legacyItems)
+        {
+            legacyItem.IsActive = false;
+            legacyItem.IsDeleted = true;
+            legacyItem.DeletedAt = DateTime.UtcNow;
+            changed = true;
+        }
+
+        if (overviewItem != null && directoryItem != null)
+        {
+            var directoryRoles = await context.RoleMenuItems
+                .IgnoreQueryFilters()
+                .Where(rm => rm.MenuItemId == directoryItem.Id && !rm.IsDeleted)
+                .Select(rm => rm.RoleId)
+                .Distinct()
+                .ToListAsync(ct);
+
+            foreach (var roleId in directoryRoles)
+            {
+                var hasOverview = await context.RoleMenuItems
+                    .IgnoreQueryFilters()
+                    .AnyAsync(rm => rm.RoleId == roleId && rm.MenuItemId == overviewItem.Id && !rm.IsDeleted, ct);
+
+                if (!hasOverview)
+                {
+                    await context.RoleMenuItems.AddAsync(new RoleMenuItem
+                    {
+                        Id = Guid.NewGuid(),
+                        RoleId = roleId,
+                        MenuItemId = overviewItem.Id,
+                        CreatedAt = DateTime.UtcNow
+                    }, ct);
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            await context.SaveChangesAsync(ct);
+            logger.LogInformation("PartyKernel menu reconciliation complete: retired {Count} raw join-table items.", legacyItems.Count);
+        }
     }
 }

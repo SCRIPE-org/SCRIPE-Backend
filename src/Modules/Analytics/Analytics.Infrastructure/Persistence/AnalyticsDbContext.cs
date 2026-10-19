@@ -21,10 +21,14 @@ public abstract class AnalyticsDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "Analytics";
+
+    /// <summary>
+    /// Dedicated schema for the Analytics module (default: "analytics").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "analytics";
 
     public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
     public DbSet<AnalyticsDailyMetric> AnalyticsDailyMetrics => Set<AnalyticsDailyMetric>();

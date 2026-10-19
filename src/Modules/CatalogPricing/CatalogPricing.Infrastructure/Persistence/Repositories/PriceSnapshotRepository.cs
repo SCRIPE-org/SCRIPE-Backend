@@ -15,7 +15,10 @@ public sealed class PriceSnapshotRepository : Repository<PriceSnapshot, Guid>, I
     }
 
     public Task<PriceSnapshot?> GetByCaptureIdempotencyKeyAsync(
+        Guid tenantId,
         string captureIdempotencyKey,
         CancellationToken ct = default) =>
-        AsNoTracking().FirstOrDefaultAsync(entity => entity.CaptureIdempotencyKey == captureIdempotencyKey, ct);
+        AsNoTracking().FirstOrDefaultAsync(
+            entity => entity.TenantId == tenantId && entity.CaptureIdempotencyKey == captureIdempotencyKey,
+            ct);
 }

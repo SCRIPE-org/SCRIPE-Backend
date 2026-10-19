@@ -12,5 +12,6 @@ public sealed class UpdatePartyRelationshipCommandValidator : AbstractValidator<
         RuleFor(v => v.Id).NotEmpty();
         RuleFor(v => v.SourcePartyId).NotEmpty();
         RuleFor(v => v.TargetPartyId).NotEmpty();
+        RuleFor(v => v.RelationshipType).IsInEnum();
     }
 }

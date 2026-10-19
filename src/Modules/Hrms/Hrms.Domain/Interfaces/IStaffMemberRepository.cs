@@ -18,4 +18,16 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
           string? sortBy = null,
           string? sortDirection = null,
           CancellationToken ct = default);
+
+    /// <summary>Lookup-specific page with the resolved tenant predicate applied before count and paging.</summary>
+    Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetLookupPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        IReadOnlyList<Guid>? tenantIds,
+        bool includePlatformRows,
+        IReadOnlyList<string>? emailSearchAliases = null,
+        CancellationToken ct = default);
 }

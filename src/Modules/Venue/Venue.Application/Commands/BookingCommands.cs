@@ -11,7 +11,8 @@ namespace Venue.Application.Commands;
 /// <paramref name="PayerPartyId"/> default to <paramref name="CustomerPartyId"/> when omitted —
 /// the common case where the customer books and pays for themself; pass them explicitly when the
 /// booker or payer is a distinct Party (Release 1 mandatory scenario: guardian and payer as
-/// different parties).
+/// different parties). When supplied, <paramref name="IdempotencyKey"/> binds this draft intent
+/// to one durable Venue receipt; reusing it with different draft data returns a conflict.
 /// </summary>
 public sealed record CreateBookingDraftCommand(
     string ResourceId,
@@ -20,7 +21,8 @@ public sealed record CreateBookingDraftCommand(
     string? PayerPartyId,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
-    int Quantity
+    int Quantity,
+    string? IdempotencyKey = null
 ) : ICommand<string>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";

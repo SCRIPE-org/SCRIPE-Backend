@@ -12,13 +12,14 @@ namespace PartyKernel.Application.Queries;
 public sealed record GetPartyRelationshipsQuery(
 int Page = 1,
 int PageSize = 20,
-string? Search = null
+string? Search = null,
+Guid? PartyId = null
 ) : IQuery<Result<PagedResult<PartyRelationshipListResponse>>>;
 
 /// <summary>
 /// Get partyRelationship by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetPartyRelationshipByIdQuery(string Id) : IQuery<Result<PartyRelationshipResponse>>, ICacheable
+public sealed record GetPartyRelationshipByIdQuery(Guid Id) : IQuery<Result<PartyRelationshipResponse>>, ICacheable
 {
     public string CacheKey => $"PartyRelationships:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

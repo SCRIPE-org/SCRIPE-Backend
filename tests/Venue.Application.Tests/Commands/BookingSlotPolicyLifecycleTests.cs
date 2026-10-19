@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -104,7 +107,7 @@ public sealed class BookingSlotPolicyLifecycleTests
         var handler = new CreateBookingDraftCommandHandler(
             _reservationRepo, _resourceRepo, _historyRepo, _partyReader,
             _ids, _uow, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(),
-            _features, _slotValidator);
+            _features, _idempotencyRepo, _slotValidator);
 
         var startUtc = new DateTime(2026, 10, 10, 13, 0, 0, DateTimeKind.Utc);
         var endUtc = new DateTime(2026, 10, 10, 14, 0, 0, DateTimeKind.Utc);
@@ -121,7 +124,7 @@ public sealed class BookingSlotPolicyLifecycleTests
         var handler = new CreateBookingDraftCommandHandler(
             _reservationRepo, _resourceRepo, _historyRepo, _partyReader,
             _ids, _uow, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(),
-            _features, _slotValidator);
+            _features, _idempotencyRepo, _slotValidator);
 
         // 13:15 is unaligned for a 60-min start grid
         var startUtc = new DateTime(2026, 10, 10, 13, 15, 0, DateTimeKind.Utc);
@@ -140,7 +143,7 @@ public sealed class BookingSlotPolicyLifecycleTests
         var handler = new CreateBookingDraftCommandHandler(
             _reservationRepo, _resourceRepo, _historyRepo, _partyReader,
             _ids, _uow, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(),
-            _features, _slotValidator);
+            _features, _idempotencyRepo, _slotValidator);
 
         // 90 minutes requested on single-slot 60m resource
         var startUtc = new DateTime(2026, 10, 10, 13, 0, 0, DateTimeKind.Utc);
@@ -305,5 +308,133 @@ public sealed class BookingSlotPolicyLifecycleTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal("booking.slotDurationInvalid", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task ChangeResource_ReplayDoesNotReturnCachedResult_AfterCurrentScopeIsRevoked()
+    {
+        var reservationId = Guid.NewGuid();
+        var targetResourceId = Guid.NewGuid();
+        _ids.TryDecrypt("resv-confirmed").Returns(reservationId);
+        _ids.TryDecrypt("res-target").Returns(targetResourceId);
+        _ids.TryDecrypt("encrypted-id").Returns(reservationId);
+        var reservation = new Reservation
+        {
+            Id = reservationId,
+            TenantId = _tenantId,
+            ResourceId = _resourceId,
+            RequestedStartUtc = new DateTime(2026, 10, 10, 13, 0, 0, DateTimeKind.Utc),
+            RequestedEndUtc = new DateTime(2026, 10, 10, 14, 0, 0, DateTimeKind.Utc),
+            Quantity = 1,
+        };
+        SetStatus(reservation, ReservationStatus.Confirmed);
+        _reservationRepo.GetByIdAsync(reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _resourceRepo.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>()).Returns(_resource60);
+        _resourceRepo.GetByIdAsync(targetResourceId, Arg.Any<CancellationToken>()).Returns(new SchedulableResource
+        {
+            Id = targetResourceId,
+            TenantId = _tenantId,
+            FacilityResourceProfileId = Guid.NewGuid(),
+            Name = "Target resource",
+        });
+        _idempotencyRepo.GetAsync("ResourceSchedulingBooking.ChangeReservationResource", "change-key-1", Arg.Any<CancellationToken>())
+            .Returns(BookingIdempotencyRecordMapper.ToRecord(
+                _tenantId,
+                "ResourceSchedulingBooking.ChangeReservationResource",
+                "change-key-1",
+                Result.Success(new ReservationLifecycleActionResult("encrypted-id", ReservationStatus.Confirmed.ToString()))));
+
+        var handler = new ChangeReservationResourceCommandHandler(
+            _reservationRepo, _resourceRepo, _idempotencyRepo, _historyRepo,
+            _ledgerRepo, _availabilityProjectionResolver, _transfer, _ids, _uow,
+            _l, _currentUser, NullLogger<ChangeReservationResourceCommandHandler>.Instance,
+            VenueOperationalScopeGuardTestDouble.Deny(), _priceSnapshots, _slotValidator);
+        var command = new ChangeReservationResourceCommand(
+            "resv-confirmed",
+            "res-target",
+            new DateTime(2026, 10, 10, 15, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 10, 10, 16, 0, 0, DateTimeKind.Utc),
+            "change-key-1",
+            null);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorCodes.NotFound, result.Error.Code);
+        await _idempotencyRepo.DidNotReceive().GetAsync(
+            "ResourceSchedulingBooking.ChangeReservationResource", "change-key-1", Arg.Any<CancellationToken>());
+        await _reservationRepo.DidNotReceive().TryUpdateConfirmedAllocationAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+            Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangeResource_ReplayConflicts_WhenSameKeyUsesDifferentInterval()
+    {
+        var reservationId = Guid.NewGuid();
+        var targetResourceId = Guid.NewGuid();
+        _ids.TryDecrypt("resv-confirmed").Returns(reservationId);
+        _ids.TryDecrypt("res-target").Returns(targetResourceId);
+        var start = new DateTime(2026, 10, 10, 13, 0, 0, DateTimeKind.Utc);
+        var end = new DateTime(2026, 10, 10, 14, 0, 0, DateTimeKind.Utc);
+        var reservation = new Reservation
+        {
+            Id = reservationId,
+            TenantId = _tenantId,
+            ResourceId = _resourceId,
+            RequestedStartUtc = start,
+            RequestedEndUtc = end,
+            Quantity = 1,
+        };
+        SetStatus(reservation, ReservationStatus.Confirmed);
+        _reservationRepo.GetByIdAsync(reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _resourceRepo.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>()).Returns(_resource60);
+        _resourceRepo.GetByIdAsync(targetResourceId, Arg.Any<CancellationToken>()).Returns(new SchedulableResource
+        {
+            Id = targetResourceId,
+            TenantId = _tenantId,
+            FacilityResourceProfileId = Guid.NewGuid(),
+            Name = "Target resource",
+        });
+        var canonical = $"change-v1\n{reservationId:N}\n{targetResourceId:N}\n{start.Ticks}\n{end.Ticks}\n-";
+        var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+        _idempotencyRepo.GetAsync(
+                "ResourceSchedulingBooking.ChangeReservationResource", "change-key-1", Arg.Any<CancellationToken>())
+            .Returns(new BookingIdempotencyRecord
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OperationName = "ResourceSchedulingBooking.ChangeReservationResource",
+                Key = "change-key-1",
+                IsSuccess = true,
+                ValueTypeName = "Venue.Application.Commands.ConfirmedReservationChangeCommandHandlerBase+ChangeIdempotencyReceipt",
+                ValueJson = JsonSerializer.Serialize(new
+                {
+                    FingerprintVersion = 1,
+                    RequestFingerprint = fingerprint,
+                    Result = new ReservationLifecycleActionResult("encrypted-id", ReservationStatus.Confirmed.ToString()),
+                }),
+            });
+
+        var handler = new ChangeReservationResourceCommandHandler(
+            _reservationRepo, _resourceRepo, _idempotencyRepo, _historyRepo,
+            _ledgerRepo, _availabilityProjectionResolver, _transfer, _ids, _uow,
+            _l, _currentUser, NullLogger<ChangeReservationResourceCommandHandler>.Instance,
+            VenueOperationalScopeGuardTestDouble.Allow(), _priceSnapshots, _slotValidator);
+        var command = new ChangeReservationResourceCommand(
+            "resv-confirmed",
+            "res-target",
+            start.AddMinutes(15),
+            end.AddMinutes(15),
+            "change-key-1",
+            null);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorCodes.OperationConflict, result.Error.Code);
+        await _reservationRepo.DidNotReceive().TryUpdateConfirmedAllocationAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+            Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 }

@@ -5,6 +5,7 @@ using Core.Domain.Events;
 using Microsoft.Extensions.Logging;
 using NSubstitute.ExceptionExtensions;
 using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
 using Venue.Application.Commands;
 using Venue.Application.Services;
 using Venue.Domain.Entities;
@@ -97,18 +98,24 @@ public sealed class ConfirmReservationCommandHandlerTests
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
 
-        _handler = new ConfirmReservationCommandHandler(
-            _reservationRepository, _bookingHoldRepository, _idempotencyRepository, _historyRepository,
-            _ledgerRepository, _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _clock, _logger,
-            _resourceRepository, VenueOperationalScopeGuardTestDouble.Allow(), _priceSnapshots);
+        _handler = CreateHandler(VenueOperationalScopeGuardTestDouble.Allow());
     }
 
-    private Reservation HeldReservation(ReservationStatus status = ReservationStatus.Held)
+    private ConfirmReservationCommandHandler CreateHandler(VenueOperationalScopeGuard scope) =>
+        new(
+            _reservationRepository, _bookingHoldRepository, _idempotencyRepository, _historyRepository,
+            _ledgerRepository, _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _clock, _logger,
+            _resourceRepository, scope, _priceSnapshots);
+
+    private Reservation HeldReservation(
+        ReservationStatus status = ReservationStatus.Held,
+        Guid? id = null,
+        Guid? tenantId = null)
     {
         var reservation = new Reservation
         {
-            Id = _reservationId,
-            TenantId = _tenantId,
+            Id = id ?? _reservationId,
+            TenantId = tenantId ?? _tenantId,
             ResourceId = _resourceId,
             ReservationNumber = "RES-20260301-ABC123",
             PayerPartyId = Guid.NewGuid(),
@@ -420,6 +427,115 @@ public sealed class ConfirmReservationCommandHandlerTests
             Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
         await _quotaCounterService.DidNotReceive().ConfirmReservationAsync(
             Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _resourceRepository.Received(1).GetByIdAsync(_resourceId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DeniesCachedReplay_WhenCurrentOperationalScopeWasRevoked()
+    {
+        var cached = BookingIdempotencyRecordMapper.ToRecord(
+            _tenantId, OperationName, IdemKey,
+            Result.Success(new ConfirmReservationResult("encrypted-reservation-id", "encrypted-hold-id")));
+        _idempotencyRepository.GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>()).Returns(cached);
+        var handler = CreateHandler(VenueOperationalScopeGuardTestDouble.Deny());
+
+        var result = await handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _idempotencyRepository.DidNotReceive().GetAsync(
+            OperationName, IdemKey, Arg.Any<CancellationToken>());
+        await _bookingHoldRepository.DidNotReceive().TryConvertAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DoesNotReadCachedReceipt_ForReservationOutsideCurrentTenant()
+    {
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(HeldReservation(tenantId: Guid.NewGuid()));
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _idempotencyRepository.DidNotReceive().GetAsync(
+            OperationName, IdemKey, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ConflictsCachedReplay_WhenKeyIsReusedForAnotherReservation()
+    {
+        var otherReservationId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("other-encrypted-reservation-id").Returns(otherReservationId);
+        _reservationRepository.GetByIdAsync(otherReservationId, Arg.Any<CancellationToken>())
+            .Returns(HeldReservation(id: otherReservationId));
+        var cached = BookingIdempotencyRecordMapper.ToRecord(
+            _tenantId, OperationName, IdemKey,
+            Result.Success(new ConfirmReservationResult("encrypted-reservation-id", "encrypted-hold-id")));
+        _idempotencyRepository.GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>()).Returns(cached);
+
+        var result = await _handler.Handle(
+            new ConfirmReservationCommand("other-encrypted-reservation-id", IdemKey, "encrypted-quote-id"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await _bookingHoldRepository.DidNotReceive().TryConvertAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ConflictsCachedReplay_WhenSameReservationKeyUsesAnotherPriceQuote()
+    {
+        BookingIdempotencyRecord? persistedReceipt = null;
+        await _idempotencyRepository.AddAsync(
+            Arg.Do<BookingIdempotencyRecord>(record => persistedReceipt = record),
+            Arg.Any<CancellationToken>());
+
+        var first = await _handler.Handle(Command(), CancellationToken.None);
+        first.IsSuccess.Should().BeTrue();
+        persistedReceipt.Should().NotBeNull();
+
+        _idempotencyRepository.GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>())
+            .Returns(_ => persistedReceipt);
+        _idEncryption.TryDecrypt("different-encrypted-quote-id").Returns(Guid.NewGuid());
+
+        var replay = await _handler.Handle(
+            new ConfirmReservationCommand("encrypted-reservation-id", IdemKey, "different-encrypted-quote-id"),
+            CancellationToken.None);
+
+        replay.IsSuccess.Should().BeFalse();
+        replay.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await _bookingHoldRepository.Received(1).TryConvertAsync(
+            _tenantId, _holdId, NowUtc, Arg.Any<CancellationToken>());
+        await _quotaCounterService.Received(1).ConfirmReservationAsync(
+            _tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ReplaysWinnerAfterLosingHoldCompareAndSwap()
+    {
+        BookingIdempotencyRecord? persistedReceipt = null;
+        await _idempotencyRepository.AddAsync(
+            Arg.Do<BookingIdempotencyRecord>(record => persistedReceipt = record),
+            Arg.Any<CancellationToken>());
+
+        var first = await _handler.Handle(Command(), CancellationToken.None);
+        first.IsSuccess.Should().BeTrue();
+        persistedReceipt.Should().NotBeNull();
+
+        _bookingHoldRepository.TryConvertAsync(_tenantId, _holdId, NowUtc, Arg.Any<CancellationToken>()).Returns(0);
+        _idempotencyRepository.GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>())
+            .Returns((BookingIdempotencyRecord?)null, persistedReceipt);
+
+        var replay = await _handler.Handle(Command(), CancellationToken.None);
+
+        replay.IsSuccess.Should().BeTrue();
+        replay.Value.Should().BeEquivalentTo(first.Value);
+        await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
+        await _quotaCounterService.Received(1).ConfirmReservationAsync(
+            _tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
     }
 
     [Fact]

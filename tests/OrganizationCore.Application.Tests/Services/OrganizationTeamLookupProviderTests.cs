@@ -19,9 +19,8 @@ namespace OrganizationCore.Application.Tests.Services;
 /// reports a nullable <c>TenantId</c>, the real <see cref="EntityLookupRegistry"/> refuses rows outside
 /// the caller's scope, and "a platform-owned team never reaches a tenant caller's dropdown" is the
 /// conjunction of the two. <c>Team.TenantId</c> is <c>Guid?</c> and <c>Team</c> is
-/// <c>ITenantAwareEntity</c>, so the ambient filter (<c>TenantId == null || TenantId ==
-/// CurrentTenantId</c>) really does admit such a row to every tenant -- this is not a hypothetical
-/// shape.
+/// <c>ITenantAwareEntity</c>, so the provider must preserve the row's nullable tenant identity for the
+/// registry's final scope check.
 /// </para>
 ///
 /// <para>
@@ -46,12 +45,15 @@ public class OrganizationTeamLookupProviderTests
         EntityLookupScope.ForTenants([CallerTenant]);
 
     private readonly ITeamRepository _teams = Substitute.For<ITeamRepository>();
+    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
     private readonly IEntityTypeRegistry _entityTypes = new EntityTypeRegistry();
 
     public OrganizationTeamLookupProviderTests()
     {
+        _restrictedFields.GetRestrictedFieldsAsync(TeamResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         _entityTypes.Register(TeamKey, "OrganizationCore", "Team", "الفريق", TeamResource,
             hasFrontendScreen: false);
 
@@ -62,7 +64,11 @@ public class OrganizationTeamLookupProviderTests
         ScopedTo(DataScope.OwnTenant, CallerTenant);
     }
 
-    private OrganizationTeamLookupProvider Provider() => new(_teams);
+    private OrganizationTeamLookupProvider Provider() => new(_teams, _restrictedFields);
+
+    private void Restrict(params string[] fields) =>
+        _restrictedFields.GetRestrictedFieldsAsync(TeamResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
 
     private EntityLookupRegistry Registry() => new(
         [Provider()], _entityTypes, _currentUser, _dataScope,
@@ -94,7 +100,7 @@ public class OrganizationTeamLookupProviderTests
             IsActive = true,
         };
 
-    /// <summary>A platform-owned team: the row the ambient filter admits to every tenant.</summary>
+    /// <summary>A platform-owned team used to test the registry's scope recheck.</summary>
     private static Team PlatformTeam(string name = "Platform Template Squad")
     {
         var team = MakeTeam(name);
@@ -105,8 +111,9 @@ public class OrganizationTeamLookupProviderTests
     private void Paged(params Team[] items) => Paged(items.Length, items);
 
     private void Paged(int totalCount, params Team[] items) =>
-        _teams.GetPagedAsync(
-                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _teams.GetLookupPagedAsync(
+                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Team>)items, totalCount));
 
     // ── The provider's own contract ───────────────────────────────────────────────────────────
@@ -121,7 +128,7 @@ public class OrganizationTeamLookupProviderTests
     }
 
     [Fact]
-    public async Task It_reads_through_the_repository_the_teams_list_screen_uses()
+    public async Task It_pushes_the_authorized_tenant_scope_into_the_repository_query()
     {
         // The same ITeamRepository.GetPagedAsync call GetTeamsQueryHandler makes, with the caller's own
         // page, size and search passed straight through. One query means the picker cannot drift wider
@@ -130,7 +137,9 @@ public class OrganizationTeamLookupProviderTests
 
         await Provider().SearchAsync(new EntityLookupRequest(TeamKey, "und", 2, 15), TenantScope, default);
 
-        await _teams.Received(1).GetPagedAsync(2, 15, "und", Arg.Any<CancellationToken>());
+        await _teams.Received(1).GetLookupPagedAsync(
+            2, 15, "und", Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { CallerTenant })),
+            false, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -180,8 +189,9 @@ public class OrganizationTeamLookupProviderTests
             new EntityLookupRequest("organization.branch", null, 1, 20), TenantScope, default);
 
         page.Items.Should().BeEmpty();
-        await _teams.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _teams.DidNotReceive().GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -203,6 +213,38 @@ public class OrganizationTeamLookupProviderTests
     }
 
     // ── What the projection may and may not carry ─────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(nameof(Team.Name))]
+    [InlineData(nameof(Team.IsActive))]
+    public async Task Search_fails_closed_before_matching_or_counting_restricted_lookup_fields(string field)
+    {
+        Restrict(field);
+        Paged(MakeTeam("Restricted Team"));
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(TeamKey, "restricted", 1, 20), TenantScope, default);
+
+        page.Items.Should().BeEmpty();
+        page.TotalCount.Should().Be(0);
+        await _teams.DidNotReceive().GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Resolve_does_not_return_a_display_label_when_team_name_is_restricted()
+    {
+        Restrict(nameof(Team.Name));
+        var team = MakeTeam();
+        _teams.GetLookupByIdAsync(team.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(team);
+
+        var row = await Provider().ResolveAsync(TeamKey, team.Id, TenantScope, default);
+
+        row.Should().BeNull();
+        await _teams.DidNotReceive().GetLookupByIdAsync(
+            Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public async Task It_projects_the_name_and_no_secondary_line()
@@ -277,14 +319,15 @@ public class OrganizationTeamLookupProviderTests
     public async Task Resolve_reads_through_the_same_repository_and_projects_the_same_shape()
     {
         var team = MakeTeam("Under 17 Squad");
-        _teams.GetByIdAsync(team.Id, Arg.Any<CancellationToken>()).Returns(team);
+        _teams.GetLookupByIdAsync(team.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(team);
         Paged(team);
 
         var pagedItem = (await Provider().SearchAsync(
             new EntityLookupRequest(TeamKey, null, 1, 20), TenantScope, default)).Items[0].Item;
         var resolvedItem = (await Provider().ResolveAsync(TeamKey, team.Id, TenantScope, default))!.Item;
 
-        await _teams.Received(1).GetByIdAsync(team.Id, Arg.Any<CancellationToken>());
+        await _teams.Received(1).GetLookupByIdAsync(
+            team.Id, TenantScope.TenantIds, Arg.Any<CancellationToken>());
 
         // Asserts the observable consequence of both paths sharing one Project method, so splitting them
         // into two inline projections has to break a test rather than merely look different.
@@ -295,19 +338,19 @@ public class OrganizationTeamLookupProviderTests
     public async Task Resolve_reports_the_tenant_that_owns_the_row_too()
     {
         var team = PlatformTeam();
-        _teams.GetByIdAsync(team.Id, Arg.Any<CancellationToken>()).Returns(team);
+        _teams.GetLookupByIdAsync(team.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(team);
 
         var row = await Provider().ResolveAsync(TeamKey, team.Id, TenantScope, default);
 
-        // Reported, not filtered, at this layer: GetByIdAsync reads through the ambient filter, which
-        // admits TenantId == null to every tenant. The registry refuses it; see below.
+        // The provider preserves the row's tenant identity for the registry's scope recheck. The
+        // tenant-scoped repository contract itself refuses this row for a tenant ID list.
         row!.TenantId.Should().BeNull();
     }
 
     [Fact]
     public async Task Resolve_returns_null_when_the_repository_does_not_return_the_row()
     {
-        _teams.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Team?)null);
+        _teams.GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns((Team?)null);
 
         var row = await Provider().ResolveAsync(TeamKey, Guid.NewGuid(), TenantScope, default);
 
@@ -320,7 +363,8 @@ public class OrganizationTeamLookupProviderTests
         var row = await Provider().ResolveAsync("organization.branch", Guid.NewGuid(), TenantScope, default);
 
         row.Should().BeNull();
-        await _teams.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _teams.DidNotReceive().GetLookupByIdAsync(
+            Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -333,7 +377,7 @@ public class OrganizationTeamLookupProviderTests
     public async Task Resolve_matches_its_key_without_regard_to_case()
     {
         var team = MakeTeam();
-        _teams.GetByIdAsync(team.Id, Arg.Any<CancellationToken>()).Returns(team);
+        _teams.GetLookupByIdAsync(team.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(team);
 
         var row = await Provider().ResolveAsync("ORGANIZATION.TEAM", team.Id, TenantScope, default);
 
@@ -346,10 +390,12 @@ public class OrganizationTeamLookupProviderTests
     [Fact]
     public async Task A_tenant_caller_is_not_shown_a_platform_owned_team()
     {
+        // The owning repository receives the resolved scope before matching, count and paging. This
+        // fixture represents that scoped query result; the provider contract tests verify the scope
+        // argument is supplied to the repository.
         _currentUser.HasPermission(TeamPermission).Returns(true);
         var mine = MakeTeam("Mine");
-        var platform = PlatformTeam();
-        Paged(mine, platform);
+        Paged(mine);
 
         var result = await Registry().SearchAsync(new EntityLookupRequest(TeamKey, null, 1, 20), default);
 
@@ -378,11 +424,11 @@ public class OrganizationTeamLookupProviderTests
     {
         _currentUser.HasPermission(TeamPermission).Returns(true);
         var mine = MakeTeam("Mine");
-        var theirs = MakeTeam("Theirs", ForeignTenant);
-        Paged(mine, theirs);
+        Paged(mine);
 
         var result = await Registry().SearchAsync(new EntityLookupRequest(TeamKey, null, 1, 20), default);
 
+        result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(mine.Id);
     }
 
@@ -396,8 +442,9 @@ public class OrganizationTeamLookupProviderTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _teams.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _teams.DidNotReceive().GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -418,7 +465,7 @@ public class OrganizationTeamLookupProviderTests
         // "The by-id path refuses exactly what the paged path refuses."
         _currentUser.HasPermission(TeamPermission).Returns(true);
         var platform = PlatformTeam();
-        _teams.GetByIdAsync(platform.Id, Arg.Any<CancellationToken>()).Returns(platform);
+        _teams.GetLookupByIdAsync(platform.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(platform);
 
         var result = await Registry().ResolveAsync(TeamKey, platform.Id, default);
 
@@ -431,8 +478,8 @@ public class OrganizationTeamLookupProviderTests
     {
         _currentUser.HasPermission(TeamPermission).Returns(true);
         var theirs = MakeTeam("Theirs", ForeignTenant);
-        _teams.GetByIdAsync(theirs.Id, Arg.Any<CancellationToken>()).Returns(theirs);
-        _teams.GetByIdAsync(Arg.Is<Guid>(id => id != theirs.Id), Arg.Any<CancellationToken>())
+        _teams.GetLookupByIdAsync(theirs.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(theirs);
+        _teams.GetLookupByIdAsync(Arg.Is<Guid>(id => id != theirs.Id), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns((Team?)null);
 
         var foreign = await Registry().ResolveAsync(TeamKey, theirs.Id, default);
@@ -449,7 +496,7 @@ public class OrganizationTeamLookupProviderTests
     {
         _currentUser.HasPermission(TeamPermission).Returns(true);
         var mine = MakeTeam("Under 17 Squad");
-        _teams.GetByIdAsync(mine.Id, Arg.Any<CancellationToken>()).Returns(mine);
+        _teams.GetLookupByIdAsync(mine.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(mine);
 
         var result = await Registry().ResolveAsync(TeamKey, mine.Id, default);
 

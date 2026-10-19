@@ -111,17 +111,8 @@ public sealed class CalculatePriceQuoteCommandHandler : IRequestHandler<Calculat
         var existing = await _quotes.GetByCalculationIdempotencyKeyAsync(idempotencyKey, ct);
         if (existing is not null)
         {
-            if (existing.OfferingId != offeringId.Value || existing.SchedulableResourceId != resourceId.Value ||
-                existing.PartyId != partyId.Value || existing.Quantity != request.Quantity ||
-                existing.RequestedStartUtc != request.RequestedStartUtc || existing.RequestedEndUtc != request.RequestedEndUtc ||
-                !string.Equals(existing.CurrencyCode, currency, StringComparison.Ordinal) ||
-                existing.ExpiresAtUtc != request.ExpiresAtUtc)
-            {
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["pricing.quoteIdempotencyMismatch"]);
-            }
-
-            var existingLines = await _quoteLines.GetByQuoteIdAsync(existing.Id, ct);
-            return ToResponse(existing, existingLines, [], wasReplay: true);
+            return await ReplayExistingQuoteAsync(
+                existing, tenantId.Value, offeringId.Value, resourceId.Value, partyId.Value, request, currency, ct);
         }
 
         var offering = await _offerings.GetByIdAsync(offeringId.Value, ct);
@@ -222,12 +213,11 @@ public sealed class CalculatePriceQuoteCommandHandler : IRequestHandler<Calculat
         catch (DbUpdateException)
         {
             var replay = await _quotes.GetByCalculationIdempotencyKeyAsync(idempotencyKey, ct);
-            if (replay is not null)
-            {
-                var replayLines = await _quoteLines.GetByQuoteIdAsync(replay.Id, ct);
-                return ToResponse(replay, replayLines, [], wasReplay: true);
-            }
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["pricing.quoteIdempotencyConflict"]);
+            if (replay is null)
+                throw;
+
+            return await ReplayExistingQuoteAsync(
+                replay, tenantId.Value, offeringId.Value, resourceId.Value, partyId.Value, request, currency, ct);
         }
 
         _logger.LogInformation("Price quote calculated. QuoteId={QuoteId} TenantId={TenantId} OfferingId={OfferingId} ResourceId={ResourceId} Currency={Currency} Total={Total}",
@@ -238,6 +228,47 @@ public sealed class CalculatePriceQuoteCommandHandler : IRequestHandler<Calculat
     }
 
     private Guid? Decrypt(string encryptedId) => _ids.TryDecrypt(encryptedId);
+
+    private async Task<Result<PriceQuoteResponse>> ReplayExistingQuoteAsync(
+        PriceQuote existing,
+        Guid tenantId,
+        Guid offeringId,
+        Guid resourceId,
+        Guid partyId,
+        CalculatePriceQuoteCommand request,
+        string currency,
+        CancellationToken ct)
+    {
+        if (existing.TenantId != tenantId || existing.IsDeleted || !existing.SchedulableResourceId.HasValue)
+            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.offeringNotFound"]);
+
+        // A durable receipt does not freeze caller authority. Resolve the persisted target and
+        // reapply current tenant, publication, Party visibility, and operational-scope checks
+        // before returning any quote lines or other replay data.
+        var resource = await _resources.GetByIdAsync(tenantId, existing.SchedulableResourceId.Value, ct);
+        if (!resource.IsSuccess || !resource.Value.IsPublished)
+            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.offeringNotFound"]);
+
+        var scoped = await _scope.EnsureCanAccessAsync(tenantId, resource.Value.FacilityResourceProfileId, ct);
+        if (!scoped.IsSuccess)
+            return scoped.Error;
+
+        var party = await _parties.GetByIdAsync(tenantId, existing.PartyId, ct);
+        if (!party.IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.partyNotFound"]);
+
+        if (existing.OfferingId != offeringId || existing.SchedulableResourceId.Value != resourceId ||
+            existing.PartyId != partyId || existing.Quantity != request.Quantity ||
+            existing.RequestedStartUtc != request.RequestedStartUtc || existing.RequestedEndUtc != request.RequestedEndUtc ||
+            !string.Equals(existing.CurrencyCode, currency, StringComparison.Ordinal) ||
+            existing.ExpiresAtUtc != request.ExpiresAtUtc)
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["pricing.quoteIdempotencyMismatch"]);
+        }
+
+        var existingLines = await _quoteLines.GetByQuoteIdAsync(existing.Id, ct);
+        return ToResponse(existing, existingLines, [], wasReplay: true);
+    }
 
     private async Task<Result<decimal>> CalculateTaxAsync(Guid? taxCategoryId, decimal amount, string currency, CancellationToken ct)
     {

@@ -17,7 +17,8 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("analytics")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -110,7 +111,7 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EventName", "BucketDateUtc")
                         .IsUnique();
 
-                    b.ToTable("analytics_daily_metrics");
+                    b.ToTable("analytics_daily_metrics", "analytics");
                 });
 
             modelBuilder.Entity("Analytics.Domain.Entities.AnalyticsEvent", b =>
@@ -228,7 +229,7 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "EventName", "OccurredAt");
 
-                    b.ToTable("analytics_events");
+                    b.ToTable("analytics_events", "analytics");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -249,9 +250,9 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_analytics_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", t =>
+                    b.ToTable("inbox_messages", "analytics", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -294,9 +295,9 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_analytics_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", t =>
+                    b.ToTable("outbox_messages", "analytics", t =>
                         {
                             t.ExcludeFromMigrations();
                         });

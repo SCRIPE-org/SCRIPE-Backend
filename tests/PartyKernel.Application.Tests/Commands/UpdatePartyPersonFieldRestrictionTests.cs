@@ -18,7 +18,7 @@ using Entity = PartyKernel.Domain.Entities.PartyPerson;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyPersonCommand"/> ("partypeople" resource, restriction candidates:
+/// <see cref="UpdatePartyPersonCommand"/> ("party-people" resource, restriction candidates:
 /// <c>FirstName</c>, <c>LastName</c>, <c>DateOfBirth</c>, <c>IsMinor</c> -- youth-data/
 /// child-safety-adjacent fields, the highest individual sensitivity in
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1).
@@ -28,20 +28,13 @@ using Entity = PartyKernel.Domain.Entities.PartyPerson;
 /// <c>next</c> delegate -- only <see cref="IRestrictedFieldsResolver"/> and the handler's own
 /// infra dependencies are mocked, so a rejection here means the handler genuinely never ran.
 ///
-/// Two tests document known, accepted limitations recorded on
-/// <see cref="UpdatePartyPersonCommand.RestrictableResource"/> rather than asserting they should
-/// be fixed here: <see cref="Handle_DateOfBirthRestricted_NullSent_PassesThrough_ButClearsDateOfBirth"/>
-/// (nullable field assigned unconditionally -- null is indistinguishable from "not sent") and
-/// <see cref="Handle_IsMinorRestricted_FalseSent_PassesThrough_ButClearsIsMinorFlag"/> (non-nullable
-/// bool restricted field -- its own CLR default, <c>false</c>, is indistinguishable from "not
-/// sent", the general gap <c>FieldRestrictionEnforcementBehavior</c> documents for any restricted
-/// bool).
+/// This command is a full replacement, so any field-level restriction blocks the entire update.
+/// This also protects meaningful null/false writes that cannot be distinguished from CLR defaults.
 /// </summary>
 public sealed class UpdatePartyPersonFieldRestrictionTests
 {
     private readonly IPartyPersonRepository _repository = Substitute.For<IPartyPersonRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -53,7 +46,6 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
 
     private readonly Guid _id = Guid.NewGuid();
     private readonly Guid _partyId = Guid.NewGuid();
-    private const string EncryptedId = "enc-partyperson-id";
     private const string OriginalFirstName = "Omar";
     private const string OriginalLastName = "Fahmy";
     private static readonly DateTime OriginalDateOfBirth = new(2010, 4, 3);
@@ -64,7 +56,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_id);
+
 
         _entity = new Entity
         {
@@ -83,7 +75,6 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         _handler = new UpdatePartyPersonCommandHandler(
             _repository,
             _partyRepository,
-            _idEncryption,
             _unitOfWork,
             _localizer
         );
@@ -116,7 +107,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         bool? isMinor = null
     ) =>
         new(
-            EncryptedId,
+            _id,
             _partyId,
             firstName ?? OriginalFirstName,
             lastName ?? OriginalLastName,
@@ -128,7 +119,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_FirstNameNotRestricted_RealValueSent_UpdatesFirstName()
     {
-        SetRestrictedFields("partypeople"); // nothing restricted for "partypeople"
+        SetRestrictedFields("party-people"); // no fields are restricted for the canonical resource
 
         var command = BaselineCommand(firstName: "Yusuf");
 
@@ -136,14 +127,14 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
 
         result.ShouldBeSuccess();
         _entity.FirstName.Should().Be("Yusuf");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (a) FirstName restricted, real value sent -> Forbidden, entity left unchanged.
     [Fact]
     public async Task Handle_FirstNameRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "FirstName");
+        SetRestrictedFields("party-people", "FirstName");
 
         var command = BaselineCommand(firstName: "Yusuf");
 
@@ -155,19 +146,19 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         error.Message.Should().NotContain("FirstName");
         _entity.FirstName.Should().Be(OriginalFirstName);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) FirstName restricted, but the resolver's restriction is keyed on a DIFFERENT resource
-    // ("partyorganizations", not this handler's "partypeople") -> passes through unaffected,
+    // ("party-organizations", not this handler's "party-people") -> passes through unaffected,
     // proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_FirstNameRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("partyorganizations", "FirstName");
-        // "partypeople" itself has nothing restricted.
+        SetRestrictedFields("party-organizations", "FirstName");
+        // "party-people" itself has nothing restricted.
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("partypeople", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("party-people", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = BaselineCommand(firstName: "Yusuf");
@@ -176,7 +167,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
 
         result.ShouldBeSuccess();
         _entity.FirstName.Should().Be("Yusuf");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // LastName restricted, real value sent -> Forbidden, entity left unchanged. Same shape as
@@ -184,7 +175,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_LastNameRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "LastName");
+        SetRestrictedFields("party-people", "LastName");
 
         var command = BaselineCommand(lastName: "Attacker");
 
@@ -193,14 +184,14 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.LastName.Should().Be(OriginalLastName);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // DateOfBirth restricted, real (non-default) value sent -> Forbidden, entity left unchanged.
     [Fact]
     public async Task Handle_DateOfBirthRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "DateOfBirth");
+        SetRestrictedFields("party-people", "DateOfBirth");
 
         var command = BaselineCommand(dateOfBirth: new DateTime(1990, 1, 1));
 
@@ -209,23 +200,19 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.DateOfBirth.Should().Be(OriginalDateOfBirth);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // Known, accepted limitation (documented on RestrictableResource): DateOfBirth is nullable
-    // and the handler assigns it unconditionally, so an explicit null is indistinguishable from
-    // "not sent" -- the behavior does not block it, and the handler then clears DateOfBirth to
-    // null. This test documents the gap; it is not asserting the gap should be closed here.
+    // A restricted nullable field sent as null must not be cleared through the CLR-default gap.
     [Fact]
-    public async Task Handle_DateOfBirthRestricted_NullSent_PassesThrough_ButClearsDateOfBirth()
+    public async Task Handle_DateOfBirthRestricted_NullSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "DateOfBirth");
+        SetRestrictedFields("party-people", "DateOfBirth");
 
         // Constructed directly (not via BaselineCommand) -- BaselineCommand's `??` substitution
         // cannot express "explicitly send null" for a nullable optional parameter, since null
         // there means "use the original value".
-        var command = new UpdatePartyPersonCommand(
-            EncryptedId,
+        var command = new UpdatePartyPersonCommand(_id,
             _partyId,
             OriginalFirstName,
             OriginalLastName,
@@ -235,9 +222,10 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
 
         var result = await RunThroughBehavior(command);
 
-        result.ShouldBeSuccess();
-        _entity.DateOfBirth.Should().BeNull();
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        error.Type.Should().Be(ErrorType.Forbidden);
+        _entity.DateOfBirth.Should().Be(OriginalDateOfBirth);
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // IsMinor restricted, true (non-default) sent -> Forbidden, entity left unchanged. IsMinor
@@ -246,7 +234,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     [Fact]
     public async Task Handle_IsMinorRestricted_TrueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("partypeople", "IsMinor");
+        SetRestrictedFields("party-people", "IsMinor");
 
         var command = BaselineCommand(isMinor: true);
 
@@ -255,27 +243,23 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.IsMinor.Should().Be(OriginalIsMinor);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // Known, accepted limitation (documented on RestrictableResource): IsMinor is a
-    // non-nullable bool, so its own CLR default (false) is indistinguishable from "not sent" --
-    // a restricted caller sending false is not blocked, and the handler assigns it, flipping a
-    // currently-true flag to false. This mirrors the general bool gap
-    // FieldRestrictionEnforcementBehavior already documents; this test documents it landing on
-    // this specific, sensitive flag. Not asserting the gap should be closed here.
+    // A restricted bool sent as its CLR default must not clear the protected flag.
     [Fact]
-    public async Task Handle_IsMinorRestricted_FalseSent_PassesThrough_ButClearsIsMinorFlag()
+    public async Task Handle_IsMinorRestricted_FalseSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
         _entity.IsMinor = true; // currently flagged as a minor
-        SetRestrictedFields("partypeople", "IsMinor");
+        SetRestrictedFields("party-people", "IsMinor");
 
         var command = BaselineCommand(isMinor: false);
 
         var result = await RunThroughBehavior(command);
 
-        result.ShouldBeSuccess();
-        _entity.IsMinor.Should().BeFalse();
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        error.Type.Should().Be(ErrorType.Forbidden);
+        _entity.IsMinor.Should().BeTrue();
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

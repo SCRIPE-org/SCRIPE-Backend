@@ -1,4 +1,6 @@
 using Core.Application.Abstractions.Seeding;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Persistence;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -51,9 +53,11 @@ public class DatabaseSeeder : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        using (SeedingScope.Begin())
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
         // Resolve all registered module providers from DI
         var permissionProviders = scope
@@ -61,6 +65,9 @@ public class DatabaseSeeder : IHostedService
             .ToList();
 
         var menuProviders = scope.ServiceProvider.GetServices<IModuleMenuProvider>().ToList();
+
+        // Ensure dedicated schema exists before applying migrations
+        await context.EnsureSchemaCreatedAsync(cancellationToken);
 
         // Apply pending migrations safely
         try
@@ -102,6 +109,13 @@ public class DatabaseSeeder : IHostedService
             permissionProviders.Count,
             menuProviders.Count
         );
+
+        // ── 0. Outbox & Inbox Tables — ensure exist across all module schemas ──
+        var outboxInitializer = scope.ServiceProvider.GetService<Core.Infrastructure.Outbox.OutboxTableInitializer>();
+        if (outboxInitializer != null)
+        {
+            await outboxInitializer.EnsureAllTablesAsync(cancellationToken);
+        }
 
         // ── 1. Guardian triggers (idempotent — CREATE OR REPLACE) ──────────
         await GuardianTriggerSeeder.EnsureAsync(context, _logger, cancellationToken);
@@ -202,11 +216,79 @@ public class DatabaseSeeder : IHostedService
             }
         }
 
+        // ── 10. Development Data Seeders (Opt-in only) ───────────────────────
+        // Dev seed data does NOT run by default.
+        // It requires an explicit flag (--seed-dev or --seed-dev=<Mod>)
+        // or configuration setting: SeedDatabase:SeedDevData = true (or SeedDatabase:IncludeDevData = true).
+        var isDevSeedCli = System.Array.Exists(
+            args,
+            arg => arg.Equals("--seed-dev", System.StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--seed-dev=", System.StringComparison.OrdinalIgnoreCase)
+        );
+
+        var isDevSeedConfig = _configuration.GetValue<bool>("SeedDatabase:SeedDevData", false)
+            || _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
+
+        string? devSeedTargetModule = null;
+        var devModuleArg = System.Array.Find(
+            args,
+            arg => arg.StartsWith("--seed-dev=", System.StringComparison.OrdinalIgnoreCase)
+        );
+        if (!string.IsNullOrWhiteSpace(devModuleArg))
+        {
+            var parts = devModuleArg.Split('=', 2);
+            if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
+            {
+                devSeedTargetModule = parts[1].Trim();
+            }
+        }
+        else if (isDevSeedCli)
+        {
+            var moduleArg = System.Array.Find(
+                args,
+                arg => arg.StartsWith("--seed-module=", System.StringComparison.OrdinalIgnoreCase)
+            );
+            if (!string.IsNullOrWhiteSpace(moduleArg))
+            {
+                var parts = moduleArg.Split('=', 2);
+                if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
+                {
+                    devSeedTargetModule = parts[1].Trim();
+                }
+            }
+        }
+
+        if (devSeedTargetModule == null && isDevSeedConfig)
+        {
+            devSeedTargetModule = _configuration.GetValue<string?>("SeedDatabase:TargetModule", null);
+        }
+
+        if (isDevSeedCli || isDevSeedConfig)
+        {
+            _logger.LogInformation(
+                "Opt-in dev seeding requested (CLI: {IsCli}, Config: {IsConfig}, TargetModule: {Target})...",
+                isDevSeedCli,
+                isDevSeedConfig,
+                devSeedTargetModule ?? "ALL"
+            );
+
+            var runner = scope.ServiceProvider.GetService<DevDataSeederRunner>();
+            if (runner != null)
+            {
+                await runner.RunDevSeedersAsync(devSeedTargetModule, cancellationToken);
+            }
+            else
+            {
+                _logger.LogWarning("DevDataSeederRunner is not registered in DI container. Skipping dev seed execution.");
+            }
+        }
+
         _logger.LogInformation("Database seeding complete");
 
         if (isCliSeedMode)
         {
             _logger.LogInformation("CLI seed operation finished.");
+        }
         }
     }
 

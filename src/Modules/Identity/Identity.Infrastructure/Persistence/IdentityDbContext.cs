@@ -32,12 +32,14 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
         : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
-    /// Identity is the platform host module — it owns the outbox/inbox table migrations.
-    /// In Single-mode, all modules share this database's tables.
-    /// In Multi-mode, the <see cref="Core.Infrastructure.Outbox.OutboxTableInitializer"/>
-    /// ensures tables exist in other module databases.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override bool IncludeOutboxInMigrations => true;
+    protected override string? ModuleName => "Identity";
+
+    /// <summary>
+    /// Dedicated schema for the Identity module (default: "identity").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "identity";
 
     // Identity Entities
     public DbSet<Admin> Admins => Set<Admin>();
@@ -113,6 +115,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
         // Configure indexes
         ConfigureIndexes(modelBuilder);
+        ApplyProviderSpecificIndexFilters(modelBuilder);
 
         // Configure TenantSettings one-to-one relationship
         modelBuilder
@@ -506,6 +509,24 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public async Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default)
     {
         return await Admins.Where(a => !a.IsDeleted).Select(a => a.Id).ToListAsync(ct);
+    }
+
+    private void ApplyProviderSpecificIndexFilters(ModelBuilder modelBuilder)
+    {
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            modelBuilder.Entity<RolePermission>()
+                .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
+                .HasFilter("\"IsDeleted\" = 0")
+                .IsUnique();
+        }
+        else if (Provider == DatabaseProvider.PostgreSql)
+        {
+            modelBuilder.Entity<RolePermission>()
+                .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
+                .HasFilter("\"is_deleted\" = false")
+                .IsUnique();
+        }
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

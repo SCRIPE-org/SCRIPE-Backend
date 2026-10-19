@@ -29,6 +29,7 @@
     "sourceReferenceInvalid": "يتجاوز المصدر أو مرجع المصدر الطول المسموح به.",
     "snapshotMismatch": "لقطة الالتزام التجاري المؤكدة لا تطابق هذا المستحق.",
     "invoiceNumberConflict": "تعذر إنشاء رقم فاتورة فريد. يرجى إعادة المحاولة.",
+    "reservationInvoiceConflict": "يوجد مستحق مالي بالفعل لهذا الحجز.",
     "paymentAmountPositive": "يجب أن يكون مبلغ الدفعة أكبر من صفر.",
     "paymentMethodInvalid": "طريقة الدفع غير صالحة.",
     "textTooLong": "حقل نصي اختياري واحد أو أكثر طويل جداً.",

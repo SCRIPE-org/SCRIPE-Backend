@@ -12,22 +12,23 @@ Guid PartyId,
 PartyRoleType RoleType,
 DateTime ValidFrom,
 DateTime? ValidTo
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRoles:"];
+    public string RestrictableResource => "partyroles";
 }
 
 /// <summary>
 /// Update an existing partyRole
 /// </summary>
 public sealed record UpdatePartyRoleCommand(
-    string Id,
+    Guid Id,
     Guid PartyId,
     PartyRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
@@ -37,10 +38,8 @@ public sealed record UpdatePartyRoleCommand(
     public string[] CachePrefixesToInvalidate => ["PartyRoles:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "partyroles" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. No live
-    /// PII/financial restriction candidate is identified for this resource today; wired for
-    /// mechanism consistency across write handlers.
+    /// FLS write-path enforcement resource key -- matches the "partyroles" key. This full
+    /// replacement fails closed if field restrictions are configured for this resource.
     /// </summary>
     public string RestrictableResource => "partyroles";
 }
@@ -48,7 +47,7 @@ public sealed record UpdatePartyRoleCommand(
 /// <summary>
 /// Delete a partyRole (soft delete)
 /// </summary>
-public sealed record DeletePartyRoleCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeletePartyRoleCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRoles:"];

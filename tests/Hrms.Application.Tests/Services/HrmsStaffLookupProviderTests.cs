@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Services;
 using AwesomeAssertions;
 using Hrms.Application.Services;
 using Hrms.Domain.Entities;
@@ -15,11 +16,8 @@ namespace Hrms.Application.Tests.Services;
 /// authorization. Each of those is pinned here.
 ///
 /// <para>
-/// The tenant-id assertions are the ones with no other signal behind them. This provider cannot push
-/// the scope into <see cref="IStaffMemberRepository.GetPagedAsync"/> -- that method takes no tenant
-/// list -- so the ONLY thing standing between a platform-owned staff row and a tenant admin's dropdown
-/// is the <c>TenantId</c> this class reports upward. Hardcoding it, or dropping it while refactoring
-/// the projection, compiles cleanly and silently reopens the leak.
+/// The tenant scope is pushed into the lookup-specific repository query before count and page; the
+/// reported row TenantId is still checked centrally by the registry as defense in depth.
 /// </para>
 /// </summary>
 public class HrmsStaffLookupProviderTests
@@ -27,20 +25,31 @@ public class HrmsStaffLookupProviderTests
     private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
     /// <summary>
-    /// The scope the registry hands down on every call. This provider cannot use it -- its repository
-    /// takes no tenant list -- but it must still accept it, and accepting it is what will let the next
-    /// provider on this seam push the constraint into SQL.
+    /// The scope the registry hands down on every call.
     /// </summary>
     private static readonly EntityLookupScope Scope = EntityLookupScope.ForTenants([TenantId]);
+    private const string StaffResource = "staffmembers";
 
     private readonly IStaffMemberRepository _staff = Substitute.For<IStaffMemberRepository>();
+    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
 
-    private HrmsStaffLookupProvider Provider() => new(_staff);
+    public HrmsStaffLookupProviderTests()
+    {
+        _restrictedFields.GetRestrictedFieldsAsync(StaffResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+    }
+
+    private HrmsStaffLookupProvider Provider() => new(_staff, _restrictedFields);
+
+    private void Restrict(params string[] fields) =>
+        _restrictedFields.GetRestrictedFieldsAsync(StaffResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
 
     private void Returns(params StaffMember[] items) =>
-        _staff.GetPagedAsync(
+        _staff.GetLookupPagedAsync(
                 Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
-                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<StaffMember>)items, items.Length));
 
     private static StaffMember Staff(string first, string last, string? jobTitle = null) =>
@@ -52,6 +61,62 @@ public class HrmsStaffLookupProviderTests
             JobTitle = jobTitle,
             TenantId = TenantId,
         };
+
+    [Theory]
+    [InlineData(nameof(StaffMember.Email))]
+    [InlineData(nameof(StaffMember.FirstName))]
+    [InlineData(nameof(StaffMember.LastName))]
+    [InlineData(nameof(StaffMember.IsActive))]
+    public async Task Search_fails_closed_before_matching_or_counting_restricted_fields(string field)
+    {
+        Restrict(field);
+        Returns(Staff("Protected", "Member"));
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, "protected", 1, 20),
+            Scope,
+            default);
+
+        page.Items.Should().BeEmpty();
+        page.TotalCount.Should().Be(0);
+        await _staff.DidNotReceive().GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(),
+            Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Search_and_resolve_omit_a_restricted_job_title()
+    {
+        Restrict(nameof(StaffMember.JobTitle));
+        var staff = Staff("Amina", "Coach", "Head Coach");
+        Returns(staff);
+        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20),
+            Scope,
+            default);
+        var resolved = await Provider().ResolveAsync(
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
+
+        page.Items.Should().ContainSingle().Which.Item.Secondary.Should().BeNull();
+        resolved!.Item.Secondary.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Resolve_does_not_return_a_label_when_a_projected_name_field_is_restricted()
+    {
+        Restrict(nameof(StaffMember.FirstName));
+        var staff = Staff("Protected", "Member");
+        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var row = await Provider().ResolveAsync(
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
+
+        row.Should().BeNull();
+        await _staff.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public void It_handles_the_registered_staff_member_key()
@@ -65,16 +130,41 @@ public class HrmsStaffLookupProviderTests
     [Fact]
     public async Task It_reads_through_the_repository_that_the_staff_list_screen_uses()
     {
-        // The point of routing through GetPagedAsync rather than a bespoke query is that the picker
-        // and the list screen hit the same tenant-filtered, soft-delete-filtered DbSet. If this ever
-        // becomes a raw query or an IgnoreQueryFilters read, the picker silently becomes broader than
-        // the screen it mirrors.
+        // The lookup-specific repository path preserves the module filters and applies the permission
+        // scope before the count and page are produced.
         Returns(Staff("Ahmed", "Ali"));
 
         await Provider().SearchAsync(
             new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, "ahm", 2, 15), Scope, default);
 
-        await _staff.Received(1).GetPagedAsync(2, 15, "ahm", Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _staff.Received(1).GetLookupPagedAsync(
+            2, 15, "ahm", Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { TenantId })),
+            false, Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Search_adds_profiled_ascii_and_unicode_aliases_for_a_valid_idn_email()
+    {
+        Returns(Staff("Amina", "Coach"));
+        const string asciiEmail = "amina@xn--bcher-kva.de";
+
+        await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, asciiEmail, 1, 20),
+            Scope,
+            default);
+
+        await _staff.Received(1).GetLookupPagedAsync(
+            1,
+            20,
+            asciiEmail,
+            "FirstName",
+            "asc",
+            Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { TenantId })),
+            false,
+            Arg.Is<IReadOnlyList<string>?>(aliases => aliases != null &&
+                aliases.SequenceEqual(new[] { asciiEmail, "amina@bücher.de" })),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -85,10 +175,13 @@ public class HrmsStaffLookupProviderTests
         await Provider().SearchAsync(
             new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
 
-        await _staff.Received(1).GetPagedAsync(
+        await _staff.Received(1).GetLookupPagedAsync(
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
             sortBy: Arg.Is<string?>(s => !string.IsNullOrWhiteSpace(s)),
             sortDirection: Arg.Is<string?>(s => !string.IsNullOrWhiteSpace(s)),
+            tenantIds: Arg.Any<IReadOnlyList<Guid>?>(),
+            includePlatformRows: Arg.Any<bool>(),
+            emailSearchAliases: Arg.Any<IReadOnlyList<string>?>(),
             ct: Arg.Any<CancellationToken>());
     }
 
@@ -206,17 +299,19 @@ public class HrmsStaffLookupProviderTests
             new EntityLookupRequest("party.person", null, 1, 20), Scope, default);
 
         page.Items.Should().BeEmpty();
-        await _staff.DidNotReceive().GetPagedAsync(
+        await _staff.DidNotReceive().GetLookupPagedAsync(
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
-            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<bool>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task It_preserves_the_repository_total_count_for_paging()
     {
-        _staff.GetPagedAsync(
+        _staff.GetLookupPagedAsync(
                 Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
-                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<StaffMember>)[Staff("Ahmed", "Ali")], 137));
 
         var page = await Provider().SearchAsync(

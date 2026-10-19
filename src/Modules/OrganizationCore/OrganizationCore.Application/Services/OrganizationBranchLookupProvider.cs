@@ -9,34 +9,22 @@ namespace OrganizationCore.Application.Services;
 /// Makes OrganizationCore branches selectable from another module's picker, and resolvable by
 /// id so a stored <c>EntityReference</c> to a branch can render a name.
 ///
-/// Reads through <see cref="IBranchRepository.GetPagedAsync"/> — the identical call
-/// <c>GetBranchesQueryHandler</c> makes for the branches list screen, and
-/// <c>IReadRepository.GetByIdAsync</c> for the single row, which is what
-/// <c>GetBranchByIdQueryHandler</c> uses. Nothing here reaches around the repository, and nothing here
-/// checks permissions — <see cref="IEntityLookupRegistry"/> has already required <c>branches.view</c>
-/// before dispatching.
+/// Reads through the owning repository's scoped, bounded fuzzy lookup query and its dedicated
+/// tenant-scoped by-id query. Nothing here reaches around the repository. The registry requires
+/// <c>branches.view</c>; this provider separately enforces branch field restrictions before a name
+/// predicate, count, projection, or by-id label is evaluated.
 ///
 /// <para>
-/// THE SCOPE IS RECEIVED BUT CANNOT BE PUSHED DOWN, and the platform-row hazard is live:
-/// <c>Branch.TenantId</c> is nullable and <c>Branch</c> is <c>ITenantAwareEntity</c>, so the ambient EF
-/// filter (<c>TenantId == null || TenantId == CurrentTenantId</c>) admits a platform-owned branch to
-/// every tenant's DbSet. <see cref="IBranchRepository.GetPagedAsync"/> takes no tenant list, so the row
-/// is reported upward with its real <c>TenantId</c> and the registry drops it for a tenant caller. See
-/// <c>OrganizationTeamLookupProvider</c> for the note about the branches SCREEN not resolving a data
-/// scope either, and why the picker being narrower than it is the permitted direction.
+/// The effective tenant scope is pushed into the owning repository's lookup query before match,
+/// count, sort, and pagination. The repository keeps the normal ambient tenant and soft-delete filters;
+/// this additional predicate excludes platform-owned rows from tenant-scoped pages and counts. The
+/// registry still rechecks returned rows as defense in depth.
 /// </para>
 ///
 /// <para>
-/// A BRANCH IS A STRUCTURE, NOT A PERSON, AND HERE THAT CHANGES THE ANSWER — which is the whole point
-/// of asking the question per type instead of once. The person providers refuse a secondary line
-/// because every candidate is PII: an email address, a date of birth, whether the person is a minor.
-/// A branch has no such field. Its candidate is <c>TimeZone</c>, which is an operational attribute of a
-/// site's working hours, is already on <c>BranchListResponse</c> — the branches list screen renders it
-/// today — and is exactly what tells two branches called "Main" apart when one is
-/// <c>Africa/Cairo</c> and the other <c>Asia/Riyadh</c>. Carrying it therefore discloses nothing to a
-/// holder of <c>branches.view</c> that the screen behind that same permission does not already show,
-/// and keeps the projection narrower-or-equal to its source, which is the rule
-/// <see cref="EntityLookupItem"/> states.
+/// <c>TimeZone</c> is an operational disambiguator already present in the branch-list projection, but
+/// is omitted whenever branch FLS restricts it. The provider never treats <c>branches.view</c> as a
+/// substitute for field-level authorization.
 /// </para>
 ///
 /// <para>
@@ -49,15 +37,28 @@ namespace OrganizationCore.Application.Services;
 /// clothes, and <c>BranchResponse</c> exposes only the timestamps, not the actors.
 /// </para>
 /// </summary>
-public sealed class OrganizationBranchLookupProvider(IBranchRepository branches) : IEntityLookupProvider
+public sealed class OrganizationBranchLookupProvider(
+    IBranchRepository branches,
+    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
 {
     public const string BranchKey = "organization.branch";
 
     public IReadOnlyList<string> HandledKeys { get; } = [BranchKey];
+    public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("branches", ct);
+        if (restricted.Contains(nameof(Branch.Name)) || restricted.Contains(nameof(Branch.IsActive)))
+        {
+            // Name participates in candidate matching and is returned as DisplayName; IsActive is
+            // part of the fixed lookup DTO. Return the same empty shape as no matches so neither
+            // restricted-field policy nor matching/count information is disclosed.
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         if (!string.Equals(request.EntityTypeKey, BranchKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
@@ -69,10 +70,16 @@ public sealed class OrganizationBranchLookupProvider(IBranchRepository branches)
         // No sort argument to pass -- this repository orders by CreatedAt descending internally, which
         // is stable across calls, so page 2 of a picker cannot repeat page 1's rows. Same situation as
         // OrganizationTeamLookupProvider.
-        var (items, totalCount) = await branches.GetPagedAsync(
-            request.Page, request.PageSize, request.Search, ct);
+        var (items, totalCount) = await branches.GetFuzzyLookupPagedAsync(
+            request.Page,
+            request.PageSize,
+            request.Search,
+            scope.TenantIds,
+            scope.AllowsPlatformRows,
+            ct);
 
-        var projected = items.Select(Project).ToList();
+        var includeTimeZone = !restricted.Contains(nameof(Branch.TimeZone));
+        var projected = items.Select(branch => Project(branch, includeTimeZone)).ToList();
 
         return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
     }
@@ -92,15 +99,23 @@ public sealed class OrganizationBranchLookupProvider(IBranchRepository branches)
     public async Task<EntityLookupRow?> ResolveAsync(
         string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("branches", ct);
+        if (restricted.Contains(nameof(Branch.Name)) || restricted.Contains(nameof(Branch.IsActive)))
+        {
+            return null;
+        }
+
         if (!string.Equals(entityTypeKey, BranchKey, StringComparison.OrdinalIgnoreCase))
         {
             // Same fail-closed guard as SearchAsync's, for the same reason.
             return null;
         }
 
-        var branch = await branches.GetByIdAsync(entityId, ct);
+        var branch = await branches.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
 
-        return branch is null ? null : Project(branch);
+        return branch is null
+            ? null
+            : Project(branch, includeTimeZone: !restricted.Contains(nameof(Branch.TimeZone)));
     }
 
     /// <summary>
@@ -110,7 +125,7 @@ public sealed class OrganizationBranchLookupProvider(IBranchRepository branches)
     /// property looks affordable -- or to forget the tenant id, which would make every row of that path
     /// invisible to a tenant caller.
     /// </summary>
-    private static EntityLookupRow Project(Branch branch) => new(
+    private static EntityLookupRow Project(Branch branch, bool includeTimeZone) => new(
         new EntityLookupItem(
             branch.Id,
             BuildDisplayName(branch.Name, branch.Id),
@@ -118,7 +133,9 @@ public sealed class OrganizationBranchLookupProvider(IBranchRepository branches)
             // attribute is admissible where a person's disambiguators were not, and for what is still
             // refused. Whitespace is normalised to null so an all-blank column renders as no secondary
             // line rather than as an empty one.
-            Secondary: string.IsNullOrWhiteSpace(branch.TimeZone) ? null : branch.TimeZone.Trim(),
+            Secondary: !includeTimeZone || string.IsNullOrWhiteSpace(branch.TimeZone)
+                ? null
+                : branch.TimeZone.Trim(),
             // The entity's own IsActive rather than a hardcoded true, for the reason
             // OrganizationTeamLookupProvider states: identical today because nothing in this module
             // sets it, and the difference only appears the day a deactivate command lands -- at which

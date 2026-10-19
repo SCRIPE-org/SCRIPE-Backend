@@ -53,7 +53,7 @@ public sealed class SubmitContactSalesLeadCommandValidatorTests
     [Fact]
     public void ContactName_TooLong_Fails()
     {
-        HasErrorFor(Valid() with { ContactName = new string('B', 101) }, nameof(SubmitContactSalesLeadCommand.ContactName))
+        HasErrorFor(Valid() with { ContactName = new string('B', 201) }, nameof(SubmitContactSalesLeadCommand.ContactName))
             .Should().BeTrue();
     }
 
@@ -88,6 +88,25 @@ public sealed class SubmitContactSalesLeadCommandValidatorTests
     {
         HasErrorFor(Valid() with { Phone = new string('9', 41) }, nameof(SubmitContactSalesLeadCommand.Phone))
             .Should().BeTrue();
+    }
+
+    [Fact]
+    public void Optional_PersistedFields_RespectEntityLengthLimits()
+    {
+        var command = Valid() with
+        {
+            EditionKey = new string('e', 101),
+            BusinessType = new string('b', 101),
+            TeamSize = new string('t', 51),
+            PrimaryPriority = new string('p', 101),
+        };
+
+        var errors = _sut.Validate(command).Errors.Select(error => error.PropertyName).ToHashSet();
+
+        errors.Should().Contain(nameof(SubmitContactSalesLeadCommand.EditionKey));
+        errors.Should().Contain(nameof(SubmitContactSalesLeadCommand.BusinessType));
+        errors.Should().Contain(nameof(SubmitContactSalesLeadCommand.TeamSize));
+        errors.Should().Contain(nameof(SubmitContactSalesLeadCommand.PrimaryPriority));
     }
 
     [Fact]

@@ -1,0 +1,129 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/Core.Application/Core.Application.csproj" />
+    <Project Path="src/Core/Core.Domain/Core.Domain.csproj" />
+    <Project Path="src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Host/">
+    <Project Path="src/Host/API/API.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Analytics/">
+    <Project Path="src/Modules/Analytics/Analytics.Application/Analytics.Application.csproj" />
+    <Project Path="src/Modules/Analytics/Analytics.Domain/Analytics.Domain.csproj" />
+    <Project Path="src/Modules/Analytics/Analytics.Infrastructure/Analytics.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/CatalogPricing/">
+    <Project Path="src/Modules/CatalogPricing/CatalogPricing.Application/CatalogPricing.Application.csproj" />
+    <Project Path="src/Modules/CatalogPricing/CatalogPricing.Domain/CatalogPricing.Domain.csproj" />
+    <Project Path="src/Modules/CatalogPricing/CatalogPricing.Infrastructure/CatalogPricing.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Communication/">
+    <Project Path="src/Modules/Communication/Communication.Application/Communication.Application.csproj" />
+    <Project Path="src/Modules/Communication/Communication.Domain/Communication.Domain.csproj" />
+    <Project Path="src/Modules/Communication/Communication.Infrastructure/Communication.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Compliance/">
+    <Project Path="src/Modules/Compliance/Compliance.Application/Compliance.Application.csproj" />
+    <Project Path="src/Modules/Compliance/Compliance.Domain/Compliance.Domain.csproj" />
+    <Project Path="src/Modules/Compliance/Compliance.Infrastructure/Compliance.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/CustomFields/">
+    <Project Path="src/Modules/CustomFields/CustomFields.Application/CustomFields.Application.csproj" />
+    <Project Path="src/Modules/CustomFields/CustomFields.Domain/CustomFields.Domain.csproj" />
+    <Project Path="src/Modules/CustomFields/CustomFields.Infrastructure/CustomFields.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Entitlements/">
+    <Project Path="src/Modules/Entitlements/Entitlements.Application/Entitlements.Application.csproj" />
+    <Project Path="src/Modules/Entitlements/Entitlements.Domain/Entitlements.Domain.csproj" />
+    <Project Path="src/Modules/Entitlements/Entitlements.Infrastructure/Entitlements.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Finance/">
+    <Project Path="src/Modules/Finance/Finance.Application/Finance.Application.csproj" />
+    <Project Path="src/Modules/Finance/Finance.Domain/Finance.Domain.csproj" />
+    <Project Path="src/Modules/Finance/Finance.Infrastructure/Finance.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Hrms/">
+    <Project Path="src/Modules/Hrms/Hrms.Application/Hrms.Application.csproj" />
+    <Project Path="src/Modules/Hrms/Hrms.Domain/Hrms.Domain.csproj" />
+    <Project Path="src/Modules/Hrms/Hrms.Infrastructure/Hrms.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Identity.Application/Identity.Application.csproj" />
+    <Project Path="src/Modules/Identity/Identity.Domain/Identity.Domain.csproj" />
+    <Project Path="src/Modules/Identity/Identity.Infrastructure/Identity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Integrations/">
+    <Project Path="src/Modules/Integrations/Integrations.Application/Integrations.Application.csproj" />
+    <Project Path="src/Modules/Integrations/Integrations.Domain/Integrations.Domain.csproj" />
+    <Project Path="src/Modules/Integrations/Integrations.Infrastructure/Integrations.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Marketplace/">
+    <Project Path="src/Modules/Marketplace/Marketplace.Application/Marketplace.Application.csproj" />
+    <Project Path="src/Modules/Marketplace/Marketplace.Domain/Marketplace.Domain.csproj" />
+    <Project Path="src/Modules/Marketplace/Marketplace.Infrastructure/Marketplace.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Media/">
+    <Project Path="src/Modules/Media/Media.Application/Media.Application.csproj" />
+    <Project Path="src/Modules/Media/Media.Domain/Media.Domain.csproj" />
+    <Project Path="src/Modules/Media/Media.Infrastructure/Media.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/OrganizationCore/">
+    <Project Path="src/Modules/OrganizationCore/OrganizationCore.Application/OrganizationCore.Application.csproj" />
+    <Project Path="src/Modules/OrganizationCore/OrganizationCore.Domain/OrganizationCore.Domain.csproj" />
+    <Project Path="src/Modules/OrganizationCore/OrganizationCore.Infrastructure/OrganizationCore.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/PartyKernel/">
+    <Project Path="src/Modules/PartyKernel/PartyKernel.Application/PartyKernel.Application.csproj" />
+    <Project Path="src/Modules/PartyKernel/PartyKernel.Domain/PartyKernel.Domain.csproj" />
+    <Project Path="src/Modules/PartyKernel/PartyKernel.Infrastructure/PartyKernel.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Plugins/">
+    <Project Path="src/Modules/Plugins/Plugins.Application/Plugins.Application.csproj" />
+    <Project Path="src/Modules/Plugins/Plugins.Domain/Plugins.Domain.csproj" />
+    <Project Path="src/Modules/Plugins/Plugins.Infrastructure/Plugins.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Venue/">
+    <Project Path="src/Modules/Venue/Venue.Application/Venue.Application.csproj" />
+    <Project Path="src/Modules/Venue/Venue.Domain/Venue.Domain.csproj" />
+    <Project Path="src/Modules/Venue/Venue.Infrastructure/Venue.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/WorkManagement/">
+    <Project Path="src/Modules/WorkManagement/WorkManagement.Application/WorkManagement.Application.csproj" />
+    <Project Path="src/Modules/WorkManagement/WorkManagement.Domain/WorkManagement.Domain.csproj" />
+    <Project Path="src/Modules/WorkManagement/WorkManagement.Infrastructure/WorkManagement.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Analytics.Application.Tests/Analytics.Application.Tests.csproj" />
+    <Project Path="tests/API.IntegrationTests/API.IntegrationTests.csproj" />
+    <Project Path="tests/API.UnitTests/API.UnitTests.csproj" />
+    <Project Path="tests/AuthorizationGates.Tests/AuthorizationGates.Tests.csproj" />
+    <Project Path="tests/CatalogPricing.Application.Tests/CatalogPricing.Application.Tests.csproj" />
+    <Project Path="tests/CatalogPricing.Domain.Tests/CatalogPricing.Domain.Tests.csproj" />
+    <Project Path="tests/Communication.Application.Tests/Communication.Application.Tests.csproj" />
+    <Project Path="tests/Compliance.Application.Tests/Compliance.Application.Tests.csproj" />
+    <Project Path="tests/Core.Application.Tests/Core.Application.Tests.csproj" />
+    <Project Path="tests/Core.Domain.Tests/Core.Domain.Tests.csproj" />
+    <Project Path="tests/CustomFields.Application.Tests/CustomFields.Application.Tests.csproj" />
+    <Project Path="tests/Entitlements.Application.Tests/Entitlements.Application.Tests.csproj" />
+    <Project Path="tests/Finance.Application.Tests/Finance.Application.Tests.csproj" />
+    <Project Path="tests/Hrms.Application.Tests/Hrms.Application.Tests.csproj" />
+    <Project Path="tests/Identity.Application.Tests/Identity.Application.Tests.csproj" />
+    <Project Path="tests/Integrations.Application.Tests/Integrations.Application.Tests.csproj" />
+    <Project Path="tests/Marketplace.Application.Tests/Marketplace.Application.Tests.csproj" />
+    <Project Path="tests/Media.Application.Tests/Media.Application.Tests.csproj" />
+    <Project Path="tests/OrganizationCore.Application.Tests/OrganizationCore.Application.Tests.csproj" />
+    <Project Path="tests/PartyKernel.Application.Tests/PartyKernel.Application.Tests.csproj" />
+    <Project Path="tests/Plugins.Application.Tests/Plugins.Application.Tests.csproj" />
+    <Project Path="tests/TestCommon/TestCommon.csproj" />
+    <Project Path="tests/Venue.Application.Tests/Venue.Application.Tests.csproj" />
+    <Project Path="tests/Venue.Domain.Tests/Venue.Domain.Tests.csproj" />
+    <Project Path="tests/WorkManagement.Application.Tests/WorkManagement.Application.Tests.csproj" />
+  </Folder>
+</Solution>

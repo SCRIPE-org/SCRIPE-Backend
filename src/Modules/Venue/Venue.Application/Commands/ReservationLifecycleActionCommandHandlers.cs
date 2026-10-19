@@ -1,4 +1,6 @@
 ﻿using AstraFlow.Mediator;
+using System.Security.Cryptography;
+using System.Text;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -21,6 +23,7 @@ namespace Venue.Application.Commands;
 public abstract class ReservationLifecycleActionCommandHandlerBase
 {
     private const int MaximumReasonLength = 1000;
+    private const int IdempotencyFingerprintVersion = 1;
 
     protected readonly IReservationRepository _reservationRepository;
     protected readonly IBookingIdempotencyRecordRepository _idempotencyRepository;
@@ -112,26 +115,6 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
             return Result.Failure<ReservationLifecycleActionResult>(idempotencyKeyResult.Error);
         }
 
-        // D-09: a completed replay wins even if a caller subsequently changed optional request
-        // fields. The key identifies the original committed operation; it does not start another.
-        var existingRecord = await _idempotencyRepository.GetAsync(
-            transition.OperationName, idempotencyKey, ct);
-        if (existingRecord is not null)
-        {
-            return BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(existingRecord);
-        }
-
-        var normalizedReason = reason?.Trim();
-        if (transition.RequiresReason && string.IsNullOrWhiteSpace(normalizedReason))
-        {
-            return Error.Validation(ErrorCodes.Required, _l["booking.noShowReasonRequired"]);
-        }
-
-        if (normalizedReason?.Length > MaximumReasonLength)
-        {
-            return Error.Validation(ErrorCodes.MaxLength, _l["booking.noShowReasonTooLong"]);
-        }
-
         var reservationId = _idEncryption.TryDecrypt(encryptedReservationId);
         if (!reservationId.HasValue)
         {
@@ -141,7 +124,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
-        if (reservation is null || reservation.IsDeleted)
+        if (reservation is null || reservation.IsDeleted || reservation.TenantId != tenantId.Value)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
@@ -151,6 +134,31 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
             || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        }
+
+        var normalizedReason = reason?.Trim();
+        var requestFingerprint = CreateRequestFingerprint(
+            transition.OperationName, reservationId.Value, normalizedReason);
+
+        // A durable receipt cannot preserve authority after the reservation leaves the actor's
+        // current operational scope. Validate live target access before reading the cached result.
+        var existingRecord = await _idempotencyRepository.GetAsync(
+            transition.OperationName, idempotencyKey, ct);
+        if (existingRecord is not null)
+        {
+            return ReplayLifecycleAction(existingRecord, reservationId.Value, requestFingerprint);
+        }
+
+        // D-09: current authorization is checked before replay. Required business inputs such as
+        // the T12 no-show reason are bound to the key by the request fingerprint.
+        if (transition.RequiresReason && string.IsNullOrWhiteSpace(normalizedReason))
+        {
+            return Error.Validation(ErrorCodes.Required, _l["booking.noShowReasonRequired"]);
+        }
+
+        if (normalizedReason?.Length > MaximumReasonLength)
+        {
+            return Error.Validation(ErrorCodes.MaxLength, _l["booking.noShowReasonTooLong"]);
         }
 
         // The exact source state identifies this transition code. The matrix remains the lifecycle
@@ -202,7 +210,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                         transition.ActionName,
                         tenantId.Value,
                         correlationId);
-                    return BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(winningRecord);
+                    return ReplayLifecycleAction(winningRecord, reservationId.Value, requestFingerprint);
                 }
 
                 _logger.LogInformation(
@@ -253,13 +261,17 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
             var successResult = Result.Success(new ReservationLifecycleActionResult(
                 _idEncryption.Encrypt(reservation.Id),
                 transition.ToStatus.ToString()));
+            var receipt = new LifecycleActionIdempotencyReceipt(
+                IdempotencyFingerprintVersion,
+                requestFingerprint,
+                successResult.Value);
 
             await _idempotencyRepository.AddAsync(
                 BookingIdempotencyRecordMapper.ToRecord(
                     tenantId.Value,
                     transition.OperationName,
                     idempotencyKey,
-                    successResult),
+                    Result.Success(receipt)),
                 ct);
 
             await _unitOfWork.CommitTransactionAsync(ct);
@@ -285,6 +297,59 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
             throw;
         }
     }
+
+    private Result<ReservationLifecycleActionResult> ReplayLifecycleAction(
+        BookingIdempotencyRecord record,
+        Guid requestedReservationId,
+        string requestFingerprint)
+    {
+        if (record.ValueTypeName == typeof(LifecycleActionIdempotencyReceipt).FullName)
+        {
+            var receiptResult = BookingIdempotencyRecordMapper.Deserialize<LifecycleActionIdempotencyReceipt>(record);
+            if (!receiptResult.IsSuccess)
+                return Result.Failure<ReservationLifecycleActionResult>(receiptResult.Error);
+
+            var receipt = receiptResult.Value;
+            if (receipt.FingerprintVersion != IdempotencyFingerprintVersion ||
+                !CryptographicOperations.FixedTimeEquals(
+                    Encoding.ASCII.GetBytes(receipt.RequestFingerprint),
+                    Encoding.ASCII.GetBytes(requestFingerprint)))
+            {
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+            }
+
+            return Result.Success(receipt.Result);
+        }
+
+        // Legacy receipts stored only the result. Preserve their reservation identity check; the
+        // original optional/reason payload cannot be reconstructed safely.
+        var replay = BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(record);
+        if (replay.IsSuccess)
+        {
+            var replayReservationId = _idEncryption.TryDecrypt(replay.Value.ReservationId);
+            if (!replayReservationId.HasValue || replayReservationId.Value != requestedReservationId)
+            {
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+            }
+        }
+
+        return replay;
+    }
+
+    private static string CreateRequestFingerprint(
+        string operationName,
+        Guid reservationId,
+        string? normalizedReason)
+    {
+        var reasonPart = normalizedReason is null ? "null" : $"{normalizedReason.Length}:{normalizedReason}";
+        var canonical = $"lifecycle-v{IdempotencyFingerprintVersion}\n{operationName}\n{reservationId:N}\n{reasonPart}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+    }
+
+    private sealed record LifecycleActionIdempotencyReceipt(
+        int FingerprintVersion,
+        string RequestFingerprint,
+        ReservationLifecycleActionResult Result);
 
     /// <summary>
     /// Reverses the reservation's current leaf allocation. T14/T15 can move a confirmed

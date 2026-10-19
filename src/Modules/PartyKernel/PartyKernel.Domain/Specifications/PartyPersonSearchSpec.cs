@@ -6,7 +6,7 @@ namespace PartyKernel.Domain.Specifications;
 
 /// <summary>
 /// Search specification for PartyPerson entities.
-/// Filters by FirstName (case-insensitive contains).
+/// Filters by canonical full name and the retained legacy name columns.
 /// </summary>
 public sealed class PartyPersonSearchSpec : Specification<PartyPerson>
 {
@@ -15,5 +15,7 @@ public sealed class PartyPersonSearchSpec : Specification<PartyPerson>
     public PartyPersonSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<PartyPerson, bool>> ToExpression() =>
-          e => e.FirstName.ToLower().Contains(_search);
+          e => (e.FullName ?? string.Empty).ToLower().Contains(_search)
+              || (e.FirstName ?? string.Empty).ToLower().Contains(_search)
+              || (e.LastName ?? string.Empty).ToLower().Contains(_search);
 }

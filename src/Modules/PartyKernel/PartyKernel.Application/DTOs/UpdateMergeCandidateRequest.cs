@@ -9,11 +9,11 @@ public sealed class UpdateMergeCandidateRequest
 {
     [Required]
 
-    public Guid PrimaryPartyId { get; set; }
+    public string PrimaryPartyId { get; set; } = string.Empty;
 
     [Required]
 
-    public Guid DuplicatePartyId { get; set; }
+    public string DuplicatePartyId { get; set; } = string.Empty;
 
     [Required]
 

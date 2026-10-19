@@ -13,24 +13,22 @@ namespace Core.Application.Idempotency;
 /// </summary>
 public sealed class InMemoryIdempotencyStore : IIdempotencyStore
 {
-    private readonly ConcurrentDictionary<string, Lazy<Task<object?>>> _entries = new();
+    private readonly ConcurrentDictionary<IdempotencyKey, Lazy<Task<object?>>> _entries = new();
 
     public async Task<Result<TResult>> ExecuteAsync<TResult>(
         IdempotencyKey key,
         Func<CancellationToken, Task<Result<TResult>>> operation,
         CancellationToken ct)
     {
-        var storageKey = key.ToStorageKey();
-
         // Lazy<T> with ExecutionAndPublication guarantees the factory runs at most once
         // even when multiple threads race GetOrAdd for the same missing key: several
         // Lazy<T> wrapper instances may be constructed, but only one is ever stored, and
         // only that stored instance's .Value is ever awaited — so `operation` itself
         // still runs exactly once for genuinely concurrent callers.
         var lazy = _entries.GetOrAdd(
-            storageKey,
+            key,
             _ => new Lazy<Task<object?>>(
-                () => RunAsync(storageKey, operation, ct),
+                () => RunAsync(key, operation, ct),
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
         var boxed = await lazy.Value.ConfigureAwait(false);
@@ -38,7 +36,7 @@ public sealed class InMemoryIdempotencyStore : IIdempotencyStore
         if (boxed is not Result<TResult> typed)
         {
             throw new InvalidOperationException(
-                $"Idempotency key '{storageKey}' was already used with a different result type " +
+                "This idempotency identity was already used with a different result type " +
                 $"({boxed?.GetType().Name ?? "null"} vs {typeof(Result<TResult>).Name}). " +
                 "An idempotency key must be unique per operation shape.");
         }
@@ -47,7 +45,7 @@ public sealed class InMemoryIdempotencyStore : IIdempotencyStore
     }
 
     private async Task<object?> RunAsync<TResult>(
-        string storageKey,
+        IdempotencyKey key,
         Func<CancellationToken, Task<Result<TResult>>> operation,
         CancellationToken ct)
     {
@@ -59,7 +57,7 @@ public sealed class InMemoryIdempotencyStore : IIdempotencyStore
         {
             // A thrown exception is a transient/unexpected fault, not a deterministic
             // business outcome — do not cache it. Evict so the next call retries cleanly.
-            _entries.TryRemove(storageKey, out _);
+            _entries.TryRemove(key, out _);
             throw;
         }
     }

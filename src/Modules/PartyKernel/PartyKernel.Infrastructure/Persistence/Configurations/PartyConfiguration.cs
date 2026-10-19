@@ -22,6 +22,16 @@ public class PartyConfiguration : IEntityTypeConfiguration<Party>
             .IsRequired()
             .HasMaxLength(300);
 
+        // App-managed GUID bytes are portable across PostgreSQL, SQL Server, and Oracle.
+        // Nullable permits additive rollout for existing rows without rewriting their data.
+        builder.Property(e => e.RowVersion)
+            .HasMaxLength(16)
+            .IsConcurrencyToken();
+
+        // A Party can be soft-deleted once. This predicate also keeps its tenant quota usage
+        // release from being applied twice by concurrent delete requests.
+        builder.Property(e => e.IsDeleted).IsConcurrencyToken();
+
 
     }
 }

@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Search;
 using AwesomeAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Commands;
@@ -55,11 +56,26 @@ public sealed class CreateBranchCommandHandlerTests
         await _repository.Received(1).AddAsync(
             Arg.Is<Entity>(e =>
                 e.Name == command.Name &&
+                e.NormalizedSearchName == "test branch" &&
+                e.SearchProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion &&
                 e.BusinessUnitId == businessUnitId &&
                 e.TimeZone == command.TimeZone &&
                 e.TenantId == tenantId),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectBranchNameOutsideSearchNormalizationBounds()
+    {
+        var result = await _handler.Handle(
+            new CreateBranchCommand(new string('x', MultilingualSearchNormalizer.MaximumInputLength + 1), "business-unit", null),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

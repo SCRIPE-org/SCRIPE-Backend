@@ -29,6 +29,7 @@
     "sourceReferenceInvalid": "The source or source reference exceeds its allowed length.",
     "snapshotMismatch": "The confirmed commercial snapshot does not match this receivable.",
     "invoiceNumberConflict": "Could not allocate a unique invoice number. Please retry.",
+    "reservationInvoiceConflict": "A receivable already exists for this reservation.",
     "paymentAmountPositive": "Payment amount must be greater than zero.",
     "paymentMethodInvalid": "Payment method is invalid.",
     "textTooLong": "One or more optional text fields are too long.",

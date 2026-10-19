@@ -118,7 +118,21 @@ public sealed class ReplayProtectionMiddleware
             return;
         }
 
-        var requestTime = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
+        DateTimeOffset requestTime;
+        try
+        {
+            requestTime = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":400,"errorCode":"INVALID_TIMESTAMP","message":"Request timestamp is outside the supported range"}"""
+            );
+            return;
+        }
+
         var serverTime = DateTimeOffset.UtcNow;
         var drift = (serverTime - requestTime).Duration();
 
@@ -139,11 +153,34 @@ public sealed class ReplayProtectionMiddleware
             return;
         }
 
-        // Validate nonce uniqueness
+        // Atomically claim the nonce before invoking the endpoint. A read-then-write sequence
+        // admits concurrent requests carrying the same nonce on both single- and multi-host paths.
         var cacheKey = $"replay-nonce:{nonceHeader}";
-        var existingNonce = await cache.GetAsync<string>(cacheKey);
+        bool claimed;
+        try
+        {
+            claimed = await cache.TryAddAsync(cacheKey, "1", NonceCacheTtl, context.RequestAborted);
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Replay protection nonce claim failed for {Method}; rejecting the mutation.",
+                method);
 
-        if (existingNonce is not null)
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":503,"errorCode":"REPLAY_PROTECTION_UNAVAILABLE","message":"Request replay protection is temporarily unavailable"}""",
+                context.RequestAborted);
+            return;
+        }
+
+        if (!claimed)
         {
             _logger.LogWarning(
                 "Replay protection: duplicate nonce {Nonce} for {Method} {Path}",
@@ -159,9 +196,6 @@ public sealed class ReplayProtectionMiddleware
             );
             return;
         }
-
-        // Store nonce in cache to prevent future replays
-        await cache.SetAsync(cacheKey, "1", NonceCacheTtl);
 
         await _next(context);
     }
