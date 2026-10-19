@@ -32,8 +32,19 @@ public class QrLoginSession : AuditableEntity<Guid>
     public string? InitiatorIp { get; set; }
 
     /// <summary>User-Agent of the initiating browser (shown to approver for verification)</summary>
-    [MaxLength(500)]
-    public string? InitiatorUserAgent { get; set; }
+    public const int MaxInitiatorUserAgentLength = 500;
+
+    private string? _initiatorUserAgent;
+
+    [MaxLength(MaxInitiatorUserAgentLength)]
+    public string? InitiatorUserAgent
+    {
+        get => _initiatorUserAgent;
+        // User-Agent is plain text used to help the approver recognize the requesting device.
+        set => _initiatorUserAgent = value is { Length: > MaxInitiatorUserAgentLength }
+            ? value[..MaxInitiatorUserAgentLength]
+            : value;
+    }
 
     /// <summary>Admin who approved the session from their authenticated device</summary>
     public Guid? ApprovedByAdminId { get; set; }

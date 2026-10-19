@@ -23,7 +23,7 @@ public sealed class CreateThemeCommandValidator : AbstractValidator<CreateThemeC
         RuleFor(v => v.ThumbnailImageUrl).MaximumLength(200).When(v => v.ThumbnailImageUrl != null);
         RuleFor(v => v.Screenshots).NotEmpty().When(v => v.Screenshots != null);
         RuleFor(v => v.AccentColor).MaximumLength(200).When(v => v.AccentColor != null);
-        RuleFor(v => v.ThemeDataJson).MaximumLength(200).When(v => v.ThemeDataJson != null);
+        RuleFor(v => v.ThemeDataJson).MaximumLength(50_000).When(v => v.ThemeDataJson != null);
         RuleFor(v => v.PricingType).NotEmpty().MaximumLength(200);
         RuleFor(v => v.PriceCurrency).MaximumLength(200).When(v => v.PriceCurrency != null);
         RuleFor(v => v.CompatibleLayouts).MaximumLength(200).When(v => v.CompatibleLayouts != null);

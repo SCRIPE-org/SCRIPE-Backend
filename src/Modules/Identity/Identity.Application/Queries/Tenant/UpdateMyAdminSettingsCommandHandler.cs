@@ -36,7 +36,7 @@ public sealed class UpdateMyAdminSettingsCommandHandler
 
     public async Task<Result> Handle(UpdateMyAdminSettingsCommand request, CancellationToken ct)
     {
-        var admin = await _adminRepository.GetByIdAsync(_currentUser.Id!.Value, ct);
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id!.Value, ct);
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 

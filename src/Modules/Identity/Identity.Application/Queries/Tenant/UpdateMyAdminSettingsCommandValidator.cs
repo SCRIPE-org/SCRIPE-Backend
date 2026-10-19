@@ -9,6 +9,6 @@ public sealed class UpdateMyAdminSettingsCommandValidator : AbstractValidator<Up
 {
     public UpdateMyAdminSettingsCommandValidator()
     {
-        RuleFor(v => v.AdminSettingsJson).MaximumLength(200).When(v => v.AdminSettingsJson != null);
+        RuleFor(v => v.AdminSettingsJson).MaximumLength(100_000).When(v => v.AdminSettingsJson != null);
     }
 }

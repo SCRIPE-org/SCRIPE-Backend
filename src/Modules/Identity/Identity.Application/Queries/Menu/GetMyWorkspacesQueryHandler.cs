@@ -64,7 +64,7 @@ public sealed class GetMyWorkspacesQueryHandler
     )
     {
         var workspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
-        var adminTenantId = _currentUser.TenantId;
+        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
         var hasTenantContext = adminTenantId.HasValue;
         var isSuperAdmin = _currentUser.IsSuperAdmin;
         var adminPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);

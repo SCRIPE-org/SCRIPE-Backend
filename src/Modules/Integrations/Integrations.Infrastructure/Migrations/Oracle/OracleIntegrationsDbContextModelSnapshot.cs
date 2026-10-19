@@ -431,7 +431,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("SCOPES");
 
                     b.Property<Guid>("TenantId")
@@ -574,7 +575,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("NewScopes")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("NEW_SCOPES");
 
                     b.Property<string>("Notes")
@@ -584,7 +586,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("PreviousScopes")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("PREVIOUS_SCOPES");
 
                     b.HasKey("Id");

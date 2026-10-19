@@ -431,7 +431,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("Scopes");
 
                     b.Property<Guid>("TenantId")
@@ -574,7 +575,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("NewScopes")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("NewScopes");
 
                     b.Property<string>("Notes")
@@ -584,7 +586,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("PreviousScopes")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("PreviousScopes");
 
                     b.HasKey("Id");
