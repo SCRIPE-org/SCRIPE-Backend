@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
@@ -38,6 +38,7 @@ namespace Venue.Infrastructure.BackgroundJobs;
 /// <c>Domain/ConflictEngine</c>.
 /// </summary>
 [JobOwnership("Venue", "ResourceSchedulingBooking")]
+[Obsolete]
 public class BookingHoldExpiryJob(
     IBookingHoldRepository bookingHoldRepository,
     IResourceCapacityBucketRepository bucketRepository,
@@ -141,9 +142,10 @@ public class BookingHoldExpiryJob(
 
     private async Task<ExpiryOutcome> TryExpireHoldAsync(Guid tenantId, BookingHold hold, CancellationToken ct)
     {
-        await unitOfWork.BeginTransactionAsync(ct);
         try
         {
+            await unitOfWork.BeginTransactionAsync(ct);
+
             // D-24: CAS on the hold's own status first. This is the linearization point — whichever
             // actor (Confirm, an explicit release, or this job) wins it is the one allowed to act on
             // the allocation it protects. 0 rows means someone else already won; take no action.
@@ -271,6 +273,13 @@ public class BookingHoldExpiryJob(
             }
 
             return ExpiryOutcome.Expired;
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation must not interrupt transaction cleanup. The UnitOfWork uses the
+            // transaction callback to discard audit outbox rows that were rolled back.
+            await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -37,6 +37,7 @@ public sealed class UpdateFacilityResourceProfileFieldRestrictionTests
     private readonly IFacilityResourceProfileRepository _repository =
         Substitute.For<IFacilityResourceProfileRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    [Obsolete]
     private readonly IFacilityOperationsUnitOfWork _unitOfWork = Substitute.For<IFacilityOperationsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =

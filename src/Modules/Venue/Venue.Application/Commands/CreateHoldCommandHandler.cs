@@ -56,6 +56,7 @@ public sealed partial class CreateHoldCommandHandler
     private readonly ICapacityBucketAllocator _capacityAllocator;
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
@@ -89,6 +90,7 @@ public sealed partial class CreateHoldCommandHandler
     /// <remarks>
     /// This constructor enforces non-null dependencies, ensuring that all required services are provided.
     /// </remarks>
+    [Obsolete]
     public CreateHoldCommandHandler(
         IReservationRepository reservationRepository,
         IBookingRequestRepository bookingRequestRepository,

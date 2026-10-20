@@ -16,6 +16,7 @@ public sealed class DeleteFacilityResourceProfileCommandHandlerTests
 {
     private readonly IFacilityResourceProfileRepository _repository = Substitute.For<IFacilityResourceProfileRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    [Obsolete]
     private readonly IFacilityOperationsUnitOfWork _unitOfWork = Substitute.For<IFacilityOperationsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeleteFacilityResourceProfileCommandHandler _handler;

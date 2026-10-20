@@ -506,6 +506,70 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 public sealed class CommittedAuditConcurrencyPostgreSqlTests
 {
     [ApiPostgreSqlScratchFact]
+    public async Task Regular_audit_write_persists_via_the_configured_identity_context()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(TestWebApplicationFactory.ConnectionVariable);
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        var auditId = Guid.NewGuid();
+        var workerUser = Substitute.For<ICurrentUser>();
+        workerUser.TenantId.Returns((Guid?)null);
+        workerUser.ContextTenantId.Returns((Guid?)null);
+        var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+            .UseNpgsql(connectionString!, postgres => postgres.MigrationsAssembly(
+                typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name))
+            .Options;
+        var databaseOptions = new DatabaseOptions
+        {
+            Mode = "Single",
+            Provider = DatabaseProvider.PostgreSql.ToString(),
+            ConnectionString = connectionString!,
+            Schema = "identity",
+        };
+        var services = new ServiceCollection();
+        services.AddScoped<IAuditDbContext>(_ =>
+            new PostgreSqlIdentityDbContext(options, databaseOptions, workerUser));
+        using var provider = services.BuildServiceProvider();
+        var auditService = new AuditService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            workerUser,
+            Substitute.For<IHttpContextInfo>(),
+            Substitute.For<Microsoft.AspNetCore.SignalR.IHubContext<AuditHub, IAuditHubClient>>(),
+            NullLogger<AuditService>.Instance);
+        var log = new AuditLog
+        {
+            Id = auditId,
+            EventType = AuditEventTypes.Request,
+            Endpoint = "/synthetic/audit-schema-routing",
+            TenantId = Guid.NewGuid(),
+            Timestamp = DateTime.SpecifyKind(new DateTime(2026, 10, 20, 9, 0, 0), DateTimeKind.Unspecified),
+            IsSuccess = true,
+        };
+
+        try
+        {
+            await auditService.WriteLogAsync(log);
+
+            await using var verification = new PostgreSqlIdentityDbContext(options, databaseOptions, workerUser);
+            var persisted = await verification.AuditLogs.IgnoreQueryFilters()
+                .AsNoTracking()
+                .SingleOrDefaultAsync(row => row.Id == auditId);
+            Assert.NotNull(persisted);
+            Assert.Equal(DateTimeKind.Utc, persisted.Timestamp.Kind);
+            Assert.Equal("/synthetic/audit-schema-routing", persisted.Endpoint);
+        }
+        finally
+        {
+            await using var cleanup = new PostgreSqlIdentityDbContext(options, databaseOptions, workerUser);
+            var rows = await cleanup.AuditLogs.IgnoreQueryFilters()
+                .Where(row => row.Id == auditId)
+                .ToListAsync();
+            cleanup.AuditLogs.RemoveRange(rows);
+            await cleanup.SaveChangesAsync();
+        }
+    }
+
+    [ApiPostgreSqlScratchFact]
     public async Task Concurrent_committed_audit_delivery_with_same_event_id_persists_once()
     {
         var connectionString = Environment.GetEnvironmentVariable(TestWebApplicationFactory.ConnectionVariable);

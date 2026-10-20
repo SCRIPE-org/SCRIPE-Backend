@@ -57,38 +57,20 @@ public abstract class VenueDbContext : BaseDbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VenueDbContext).Assembly);
 
-        // Optimistic concurrency tokens for Venue entities:
-        // On SQL Server, native rowversion is database-managed.
-        // On PostgreSQL and Oracle, byte[] row_version has no database generator,
-        // so it must be application-managed to prevent null constraint violations.
-        if (Provider == DatabaseProvider.SqlServer)
+        // SQL Server owns native rowversion values. PostgreSQL and Oracle store byte[]
+        // concurrency tokens as ordinary columns, so mark every mapped RowVersion property
+        // application-managed (not just the four aggregate roots implementing IHasRowVersion).
+        if (Provider != DatabaseProvider.SqlServer)
         {
-            modelBuilder.Entity<VenueProfile>().Property(e => e.RowVersion).IsRowVersion();
-            modelBuilder.Entity<Facility>().Property(e => e.RowVersion).IsRowVersion();
-            modelBuilder.Entity<FacilityResourceProfile>().Property(e => e.RowVersion).IsRowVersion();
-            modelBuilder.Entity<SchedulableResource>().Property(e => e.RowVersion).IsRowVersion();
-        }
-        else
-        {
-            modelBuilder.Entity<VenueProfile>()
-                .Property(e => e.RowVersion)
-                .IsConcurrencyToken()
-                .ValueGeneratedNever();
-
-            modelBuilder.Entity<Facility>()
-                .Property(e => e.RowVersion)
-                .IsConcurrencyToken()
-                .ValueGeneratedNever();
-
-            modelBuilder.Entity<FacilityResourceProfile>()
-                .Property(e => e.RowVersion)
-                .IsConcurrencyToken()
-                .ValueGeneratedNever();
-
-            modelBuilder.Entity<SchedulableResource>()
-                .Property(e => e.RowVersion)
-                .IsConcurrencyToken()
-                .ValueGeneratedNever();
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                var rowVersion = entityType.FindProperty(nameof(IHasRowVersion.RowVersion));
+                if (rowVersion?.ClrType == typeof(byte[]))
+                {
+                    rowVersion.IsConcurrencyToken = true;
+                    rowVersion.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
+                }
+            }
         }
 
         ApplyTenantFilters(modelBuilder);
@@ -120,9 +102,10 @@ public abstract class VenueDbContext : BaseDbContext
 
         foreach (var entry in entries)
         {
-            if (entry.Entity is IHasRowVersion versioned)
+            var rowVersion = entry.Metadata.FindProperty(nameof(IHasRowVersion.RowVersion));
+            if (rowVersion?.ClrType == typeof(byte[]))
             {
-                versioned.RowVersion = Guid.NewGuid().ToByteArray();
+                entry.Property(rowVersion.Name).CurrentValue = Guid.NewGuid().ToByteArray();
             }
         }
     }

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -841,16 +841,16 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
 
     private static Tenant NewTenant(
         Guid id, Guid createdBy, string name, string hierarchyPath, Guid? parentId, int level) => new()
-    {
-        Id = id,
-        CreatedBy = createdBy,
-        CreatedAt = DateTime.UtcNow,
-        Name = name,
-        Code = $"{name}-{Guid.NewGuid():N}",
-        HierarchyPath = hierarchyPath,
-        ParentTenantId = parentId,
-        HierarchyLevel = level,
-    };
+        {
+            Id = id,
+            CreatedBy = createdBy,
+            CreatedAt = DateTime.UtcNow,
+            Name = name,
+            Code = $"{name}-{Guid.NewGuid():N}",
+            HierarchyPath = hierarchyPath,
+            ParentTenantId = parentId,
+            HierarchyLevel = level,
+        };
 
     private static (LegalEntity LegalEntity, BusinessUnit BusinessUnit, Branch Branch) NewBranch(
         Guid? tenantId, string name)
@@ -1013,9 +1013,30 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
         public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
             Task.FromResult<Guid?>(null);
 
+        public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+        {
+            permissions = adminId == DeniedAdminId
+                ? []
+                : ["branches.view", "teams.view", "users.view", "admins.view", "staff-members.view"];
+            return true;
+        }
+
+        public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+        {
+            roles = adminId == RegularAdminId ? ["TENANT_ADMIN"] : ["SUPER_ADMIN"];
+            return true;
+        }
+
+        public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+        {
+            isSystemProtected = false;
+            return true;
+        }
+
         public void PrimeCache(Guid adminId, IReadOnlyList<string> roles, IReadOnlyList<string> permissions,
             IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
-            IReadOnlyDictionary<string, string>? permissionScopes = null, bool isSystemProtectedAdmin = false) { }
+            IReadOnlyDictionary<string, string>? permissionScopes = null, bool isSystemProtectedAdmin = false)
+        { }
 
         public void InvalidateAdmin(Guid adminId) { }
         public void InvalidateByRole(Guid roleId) { }

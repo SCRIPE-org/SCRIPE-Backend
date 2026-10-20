@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Core.Application.Search;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -113,12 +113,12 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
                 .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
                 .ToListAsync();
             var matching = Assert.Single(auditMessages.Select(message => new
-                {
-                    Message = message,
-                    Event = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+            {
+                Message = message,
+                Event = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
                         message.Content,
                         new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
-                }), item => item.Event?.AuditLog.EntityId == legalEntityId.ToString("D"));
+            }), item => item.Event?.AuditLog.EntityId == legalEntityId.ToString("D"));
 
             Assert.Equal(matching.Event!.EventId, matching.Message.Id);
             Assert.Equal("Create", matching.Event.AuditLog.EventType);
@@ -399,14 +399,16 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         await context.SaveChangesAsync();
 
         var repository = new BranchRepository(context);
-        var (percentItems, percentCount) = await repository.GetFuzzyLookupPagedAsync(
+        var (percentItems, percentCount, percentMayHaveMore) = await repository.GetFuzzyLookupPagedAsync(
             1, 10, "%", [tenantId], includePlatformRows: false, CancellationToken.None);
-        var (underscoreItems, underscoreCount) = await repository.GetFuzzyLookupPagedAsync(
+        var (underscoreItems, underscoreCount, underscoreMayHaveMore) = await repository.GetFuzzyLookupPagedAsync(
             1, 10, "_", [tenantId], includePlatformRows: false, CancellationToken.None);
 
         Assert.Equal(1, percentCount);
+        Assert.False(percentMayHaveMore);
         Assert.Collection(percentItems, item => Assert.Equal(literalPercent.Id, item.Id));
         Assert.Equal(1, underscoreCount);
+        Assert.False(underscoreMayHaveMore);
         Assert.Collection(underscoreItems, item => Assert.Equal(literalUnderscore.Id, item.Id));
 
         await transaction.RollbackAsync();
@@ -900,6 +902,91 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             Assert.True(result.IsSuccess);
             return result.Value.Items;
         }
+    }
+
+    [OrganizationCorePostgreSqlFact]
+    public async Task Fuzzy_lookup_flags_a_truncated_authorized_candidate_window()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable)!;
+        AssertApprovedConnection(connectionString);
+        var tenantId = Guid.NewGuid();
+        var databaseOptions = new DatabaseOptions
+        {
+            Mode = "Multi",
+            Provider = "PostgreSql",
+            ConnectionString = connectionString,
+            EnableRetryOnFailure = false,
+        };
+        var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name))
+            .Options;
+
+        await using var context = new PostgreSqlOrganizationCoreDbContext(
+            options, databaseOptions, FakeCurrentUser.Authenticated().ForTenant(tenantId));
+        await context.Database.MigrateAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        var legalEntity = new LegalEntity { Id = Guid.NewGuid(), Name = "Bounded Search Acceptance", Country = "EG" };
+        var businessUnit = new BusinessUnit
+        {
+            Id = Guid.NewGuid(),
+            Name = "Bounded Search Acceptance",
+            LegalEntityId = legalEntity.Id,
+            LegalEntityNavigation = legalEntity,
+        };
+        var branches = Enumerable.Range(0, 501).Select(index => new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = $"Cairo Arena {index:D3}",
+            BusinessUnitId = businessUnit.Id,
+            BusinessUnitNavigation = businessUnit,
+            TimeZone = "Africa/Cairo",
+        }).ToArray();
+        context.AddRange(legalEntity, businessUnit);
+        context.Branches.AddRange(branches);
+        await context.SaveChangesAsync();
+
+        var repository = new BranchRepository(context);
+        var firstPage = await repository.GetFuzzyLookupPagedAsync(
+            1, 20, "Cairo Arena", [tenantId], includePlatformRows: false, CancellationToken.None);
+        var lastAvailablePage = await repository.GetFuzzyLookupPagedAsync(
+            25, 20, "Cairo Arena", [tenantId], includePlatformRows: false, CancellationToken.None);
+        var beyondCandidateWindow = await repository.GetFuzzyLookupPagedAsync(
+            26, 20, "Cairo Arena", [tenantId], includePlatformRows: false, CancellationToken.None);
+
+        Assert.Equal(500, firstPage.TotalCount);
+        Assert.Equal(20, firstPage.Items.Count);
+        Assert.True(firstPage.MayHaveMoreResults);
+        Assert.Equal(500, lastAvailablePage.TotalCount);
+        Assert.Equal(20, lastAvailablePage.Items.Count);
+        Assert.True(lastAvailablePage.MayHaveMoreResults);
+        Assert.Empty(beyondCandidateWindow.Items);
+        Assert.Equal(500, beyondCandidateWindow.TotalCount);
+        Assert.True(beyondCandidateWindow.MayHaveMoreResults);
+
+        // Model a profile migration before the operator backfill has rebuilt terms. The bounded
+        // fallback path must detect its own extra row rather than silently returning an apparently
+        // complete count.
+        var branchIds = branches.Select(branch => branch.Id).ToArray();
+        await context.BranchSearchTerms
+            .Where(term => branchIds.Contains(term.BranchId))
+            .ExecuteDeleteAsync();
+        await context.Branches
+            .Where(branch => branchIds.Contains(branch.Id))
+            .ExecuteUpdateAsync(update => update.SetProperty(
+                branch => EF.Property<int?>(branch, "CandidateIndexVersion"), (int?)null));
+
+        var pendingIndexWindow = await repository.GetFuzzyLookupPagedAsync(
+            1, 20, "Cairo Arena", [tenantId], includePlatformRows: false, CancellationToken.None);
+        Assert.Equal(500, pendingIndexWindow.TotalCount);
+        Assert.Equal(20, pendingIndexWindow.Items.Count);
+        Assert.True(pendingIndexWindow.MayHaveMoreResults);
+        _output.WriteLine("orgcore_fuzzy_candidate_window=500, may_have_more_results=true");
+        _output.WriteLine("orgcore_pending_index_candidate_window=500, may_have_more_results=true");
+
+        await transaction.RollbackAsync();
     }
 
     [OrganizationCorePostgreSqlFact]

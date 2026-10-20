@@ -19,6 +19,7 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly IFeatureChecker _featureChecker;
@@ -27,6 +28,7 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
+    [Obsolete]
     public CreateSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,

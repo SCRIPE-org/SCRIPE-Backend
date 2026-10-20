@@ -15,6 +15,7 @@ public sealed class CreateVenueProfileCommandHandlerTests
 {
     private readonly IVenueProfileRepository _repository = Substitute.For<IVenueProfileRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    [Obsolete]
     private readonly IFacilityOperationsUnitOfWork _unitOfWork = Substitute.For<IFacilityOperationsUnitOfWork>();
     private readonly ISiteReader _siteReader = Substitute.For<ISiteReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();

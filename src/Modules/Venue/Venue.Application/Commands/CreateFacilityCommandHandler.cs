@@ -19,6 +19,7 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
     private readonly IFacilityRepository _repository;
     private readonly IVenueProfileRepository _venueProfileRepository;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IFacilityOperationsUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
@@ -26,6 +27,7 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    [Obsolete]
     public CreateFacilityCommandHandler(
         IFacilityRepository repository,
         IVenueProfileRepository venueProfileRepository,

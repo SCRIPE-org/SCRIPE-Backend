@@ -18,6 +18,7 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
 {
     private readonly IAvailabilityCalendarRepository _calendars;
     private readonly ISchedulableResourceRepository _resources;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
@@ -25,6 +26,7 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
+    [Obsolete]
     public ReplaceAvailabilityCalendarCommandHandler(
         IAvailabilityCalendarRepository calendars,
         ISchedulableResourceRepository resources,

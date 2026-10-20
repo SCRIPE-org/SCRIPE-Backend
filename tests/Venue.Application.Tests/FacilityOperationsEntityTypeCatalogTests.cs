@@ -9,6 +9,7 @@ namespace Venue.Application.Tests;
 public class FacilityOperationsEntityTypeCatalogTests
 {
     [Fact]
+    [Obsolete]
     public void Register_AddsVenueProfile_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
@@ -26,6 +27,7 @@ public class FacilityOperationsEntityTypeCatalogTests
     }
 
     [Fact]
+    [Obsolete]
     public void Register_AddsFacility_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
@@ -43,6 +45,7 @@ public class FacilityOperationsEntityTypeCatalogTests
     }
 
     [Fact]
+    [Obsolete]
     public void Register_AddsFacilityResourceProfile_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();

@@ -436,6 +436,7 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         public ICapacityLedgerEntryRepository Ledger { get; } = Substitute.For<ICapacityLedgerEntryRepository>();
         public IResourceCapacityBucketRepository Buckets { get; } = Substitute.For<IResourceCapacityBucketRepository>();
         public IIdEncryptionService IdEncryption { get; } = Substitute.For<IIdEncryptionService>();
+        [Obsolete]
         public IResourceSchedulingBookingUnitOfWork UnitOfWork { get; } = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
         public ILocalizer Localizer { get; } = Substitute.For<ILocalizer>();
         public ICurrentUser CurrentUser { get; } = Substitute.For<ICurrentUser>();

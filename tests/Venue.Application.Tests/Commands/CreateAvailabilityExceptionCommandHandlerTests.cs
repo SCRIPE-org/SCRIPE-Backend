@@ -16,6 +16,7 @@ public sealed class CreateAvailabilityExceptionCommandHandlerTests
     private readonly IAvailabilityExceptionRepository _exceptionRepository = Substitute.For<IAvailabilityExceptionRepository>();
     private readonly IBlackoutRepository _blackoutRepository = Substitute.For<IBlackoutRepository>();
     private readonly IMaintenanceBlockRepository _maintenanceRepository = Substitute.For<IMaintenanceBlockRepository>();
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();

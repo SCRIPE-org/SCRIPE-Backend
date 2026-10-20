@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
@@ -37,7 +37,10 @@ public sealed class PartyProfileSecurityTests
         var parties = Substitute.For<IPartyRepository>();
         parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(new Party
         {
-            Id = partyId, TenantId = tenant, Type = PartyType.Person, DisplayName = "Mariam",
+            Id = partyId,
+            TenantId = tenant,
+            Type = PartyType.Person,
+            DisplayName = "Mariam",
         });
         var people = Substitute.For<IPartyPersonRepository>();
         var handler = CreateHandler(parties, currentUser, people, EmptyRestrictions(), partyId);
@@ -69,7 +72,9 @@ public sealed class PartyProfileSecurityTests
         var people = Substitute.For<IPartyPersonRepository>();
         people.GetByPartyIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(new PartyPerson
         {
-            PartyId = partyId, TenantId = tenant, FullName = "Mariam",
+            PartyId = partyId,
+            TenantId = tenant,
+            FullName = "Mariam",
         });
         var restrictions = EmptyRestrictions();
         restrictions.GetRestrictedFieldsAsync("party-people", Arg.Any<CancellationToken>())

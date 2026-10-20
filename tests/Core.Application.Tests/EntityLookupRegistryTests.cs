@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Services;
@@ -248,12 +248,17 @@ public class EntityLookupRegistryTests
     public async Task The_provider_total_count_is_preserved_so_paging_is_not_capped()
     {
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
-        var provider = new FakeProvider(StaffKey, Owned(Item())) { TotalCount = 137 };
+        var provider = new FakeProvider(StaffKey, Owned(Item()))
+        {
+            TotalCount = 137,
+            MayHaveMoreResults = true,
+        };
         var registry = Build(provider);
 
         var result = await registry.SearchAsync(Request(), default);
 
         result.Value!.TotalCount.Should().Be(137);
+        result.Value.MayHaveMoreResults.Should().BeTrue();
     }
 
     [Fact]
@@ -318,7 +323,8 @@ public class EntityLookupRegistryTests
         var registry = Build(new FakeProvider(
             StaffKey,
             Owned(Item("Mine")),
-            new EntityLookupRow(Item("Someone else's"), ForeignTenant)) { TotalCount = 137 });
+            new EntityLookupRow(Item("Someone else's"), ForeignTenant))
+        { TotalCount = 137 });
 
         var result = await registry.SearchAsync(Request(), default);
 
@@ -721,6 +727,7 @@ public class EntityLookupRegistryTests
         /// provider has enforced the resolved scope.
         /// </summary>
         public int? TotalCount { get; set; }
+        public bool MayHaveMoreResults { get; set; }
 
         public Task<PagedResult<EntityLookupRow>> SearchAsync(
             EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
@@ -733,7 +740,7 @@ public class EntityLookupRegistryTests
             // that a provider claiming query-level enforcement is rejected if its returned page
             // contradicts the resolved scope.
             return Task.FromResult(new PagedResult<EntityLookupRow>(
-                _rows, TotalCount ?? _rows.Length, request.Page, request.PageSize));
+                _rows, TotalCount ?? _rows.Length, request.Page, request.PageSize, MayHaveMoreResults));
         }
 
         /// <summary>

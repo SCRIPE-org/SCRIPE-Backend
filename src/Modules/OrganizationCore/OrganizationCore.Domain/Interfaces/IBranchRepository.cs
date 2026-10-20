@@ -37,9 +37,10 @@ public interface IBranchRepository : IRepository<Branch, Guid>
 
     /// <summary>
     /// Returns a ranked page from a bounded candidate set. Tenant predicates are applied before
-    /// candidate matching and ranking. Search totals are capped at the candidate budget.
+    /// candidate matching and ranking. The total is the match count within that candidate window;
+    /// the third value indicates when the window may have omitted more matches.
     /// </summary>
-    Task<(IReadOnlyList<Branch> Items, int TotalCount)> GetFuzzyLookupPagedAsync(
+    Task<(IReadOnlyList<Branch> Items, int TotalCount, bool MayHaveMoreResults)> GetFuzzyLookupPagedAsync(
         int page,
         int pageSize,
         string? search,

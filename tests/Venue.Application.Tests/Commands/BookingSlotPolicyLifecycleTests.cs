@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Core.Application.Abstractions;
@@ -28,6 +28,7 @@ public sealed class BookingSlotPolicyLifecycleTests
     private readonly IBookingStatusHistoryRepository _historyRepo = Substitute.For<IBookingStatusHistoryRepository>();
     private readonly IPartyReader _partyReader = Substitute.For<IPartyReader>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _uow = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();

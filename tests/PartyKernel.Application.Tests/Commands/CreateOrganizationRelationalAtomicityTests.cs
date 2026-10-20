@@ -1,4 +1,4 @@
-using System.Data.Common;
+﻿using System.Data.Common;
 using System.Data;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -83,11 +83,17 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             seed.Parties.Add(new Party
             {
-                Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "مريم"
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Person,
+                DisplayName = "مريم"
             });
             seed.PartyPeople.Add(new PartyPerson
             {
-                Id = personId, TenantId = tenantId, PartyId = partyId, FullName = "مريم"
+                Id = personId,
+                TenantId = tenantId,
+                PartyId = partyId,
+                FullName = "مريم"
             });
             await seed.SaveChangesAsync();
         }
@@ -445,12 +451,19 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             seed.Parties.Add(new Party
             {
-                Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Display identity"
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Person,
+                DisplayName = "Display identity"
             });
             seed.PartyPeople.Add(new PartyPerson
             {
-                TenantId = tenantId, PartyId = partyId, FullName = "أحمد", GivenName = "أحمد",
-                DateOfBirth = new DateTime(2000, 1, 1), IsMinor = false
+                TenantId = tenantId,
+                PartyId = partyId,
+                FullName = "أحمد",
+                GivenName = "أحمد",
+                DateOfBirth = new DateTime(2000, 1, 1),
+                IsMinor = false
             });
             await seed.SaveChangesAsync();
         }
@@ -481,11 +494,16 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             seed.Parties.Add(new Party
             {
-                Id = partyId, TenantId = ownerTenantId, Type = PartyType.Person, DisplayName = "Private Identity"
+                Id = partyId,
+                TenantId = ownerTenantId,
+                Type = PartyType.Person,
+                DisplayName = "Private Identity"
             });
             seed.PartyPeople.Add(new PartyPerson
             {
-                TenantId = ownerTenantId, PartyId = partyId, FullName = "Private Identity"
+                TenantId = ownerTenantId,
+                PartyId = partyId,
+                FullName = "Private Identity"
             });
             await seed.SaveChangesAsync();
         }
@@ -515,11 +533,17 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             seed.Parties.Add(new Party
             {
-                Id = partyId, TenantId = ownerTenantId, Type = PartyType.Person, DisplayName = "Private Identity"
+                Id = partyId,
+                TenantId = ownerTenantId,
+                Type = PartyType.Person,
+                DisplayName = "Private Identity"
             });
             seed.PartyPeople.Add(new PartyPerson
             {
-                Id = personId, TenantId = ownerTenantId, PartyId = partyId, FullName = "Private Identity"
+                Id = personId,
+                TenantId = ownerTenantId,
+                PartyId = partyId,
+                FullName = "Private Identity"
             });
             await seed.SaveChangesAsync();
         }
@@ -701,7 +725,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var context = database.CreateContext(tenantId, new UnrelatedConcurrencyInterceptor());
         context.Parties.Add(new Party
         {
-            TenantId = tenantId, Type = PartyType.Person, DisplayName = "Concurrency fixture"
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Concurrency fixture"
         });
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
@@ -751,21 +777,30 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             seed.Parties.Add(new Party
             {
-                Id = partyId, TenantId = tenantId, Type = type, DisplayName = "Archived identity",
+                Id = partyId,
+                TenantId = tenantId,
+                Type = type,
+                DisplayName = "Archived identity",
                 IsDeleted = true
             });
             if (type == PartyType.Person)
             {
                 seed.PartyPeople.Add(new PartyPerson
                 {
-                    Id = childId, TenantId = tenantId, PartyId = partyId, FullName = "Hidden person"
+                    Id = childId,
+                    TenantId = tenantId,
+                    PartyId = partyId,
+                    FullName = "Hidden person"
                 });
             }
             else
             {
                 seed.PartyOrganizations.Add(new PartyOrganization
                 {
-                    Id = childId, TenantId = tenantId, PartyId = partyId, LegalName = "Hidden org"
+                    Id = childId,
+                    TenantId = tenantId,
+                    PartyId = partyId,
+                    LegalName = "Hidden org"
                 });
             }
 
@@ -861,7 +896,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             seed.Parties.Add(new Party
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, Type = PartyType.Organization,
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Type = PartyType.Organization,
                 DisplayName = "Existing Party"
             });
             await seed.SaveChangesAsync();
@@ -886,7 +923,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             seed.Parties.Add(new Party
             {
-                Id = partyId, TenantId = tenantId, Type = PartyType.Organization,
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Organization,
                 DisplayName = "Party to delete"
             });
             seed.PartyTenantUsages.Add(PartyTenantUsage.Initialize(tenantId, 1));
@@ -923,11 +962,17 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             seed.Parties.Add(new Party
             {
-                Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Mariam"
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Person,
+                DisplayName = "Mariam"
             });
             seed.PartyPeople.Add(new PartyPerson
             {
-                Id = personId, TenantId = tenantId, PartyId = partyId, FullName = "مريم"
+                Id = personId,
+                TenantId = tenantId,
+                PartyId = partyId,
+                FullName = "مريم"
             });
             seed.PartyTenantUsages.Add(PartyTenantUsage.Initialize(tenantId, 1));
             await seed.SaveChangesAsync();
@@ -981,7 +1026,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             firstWrite.PartyPersonCreateReceipts.Add(new PartyPersonCreateReceipt
             {
-                TenantId = tenantId, KeyHash = "same-key-hash", RequestHash = "payload-one", PartyId = firstPartyId
+                TenantId = tenantId,
+                KeyHash = "same-key-hash",
+                RequestHash = "payload-one",
+                PartyId = firstPartyId
             });
             await firstWrite.SaveChangesAsync();
         }
@@ -990,7 +1038,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             duplicateWrite.PartyPersonCreateReceipts.Add(new PartyPersonCreateReceipt
             {
-                TenantId = tenantId, KeyHash = "same-key-hash", RequestHash = "payload-one", PartyId = secondPartyId
+                TenantId = tenantId,
+                KeyHash = "same-key-hash",
+                RequestHash = "payload-one",
+                PartyId = secondPartyId
             });
             await Assert.ThrowsAsync<DbUpdateException>(() => duplicateWrite.SaveChangesAsync());
         }
@@ -1095,11 +1146,16 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var partyId = Guid.NewGuid();
         context.Parties.Add(new Party
         {
-            Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = fullName
+            Id = partyId,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = fullName
         });
         context.PartyPeople.Add(new PartyPerson
         {
-            TenantId = tenantId, PartyId = partyId, FullName = fullName
+            TenantId = tenantId,
+            PartyId = partyId,
+            FullName = fullName
         });
     }
 

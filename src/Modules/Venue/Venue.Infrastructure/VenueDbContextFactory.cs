@@ -50,6 +50,11 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        // Keep design-time EF operations consistent with the API host: process
+        // environment variables override JSON and dotenv configuration, which
+        // allows CLI migration/reset commands to target an explicitly selected database.
+        builder.AddEnvironmentVariables();
+
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();

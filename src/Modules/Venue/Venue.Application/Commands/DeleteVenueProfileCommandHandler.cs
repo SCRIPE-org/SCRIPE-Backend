@@ -16,10 +16,12 @@ public sealed class DeleteVenueProfileCommandHandler : IRequestHandler<DeleteVen
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IFacilityOperationsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    [Obsolete]
     public DeleteVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,

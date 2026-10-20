@@ -110,11 +110,13 @@ public class OrganizationBranchLookupProviderTests
 
     private void Paged(params Branch[] items) => Paged(items.Length, items);
 
-    private void Paged(int totalCount, params Branch[] items) =>
+    private void Paged(int totalCount, params Branch[] items) => Paged(totalCount, false, items);
+
+    private void Paged(int totalCount, bool mayHaveMoreResults, params Branch[] items) =>
         _branches.GetFuzzyLookupPagedAsync(
                 Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
                 Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(((IReadOnlyList<Branch>)items, totalCount));
+            .Returns(((IReadOnlyList<Branch>)items, totalCount, mayHaveMoreResults));
 
     // ── The provider's own contract ───────────────────────────────────────────────────────────
 
@@ -172,6 +174,18 @@ public class OrganizationBranchLookupProviderTests
             new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         page.TotalCount.Should().Be(412);
+    }
+
+    [Fact]
+    public async Task It_preserves_bounded_search_completeness_metadata()
+    {
+        Paged(500, true, MakeBranch());
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(BranchKey, "main", 25, 20), TenantScope, default);
+
+        page.TotalCount.Should().Be(500);
+        page.MayHaveMoreResults.Should().BeTrue();
     }
 
     [Fact]

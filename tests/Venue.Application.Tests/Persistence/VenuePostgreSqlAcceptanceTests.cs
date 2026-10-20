@@ -66,6 +66,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
                     TenantId = tenantId,
                     FacilityResourceProfileId = Guid.NewGuid(),
                     Name = "Synthetic idempotency draft resource",
+                    PublicationStatus = PublicationStatus.Published,
                 });
                 await seed.SaveChangesAsync();
             }
@@ -1997,7 +1998,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
         {
             var sql = command.CommandText.TrimStart();
             if (sql.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) &&
-                sql.Contains("BookingHolds", StringComparison.OrdinalIgnoreCase))
+                (sql.Contains("BookingHolds", StringComparison.OrdinalIgnoreCase) ||
+                 sql.Contains("booking_holds", StringComparison.OrdinalIgnoreCase)))
             {
                 if (Interlocked.Increment(ref _arrivalCount) == 2)
                     _bothArrived.TrySetResult();

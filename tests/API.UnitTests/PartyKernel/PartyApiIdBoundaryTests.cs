@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using API.Controllers;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -23,8 +23,8 @@ public sealed class PartyApiIdBoundaryTests
         var data = new TheoryData<string, string>();
         foreach (var action in new[] { "party-read", "profile-read", "person-read", "organization-read",
                      "party-update", "person-update", "organization-update", "party-delete", "person-delete", "organization-delete" })
-        foreach (var token in new[] { "malformed", "", "undefined", Guid.NewGuid().ToString() })
-            data.Add(action, token);
+            foreach (var token in new[] { "malformed", "", "undefined", Guid.NewGuid().ToString() })
+                data.Add(action, token);
         return data;
     }
 

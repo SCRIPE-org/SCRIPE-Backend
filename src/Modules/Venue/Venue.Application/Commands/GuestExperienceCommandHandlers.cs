@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AstraFlow.Mediator;
@@ -30,11 +30,13 @@ public sealed class ExchangeGuestSessionCommandHandler
     private readonly IFinanceReservationSummaryReader _financeReader;
     private readonly IFeatureChecker _featureChecker;
     private readonly GuestSessionTokenService _sessionService;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILogger<ExchangeGuestSessionCommandHandler> _logger;
     private readonly ILocalizer _l;
     private readonly Microsoft.AspNetCore.Http.IHttpContextAccessor? _httpContextAccessor;
 
+    [Obsolete]
     public ExchangeGuestSessionCommandHandler(
         IGuestReservationAccessRepository accessRepository,
         IReservationRepository reservationRepository,
@@ -214,10 +216,12 @@ public sealed class CancelGuestReservationCommandHandler
     private readonly IResourceCapacityBucketRepository _bucketRepository;
     private readonly IBookingIdempotencyRecordRepository _idempotencyRepository;
     private readonly IQuotaCounterService _quota;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILogger<CancelGuestReservationCommandHandler> _logger;
     private readonly ILocalizer _l;
 
+    [Obsolete]
     public CancelGuestReservationCommandHandler(
         IGuestReservationAccessRepository accessRepository,
         IReservationRepository reservationRepository,
@@ -543,10 +547,12 @@ public sealed class GenerateGuestAccessCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IConfiguration _configuration;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILogger<GenerateGuestAccessCommandHandler> _logger;
     private readonly ILocalizer _l;
 
+    [Obsolete]
     public GenerateGuestAccessCommandHandler(
         IGuestReservationAccessRepository accessRepository,
         IReservationRepository reservationRepository,
@@ -675,10 +681,12 @@ public sealed class RevokeGuestAccessCommandHandler
     private readonly IReservationRepository _reservationRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILogger<RevokeGuestAccessCommandHandler> _logger;
     private readonly ILocalizer _l;
 
+    [Obsolete]
     public RevokeGuestAccessCommandHandler(
         IGuestReservationAccessRepository accessRepository,
         IReservationRepository reservationRepository,

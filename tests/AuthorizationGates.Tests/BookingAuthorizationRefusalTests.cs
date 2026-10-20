@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -273,6 +273,7 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IOperationalScopeAccessResolver>(),
             _l);
 
+    [Obsolete]
     private CreateBookingDraftCommandHandler BuildDraftHandler(ICurrentUser caller) =>
         new(
             Substitute.For<IReservationRepository>(),
@@ -287,6 +288,7 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IFeatureChecker>(),
             Substitute.For<IBookingIdempotencyRecordRepository>());
 
+    [Obsolete]
     private RequestBookingCommandHandler BuildRequestHandler(ICurrentUser caller) =>
         new(
             Substitute.For<IReservationRepository>(),
@@ -299,6 +301,7 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<ISchedulableResourceRepository>(),
             ScopeGuard());
 
+    [Obsolete]
     private CreateHoldCommandHandler BuildHoldHandler(ICurrentUser caller) =>
         new(
             Substitute.For<IReservationRepository>(),
@@ -319,6 +322,7 @@ public sealed class BookingAuthorizationRefusalTests
             ScopeGuard(),
             Substitute.For<IFeatureChecker>());
 
+    [Obsolete]
     private ConfirmReservationCommandHandler BuildConfirmHandler(ICurrentUser caller) =>
         new(
             Substitute.For<IReservationRepository>(),
@@ -337,6 +341,7 @@ public sealed class BookingAuthorizationRefusalTests
             ScopeGuard(),
             Substitute.For<IPriceSnapshotCaptureService>());
 
+    [Obsolete]
     private CancelReservationCommandHandler BuildCancelHandler(ICurrentUser caller) =>
         new(
             Substitute.For<IReservationRepository>(),

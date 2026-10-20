@@ -41,6 +41,7 @@ public sealed class ConfirmReservationCommandHandlerTests
     private readonly IQuotaCounterService _quotaCounterService = Substitute.For<IQuotaCounterService>();
     private readonly IPriceSnapshotCaptureService _priceSnapshots = Substitute.For<IPriceSnapshotCaptureService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();

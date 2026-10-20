@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -409,7 +409,10 @@ public sealed class PartyIdentityAuthorizationHttpTests
             update.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
             update.Content = JsonContent.Create(new
             {
-                partyId = ids.Encrypt(partyId), type = "Email", value = "person@example.test", isPrimary = false,
+                partyId = ids.Encrypt(partyId),
+                type = "Email",
+                value = "person@example.test",
+                isPrimary = false,
             });
             using var response = await _client.SendAsync(update);
             response.StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -445,7 +448,10 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
                 request.Content = JsonContent.Create(new
                 {
-                    partyId = ids.Encrypt(Guid.NewGuid()), type = "Email", value = "person@example.test", isPrimary = false,
+                    partyId = ids.Encrypt(Guid.NewGuid()),
+                    type = "Email",
+                    value = "person@example.test",
+                    isPrimary = false,
                 });
             }
 

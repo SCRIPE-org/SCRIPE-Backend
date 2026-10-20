@@ -21,6 +21,7 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly ICurrentUser _currentUser;
@@ -28,6 +29,7 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
     private readonly IAvailabilityCalendarRepository _calendars;
     private readonly VenueOperationalScopeGuard _scope;
 
+    [Obsolete]
     public PublishSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,

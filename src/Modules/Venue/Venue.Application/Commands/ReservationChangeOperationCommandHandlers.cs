@@ -32,6 +32,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
     private readonly IQuotaCounterService _quota;
     private readonly ILogger<CancelReservationCommandHandler> _typedLogger;
 
+    [Obsolete]
     public CancelReservationCommandHandler(
         IReservationRepository reservations,
         IBookingIdempotencyRecordRepository idempotency,
@@ -236,6 +237,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     private readonly IAvailabilityProjectionResolver _availability;
     private readonly ICapacityTransferCoordinator _transfer;
     private readonly IIdEncryptionService _ids;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _uow;
     private readonly Core.Application.Localization.ILocalizer _l;
     private readonly ICurrentUser _currentUser;
@@ -244,6 +246,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     private readonly IPriceSnapshotCaptureService _priceSnapshots;
     private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
+    [Obsolete]
     protected ConfirmedReservationChangeCommandHandlerBase(
         IReservationRepository reservations, ISchedulableResourceRepository resources,
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
@@ -546,6 +549,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
 public sealed class RescheduleReservationCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<RescheduleReservationCommand, Result<ReservationLifecycleActionResult>>
 {
+    [Obsolete]
     public RescheduleReservationCommandHandler(IReservationRepository reservations, ISchedulableResourceRepository resources,
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
@@ -567,6 +571,7 @@ public sealed class RescheduleReservationCommandHandler : ConfirmedReservationCh
 public sealed class ChangeReservationResourceCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<ChangeReservationResourceCommand, Result<ReservationLifecycleActionResult>>
 {
+    [Obsolete]
     public ChangeReservationResourceCommandHandler(IReservationRepository reservations, ISchedulableResourceRepository resources,
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,

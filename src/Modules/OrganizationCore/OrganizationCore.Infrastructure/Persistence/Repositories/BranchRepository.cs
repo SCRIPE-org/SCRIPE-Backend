@@ -66,7 +66,7 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
             .FirstOrDefaultAsync(branch => branch.Id == branchId, ct);
     }
 
-    public async Task<(IReadOnlyList<Branch> Items, int TotalCount)> GetFuzzyLookupPagedAsync(
+    public async Task<(IReadOnlyList<Branch> Items, int TotalCount, bool MayHaveMoreResults)> GetFuzzyLookupPagedAsync(
         int page,
         int pageSize,
         string? search,
@@ -80,7 +80,8 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
 
         if (string.IsNullOrWhiteSpace(search))
         {
-            return await GetPagedCoreAsync(page, pageSize, search, tenantIds, includePlatformRows, ct);
+            var unfiltered = await GetPagedCoreAsync(page, pageSize, search, tenantIds, includePlatformRows, ct);
+            return (unfiltered.Items, unfiltered.TotalCount, false);
         }
 
         if (!MultilingualSearchNormalizer.TryNormalize(search, out var normalized) ||
@@ -93,12 +94,13 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                 out var legacyNormalized,
                 MultilingualSearchNormalizer.LegacyProfileVersion))
         {
-            return (Array.Empty<Branch>(), 0);
+            return (Array.Empty<Branch>(), 0, false);
         }
 
         if (normalized.Tokens.Count == 0)
         {
-            return await GetPagedCoreAsync(page, pageSize, search, tenantIds, includePlatformRows, ct);
+            var unfiltered = await GetPagedCoreAsync(page, pageSize, search, tenantIds, includePlatformRows, ct);
+            return (unfiltered.Items, unfiltered.TotalCount, false);
         }
 
         var currentTerms = ExpandCandidateTerms(normalized.Tokens);
@@ -133,17 +135,22 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
             .Select(group => new { BranchId = group.Key, Overlap = group.Count() })
             .OrderByDescending(candidate => candidate.Overlap)
             .ThenBy(candidate => candidate.BranchId)
-            .Take(MaximumFuzzyCandidateCount)
+            .Take(MaximumFuzzyCandidateCount + 1)
             .Select(candidate => candidate.BranchId)
             .ToArrayAsync(ct);
+
+        // Fetch one sentinel candidate so callers know the bounded result window may omit
+        // additional fuzzy matches. The sentinel is never scored or returned.
+        var mayHaveMoreResults = candidateIds.Length > MaximumFuzzyCandidateCount;
+        var boundedCandidateIds = candidateIds.Take(MaximumFuzzyCandidateCount).ToArray();
 
         var branchQuery = tenantIds is null ? AsNoTracking() : AsNoTrackingIgnoreFilters();
         var query = ApplyLookupScope(
             branchQuery.Where(new NotDeletedSpec<Branch>()), tenantIds, includePlatformRows);
-        var candidates = candidateIds.Length == 0
+        var candidates = boundedCandidateIds.Length == 0
             ? new List<Branch>()
             : await query
-                .Where(branch => candidateIds.Contains(branch.Id))
+                .Where(branch => boundedCandidateIds.Contains(branch.Id))
                 .ToListAsync(ct);
 
         // Rows awaiting the operator backfill retain the compatibility path during migration.
@@ -165,8 +172,13 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                     search.ToLowerInvariant()))
                 .OrderByDescending(branch => branch.CreatedAt)
                 .ThenBy(branch => branch.Id)
-                .Take(remainingCandidateCapacity)
+                .Take(remainingCandidateCapacity + 1)
                 .ToListAsync(ct);
+            if (pendingIndex.Count > remainingCandidateCapacity)
+            {
+                mayHaveMoreResults = true;
+                pendingIndex.RemoveRange(remainingCandidateCapacity, pendingIndex.Count - remainingCandidateCapacity);
+            }
             candidates.AddRange(pendingIndex);
         }
 
@@ -194,7 +206,7 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
             ? Array.Empty<Branch>()
             : ranked.Skip((int)offset).Take(pageSize).Select(candidate => candidate.Branch).ToArray();
 
-        return (items, totalCount);
+        return (items, totalCount, mayHaveMoreResults);
     }
 
     private static string[] ExpandCandidateTerms(IReadOnlyList<string> tokens) =>

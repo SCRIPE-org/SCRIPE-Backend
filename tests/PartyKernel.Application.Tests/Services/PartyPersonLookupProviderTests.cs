@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Services;
@@ -68,8 +68,12 @@ public class PartyPersonLookupProviderTests
     {
         var person = new PartyPerson
         {
-            Id = Guid.NewGuid(), PartyId = Guid.NewGuid(), TenantId = TenantId,
-            FullName = "أحمد", FirstName = null, LastName = null
+            Id = Guid.NewGuid(),
+            PartyId = Guid.NewGuid(),
+            TenantId = TenantId,
+            FullName = "أحمد",
+            FirstName = null,
+            LastName = null
         };
         Returns(person);
 

@@ -382,6 +382,20 @@ public static class FeatureGatePolicyRegistry
         "SubmitOnboardingAnswerCommand"
     };
 
+    // Venue guest-experience commands with explicit handler or safety policies:
+    // - Exchange resolves the tenant from a validated bearer token, then checks entitlement.
+    // - Generate checks entitlement in its handler before creating a credential.
+    // - Send delegates to Generate through the mediator before sending email.
+    // - Revoke remains available as a tenant-scoped, permission-controlled security cleanup
+    //   even after the commercial feature is disabled.
+    public static readonly HashSet<string> VenueGuestExperiencePolicyCommands = new()
+    {
+        "ExchangeGuestSessionCommand",
+        "GenerateGuestAccessCommand",
+        "SendGuestLinkCommand",
+        "RevokeGuestAccessCommand"
+    };
+
     // Consolidated Set of all Excluded Command Names
     private static readonly HashSet<string> ExcludedCommandNames = new();
 
@@ -391,6 +405,7 @@ public static class FeatureGatePolicyRegistry
         ExcludedCommandNames.UnionWith(ProviderWebhookInternalCommands);
         ExcludedCommandNames.UnionWith(PlatformAdministrationCommands);
         ExcludedCommandNames.UnionWith(NumericQuotaEnforcementCommands);
+        ExcludedCommandNames.UnionWith(VenueGuestExperiencePolicyCommands);
     }
 
     /// <summary>

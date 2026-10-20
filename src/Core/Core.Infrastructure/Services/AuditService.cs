@@ -260,30 +260,15 @@ public class AuditService : IAuditService
             if (context is DbContext dbContext &&
                 dbContext.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
             {
-                var utcTimestamp = log.Timestamp.Kind == DateTimeKind.Utc
+                log.Timestamp = log.Timestamp.Kind == DateTimeKind.Utc
                     ? log.Timestamp
                     : DateTime.SpecifyKind(log.Timestamp, DateTimeKind.Utc);
+            }
 
-                await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO identity.audit_logs (
-                        id, changed_properties, correlation_id, duration_ms, endpoint, entity_id, entity_type,
-                        error_message, event_type, http_method, ip_address, is_admin, is_success, metadata,
-                        module_tag, new_values, old_values, status_code, tenant_id, "timestamp", user_agent,
-                        user_id, username
-                    ) VALUES (
-                        {log.Id}, {log.ChangedProperties}, {log.CorrelationId}, {log.DurationMs}, {log.Endpoint}, {log.EntityId}, {log.EntityType},
-                        {log.ErrorMessage}, {log.EventType}, {log.HttpMethod}, {log.IpAddress}, {log.IsAdmin}, {log.IsSuccess}, {log.Metadata},
-                        {log.ModuleTag}, {log.NewValues}, {log.OldValues}, {log.StatusCode}, {log.TenantId}, {utcTimestamp}, {log.UserAgent},
-                        {log.UserId}, {log.Username}
-                    )
-                    ON CONFLICT (id) DO NOTHING;
-                """, ct);
-            }
-            else
-            {
-                context.AuditLogs.Add(log);
-                await context.SaveChangesAsync(ct);
-            }
+            // Persist through the owning Identity context so its configured schema and provider
+            // mappings are authoritative. A hard-coded PostgreSQL schema bypassed both.
+            context.AuditLogs.Add(log);
+            await context.SaveChangesAsync(ct);
 
             // Broadcast via SignalR — skip routine request logs to avoid
             // infinite loop (dashboard GET → audit → SignalR → invalidate → refetch → ∞)

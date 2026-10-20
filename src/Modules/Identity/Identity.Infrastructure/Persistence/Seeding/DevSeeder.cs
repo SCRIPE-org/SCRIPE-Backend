@@ -1,4 +1,4 @@
-using Core.Infrastructure.Architecture;
+﻿using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +23,7 @@ public static class DevSeeder
     {
         logger.LogInformation("DevSeeder: Delegating to modular IdentityDevDataSeeder...");
         var seeder = new IdentityDevDataSeeder();
-        
+
         // Build an internal service provider adapter if called statically
         var services = new ServiceCollection();
         services.AddSingleton(context);

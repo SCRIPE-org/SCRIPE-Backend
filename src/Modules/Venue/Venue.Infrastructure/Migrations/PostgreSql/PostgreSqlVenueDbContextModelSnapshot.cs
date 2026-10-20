@@ -17,6 +17,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("venue")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -40,12 +41,9 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_venue_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "venue");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_venue_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -149,6 +144,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -176,7 +178,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ResourceId", "EffectiveFrom", "EffectiveTo", "Status");
 
-                    b.ToTable("availability_calendars");
+                    b.ToTable("availability_calendars", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityException", b =>
@@ -245,6 +247,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<int>("Source")
                         .HasColumnType("integer")
                         .HasColumnName("source");
@@ -271,7 +280,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("availability_exceptions");
+                    b.ToTable("availability_exceptions", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityWindow", b =>
@@ -338,6 +347,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<TimeOnly>("StartLocal")
                         .HasColumnType("time without time zone")
                         .HasColumnName("start_local");
@@ -354,7 +370,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("availability_windows");
+                    b.ToTable("availability_windows", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Blackout", b =>
@@ -419,6 +435,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<DateTime>("StartUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_utc");
@@ -448,7 +471,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("blackouts");
+                    b.ToTable("blackouts", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingHold", b =>
@@ -513,6 +536,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("reservation_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -534,7 +564,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique();
 
-                    b.ToTable("booking_holds");
+                    b.ToTable("booking_holds", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingIdempotencyRecord", b =>
@@ -612,6 +642,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(128)")
                         .HasColumnName("operation_name");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -632,7 +669,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "OperationName", "Key")
                         .IsUnique();
 
-                    b.ToTable("booking_idempotency_records");
+                    b.ToTable("booking_idempotency_records", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingRequest", b =>
@@ -683,6 +720,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("reservation_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -693,7 +737,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("booking_requests");
+                    b.ToTable("booking_requests", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.BookingStatusHistory", b =>
@@ -770,6 +814,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("reservation_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -790,7 +841,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ReservationId", "CreatedAt");
 
-                    b.ToTable("booking_status_histories");
+                    b.ToTable("booking_status_histories", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.CapacityLedgerEntry", b =>
@@ -861,6 +912,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -875,7 +933,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ResourceId", "BucketStartUtc", "CreatedAt");
 
-                    b.ToTable("capacity_ledger_entries");
+                    b.ToTable("capacity_ledger_entries", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Facility", b =>
@@ -960,7 +1018,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("VenueProfileId", "Code")
                         .IsUnique();
 
-                    b.ToTable("facilities");
+                    b.ToTable("facilities", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.FacilityResourceProfile", b =>
@@ -1051,7 +1109,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("FacilityId", "Code")
                         .IsUnique();
 
-                    b.ToTable("facility_resource_profiles");
+                    b.ToTable("facility_resource_profiles", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.GuestReservationAccess", b =>
@@ -1156,7 +1214,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "ReservationId");
 
-                    b.ToTable("guest_reservation_accesses");
+                    b.ToTable("guest_reservation_accesses", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.MaintenanceBlock", b =>
@@ -1221,6 +1279,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<DateTime>("StartUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_utc");
@@ -1250,7 +1315,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
-                    b.ToTable("maintenance_blocks");
+                    b.ToTable("maintenance_blocks", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.Reservation", b =>
@@ -1335,6 +1400,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -1356,7 +1428,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ResourceId", "Status", "RequestedStartUtc", "RequestedEndUtc");
 
-                    b.ToTable("reservations");
+                    b.ToTable("reservations", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.ResourceCapacityBucket", b =>
@@ -1415,6 +1487,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1436,7 +1515,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "ResourceId", "BucketStartUtc")
                         .IsUnique();
 
-                    b.ToTable("resource_capacity_buckets", t =>
+                    b.ToTable("resource_capacity_buckets", "venue", t =>
                         {
                             t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "\"consumed_quantity\" >= 0");
                         });
@@ -1548,7 +1627,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("schedulable_resources");
+                    b.ToTable("schedulable_resources", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.VenueProfile", b =>
@@ -1646,7 +1725,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Name")
                         .IsUnique();
 
-                    b.ToTable("venue_profiles");
+                    b.ToTable("venue_profiles", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -1747,18 +1826,18 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
             modelBuilder.Entity("Venue.Domain.Entities.Facility", b =>
                 {
-                    b.HasOne("Venue.Domain.Entities.VenueProfile", "VenueProfileNavigation")
+                    b.HasOne("Venue.Domain.Entities.VenueProfile", "VenueProfile")
                         .WithMany("Facilities")
                         .HasForeignKey("VenueProfileId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("VenueProfileNavigation");
+                    b.Navigation("VenueProfile");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.FacilityResourceProfile", b =>
                 {
-                    b.HasOne("Venue.Domain.Entities.Facility", "FacilityNavigation")
+                    b.HasOne("Venue.Domain.Entities.Facility", "Facility")
                         .WithMany("ResourceProfiles")
                         .HasForeignKey("FacilityId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1789,12 +1868,19 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                                 .HasColumnType("character varying(200)")
                                 .HasColumnName("label");
 
+                            b1.Property<byte[]>("RowVersion")
+                                .IsConcurrencyToken()
+                                .IsRequired()
+                                .ValueGeneratedOnAddOrUpdate()
+                                .HasColumnType("bytea")
+                                .HasColumnName("row_version");
+
                             b1.HasKey("Id");
 
                             b1.HasIndex("FacilityResourceProfileId", "Code")
                                 .IsUnique();
 
-                            b1.ToTable("facility_resource_usage_type");
+                            b1.ToTable("FacilityResourceUsageType", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("FacilityResourceProfileId");
@@ -1822,6 +1908,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                                 .HasColumnType("time without time zone")
                                 .HasColumnName("operating_policy__opens_at");
 
+                            b1.Property<byte[]>("RowVersion")
+                                .IsConcurrencyToken()
+                                .IsRequired()
+                                .ValueGeneratedOnAddOrUpdate()
+                                .HasColumnType("bytea")
+                                .HasColumnName("row_version");
+
                             b1.Property<int>("SetupBufferMinutes")
                                 .HasColumnType("integer")
                                 .HasColumnName("operating_policy__setup_buffer_minutes");
@@ -1834,13 +1927,13 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("facility_resource_profiles");
+                            b1.ToTable("facility_resource_profiles", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
                         });
 
-                    b.Navigation("FacilityNavigation");
+                    b.Navigation("Facility");
 
                     b.Navigation("OperatingPolicy");
 
@@ -1898,24 +1991,24 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                             b1.Property<bool>("AllowMultiSlot")
                                 .HasColumnType("boolean")
-                                .HasColumnName("allow_multi_slot");
+                                .HasColumnName("slot_policy__allow_multi_slot");
 
                             b1.Property<int>("SlotDurationMinutes")
                                 .HasColumnType("integer")
-                                .HasColumnName("slot_duration_minutes");
+                                .HasColumnName("slot_policy__slot_duration_minutes");
 
                             b1.Property<int>("StartIncrementMinutes")
                                 .HasColumnType("integer")
-                                .HasColumnName("start_increment_minutes");
+                                .HasColumnName("slot_policy__start_increment_minutes");
 
                             b1.Property<string>("TimeZoneId")
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
-                                .HasColumnName("time_zone_id");
+                                .HasColumnName("slot_policy__time_zone_id");
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("schedulable_resources");
+                            b1.ToTable("schedulable_resources", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
@@ -1929,19 +2022,19 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                             b1.Property<int>("AllocationMode")
                                 .HasColumnType("integer")
-                                .HasColumnName("allocation_mode");
+                                .HasColumnName("capacity__allocation_mode");
 
                             b1.Property<int>("MaxConcurrentUsage")
                                 .HasColumnType("integer")
-                                .HasColumnName("max_concurrent_usage");
+                                .HasColumnName("capacity__max_concurrent_usage");
 
                             b1.Property<bool>("OverbookingAllowed")
                                 .HasColumnType("boolean")
-                                .HasColumnName("overbooking_allowed");
+                                .HasColumnName("capacity__overbooking_allowed");
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("schedulable_resources");
+                            b1.ToTable("schedulable_resources", "venue");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");

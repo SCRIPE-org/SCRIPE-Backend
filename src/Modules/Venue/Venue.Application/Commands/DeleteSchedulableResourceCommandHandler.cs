@@ -16,10 +16,12 @@ public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<De
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly VenueOperationalScopeGuard _scope;
 
+    [Obsolete]
     public DeleteSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,

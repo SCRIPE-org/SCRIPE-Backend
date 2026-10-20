@@ -31,6 +31,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
     protected readonly ICapacityLedgerEntryRepository _ledgerRepository;
     protected readonly IResourceCapacityBucketRepository _bucketRepository;
     protected readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     protected readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     protected readonly ILocalizer _l;
     protected readonly ICurrentUser _currentUser;
@@ -38,6 +39,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
     protected readonly ISchedulableResourceRepository _resourceRepository;
     protected readonly VenueOperationalScopeGuard _scope;
 
+    [Obsolete]
     protected ReservationLifecycleActionCommandHandlerBase(
         IReservationRepository reservationRepository,
         IBookingIdempotencyRecordRepository idempotencyRepository,
@@ -461,6 +463,7 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
         NotEligibleResourceKey: "booking.notEligibleForCheckIn",
         ConcurrentUpdateResourceKey: "booking.checkInConcurrentUpdate");
 
+    [Obsolete]
     public CheckInReservationCommandHandler(
         IReservationRepository reservationRepository,
         IBookingIdempotencyRecordRepository idempotencyRepository,
@@ -513,6 +516,7 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
         ConcurrentUpdateResourceKey: "booking.completeConcurrentUpdate",
         CapacityReleaseReason: CapacityLedgerEntryReason.ReservationCompleted);
 
+    [Obsolete]
     public CompleteReservationCommandHandler(
         IReservationRepository reservationRepository,
         IBookingIdempotencyRecordRepository idempotencyRepository,
@@ -566,6 +570,7 @@ public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleAc
         CapacityReleaseReason: CapacityLedgerEntryReason.ReservationMarkedNoShow,
         RequiresReason: true);
 
+    [Obsolete]
     public MarkReservationNoShowCommandHandler(
         IReservationRepository reservationRepository,
         IBookingIdempotencyRecordRepository idempotencyRepository,

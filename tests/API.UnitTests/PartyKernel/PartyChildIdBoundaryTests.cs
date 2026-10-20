@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using API.Controllers;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -21,9 +21,9 @@ public sealed class PartyChildIdBoundaryTests
     public static IEnumerable<object[]> InvalidRoutes()
     {
         foreach (var resource in new[] { "role", "relationship", "merge" })
-        foreach (var action in new[] { "read", "update", "delete" })
-        foreach (var token in new[] { "malformed-token!", Guid.NewGuid().ToString(), "", new string('A', 2049) })
-            yield return new object[] { resource, action, token };
+            foreach (var action in new[] { "read", "update", "delete" })
+                foreach (var token in new[] { "malformed-token!", Guid.NewGuid().ToString(), "", new string('A', 2049) })
+                    yield return new object[] { resource, action, token };
     }
 
     [Theory]
@@ -137,10 +137,10 @@ public sealed class PartyChildIdBoundaryTests
     public static IEnumerable<object[]> InvalidParents()
     {
         foreach (var resource in new[] { "role", "relationship", "merge" })
-        foreach (var action in new[] { "create", "update" })
-        foreach (var field in resource == "role" ? new[] { 1 } : new[] { 1, 2 })
-        foreach (var token in new[] { "malformed-token!", Guid.NewGuid().ToString() })
-            yield return new object[] { resource, action, field, token };
+            foreach (var action in new[] { "create", "update" })
+                foreach (var field in resource == "role" ? new[] { 1 } : new[] { 1, 2 })
+                    foreach (var token in new[] { "malformed-token!", Guid.NewGuid().ToString() })
+                        yield return new object[] { resource, action, field, token };
     }
 
     [Theory]
@@ -185,21 +185,21 @@ public sealed class PartyChildIdBoundaryTests
         {
             ("role", "read") => new PartyRolesController(sender, _ids).GetById(id),
             ("role", "create") => new PartyRolesController(sender, _ids).Create(new CreatePartyRoleRequest
-                { PartyId = first, RoleType = PartyRoleType.Payer, ValidFrom = DateTime.UtcNow }),
+            { PartyId = first, RoleType = PartyRoleType.Payer, ValidFrom = DateTime.UtcNow }),
             ("role", "update") => new PartyRolesController(sender, _ids).Update(id, new UpdatePartyRoleRequest
-                { PartyId = first, RoleType = PartyRoleType.Payer, ValidFrom = DateTime.UtcNow }),
+            { PartyId = first, RoleType = PartyRoleType.Payer, ValidFrom = DateTime.UtcNow }),
             ("role", "delete") => new PartyRolesController(sender, _ids).Delete(id),
             ("relationship", "read") => new PartyRelationshipsController(sender, _ids).GetById(id),
             ("relationship", "create") => new PartyRelationshipsController(sender, _ids).Create(new CreatePartyRelationshipRequest
-                { SourcePartyId = first, TargetPartyId = second, RelationshipType = PartyRelationshipType.Guardian, ValidFrom = DateTime.UtcNow }),
+            { SourcePartyId = first, TargetPartyId = second, RelationshipType = PartyRelationshipType.Guardian, ValidFrom = DateTime.UtcNow }),
             ("relationship", "update") => new PartyRelationshipsController(sender, _ids).Update(id, new UpdatePartyRelationshipRequest
-                { SourcePartyId = first, TargetPartyId = second, RelationshipType = PartyRelationshipType.Guardian, ValidFrom = DateTime.UtcNow }),
+            { SourcePartyId = first, TargetPartyId = second, RelationshipType = PartyRelationshipType.Guardian, ValidFrom = DateTime.UtcNow }),
             ("relationship", "delete") => new PartyRelationshipsController(sender, _ids).Delete(id),
             ("merge", "read") => new MergeCandidatesController(sender, _ids).GetById(id),
             ("merge", "create") => new MergeCandidatesController(sender, _ids).Create(new CreateMergeCandidateRequest
-                { PrimaryPartyId = first, DuplicatePartyId = second, Status = MergeCandidateStatus.Pending, MatchScore = 50m }),
+            { PrimaryPartyId = first, DuplicatePartyId = second, Status = MergeCandidateStatus.Pending, MatchScore = 50m }),
             ("merge", "update") => new MergeCandidatesController(sender, _ids).Update(id, new UpdateMergeCandidateRequest
-                { PrimaryPartyId = first, DuplicatePartyId = second, Status = MergeCandidateStatus.Pending, MatchScore = 50m }),
+            { PrimaryPartyId = first, DuplicatePartyId = second, Status = MergeCandidateStatus.Pending, MatchScore = 50m }),
             ("merge", "delete") => new MergeCandidatesController(sender, _ids).Delete(id),
             _ => throw new ArgumentException("Unknown resource/action")
         };

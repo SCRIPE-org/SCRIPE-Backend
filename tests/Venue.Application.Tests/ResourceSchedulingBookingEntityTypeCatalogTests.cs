@@ -9,6 +9,7 @@ namespace Venue.Application.Tests;
 public class ResourceSchedulingBookingEntityTypeCatalogTests
 {
     [Fact]
+    [Obsolete]
     public void Register_AddsSchedulableResource_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
@@ -25,6 +26,7 @@ public class ResourceSchedulingBookingEntityTypeCatalogTests
     }
 
     [Fact]
+    [Obsolete]
     public void Register_AddsReservation_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
@@ -41,6 +43,7 @@ public class ResourceSchedulingBookingEntityTypeCatalogTests
     }
 
     [Fact]
+    [Obsolete]
     public void Register_AddsBlackout_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
@@ -57,6 +60,7 @@ public class ResourceSchedulingBookingEntityTypeCatalogTests
     }
 
     [Fact]
+    [Obsolete]
     public void Register_AddsMaintenanceBlock_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();

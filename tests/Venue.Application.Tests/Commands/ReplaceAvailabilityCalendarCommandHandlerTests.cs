@@ -14,6 +14,7 @@ public sealed class ReplaceAvailabilityCalendarCommandHandlerTests
 {
     private readonly IAvailabilityCalendarRepository _calendars = Substitute.For<IAvailabilityCalendarRepository>();
     private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();

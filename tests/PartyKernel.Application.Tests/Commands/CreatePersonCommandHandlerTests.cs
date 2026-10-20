@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
@@ -159,8 +159,11 @@ public sealed class CreatePersonCommandHandlerTests
         _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
             .Returns(new PartyPersonCreateReceipt
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, KeyHash = command.KeyHash!,
-                RequestHash = command.RequestHash, PartyId = partyId
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                KeyHash = command.KeyHash!,
+                RequestHash = command.RequestHash,
+                PartyId = partyId
             });
 
 
@@ -181,8 +184,11 @@ public sealed class CreatePersonCommandHandlerTests
         _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
             .Returns(new PartyPersonCreateReceipt
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, KeyHash = command.KeyHash!,
-                RequestHash = "different-request-hash", PartyId = Guid.NewGuid()
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                KeyHash = command.KeyHash!,
+                RequestHash = "different-request-hash",
+                PartyId = Guid.NewGuid()
             });
 
         var result = await _handler.Handle(command, CancellationToken.None);

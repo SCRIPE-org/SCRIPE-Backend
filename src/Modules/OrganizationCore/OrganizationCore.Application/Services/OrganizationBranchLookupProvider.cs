@@ -70,7 +70,7 @@ public sealed class OrganizationBranchLookupProvider(
         // No sort argument to pass -- this repository orders by CreatedAt descending internally, which
         // is stable across calls, so page 2 of a picker cannot repeat page 1's rows. Same situation as
         // OrganizationTeamLookupProvider.
-        var (items, totalCount) = await branches.GetFuzzyLookupPagedAsync(
+        var (items, totalCount, mayHaveMoreResults) = await branches.GetFuzzyLookupPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
@@ -81,7 +81,8 @@ public sealed class OrganizationBranchLookupProvider(
         var includeTimeZone = !restricted.Contains(nameof(Branch.TimeZone));
         var projected = items.Select(branch => Project(branch, includeTimeZone)).ToList();
 
-        return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EntityLookupRow>(
+            projected, totalCount, request.Page, request.PageSize, mayHaveMoreResults);
     }
 
     /// <summary>

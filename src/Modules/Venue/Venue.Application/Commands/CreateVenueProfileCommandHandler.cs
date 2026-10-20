@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -18,6 +18,7 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IFacilityOperationsUnitOfWork _unitOfWork;
     private readonly ISiteReader _siteReader;
     private readonly ILocalizer _l;
@@ -25,6 +26,7 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    [Obsolete]
     public CreateVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -58,8 +58,12 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         var command = new UpdatePartyPersonCommand(Guid.NewGuid(), partyId, "Yusuf", "Karim", null, false);
         var existing = new Entity
         {
-            Id = command.Id, TenantId = tenantId, PartyId = partyId,
-            FullName = "مريم", FirstName = "Mariam", LastName = "Legacy"
+            Id = command.Id,
+            TenantId = tenantId,
+            PartyId = partyId,
+            FullName = "مريم",
+            FirstName = "Mariam",
+            LastName = "Legacy"
         };
         _repository.GetByIdAsync(command.Id, Arg.Any<CancellationToken>()).Returns(existing);
         _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
@@ -83,8 +87,12 @@ public sealed class UpdatePartyPersonCommandHandlerTests
             Guid.NewGuid(), partyId, null, null, new DateTime(2010, 4, 3), true);
         var existing = new Entity
         {
-            Id = command.Id, TenantId = tenantId, PartyId = partyId,
-            FullName = "مريم", FirstName = null, LastName = null
+            Id = command.Id,
+            TenantId = tenantId,
+            PartyId = partyId,
+            FullName = "مريم",
+            FirstName = null,
+            LastName = null
         };
         _repository.GetByIdAsync(command.Id, Arg.Any<CancellationToken>()).Returns(existing);
         _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())

@@ -203,7 +203,7 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         }
 
         return Result.Success(new PagedResult<EntityLookupItem>(
-            permitted, page.TotalCount, page.PageNumber, page.PageSize));
+            permitted, page.TotalCount, page.PageNumber, page.PageSize, page.MayHaveMoreResults));
     }
 
     /// <summary>

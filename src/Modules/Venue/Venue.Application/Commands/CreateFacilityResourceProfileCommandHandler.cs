@@ -21,12 +21,14 @@ public sealed class CreateFacilityResourceProfileCommandHandler
     private readonly IFacilityResourceProfileRepository _repository;
     private readonly IFacilityRepository _facilityRepository;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IFacilityOperationsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    [Obsolete]
     public CreateFacilityResourceProfileCommandHandler(
         IFacilityResourceProfileRepository repository,
         IFacilityRepository facilityRepository,

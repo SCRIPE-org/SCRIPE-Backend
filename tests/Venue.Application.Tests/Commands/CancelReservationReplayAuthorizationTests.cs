@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
@@ -19,6 +19,7 @@ public sealed class CancelReservationReplayAuthorizationTests
     private const string EncryptedReservationId = "encrypted-reservation-id";
 
     [Fact]
+    [Obsolete]
     public async Task Handle_DeniesCachedReplay_WhenCurrentOperationalScopeWasRevoked()
     {
         var tenantId = Guid.NewGuid();
@@ -73,6 +74,7 @@ public sealed class CancelReservationReplayAuthorizationTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task Handle_ConflictsWhenSuccessfulKeyIsReusedWithDifferentCancellationReason()
     {
         var tenantId = Guid.NewGuid();

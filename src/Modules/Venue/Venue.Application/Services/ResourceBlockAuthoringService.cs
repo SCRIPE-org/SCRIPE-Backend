@@ -21,6 +21,7 @@ public sealed class ResourceBlockAuthoringService
     private readonly ISchedulableResourceRepository _resources;
     private readonly IBlackoutRepository _blackouts;
     private readonly IMaintenanceBlockRepository _maintenance;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
@@ -28,6 +29,7 @@ public sealed class ResourceBlockAuthoringService
     private readonly VenueOperationalScopeGuard _scope;
     private readonly ILogger<ResourceBlockAuthoringService> _logger;
 
+    [Obsolete]
     public ResourceBlockAuthoringService(
         ISchedulableResourceRepository resources,
         IBlackoutRepository blackouts,

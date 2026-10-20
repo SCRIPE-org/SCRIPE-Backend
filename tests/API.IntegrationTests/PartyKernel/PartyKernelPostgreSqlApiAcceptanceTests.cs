@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -1280,7 +1280,8 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             IReadOnlyList<string> permissions,
             IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
             IReadOnlyDictionary<string, string>? permissionScopes = null,
-            bool isSystemProtectedAdmin = false) { }
+            bool isSystemProtectedAdmin = false)
+        { }
 
         public void InvalidateAdmin(Guid adminId) { }
         public void InvalidateByRole(Guid roleId) { }

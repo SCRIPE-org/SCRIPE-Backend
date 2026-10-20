@@ -16,10 +16,12 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
 {
     private readonly IFacilityRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    [Obsolete]
     private readonly IFacilityOperationsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    [Obsolete]
     public DeleteFacilityCommandHandler(
         IFacilityRepository repository,
         IIdEncryptionService idEncryption,

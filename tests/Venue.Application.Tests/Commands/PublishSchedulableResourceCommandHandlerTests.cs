@@ -16,6 +16,7 @@ public sealed class PublishSchedulableResourceCommandHandlerTests
 {
     private readonly ISchedulableResourceRepository _repository = Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
     private readonly IFacilityResourceProfileReader _profileReader = Substitute.For<IFacilityResourceProfileReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();

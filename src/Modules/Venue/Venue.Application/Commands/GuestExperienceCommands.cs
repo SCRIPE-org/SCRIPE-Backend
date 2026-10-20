@@ -18,8 +18,10 @@ public sealed record ExchangeGuestSessionCommand(
 public sealed record CancelGuestReservationCommand(
     GuestSessionData Session,
     string? Reason,
-    string? IdempotencyKey) : ICommand<CancelGuestReservationResponse>, IInvalidatesCache
+    string? IdempotencyKey) : ICommand<CancelGuestReservationResponse>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Venue.GuestExperience.Enabled";
+
     public string[] CachePrefixesToInvalidate => ["Reservations:"];
 }
 

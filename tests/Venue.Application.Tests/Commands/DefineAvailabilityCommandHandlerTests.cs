@@ -14,6 +14,7 @@ public sealed class DefineAvailabilityCommandHandlerTests
 {
     private readonly IAvailabilityCalendarRepository _calendarRepository = Substitute.For<IAvailabilityCalendarRepository>();
     private readonly ISchedulableResourceRepository _resourceRepository = Substitute.For<ISchedulableResourceRepository>();
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();

@@ -20,6 +20,7 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
 {
     private readonly IAvailabilityCalendarRepository _calendarRepository;
     private readonly ISchedulableResourceRepository _resourceRepository;
+    [Obsolete]
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
@@ -27,6 +28,7 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
+    [Obsolete]
     public DefineAvailabilityCommandHandler(
         IAvailabilityCalendarRepository calendarRepository,
         ISchedulableResourceRepository resourceRepository,
