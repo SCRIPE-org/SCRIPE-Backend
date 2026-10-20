@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -14,6 +15,7 @@ public class WebAuthnChallenge : AuditableEntity<Guid>
     /// Generated server-side and sent to the authenticator via the browser.
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(200)]
     public string Challenge { get; set; } = null!;
 

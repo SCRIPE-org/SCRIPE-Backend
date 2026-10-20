@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
@@ -55,7 +55,7 @@ public sealed class CancelReservationReplayAuthorizationTests
             Substitute.For<IBookingHoldRepository>(),
             Substitute.For<IQuotaCounterService>(),
             ids,
-            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            Substitute.For<IVenueUnitOfWork>(),
             localizer,
             currentUser,
             Substitute.For<ILogger<CancelReservationCommandHandler>>(),
@@ -134,7 +134,7 @@ public sealed class CancelReservationReplayAuthorizationTests
             Substitute.For<IBookingHoldRepository>(),
             Substitute.For<IQuotaCounterService>(),
             ids,
-            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            Substitute.For<IVenueUnitOfWork>(),
             localizer,
             currentUser,
             Substitute.For<ILogger<CancelReservationCommandHandler>>(),

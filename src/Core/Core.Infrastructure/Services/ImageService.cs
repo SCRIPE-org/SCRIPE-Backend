@@ -65,7 +65,6 @@ public sealed class ImageService : IImageService
         };
     }
 
-    [Obsolete]
     public async Task<string> ProcessAndSaveAsync(
         Stream imageStream,
         string fileName,

@@ -6,16 +6,17 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Communication.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
-    /// <summary>
-    /// Represents the InitialCommunication type.
-    /// </summary>
     public partial class InitialCommunication : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "communication");
+
             migrationBuilder.CreateTable(
-                name: "ChannelConfigurations",
+                name: "channel_configurations",
+                schema: "communication",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -37,11 +38,26 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ChannelConfigurations", x => x.id);
+                    table.PrimaryKey("PK_channel_configurations", x => x.id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "MessageTemplates",
+                name: "inbox_messages",
+                schema: "communication",
+                columns: table => new
+                {
+                    event_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    handler_name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    processed_on = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_inbox_messages", x => new { x.event_id, x.handler_name });
+                });
+
+            migrationBuilder.CreateTable(
+                name: "message_templates",
+                schema: "communication",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -71,14 +87,34 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_MessageTemplates", x => x.id);
+                    table.PrimaryKey("PK_message_templates", x => x.id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "outbox_messages",
+                schema: "communication",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    type = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    content = table.Column<string>(type: "text", nullable: false),
+                    occurred_on = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    processed_on = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    retry_count = table.Column<int>(type: "integer", nullable: false),
+                    error = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_outbox_messages", x => x.id);
                 });
 
             migrationBuilder.CreateTable(
                 name: "sent_email_logs",
+                schema: "communication",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
+                    tenant_id = table.Column<Guid>(type: "uuid", nullable: true),
                     to = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     subject = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     body = table.Column<string>(type: "text", nullable: false),
@@ -112,7 +148,8 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                 });
 
             migrationBuilder.CreateTable(
-                name: "SentSmsLogs",
+                name: "sent_sms_logs",
+                schema: "communication",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -136,11 +173,12 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_SentSmsLogs", x => x.id);
+                    table.PrimaryKey("PK_sent_sms_logs", x => x.id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "MessageTemplateVersions",
+                name: "message_template_versions",
+                schema: "communication",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -165,17 +203,19 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_MessageTemplateVersions", x => x.id);
+                    table.PrimaryKey("PK_message_template_versions", x => x.id);
                     table.ForeignKey(
-                        name: "FK_MessageTemplateVersions_MessageTemplates_template_id",
+                        name: "FK_message_template_versions_message_templates_template_id",
                         column: x => x.template_id,
-                        principalTable: "MessageTemplates",
+                        principalSchema: "communication",
+                        principalTable: "message_templates",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "DeliveryAttempts",
+                name: "delivery_attempts",
+                schema: "communication",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -197,45 +237,64 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_DeliveryAttempts", x => x.id);
+                    table.PrimaryKey("PK_delivery_attempts", x => x.id);
                     table.ForeignKey(
-                        name: "FK_DeliveryAttempts_sent_email_logs_sent_email_log_id",
+                        name: "FK_delivery_attempts_sent_email_logs_sent_email_log_id",
                         column: x => x.sent_email_log_id,
+                        principalSchema: "communication",
                         principalTable: "sent_email_logs",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ChannelConfigurations_tenant_id_channel",
-                table: "ChannelConfigurations",
+                name: "IX_channel_configurations_tenant_id_channel",
+                schema: "communication",
+                table: "channel_configurations",
                 columns: new[] { "tenant_id", "channel" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_DeliveryAttempts_sent_email_log_id",
-                table: "DeliveryAttempts",
+                name: "IX_delivery_attempts_sent_email_log_id",
+                schema: "communication",
+                table: "delivery_attempts",
                 column: "sent_email_log_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_MessageTemplates_key_language_tenant_id",
-                table: "MessageTemplates",
+                name: "IX_communication_InboxMessages_ProcessedOn",
+                schema: "communication",
+                table: "inbox_messages",
+                column: "processed_on");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_message_template_versions_template_id",
+                schema: "communication",
+                table: "message_template_versions",
+                column: "template_id");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_message_templates_key_language_tenant_id",
+                schema: "communication",
+                table: "message_templates",
                 columns: new[] { "key", "language", "tenant_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_MessageTemplateVersions_template_id",
-                table: "MessageTemplateVersions",
-                column: "template_id");
+                name: "IX_communication_OutboxMessages_ProcessedOn",
+                schema: "communication",
+                table: "outbox_messages",
+                column: "processed_on");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SentSmsLogs_sent_at",
-                table: "SentSmsLogs",
+                name: "IX_sent_sms_logs_sent_at",
+                schema: "communication",
+                table: "sent_sms_logs",
                 column: "sent_at");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SentSmsLogs_tenant_id",
-                table: "SentSmsLogs",
+                name: "IX_sent_sms_logs_tenant_id",
+                schema: "communication",
+                table: "sent_sms_logs",
                 column: "tenant_id");
         }
 
@@ -243,22 +302,36 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ChannelConfigurations");
+                name: "channel_configurations",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "DeliveryAttempts");
+                name: "delivery_attempts",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "MessageTemplateVersions");
+                name: "inbox_messages",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "SentSmsLogs");
+                name: "message_template_versions",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "sent_email_logs");
+                name: "outbox_messages",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "MessageTemplates");
+                name: "sent_sms_logs",
+                schema: "communication");
+
+            migrationBuilder.DropTable(
+                name: "sent_email_logs",
+                schema: "communication");
+
+            migrationBuilder.DropTable(
+                name: "message_templates",
+                schema: "communication");
         }
     }
 }

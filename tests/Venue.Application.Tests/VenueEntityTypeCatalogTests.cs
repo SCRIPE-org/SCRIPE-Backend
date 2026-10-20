@@ -58,6 +58,37 @@ public class VenueEntityTypeCatalogTests
     }
 
     [Fact]
+    public void Register_RegistersAllLegacyAliases_WithVenueOwnershipAndCurrentScreenFlags()
+    {
+        var registry = new Core.Application.Services.EntityTypeRegistry();
+
+        new Venue.Application.VenueEntityTypeCatalog().Register(registry);
+
+        var expectedScreenFlags = new Dictionary<string, bool>
+        {
+            ["facilityoperations.venue-profile"] = true,
+            ["facilityoperations.facility"] = true,
+            ["facilityoperations.facility-resource-profile"] = false,
+            ["resourceschedulingbooking.schedulable-resource"] = false,
+            ["resourceschedulingbooking.reservation"] = false,
+            ["resourceschedulingbooking.blackout"] = false,
+            ["resourceschedulingbooking.maintenance-block"] = false,
+            ["resourceschedulingbooking.availability-calendar"] = false,
+            ["resourceschedulingbooking.availability-exception"] = false,
+        };
+
+        foreach (var (key, hasFrontendScreen) in expectedScreenFlags)
+        {
+            var item = registry.Get(key);
+
+            Assert.NotNull(item);
+            Assert.Equal("Venue", item!.OwningModule);
+            Assert.False(string.IsNullOrWhiteSpace(item.PermissionResource));
+            Assert.Equal(hasFrontendScreen, item.HasFrontendScreen);
+        }
+    }
+
+    [Fact]
     public void AddVenueApplication_RegistersUnifiedCatalogAndRetainsLegacyExistenceCheckers()
     {
         var services = new ServiceCollection();

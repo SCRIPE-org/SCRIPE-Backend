@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -33,8 +33,7 @@ public sealed class UpdateFacilityFieldRestrictionTests
 {
     private readonly IFacilityRepository _repository = Substitute.For<IFacilityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    [Obsolete]
-    private readonly IFacilityOperationsUnitOfWork _unitOfWork = Substitute.For<IFacilityOperationsUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();

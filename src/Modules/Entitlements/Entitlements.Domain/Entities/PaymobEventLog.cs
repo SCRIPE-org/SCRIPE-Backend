@@ -15,6 +15,7 @@ public class PaymobEventLog : AuditableEntity<Guid>
     public string Status { get; set; } = "Processing";
 
     /// <summary>Sanitized failure/recovery note. Never contains payloads, HMACs, tokens, or PII.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? ErrorMessage { get; set; }
 
     /// <summary>Number of accepted processing attempts.</summary>

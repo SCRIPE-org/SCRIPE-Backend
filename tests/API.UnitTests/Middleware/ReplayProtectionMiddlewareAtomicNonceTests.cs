@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -65,6 +66,29 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
         Assert.Equal(1, passedRequests);
         Assert.Single(contexts, context => context.Response.StatusCode == StatusCodes.Status200OK);
         Assert.Equal(31, contexts.Count(context => context.Response.StatusCode == StatusCodes.Status409Conflict));
+    }
+
+    [Fact]
+    public async Task Duplicate_nonce_warning_does_not_log_nonce_or_dynamic_request_path()
+    {
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+        var cache = new MemoryCacheService(memory, NullLogger<MemoryCacheService>.Instance);
+        var logger = new RecordingLogger();
+        var middleware = new ReplayProtectionMiddleware(_ => Task.CompletedTask, logger);
+        var nonce = Guid.NewGuid().ToString("D");
+        const string sensitivePathSegment = "5551239876";
+        var first = CreateAuthenticatedMutation(nonce, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+        first.Request.Path = $"/v1/contacts/{sensitivePathSegment}";
+        var replay = CreateAuthenticatedMutation(nonce, first.Request.Headers["X-Request-Timestamp"]!);
+        replay.Request.Path = first.Request.Path;
+
+        await middleware.InvokeAsync(first, cache);
+        await middleware.InvokeAsync(replay, cache);
+
+        Assert.Equal(StatusCodes.Status409Conflict, replay.Response.StatusCode);
+        Assert.NotEmpty(logger.Messages);
+        Assert.DoesNotContain(logger.Messages, message => message.Contains(nonce, StringComparison.Ordinal));
+        Assert.DoesNotContain(logger.Messages, message => message.Contains(sensitivePathSegment, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -149,5 +173,30 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
         context.Response.Body.Position = 0;
         using var reader = new StreamReader(context.Response.Body);
         return await reader.ReadToEndAsync();
+    }
+
+    private sealed class RecordingLogger : ILogger<ReplayProtectionMiddleware>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => NullScope.Instance;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add(formatter(state, exception));
+        }
+    }
+
+    private sealed class NullScope : IDisposable
+    {
+        public static NullScope Instance { get; } = new();
+        public void Dispose() { }
     }
 }

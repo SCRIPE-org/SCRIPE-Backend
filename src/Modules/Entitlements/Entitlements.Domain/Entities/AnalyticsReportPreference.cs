@@ -15,6 +15,7 @@ public class AnalyticsReportPreference : AuditableEntity<Guid>
     public ReportCadence Cadence { get; set; } = ReportCadence.None;
 
     /// <summary>Override email address (default: admin's primary email).</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string Email { get; set; } = string.Empty;
 
     /// <summary>Include per-tenant revenue breakdown in the report.</summary>

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -436,8 +436,7 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         public ICapacityLedgerEntryRepository Ledger { get; } = Substitute.For<ICapacityLedgerEntryRepository>();
         public IResourceCapacityBucketRepository Buckets { get; } = Substitute.For<IResourceCapacityBucketRepository>();
         public IIdEncryptionService IdEncryption { get; } = Substitute.For<IIdEncryptionService>();
-        [Obsolete]
-        public IResourceSchedulingBookingUnitOfWork UnitOfWork { get; } = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
+        public IVenueUnitOfWork UnitOfWork { get; } = Substitute.For<IVenueUnitOfWork>();
         public ILocalizer Localizer { get; } = Substitute.For<ILocalizer>();
         public ICurrentUser CurrentUser { get; } = Substitute.For<ICurrentUser>();
         public ISchedulableResourceRepository Resources { get; } = Substitute.For<ISchedulableResourceRepository>();

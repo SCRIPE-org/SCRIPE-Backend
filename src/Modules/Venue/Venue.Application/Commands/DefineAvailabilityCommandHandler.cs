@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -20,19 +20,17 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
 {
     private readonly IAvailabilityCalendarRepository _calendarRepository;
     private readonly ISchedulableResourceRepository _resourceRepository;
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
-    [Obsolete]
     public DefineAvailabilityCommandHandler(
         IAvailabilityCalendarRepository calendarRepository,
         ISchedulableResourceRepository resourceRepository,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         ICurrentUser currentUser,

@@ -1061,7 +1061,6 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         Assert.Equal(1, search.TotalCount);
         Assert.Equal(target.Id, Assert.Single(search.Items).Id);
         var captured = Assert.IsType<CapturedCandidateQuery>(interceptor.CapturedQuery);
-        var fallbackCaptured = Assert.IsType<CapturedCandidateQuery>(interceptor.CapturedFallbackQuery);
         var connection = (NpgsqlConnection)context.Database.GetDbConnection();
         await using var explain = new NpgsqlCommand(
             $"EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) {captured.CommandText}",
@@ -1074,7 +1073,6 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
                 Value = parameter.Value ?? DBNull.Value,
             });
         }
-
         var planLines = new List<string>();
         await using (var reader = await explain.ExecuteReaderAsync())
         {
@@ -1094,6 +1092,7 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         _output.WriteLine(planLines.First(line => line.Contains(indexName, StringComparison.Ordinal)));
         _output.WriteLine(planLines.Last(line => line.StartsWith("Execution Time:", StringComparison.Ordinal)));
 
+        var fallbackCaptured = Assert.IsType<CapturedCandidateQuery>(interceptor.CapturedFallbackQuery);
         await using var fallbackExplain = new NpgsqlCommand(
             $"EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) {fallbackCaptured.CommandText}",
             connection,
@@ -1105,7 +1104,6 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
                 Value = parameter.Value ?? DBNull.Value,
             });
         }
-
         var fallbackPlanLines = new List<string>();
         await using (var reader = await fallbackExplain.ExecuteReaderAsync())
         {
@@ -1130,6 +1128,99 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             _output.WriteLine(line);
         }
         _output.WriteLine("legacy_fallback_plan_end");
+
+        var fixtureBranchIds = distractors.Select(branch => branch.Id).Append(target.Id).ToArray();
+        await context.BranchSearchTerms
+            .Where(term => fixtureBranchIds.Contains(term.BranchId))
+            .ExecuteDeleteAsync();
+        await context.Branches
+            .Where(branch => fixtureBranchIds.Contains(branch.Id))
+            .ExecuteUpdateAsync(update => update.SetProperty(
+                branch => EF.Property<int?>(branch, "CandidateIndexVersion"), (int?)null));
+        Assert.Equal(0, await context.BranchSearchTerms
+            .IgnoreQueryFilters()
+            .CountAsync(term => fixtureBranchIds.Contains(term.BranchId)));
+        var pendingTarget = await context.Branches
+            .IgnoreQueryFilters()
+            .Where(branch => branch.Id == target.Id)
+            .Select(branch => new
+            {
+                branch.TenantId,
+                branch.IsDeleted,
+                branch.Name,
+                branch.NormalizedSearchName,
+                branch.SearchProfileVersion,
+                CandidateIndexVersion = EF.Property<int?>(branch, "CandidateIndexVersion"),
+            })
+            .SingleAsync();
+        Assert.Equal(tenantId, pendingTarget.TenantId);
+        Assert.False(pendingTarget.IsDeleted);
+        Assert.NotEmpty(pendingTarget.Name);
+        Assert.Null(pendingTarget.CandidateIndexVersion);
+        Assert.Equal(MultilingualSearchNormalizer.CurrentProfileVersion, pendingTarget.SearchProfileVersion);
+        Assert.Contains("cairo", pendingTarget.NormalizedSearchName, StringComparison.Ordinal);
+        Assert.Equal(1, await context.Branches
+            .IgnoreQueryFilters()
+            .Where(branch => branch.Id == target.Id &&
+                !branch.IsDeleted &&
+                branch.TenantId == tenantId &&
+                branch.Name.Length > 0 &&
+                EF.Property<int?>(branch, "CandidateIndexVersion") == null &&
+                branch.SearchProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion &&
+                branch.NormalizedSearchName != null &&
+                branch.NormalizedSearchName.Contains("cai"))
+            .CountAsync());
+        await context.Database.ExecuteSqlRawAsync("ANALYZE");
+
+        interceptor.Reset();
+        var pendingSearch = await repository.GetFuzzyLookupPagedAsync(
+            page: 1,
+            pageSize: 20,
+            search: $"Cairo Arena {suffix}",
+            tenantIds: [tenantId],
+            includePlatformRows: false,
+            ct: CancellationToken.None);
+
+        var pendingFallback = Assert.IsType<CapturedCandidateQuery>(interceptor.CapturedFallbackQuery);
+        await using var pendingExplain = new NpgsqlCommand(
+            $"EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) {pendingFallback.CommandText}",
+            connection,
+            (NpgsqlTransaction)context.Database.CurrentTransaction!.GetDbTransaction());
+        foreach (var parameter in pendingFallback.Parameters)
+        {
+            pendingExplain.Parameters.Add(new NpgsqlParameter(parameter.Name, parameter.Type)
+            {
+                Value = parameter.Value ?? DBNull.Value,
+            });
+        }
+        var pendingPlanLines = new List<string>();
+        await using (var reader = await pendingExplain.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                pendingPlanLines.Add(reader.GetString(0));
+            }
+        }
+
+        _output.WriteLine($"pending_search_total={pendingSearch.TotalCount}");
+        _output.WriteLine($"pending_fallback_parameter_count={pendingFallback.Parameters.Count}");
+        foreach (var line in pendingPlanLines.Where(line =>
+                     line.Contains("Scan", StringComparison.Ordinal) ||
+                     line.Contains("actual rows=", StringComparison.Ordinal) ||
+                     line.Contains("Rows Removed by Filter:", StringComparison.Ordinal) ||
+                     line.StartsWith("Execution Time:", StringComparison.Ordinal)))
+        {
+            _output.WriteLine(line);
+        }
+        Assert.Equal(1, pendingSearch.TotalCount);
+        Assert.Equal(target.Id, Assert.Single(pendingSearch.Items).Id);
+
+        _output.WriteLine("pending_backfill_plan_start");
+        foreach (var line in pendingPlanLines)
+        {
+            _output.WriteLine(line);
+        }
+        _output.WriteLine("pending_backfill_plan_end");
         await transaction.RollbackAsync();
     }
 

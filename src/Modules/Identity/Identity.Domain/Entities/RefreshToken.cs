@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -18,12 +19,14 @@ public class RefreshToken : AuditableEntity<Guid>
     public Guid? ImpersonatorAdminId { get; set; }
 
     [Required]
+    [AuditRedacted]
     [MaxLength(500)]
     public string Token { get; set; } = null!;
 
     public DateTime ExpiresAt { get; set; }
     public DateTime? RevokedAt { get; set; }
 
+    [AuditRedacted]
     [MaxLength(500)]
     public string? ReplacedByToken { get; set; }
 
@@ -35,6 +38,7 @@ public class RefreshToken : AuditableEntity<Guid>
 
     private string? _deviceInfo;
 
+    [AuditRedacted]
     [MaxLength(MaxDeviceInfoLength)]
     public string? DeviceInfo
     {
@@ -43,6 +47,7 @@ public class RefreshToken : AuditableEntity<Guid>
         set => _deviceInfo = value is { Length: > MaxDeviceInfoLength } ? null : value;
     }
 
+    [AuditRedacted]
     [MaxLength(50)]
     public string? IpAddress { get; set; }
 

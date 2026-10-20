@@ -30,7 +30,7 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     /// <summary>
     /// Verifies failed-save retry audit coalescing against the supported SQL Server provider.
     /// </summary>
-    [Fact]
+    [OrganizationCoreSqlServerFact]
     public async Task Sql_server_failed_save_retry_coalesces_the_committed_audit_snapshot()
     {
         var connectionString = GetApprovedLocalDbConnection();
@@ -142,7 +142,7 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         }
     }
 
-    [Fact]
+    [OrganizationCoreSqlServerFact]
     public async Task Sql_server_migrations_and_fuzzy_branch_search_work_on_localdb()
     {
         var connectionString = GetApprovedLocalDbConnection();
@@ -280,7 +280,7 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     /// <summary>
     /// Verifies that the OrganizationCore schema transfer can be rolled back and reapplied without losing existing rows.
     /// </summary>
-    [Fact]
+    [OrganizationCoreSqlServerFact]
     public async Task Sql_server_schema_transfer_rollback_and_reapply_preserve_existing_data()
     {
         var connectionString = GetApprovedLocalDbConnection();
@@ -363,7 +363,7 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     /// <summary>
     /// Verifies the schema transfer refuses a destination collision and rolls back earlier table moves.
     /// </summary>
-    [Fact]
+    [OrganizationCoreSqlServerFact]
     public async Task Sql_server_schema_transfer_collision_aborts_without_partial_moves()
     {
         var connectionString = GetApprovedLocalDbConnection();
@@ -456,6 +456,17 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             }
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+}
+
+public sealed class OrganizationCoreSqlServerFactAttribute : FactAttribute
+{
+    public OrganizationCoreSqlServerFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SCRIPE_ORGCORE_SQLSERVER_TEST")))
+        {
+            Skip = "Set SCRIPE_ORGCORE_SQLSERVER_TEST to the approved disposable loopback LocalDB database to run this acceptance fact.";
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Primitives;
@@ -42,8 +42,7 @@ public sealed class CreateHoldCommandHandlerTests
     private readonly ICapacityBucketAllocator _capacityAllocator = Substitute.For<ICapacityBucketAllocator>();
     private readonly IQuotaCounterService _quotaCounterService = Substitute.For<IQuotaCounterService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILogger<CreateHoldCommandHandler> _logger = Substitute.For<ILogger<CreateHoldCommandHandler>>();

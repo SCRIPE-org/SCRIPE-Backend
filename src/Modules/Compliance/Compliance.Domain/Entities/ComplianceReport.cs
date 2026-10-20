@@ -34,6 +34,7 @@ public class ComplianceReport : AuditableEntity<Guid>
     public DateTime? PeriodEnd { get; set; }
 
     /// <summary>Download URL for the generated PDF. Auto-purged after 7 days.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? FileUrl { get; set; }
 
@@ -43,6 +44,7 @@ public class ComplianceReport : AuditableEntity<Guid>
 
     public DateTime? GeneratedAt { get; set; }
 
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(1000)]
     public string? ErrorMessage { get; set; }
 

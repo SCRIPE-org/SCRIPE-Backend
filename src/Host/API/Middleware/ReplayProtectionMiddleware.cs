@@ -75,10 +75,9 @@ public sealed class ReplayProtectionMiddleware
         if (string.IsNullOrEmpty(timestampHeader) || string.IsNullOrEmpty(nonceHeader))
         {
             _logger.LogWarning(
-                "Replay protection: missing {Missing} header for {Method} {Path}",
+                "Replay protection: missing {Missing} header for {Method}",
                 string.IsNullOrEmpty(timestampHeader) ? "X-Request-Timestamp" : "X-Request-Nonce",
-                method,
-                context.Request.Path
+                method
             );
 
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -93,10 +92,9 @@ public sealed class ReplayProtectionMiddleware
         if (nonceHeader.Length > 36 || !Guid.TryParse(nonceHeader, out _))
         {
             _logger.LogWarning(
-                "Replay protection: invalid nonce format ({NonceLength} chars) for {Method} {Path}",
+                "Replay protection: invalid nonce format ({NonceLength} chars) for {Method}",
                 nonceHeader.Length,
-                method,
-                context.Request.Path
+                method
             );
 
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -139,10 +137,9 @@ public sealed class ReplayProtectionMiddleware
         if (drift > MaxClockSkew)
         {
             _logger.LogWarning(
-                "Replay protection: stale request ({DriftSeconds}s drift) for {Method} {Path}",
+                "Replay protection: stale request ({DriftSeconds}s drift) for {Method}",
                 drift.TotalSeconds,
-                method,
-                context.Request.Path
+                method
             );
 
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -183,10 +180,8 @@ public sealed class ReplayProtectionMiddleware
         if (!claimed)
         {
             _logger.LogWarning(
-                "Replay protection: duplicate nonce {Nonce} for {Method} {Path}",
-                nonceHeader,
-                method,
-                context.Request.Path
+                "Replay protection: duplicate request nonce rejected for {Method}",
+                method
             );
 
             context.Response.StatusCode = StatusCodes.Status409Conflict;

@@ -29,12 +29,87 @@ public sealed class ContactDuplicateCandidateScorerTests
 
         Assert.Collection(
             matches,
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(4, ContactDuplicateMatchKind.ExactContact, 10_000), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(5, ContactDuplicateMatchKind.ExactContact, 10_000), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(3, ContactDuplicateMatchKind.ExactName, 10_000), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(2, ContactDuplicateMatchKind.NamePrefix, 10_000), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(1, ContactDuplicateMatchKind.NameToken, 10_000), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(0, ContactDuplicateMatchKind.NameFuzzy, 9_166), match));
+            match => Assert.Equal(new ContactDuplicateCandidateMatch(4, ContactDuplicateMatchKind.ExactContact, 10_000, 1), match),
+            match => Assert.Equal(new ContactDuplicateCandidateMatch(5, ContactDuplicateMatchKind.ExactContact, 10_000, 1), match),
+            match => Assert.Equal(new ContactDuplicateCandidateMatch(3, ContactDuplicateMatchKind.ExactName, 10_000, 1), match),
+            match => Assert.Equal(new ContactDuplicateCandidateMatch(2, ContactDuplicateMatchKind.NamePrefix, 10_000, 1), match),
+            match => Assert.Equal(new ContactDuplicateCandidateMatch(1, ContactDuplicateMatchKind.NameToken, 10_000, 1), match),
+            match => Assert.Equal(new ContactDuplicateCandidateMatch(0, ContactDuplicateMatchKind.NameFuzzy, 9_166, 1), match));
+    }
+
+    [Fact]
+    public void Applies_caller_owned_scoring_weights_and_returns_the_selected_profile_version()
+    {
+        var policy = ContactDuplicateCandidateScoringPolicy.Default with
+        {
+            Version = 7,
+            ExactContactWeight = 100,
+            ExactNameWeight = 900,
+        };
+        ContactDuplicateCandidateInput[] candidates =
+        [
+            new(null, Email("mariam@example.com"), null),
+            new(Name("Mariam Hassan"), null, null),
+        ];
+
+        Assert.True(ContactDuplicateCandidateScorer.TryScore(
+            Name("Mariam Hassan"),
+            Email("mariam@example.com"),
+            null,
+            candidates,
+            out var matches,
+            scoringPolicy: policy));
+
+        Assert.Equal([1, 0], matches.Select(match => match.CandidateIndex));
+        Assert.All(matches, match => Assert.Equal(7, match.ProfileVersion));
+    }
+
+    [Fact]
+    public void Applies_policy_minimum_fuzzy_score_without_changing_exact_matches()
+    {
+        var policy = ContactDuplicateCandidateScoringPolicy.Default with { MinimumFuzzyScore = 9_500 };
+        ContactDuplicateCandidateInput[] candidates =
+        [
+            new(Name("Mariam Hasaan"), null, null),
+            new(Name("Mariam Hassan"), null, null),
+        ];
+
+        Assert.True(ContactDuplicateCandidateScorer.TryScore(
+            Name("Mariam Hassan"),
+            null,
+            null,
+            candidates,
+            out var matches,
+            scoringPolicy: policy));
+
+        Assert.Equal([1], matches.Select(match => match.CandidateIndex));
+        Assert.Equal(ContactDuplicateMatchKind.ExactName, matches[0].Kind);
+    }
+
+    [Theory]
+    [InlineData(0, 500, 7_000)]
+    [InlineData(1, 10_001, 7_000)]
+    [InlineData(1, 500, 6_999)]
+    public void Rejects_invalid_module_scoring_policy_fail_closed(
+        int version,
+        int exactContactWeight,
+        int minimumFuzzyScore)
+    {
+        var invalidPolicy = ContactDuplicateCandidateScoringPolicy.Default with
+        {
+            Version = version,
+            ExactContactWeight = exactContactWeight,
+            MinimumFuzzyScore = minimumFuzzyScore,
+        };
+
+        Assert.False(ContactDuplicateCandidateScorer.TryScore(
+            Name("Mariam Hassan"),
+            null,
+            null,
+            [new(Name("Mariam Hassan"), null, null)],
+            out var matches,
+            scoringPolicy: invalidPolicy));
+        Assert.Empty(matches);
     }
 
     [Fact]
@@ -119,7 +194,7 @@ public sealed class ContactDuplicateCandidateScorerTests
             maximumResults: 1));
 
         Assert.Collection(matches,
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(1, ContactDuplicateMatchKind.NameToken, 10_000), match));
+            match => Assert.Equal(new ContactDuplicateCandidateMatch(1, ContactDuplicateMatchKind.NameToken, 10_000, 1), match));
     }
 
     private static NormalizedSearchText Name(string value)

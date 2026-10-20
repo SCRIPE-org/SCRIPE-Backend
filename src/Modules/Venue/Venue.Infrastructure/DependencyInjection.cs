@@ -25,7 +25,6 @@ namespace Venue.Infrastructure
     /// </summary>
     public static class DependencyInjection
     {
-        [Obsolete]
         public static IServiceCollection AddVenueModule(
             this IServiceCollection services,
             IConfiguration configuration)
@@ -47,8 +46,6 @@ namespace Venue.Infrastructure
             // Register Units of Work
             services.AddScoped<VenueUnitOfWork>();
             services.AddScoped<IVenueUnitOfWork>(sp => sp.GetRequiredService<VenueUnitOfWork>());
-            services.AddScoped<IFacilityOperationsUnitOfWork>(sp => sp.GetRequiredService<VenueUnitOfWork>());
-            services.AddScoped<IResourceSchedulingBookingUnitOfWork>(sp => sp.GetRequiredService<VenueUnitOfWork>());
 
             // Repositories — Physical facilities & venues
             services.AddScoped<IVenueProfileRepository, VenueProfileRepository>();

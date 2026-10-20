@@ -87,6 +87,46 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Search_endpoint_serializes_candidate_window_truncation_signal()
+    {
+        var tenantId = Guid.NewGuid();
+        var hierarchyPath = $"/{tenantId:D}/";
+        var adminId = LookupPermissionCache.GrantedAdminId;
+        var suffix = Guid.NewGuid().ToString("N");
+        var search = $"Bounded Candidate {suffix}";
+        var rows = Enumerable.Range(0, 501)
+            .Select(index => NewBranch(tenantId, $"{search} {index:D3}"))
+            .ToArray();
+
+        await using (var scope = _apiFactory.Services.CreateAsyncScope())
+        {
+            var identity = scope.ServiceProvider.GetRequiredService<Identity.Infrastructure.Persistence.IdentityDbContext>();
+            var organization = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
+
+            identity.Tenants.Add(NewTenant(tenantId, adminId, "lookup-overflow", hierarchyPath, null, 0));
+            await identity.SaveChangesAsync();
+
+            organization.AddRange(rows.SelectMany(row => new object[]
+            {
+                row.LegalEntity,
+                row.BusinessUnit,
+                row.Branch,
+            }));
+            await organization.SaveChangesAsync();
+        }
+
+        using var request = SearchRequest(tenantId, hierarchyPath, search, hierarchy: false);
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = document.RootElement;
+        Assert.True(root.GetProperty("mayHaveMoreResults").GetBoolean());
+        Assert.Equal(500, root.GetProperty("totalCount").GetInt32());
+        Assert.Equal(20, root.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Search_endpoint_uses_real_hierarchy_scope_before_count_and_results()
     {
         var parentId = Guid.NewGuid();
@@ -237,9 +277,11 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
         var hierarchyPath = $"/{tenantId:D}/";
         var foreignTenantId = Guid.NewGuid();
         var foreignHierarchyPath = $"/{foreignTenantId:D}/";
-        var identityProbe = $"identity-fls-{Guid.NewGuid():N}@example.test";
+        var identityProbe = $"identity-fls-{Guid.NewGuid():N}@bücher.test";
+        var identityProbeAsciiDomain = identityProbe.Replace("bücher.test", "xn--bcher-kva.test", StringComparison.Ordinal);
         var foreignIdentityProbe = $"foreign-identity-fls-{Guid.NewGuid():N}@example.test";
-        var adminProbe = $"admin-fls-{Guid.NewGuid():N}@example.test";
+        var adminProbe = $"admin-fls-{Guid.NewGuid():N}@bücher.test";
+        var adminProbeAsciiDomain = adminProbe.Replace("bücher.test", "xn--bcher-kva.test", StringComparison.Ordinal);
         var foreignAdminProbe = $"foreign-admin-{Guid.NewGuid():N}@example.test";
         var platformAdminProbe = $"platform-admin-{Guid.NewGuid():N}@example.test";
         var staffProbe = $"hrms-fls-{Guid.NewGuid():N}@bücher.de";
@@ -385,10 +427,17 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
         Assert.Equal(1, visibleUserPage.TotalCount);
         Assert.Single(visibleUserPage.Names);
 
+        using var idnAliasUserSearch = SearchRequest(
+            tenantId, hierarchyPath, identityProbeAsciiDomain, hierarchy: false, entityTypeKey: "identity.user");
+        using var idnAliasUserResponse = await _client.SendAsync(idnAliasUserSearch);
+        var idnAliasUserPage = await ReadPageAsync(idnAliasUserResponse);
+        Assert.Equal(1, idnAliasUserPage.TotalCount);
+        Assert.Single(idnAliasUserPage.Names);
+
         using var hiddenUserSearch = SearchRequest(
             tenantId,
             hierarchyPath,
-            identityProbe,
+            identityProbeAsciiDomain,
             hierarchy: false,
             LookupPermissionCache.IdentityEmailRestrictedAdminId,
             entityTypeKey: "identity.user");
@@ -426,6 +475,13 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
         var visibleAdminPage = await ReadPageAsync(visibleAdminResponse);
         Assert.Equal(1, visibleAdminPage.TotalCount);
         Assert.Single(visibleAdminPage.Names);
+
+        using var idnAliasAdminSearch = SearchRequest(
+            tenantId, hierarchyPath, adminProbeAsciiDomain, hierarchy: false, entityTypeKey: "identity.admin");
+        using var idnAliasAdminResponse = await _client.SendAsync(idnAliasAdminSearch);
+        var idnAliasAdminPage = await ReadPageAsync(idnAliasAdminResponse);
+        Assert.Equal(1, idnAliasAdminPage.TotalCount);
+        Assert.Single(idnAliasAdminPage.Names);
 
         using var tenantVisibleAdminSearch = SearchRequest(
             tenantId,
@@ -466,7 +522,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
         using var hiddenAdminSearch = SearchRequest(
             tenantId,
             hierarchyPath,
-            adminProbe,
+            adminProbeAsciiDomain,
             hierarchy: false,
             LookupPermissionCache.AdminEmailRestrictedAdminId,
             entityTypeKey: "identity.admin");

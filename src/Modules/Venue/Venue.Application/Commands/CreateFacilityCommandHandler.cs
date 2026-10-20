@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -19,20 +19,18 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
     private readonly IFacilityRepository _repository;
     private readonly IVenueProfileRepository _venueProfileRepository;
     private readonly IIdEncryptionService _idEncryption;
-    [Obsolete]
-    private readonly IFacilityOperationsUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
-    [Obsolete]
     public CreateFacilityCommandHandler(
         IFacilityRepository repository,
         IVenueProfileRepository venueProfileRepository,
         IIdEncryptionService idEncryption,
-        IFacilityOperationsUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,
         ILocalizer localizer,
         ICurrentUser currentUser,

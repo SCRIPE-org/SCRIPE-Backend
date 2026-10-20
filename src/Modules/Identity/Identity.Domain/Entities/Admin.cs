@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -9,14 +10,17 @@ namespace Identity.Domain.Entities;
 public partial class Admin : AggregateRoot<Guid>
 {
     /// <summary>The administrator's first name.</summary>
+    [AuditRedacted]
     [MaxLength(100)]
     public string? FirstName { get; set; }
 
     /// <summary>The administrator's last name.</summary>
+    [AuditRedacted]
     [MaxLength(100)]
     public string? LastName { get; set; }
 
     /// <summary>The administrator's contact phone number.</summary>
+    [AuditRedacted]
     [MaxLength(20)]
     public string? PhoneNumber { get; set; }
 
@@ -24,16 +28,19 @@ public partial class Admin : AggregateRoot<Guid>
     /// Email address for receiving system emails, notifications, and account setup links.
     /// Required and unique per tenant.
     /// </summary>
+    [AuditRedacted]
     [Required]
     [MaxLength(200)]
     public string Email { get; set; } = null!;
 
     /// <summary>Unique login username.</summary>
+    [AuditRedacted]
     [Required]
     [MaxLength(100)]
     public string Username { get; set; } = null!;
 
     /// <summary>Cryptographic hash of the administrator's password.</summary>
+    [AuditRedacted]
     [Required]
     [MaxLength(200)]
     public string PasswordHash { get; set; } = null!;
@@ -78,6 +85,7 @@ public partial class Admin : AggregateRoot<Guid>
     public bool MustChangePassword { get; set; }
 
     /// <summary>SHA-256 hash of the one-time account activation token.</summary>
+    [AuditRedacted]
     [MaxLength(200)]
     public string? AccountSetupTokenHash { get; set; }
 
@@ -85,6 +93,7 @@ public partial class Admin : AggregateRoot<Guid>
     public DateTime? AccountSetupTokenExpiry { get; set; }
 
     /// <summary>SHA-256 hash of the one-time magic link authentication token.</summary>
+    [AuditRedacted]
     [MaxLength(64)]
     public string? MagicLinkTokenHash { get; set; }
 
@@ -92,6 +101,7 @@ public partial class Admin : AggregateRoot<Guid>
     public DateTime? MagicLinkTokenExpiry { get; set; }
 
     /// <summary>SHA-256 hash of the one-time password reset token.</summary>
+    [AuditRedacted]
     [MaxLength(64)]
     public string? PasswordResetTokenHash { get; set; }
 
@@ -111,6 +121,7 @@ public partial class Admin : AggregateRoot<Guid>
     public DateTime? PasswordLastChanged { get; set; }
 
     /// <summary>URL to the administrator's profile image or avatar.</summary>
+    [AuditRedacted]
     [MaxLength(500)]
     public string? ProfileImageUrl { get; set; }
 
@@ -121,14 +132,17 @@ public partial class Admin : AggregateRoot<Guid>
     public bool IsTwoFactorEnabled { get; set; }
 
     /// <summary>Base32 encoded secret key used for TOTP code generation.</summary>
+    [AuditRedacted]
     [MaxLength(100)]
     public string? TwoFactorSecret { get; set; }
 
     /// <summary>JSON-serialized list of hashed one-time backup recovery codes.</summary>
+    [AuditRedacted]
     [MaxLength(2000)]
     public string? BackupCodesJson { get; set; }
 
     /// <summary>Cryptographic hash of the last successfully consumed 2FA code to prevent replay.</summary>
+    [AuditRedacted]
     [MaxLength(100)]
     public string? LastTwoFactorCodeUsed { get; set; }
 
@@ -138,6 +152,7 @@ public partial class Admin : AggregateRoot<Guid>
     /// <summary>
     /// Per-admin dashboard and interface preference overrides stored as a JSON document.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(10000)]
     public string? AdminSettingsJson { get; set; }
 

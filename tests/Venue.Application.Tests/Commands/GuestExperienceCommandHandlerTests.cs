@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -36,8 +36,7 @@ public sealed class GuestExperienceCommandHandlerTests
     private readonly IBookingStatusHistoryRepository _historyRepository = Substitute.For<IBookingStatusHistoryRepository>();
     private readonly IBookingIdempotencyRecordRepository _idempotencyRepository = Substitute.For<IBookingIdempotencyRecordRepository>();
     private readonly IQuotaCounterService _quota = Substitute.For<IQuotaCounterService>();
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IConfiguration _config = Substitute.For<IConfiguration>();

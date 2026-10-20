@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
@@ -27,8 +27,7 @@ public sealed class BackgroundJobLifecycleExecutionTests
     private readonly IBookingStatusHistoryRepository _historyRepository = Substitute.For<IBookingStatusHistoryRepository>();
     private readonly IReservationRepository _reservationRepository = Substitute.For<IReservationRepository>();
     private readonly IQuotaCounterService _quotaCounterService = Substitute.For<IQuotaCounterService>();
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILogger<BookingHoldExpiryJob> _expiryLogger = Substitute.For<ILogger<BookingHoldExpiryJob>>();
     private readonly ILogger<BookingQuotaReconciliationJob> _reconLogger = Substitute.For<ILogger<BookingQuotaReconciliationJob>>();
     private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();

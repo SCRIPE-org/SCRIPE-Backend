@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Abstractions;
@@ -31,15 +31,13 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
     protected readonly ICapacityLedgerEntryRepository _ledgerRepository;
     protected readonly IResourceCapacityBucketRepository _bucketRepository;
     protected readonly IIdEncryptionService _idEncryption;
-    [Obsolete]
-    protected readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    protected readonly IVenueUnitOfWork _unitOfWork;
     protected readonly ILocalizer _l;
     protected readonly ICurrentUser _currentUser;
     protected readonly ILogger _logger;
     protected readonly ISchedulableResourceRepository _resourceRepository;
     protected readonly VenueOperationalScopeGuard _scope;
 
-    [Obsolete]
     protected ReservationLifecycleActionCommandHandlerBase(
         IReservationRepository reservationRepository,
         IBookingIdempotencyRecordRepository idempotencyRepository,
@@ -47,7 +45,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         ICapacityLedgerEntryRepository ledgerRepository,
         IResourceCapacityBucketRepository bucketRepository,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger logger,
@@ -463,7 +461,6 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
         NotEligibleResourceKey: "booking.notEligibleForCheckIn",
         ConcurrentUpdateResourceKey: "booking.checkInConcurrentUpdate");
 
-    [Obsolete]
     public CheckInReservationCommandHandler(
         IReservationRepository reservationRepository,
         IBookingIdempotencyRecordRepository idempotencyRepository,
@@ -471,7 +468,7 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
         ICapacityLedgerEntryRepository ledgerRepository,
         IResourceCapacityBucketRepository bucketRepository,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger<CheckInReservationCommandHandler> logger,
@@ -516,7 +513,6 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
         ConcurrentUpdateResourceKey: "booking.completeConcurrentUpdate",
         CapacityReleaseReason: CapacityLedgerEntryReason.ReservationCompleted);
 
-    [Obsolete]
     public CompleteReservationCommandHandler(
         IReservationRepository reservationRepository,
         IBookingIdempotencyRecordRepository idempotencyRepository,
@@ -524,7 +520,7 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
         ICapacityLedgerEntryRepository ledgerRepository,
         IResourceCapacityBucketRepository bucketRepository,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger<CompleteReservationCommandHandler> logger,
@@ -570,7 +566,6 @@ public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleAc
         CapacityReleaseReason: CapacityLedgerEntryReason.ReservationMarkedNoShow,
         RequiresReason: true);
 
-    [Obsolete]
     public MarkReservationNoShowCommandHandler(
         IReservationRepository reservationRepository,
         IBookingIdempotencyRecordRepository idempotencyRepository,
@@ -578,7 +573,7 @@ public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleAc
         ICapacityLedgerEntryRepository ledgerRepository,
         IResourceCapacityBucketRepository bucketRepository,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger<MarkReservationNoShowCommandHandler> logger,

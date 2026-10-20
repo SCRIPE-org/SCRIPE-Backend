@@ -17,7 +17,6 @@ public sealed class PdfExportService
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    [Obsolete]
     public Task<byte[]> GeneratePdfReportAsync(AuditExportData data, CancellationToken ct = default)
     {
         var document = Document.Create(container =>
@@ -285,7 +284,6 @@ public sealed class PdfExportService
     //  Page 2: Dashboard (Charts + KPIs)
     // ────────────────────────────────────────────────────────────────
 
-    [Obsolete]
     private static void BuildDashboardPage(ColumnDescriptor col, AuditExportData data)
     {
         // KPI Row
@@ -567,7 +565,6 @@ public sealed class PdfExportService
     //  Page 4: Security Analysis
     // ────────────────────────────────────────────────────────────────
 
-    [Obsolete]
     private static void BuildSecurityPage(ColumnDescriptor col, AuditExportData data)
     {
         // Security Events Summary
@@ -768,7 +765,6 @@ public sealed class PdfExportService
     //  Page-Specific Overview PDF (Cover + KPI Dashboard only)
     // ────────────────────────────────────────────────────────────────
 
-    [Obsolete]
     public Task<byte[]> GenerateOverviewPdfAsync(
         AuditExportData data,
         CancellationToken ct = default
@@ -798,7 +794,6 @@ public sealed class PdfExportService
     //  Page-Specific Analytics PDF (Cover + Dashboard + Data Table)
     // ────────────────────────────────────────────────────────────────
 
-    [Obsolete]
     public Task<byte[]> GenerateAnalyticsPdfAsync(
         AuditExportData data,
         CancellationToken ct = default
@@ -836,7 +831,6 @@ public sealed class PdfExportService
     //  Page-Specific Security PDF (Cover + Security Analysis)
     // ────────────────────────────────────────────────────────────────
 
-    [Obsolete]
     public Task<byte[]> GenerateSecurityPdfAsync(
         AuditExportData data,
         CancellationToken ct = default

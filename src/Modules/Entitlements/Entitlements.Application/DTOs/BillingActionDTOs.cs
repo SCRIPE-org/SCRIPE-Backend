@@ -56,13 +56,6 @@ public record CreateBillingPortalRequest(string ReturnUrl);
 /// </summary>
 public record CancelGatewaySubscriptionRequest(bool Immediately = false);
 
-/// <summary>Backward-compatible alias.</summary>
-[Obsolete("Use CancelGatewaySubscriptionRequest instead")]
-/// <summary>
-/// Represents the CancelStripeSubscriptionRequest type.
-/// </summary>
-public record CancelStripeSubscriptionRequest(bool Immediately = false);
-
 /// <summary>Response for creating a reusable payment link (Contact Sales flow).</summary>
 /// <summary>
 /// Represents the PaymentLinkResponse type.

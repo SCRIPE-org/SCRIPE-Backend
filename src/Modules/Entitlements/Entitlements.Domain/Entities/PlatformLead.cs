@@ -29,16 +29,19 @@ public class PlatformLead : AuditableEntity<Guid>
     public string CompanyName { get; set; } = string.Empty;
 
     /// <summary>Full name of the contact person.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [Required]
     [MaxLength(200)]
     public string ContactName { get; set; } = string.Empty;
 
     /// <summary>Business email address (used for deduplication).</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [Required]
     [MaxLength(320)]
     public string Email { get; set; } = string.Empty;
 
     /// <summary>Optional phone number.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(50)]
     public string? Phone { get; set; }
 
@@ -50,6 +53,7 @@ public class PlatformLead : AuditableEntity<Guid>
     public string? EditionKey { get; set; }
 
     /// <summary>Free-text message from the prospect (optional).</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(4000)]
     public string? Message { get; set; }
 
@@ -73,6 +77,7 @@ public class PlatformLead : AuditableEntity<Guid>
     /// Encrypted tenant ID of the tenant that was created when this lead was converted.
     /// Null when not yet converted.  Set by the admin manually or via the deep-link flow.
     /// </summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(200)]
     public string? ConvertedToTenantId { get; set; }
 
@@ -85,6 +90,7 @@ public class PlatformLead : AuditableEntity<Guid>
     public Guid? AssignedToAdminId { get; set; }
 
     /// <summary>Internal sales notes added by admins.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(4000)]
     public new string? Notes { get; set; }
 

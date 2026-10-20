@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -22,20 +22,18 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
     private readonly IBookingRequestRepository _bookingRequestRepository;
     private readonly IBookingStatusHistoryRepository _historyRepository;
     private readonly IIdEncryptionService _idEncryption;
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
 
-    [Obsolete]
     public RequestBookingCommandHandler(
         IReservationRepository reservationRepository,
         IBookingRequestRepository bookingRequestRepository,
         IBookingStatusHistoryRepository historyRepository,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ISchedulableResourceRepository resources,

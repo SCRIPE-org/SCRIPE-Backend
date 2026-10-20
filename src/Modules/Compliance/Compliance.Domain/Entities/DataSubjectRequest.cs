@@ -28,6 +28,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     public Guid SubjectId { get; set; }
 
     /// <summary>Email of the subject at request time (denormalized for display after anonymization).</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(500)]
     public string SubjectEmail { get; set; } = null!;
 
@@ -44,6 +45,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     public Guid? AssignedToAdminId { get; set; }
 
     /// <summary>Reason for approval or rejection.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? Resolution { get; set; }
 
@@ -51,6 +53,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// Signed URL to download the export file.
     /// AES-encrypted. Valid for 24 hours. Nulled after DsrExportCleanupJob runs.
     /// </summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? ExportFileUrl { get; set; }
 
@@ -63,6 +66,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// by the download endpoint. Nulled (alongside ExportFileUrl) by
     /// DsrExportCleanupJob once the retention window elapses.
     /// </summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? ExportDataJson { get; set; }
 
     /// <summary>UTC time when the DSR was completed (all modules processed).</summary>
@@ -78,6 +82,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     public DateTime? ErasureExecuteAfter { get; set; }
 
     /// <summary>Notes or additional context provided by the requester.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? RequesterNotes { get; set; }
 

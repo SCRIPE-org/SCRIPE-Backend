@@ -18,6 +18,7 @@ public class DsrStatusHistory : AuditableEntity<Guid>
     /// <summary>Admin who triggered this transition. Null for system-triggered transitions.</summary>
     public Guid? ChangedByAdminId { get; set; }
 
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(1000)]
     public new string? Notes { get; set; }
 

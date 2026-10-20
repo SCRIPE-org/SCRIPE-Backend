@@ -54,6 +54,13 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
 
         request = request with { Page = normalizedPage, PageSize = pageSize };
 
+        if (request.Search is { Length: > EntityLookupRequest.MaxSearchLength })
+        {
+            return Result.Failure<PagedResult<EntityLookupItem>>(Error.Validation(
+                ErrorCodes.ValidationFailed,
+                $"Search text cannot exceed {EntityLookupRequest.MaxSearchLength} characters."));
+        }
+
         // Registered, permitted, provider-backed, in-scope -- the identical four gates ResolveAsync
         // runs, shared through ResolveGatesAsync rather than duplicated, so the paged path and the
         // single-row path cannot end up enforcing different things. The one behavioural change from the

@@ -629,10 +629,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_communication_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "communication", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "communication");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -674,10 +671,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_communication_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "communication", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "communication");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.DeliveryAttempt", b =>

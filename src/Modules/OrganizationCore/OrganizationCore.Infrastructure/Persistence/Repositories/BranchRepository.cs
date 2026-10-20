@@ -166,9 +166,9 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                      EF.Property<int?>(branch, "CandidateIndexVersion") == null) &&
                     !candidateIds.Contains(branch.Id))
                 .Where(BuildFuzzyCandidatePredicate(
-                    currentTerms,
-                    previousTerms,
-                    legacyTerms,
+                    normalized.Tokens,
+                    previousNormalized.Tokens,
+                    legacyNormalized.Tokens,
                     search.ToLowerInvariant()))
                 .OrderByDescending(branch => branch.CreatedAt)
                 .ThenBy(branch => branch.Id)
@@ -226,9 +226,9 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
     }
 
     private static Expression<Func<Branch, bool>> BuildFuzzyCandidatePredicate(
-        IReadOnlyList<string> currentTerms,
-        IReadOnlyList<string> previousTerms,
-        IReadOnlyList<string> legacyTerms,
+        IReadOnlyList<string> currentTokens,
+        IReadOnlyList<string> previousTokens,
+        IReadOnlyList<string> legacyTokens,
         string rawSearch)
     {
         var branch = Expression.Parameter(typeof(Branch), "branch");
@@ -236,28 +236,42 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         var profileVersion = Expression.Property(branch, nameof(Branch.SearchProfileVersion));
         var name = Expression.Property(branch, nameof(Branch.Name));
 
-        Expression ProfileMatches(int version, IReadOnlyList<string> terms)
+        Expression ProfileMatches(int version, IReadOnlyList<string> tokens)
         {
-            Expression containsAny = Expression.Constant(false);
-            foreach (var term in terms)
+            if (tokens.Count == 0)
             {
-                var contains = Expression.Call(
-                    normalizedName,
-                    StringContainsMethod,
-                    Expression.Constant(term));
-                containsAny = Expression.OrElse(containsAny, contains);
+                return Expression.Constant(false);
+            }
+
+            var maximumTermsPerToken = BranchSearchCandidateTerms.MaximumQueryTerms / tokens.Count;
+            // A flat OR lets a common short n-gram from one token fill the bounded pending window.
+            // Require every query token to contribute an n-gram before the shared scorer ranks rows.
+            Expression containsEveryToken = Expression.Constant(true);
+            foreach (var token in tokens)
+            {
+                Expression containsAnyTermForToken = Expression.Constant(false);
+                foreach (var term in ExpandCandidateTerms([token]).Take(maximumTermsPerToken))
+                {
+                    var contains = Expression.Call(
+                        normalizedName,
+                        StringContainsMethod,
+                        Expression.Constant(term));
+                    containsAnyTermForToken = Expression.OrElse(containsAnyTermForToken, contains);
+                }
+
+                containsEveryToken = Expression.AndAlso(containsEveryToken, containsAnyTermForToken);
             }
 
             return Expression.AndAlso(
                 Expression.Equal(profileVersion, Expression.Constant((int?)version, typeof(int?))),
                 Expression.AndAlso(
                     Expression.NotEqual(normalizedName, Expression.Constant(null, typeof(string))),
-                    containsAny));
+                    containsEveryToken));
         }
 
-        var currentMatches = ProfileMatches(MultilingualSearchNormalizer.CurrentProfileVersion, currentTerms);
-        var previousMatches = ProfileMatches(MultilingualSearchNormalizer.PreviousProfileVersion, previousTerms);
-        var legacyMatches = ProfileMatches(MultilingualSearchNormalizer.LegacyProfileVersion, legacyTerms);
+        var currentMatches = ProfileMatches(MultilingualSearchNormalizer.CurrentProfileVersion, currentTokens);
+        var previousMatches = ProfileMatches(MultilingualSearchNormalizer.PreviousProfileVersion, previousTokens);
+        var legacyMatches = ProfileMatches(MultilingualSearchNormalizer.LegacyProfileVersion, legacyTokens);
         var unsupportedProfile = Expression.AndAlso(
             Expression.NotEqual(profileVersion, Expression.Constant((int?)MultilingualSearchNormalizer.CurrentProfileVersion, typeof(int?))),
             Expression.AndAlso(

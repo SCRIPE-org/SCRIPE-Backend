@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -56,8 +56,7 @@ public sealed partial class CreateHoldCommandHandler
     private readonly ICapacityBucketAllocator _capacityAllocator;
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IIdEncryptionService _idEncryption;
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<CreateHoldCommandHandler> _logger;
@@ -90,7 +89,6 @@ public sealed partial class CreateHoldCommandHandler
     /// <remarks>
     /// This constructor enforces non-null dependencies, ensuring that all required services are provided.
     /// </remarks>
-    [Obsolete]
     public CreateHoldCommandHandler(
         IReservationRepository reservationRepository,
         IBookingRequestRepository bookingRequestRepository,
@@ -103,7 +101,7 @@ public sealed partial class CreateHoldCommandHandler
         ICapacityBucketAllocator capacityAllocator,
         IQuotaCounterService quotaCounterService,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger<CreateHoldCommandHandler> logger,

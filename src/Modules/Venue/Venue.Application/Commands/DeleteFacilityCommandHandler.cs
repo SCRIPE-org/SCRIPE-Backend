@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -16,16 +16,14 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
 {
     private readonly IFacilityRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    [Obsolete]
-    private readonly IFacilityOperationsUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
-    [Obsolete]
     public DeleteFacilityCommandHandler(
         IFacilityRepository repository,
         IIdEncryptionService idEncryption,
-        IFacilityOperationsUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         FacilityOperationalScopeGuard scopeGuard)
     {

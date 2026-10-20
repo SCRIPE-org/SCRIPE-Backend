@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -18,19 +18,17 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
 {
     private readonly IAvailabilityCalendarRepository _calendars;
     private readonly ISchedulableResourceRepository _resources;
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
-    [Obsolete]
     public ReplaceAvailabilityCalendarCommandHandler(
         IAvailabilityCalendarRepository calendars,
         ISchedulableResourceRepository resources,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         IIdEncryptionService ids,
         ILocalizer localizer,
         ICurrentUser currentUser,

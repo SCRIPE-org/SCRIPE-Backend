@@ -69,13 +69,17 @@ public sealed record EntityLookupRow(EntityLookupItem Item, Guid? TenantId);
 /// A page request against one registered entity type.
 /// </summary>
 /// <param name="EntityTypeKey">A key registered in <see cref="IEntityTypeRegistry"/>, e.g. "hrms.staff-member".</param>
-/// <param name="Search">Free-text filter, provider-defined which columns it matches. Null or blank means unfiltered.</param>
+/// <param name="Search">Free-text filter, provider-defined which columns it matches. Null or blank means unfiltered; values over <see cref="MaxSearchLength"/> characters are rejected.</param>
 /// <param name="Page">1-based. Values below 1 are normalized before the provider query.</param>
 /// <param name="PageSize">Normalized to 1 through <see cref="PagedResult{T}.MaxPageSize"/> before the provider query.</param>
 /// <summary>
 /// Represents the EntityLookupRequest type.
 /// </summary>
-public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, int Page, int PageSize);
+public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, int Page, int PageSize)
+{
+    /// <summary>Maximum raw search length accepted by the shared entity-lookup boundary.</summary>
+    public const int MaxSearchLength = 256;
+}
 
 /// <summary>
 /// Implemented by each module to make its own entity types selectable from another module's picker.

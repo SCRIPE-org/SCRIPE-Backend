@@ -6,8 +6,7 @@ namespace Venue.Infrastructure.Persistence;
 /// <summary>
 /// Unit of work implementation for the sovereign Venue module.
 /// </summary>
-[Obsolete]
-public sealed class VenueUnitOfWork : UnitOfWork, IVenueUnitOfWork, IFacilityOperationsUnitOfWork, IResourceSchedulingBookingUnitOfWork
+public sealed class VenueUnitOfWork : UnitOfWork, IVenueUnitOfWork
 {
     private readonly VenueDbContext _dbContext;
 

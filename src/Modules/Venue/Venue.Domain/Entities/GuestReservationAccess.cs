@@ -16,6 +16,7 @@ public class GuestReservationAccess : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid ReservationId { get; set; }
 
     /// <summary>Hex-encoded SHA-256 hash of the unguessable 256-bit bearer token.</summary>
+    [AuditRedacted]
     public string TokenHash { get; set; } = null!;
 
     /// <summary>UTC timestamp after which this access credential is no longer valid.</summary>
@@ -28,6 +29,7 @@ public class GuestReservationAccess : AuditableEntity<Guid>, ITenantAwareEntity
     public DateTime? RevokedAtUtc { get; set; }
 
     /// <summary>Optional operator or policy reason for credential revocation.</summary>
+    [AuditRedacted]
     public string? RevokedReason { get; set; }
 
     /// <summary>Comma-separated list of permitted actions (e.g. "View,Cancel").</summary>

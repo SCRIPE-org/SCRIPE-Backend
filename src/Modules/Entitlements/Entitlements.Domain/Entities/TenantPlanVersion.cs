@@ -23,6 +23,7 @@ public class TenantPlanVersion : AuditableEntity<Guid>
 
     /// <summary>Optional notes describing what changed in this version.</summary>
     [MaxLength(2000)]
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? ChangeNotes { get; set; }
 
     /// <summary>

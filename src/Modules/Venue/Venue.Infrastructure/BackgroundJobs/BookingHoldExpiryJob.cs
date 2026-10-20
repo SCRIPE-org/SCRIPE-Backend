@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
@@ -38,7 +38,6 @@ namespace Venue.Infrastructure.BackgroundJobs;
 /// <c>Domain/ConflictEngine</c>.
 /// </summary>
 [JobOwnership("Venue", "ResourceSchedulingBooking")]
-[Obsolete]
 public class BookingHoldExpiryJob(
     IBookingHoldRepository bookingHoldRepository,
     IResourceCapacityBucketRepository bucketRepository,
@@ -46,7 +45,7 @@ public class BookingHoldExpiryJob(
     IBookingStatusHistoryRepository historyRepository,
     IReservationRepository reservationRepository,
     IQuotaCounterService quotaCounterService,
-    IResourceSchedulingBookingUnitOfWork unitOfWork,
+    IVenueUnitOfWork unitOfWork,
     ILogger<BookingHoldExpiryJob> logger
 ) : IAutoRegisteredJob
 {

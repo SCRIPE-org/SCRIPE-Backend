@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -32,7 +32,6 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
     private readonly IQuotaCounterService _quota;
     private readonly ILogger<CancelReservationCommandHandler> _typedLogger;
 
-    [Obsolete]
     public CancelReservationCommandHandler(
         IReservationRepository reservations,
         IBookingIdempotencyRecordRepository idempotency,
@@ -42,7 +41,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
         IBookingHoldRepository holds,
         IQuotaCounterService quota,
         IIdEncryptionService ids,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger<CancelReservationCommandHandler> logger,
@@ -237,8 +236,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     private readonly IAvailabilityProjectionResolver _availability;
     private readonly ICapacityTransferCoordinator _transfer;
     private readonly IIdEncryptionService _ids;
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _uow;
+    private readonly IVenueUnitOfWork _uow;
     private readonly Core.Application.Localization.ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger _logger;
@@ -246,13 +244,12 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     private readonly IPriceSnapshotCaptureService _priceSnapshots;
     private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
-    [Obsolete]
     protected ConfirmedReservationChangeCommandHandlerBase(
         IReservationRepository reservations, ISchedulableResourceRepository resources,
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability,
         ICapacityTransferCoordinator transfer, IIdEncryptionService ids,
-        IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
+        IVenueUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger logger, VenueOperationalScopeGuard scope,
         IPriceSnapshotCaptureService priceSnapshots,
         IBookingSlotPolicyValidator? slotPolicyValidator = null)
@@ -549,11 +546,10 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
 public sealed class RescheduleReservationCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<RescheduleReservationCommand, Result<ReservationLifecycleActionResult>>
 {
-    [Obsolete]
     public RescheduleReservationCommandHandler(IReservationRepository reservations, ISchedulableResourceRepository resources,
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
-        IIdEncryptionService ids, IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
+        IIdEncryptionService ids, IVenueUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger<RescheduleReservationCommandHandler> logger, VenueOperationalScopeGuard scope,
         IPriceSnapshotCaptureService priceSnapshots,
         IBookingSlotPolicyValidator? slotPolicyValidator = null)
@@ -571,11 +567,10 @@ public sealed class RescheduleReservationCommandHandler : ConfirmedReservationCh
 public sealed class ChangeReservationResourceCommandHandler : ConfirmedReservationChangeCommandHandlerBase,
     IRequestHandler<ChangeReservationResourceCommand, Result<ReservationLifecycleActionResult>>
 {
-    [Obsolete]
     public ChangeReservationResourceCommandHandler(IReservationRepository reservations, ISchedulableResourceRepository resources,
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
-        IIdEncryptionService ids, IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
+        IIdEncryptionService ids, IVenueUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger<ChangeReservationResourceCommandHandler> logger, VenueOperationalScopeGuard scope,
         IPriceSnapshotCaptureService priceSnapshots,
         IBookingSlotPolicyValidator? slotPolicyValidator = null)

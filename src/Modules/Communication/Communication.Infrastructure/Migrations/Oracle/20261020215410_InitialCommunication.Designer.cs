@@ -12,15 +12,16 @@ using Oracle.EntityFrameworkCore.Metadata;
 namespace Communication.Infrastructure.Migrations.Oracle
 {
     [DbContext(typeof(OracleCommunicationDbContext))]
-    [Migration("20260803184242_SnakeCaseNamingConventionCatchup")]
-    partial class SnakeCaseNamingConventionCatchup
+    [Migration("20261020215410_InitialCommunication")]
+    partial class InitialCommunication
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("COMMUNICATION")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -102,7 +103,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "Channel")
                         .IsUnique();
 
-                    b.ToTable("CHANNEL_CONFIGURATIONS");
+                    b.ToTable("CHANNEL_CONFIGURATIONS", "COMMUNICATION");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.DeliveryAttempt", b =>
@@ -178,7 +179,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SentEmailLogId");
 
-                    b.ToTable("DELIVERY_ATTEMPTS");
+                    b.ToTable("DELIVERY_ATTEMPTS", "COMMUNICATION");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.MessageTemplateVersion", b =>
@@ -267,7 +268,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TemplateId");
 
-                    b.ToTable("MESSAGE_TEMPLATE_VERSIONS");
+                    b.ToTable("MESSAGE_TEMPLATE_VERSIONS", "COMMUNICATION");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.SentSmsLog", b =>
@@ -357,7 +358,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SENT_SMS_LOGS");
+                    b.ToTable("SENT_SMS_LOGS", "COMMUNICATION");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -478,7 +479,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("MESSAGE_TEMPLATES");
+                    b.ToTable("MESSAGE_TEMPLATES", "COMMUNICATION");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -609,7 +610,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.ToTable("SENT_EMAIL_LOGS");
+                    b.ToTable("SENT_EMAIL_LOGS", "COMMUNICATION");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -630,12 +631,9 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_COMMUNICATION_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "COMMUNICATION");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -675,12 +673,9 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_COMMUNICATION_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "COMMUNICATION");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.DeliveryAttempt", b =>

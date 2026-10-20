@@ -27,14 +27,17 @@ public class TenantPaymentGateway : AuditableEntity<Guid>
     // These should NEVER be returned in DTOs
 
     /// <summary>Encrypted API Key or Client ID.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? EncryptedApiKey { get; set; }
 
     /// <summary>Encrypted Secret Key or HMAC.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? EncryptedSecretKey { get; set; }
 
     /// <summary>Encrypted Webhook signing secret.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? EncryptedWebhookSecret { get; set; }
 

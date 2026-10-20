@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
@@ -24,20 +24,18 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
     private readonly IAvailabilityExceptionRepository _exceptionRepository;
     private readonly IBlackoutRepository _blackoutRepository;
     private readonly IMaintenanceBlockRepository _maintenanceRepository;
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly VenueOperationalScopeGuard _scope;
 
-    [Obsolete]
     public CreateAvailabilityExceptionCommandHandler(
         ISchedulableResourceRepository resourceRepository,
         IAvailabilityExceptionRepository exceptionRepository,
         IBlackoutRepository blackoutRepository,
         IMaintenanceBlockRepository maintenanceRepository,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         ICurrentUser currentUser,

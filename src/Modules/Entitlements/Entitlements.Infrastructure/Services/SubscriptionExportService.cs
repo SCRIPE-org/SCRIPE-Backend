@@ -675,7 +675,6 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
     //  Cover → Dashboard (KPIs + 2 charts) → Analytics (2 charts + 3 tables) → Data
     // ════════════════════════════════════════════════════════════════
 
-    [Obsolete]
     public Task<byte[]> GeneratePdfAsync(
         SubscriptionExportData data,
         CancellationToken ct = default
@@ -936,7 +935,6 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
 
     // ── PDF Dashboard ───────────────────────────────────────────
 
-    [Obsolete]
     private static void PdfDashboard(ColumnDescriptor col, SubscriptionExportData data)
     {
         // KPI row — 6 cards tight
@@ -1075,7 +1073,6 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
 
     // ── PDF Analytics ───────────────────────────────────────────
 
-    [Obsolete]
     private static void PdfAnalytics(ColumnDescriptor col, SubscriptionExportData data)
     {
         // Two charts side by side

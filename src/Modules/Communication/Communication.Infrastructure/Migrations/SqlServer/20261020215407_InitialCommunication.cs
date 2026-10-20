@@ -6,16 +6,17 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Communication.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
-    /// <summary>
-    /// Represents the InitialCommunication type.
-    /// </summary>
     public partial class InitialCommunication : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "communication");
+
             migrationBuilder.CreateTable(
                 name: "ChannelConfigurations",
+                schema: "communication",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -41,7 +42,22 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                 });
 
             migrationBuilder.CreateTable(
+                name: "InboxMessages",
+                schema: "communication",
+                columns: table => new
+                {
+                    EventId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    HandlerName = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_InboxMessages", x => new { x.EventId, x.HandlerName });
+                });
+
+            migrationBuilder.CreateTable(
                 name: "MessageTemplates",
+                schema: "communication",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -75,10 +91,30 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                 });
 
             migrationBuilder.CreateTable(
-                name: "SentEmailLogs",
+                name: "OutboxMessages",
+                schema: "communication",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    Type = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    Content = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    OccurredOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    RetryCount = table.Column<int>(type: "int", nullable: false),
+                    Error = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_OutboxMessages", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SentEmailLogs",
+                schema: "communication",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     To = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                     Subject = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
                     Body = table.Column<string>(type: "nvarchar(max)", nullable: false),
@@ -113,6 +149,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "SentSmsLogs",
+                schema: "communication",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -141,6 +178,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "MessageTemplateVersions",
+                schema: "communication",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -169,6 +207,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_MessageTemplateVersions_MessageTemplates_TemplateId",
                         column: x => x.TemplateId,
+                        principalSchema: "communication",
                         principalTable: "MessageTemplates",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -176,6 +215,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "DeliveryAttempts",
+                schema: "communication",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -201,6 +241,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_DeliveryAttempts_SentEmailLogs_SentEmailLogId",
                         column: x => x.SentEmailLogId,
+                        principalSchema: "communication",
                         principalTable: "SentEmailLogs",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -208,17 +249,26 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_ChannelConfigurations_TenantId_Channel",
+                schema: "communication",
                 table: "ChannelConfigurations",
                 columns: new[] { "TenantId", "Channel" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_DeliveryAttempts_SentEmailLogId",
+                schema: "communication",
                 table: "DeliveryAttempts",
                 column: "SentEmailLogId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_communication_InboxMessages_ProcessedOn",
+                schema: "communication",
+                table: "InboxMessages",
+                column: "ProcessedOn");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_MessageTemplates_Key_Language_TenantId",
+                schema: "communication",
                 table: "MessageTemplates",
                 columns: new[] { "Key", "Language", "TenantId" },
                 unique: true,
@@ -226,16 +276,25 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_MessageTemplateVersions_TemplateId",
+                schema: "communication",
                 table: "MessageTemplateVersions",
                 column: "TemplateId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_communication_OutboxMessages_ProcessedOn",
+                schema: "communication",
+                table: "OutboxMessages",
+                column: "ProcessedOn");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_SentSmsLogs_SentAt",
+                schema: "communication",
                 table: "SentSmsLogs",
                 column: "SentAt");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SentSmsLogs_TenantId",
+                schema: "communication",
                 table: "SentSmsLogs",
                 column: "TenantId");
         }
@@ -244,22 +303,36 @@ namespace Communication.Infrastructure.Migrations.SqlServer
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ChannelConfigurations");
+                name: "ChannelConfigurations",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "DeliveryAttempts");
+                name: "DeliveryAttempts",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "MessageTemplateVersions");
+                name: "InboxMessages",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "SentSmsLogs");
+                name: "MessageTemplateVersions",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "SentEmailLogs");
+                name: "OutboxMessages",
+                schema: "communication");
 
             migrationBuilder.DropTable(
-                name: "MessageTemplates");
+                name: "SentSmsLogs",
+                schema: "communication");
+
+            migrationBuilder.DropTable(
+                name: "SentEmailLogs",
+                schema: "communication");
+
+            migrationBuilder.DropTable(
+                name: "MessageTemplates",
+                schema: "communication");
         }
     }
 }

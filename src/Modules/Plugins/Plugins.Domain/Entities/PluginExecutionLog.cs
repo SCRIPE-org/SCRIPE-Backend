@@ -17,6 +17,7 @@ public class PluginExecutionLog : AuditableEntity<Guid>
     public int? HttpStatusCode { get; set; }
     public int DurationMs { get; set; }
     public bool IsSuccess { get; set; }
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? ErrorMessage { get; set; }
     public DateTime ExecutedAt { get; set; } = DateTime.UtcNow;
 

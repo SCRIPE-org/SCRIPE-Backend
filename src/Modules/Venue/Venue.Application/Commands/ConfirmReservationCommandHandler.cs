@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -54,8 +54,7 @@ public sealed class ConfirmReservationCommandHandler
     private readonly ICapacityLedgerEntryRepository _ledgerRepository;
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IIdEncryptionService _idEncryption;
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
@@ -65,7 +64,6 @@ public sealed class ConfirmReservationCommandHandler
     private readonly IPriceSnapshotCaptureService _priceSnapshots;
     private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
-    [Obsolete]
     public ConfirmReservationCommandHandler(
         IReservationRepository reservationRepository,
         IBookingHoldRepository bookingHoldRepository,
@@ -74,7 +72,7 @@ public sealed class ConfirmReservationCommandHandler
         ICapacityLedgerEntryRepository ledgerRepository,
         IQuotaCounterService quotaCounterService,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDateTimeProvider clock,

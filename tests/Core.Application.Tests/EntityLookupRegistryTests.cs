@@ -245,6 +245,42 @@ public class EntityLookupRegistryTests
     }
 
     [Fact]
+    public async Task Search_over_the_shared_length_limit_is_rejected_before_the_provider_query()
+    {
+        var provider = new FakeProvider(StaffKey);
+        var registry = Build(provider);
+
+        var result = await registry.SearchAsync(
+            new EntityLookupRequest(
+                StaffKey,
+                new string('x', EntityLookupRequest.MaxSearchLength + 1),
+                1,
+                20),
+            default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        provider.CallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Search_at_the_shared_length_limit_reaches_the_provider()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var provider = new FakeProvider(StaffKey);
+        var registry = Build(provider);
+        var search = new string('x', EntityLookupRequest.MaxSearchLength);
+
+        var result = await registry.SearchAsync(
+            new EntityLookupRequest(StaffKey, search, 1, 20),
+            default);
+
+        result.IsSuccess.Should().BeTrue();
+        provider.LastRequest!.Search.Should().Be(search);
+        provider.CallCount.Should().Be(1);
+    }
+
+    [Fact]
     public async Task The_provider_total_count_is_preserved_so_paging_is_not_capped()
     {
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);

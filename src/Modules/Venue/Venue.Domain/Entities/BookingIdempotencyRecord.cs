@@ -21,11 +21,13 @@ public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntit
     public string OperationName { get; set; } = string.Empty;
 
     /// <summary>The caller-supplied idempotency token.</summary>
+    [AuditRedacted]
     public string Key { get; set; } = string.Empty;
 
     public bool IsSuccess { get; set; }
 
     /// <summary>JSON-serialized success value, present only when <see cref="IsSuccess"/> is true.</summary>
+    [AuditRedacted]
     public string? ValueJson { get; set; }
 
     /// <summary>.NET type name of the serialized success value — guards against replaying a stored result under the wrong generic type parameter.</summary>
@@ -33,6 +35,7 @@ public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntit
 
     public string? ErrorCode { get; set; }
 
+    [AuditRedacted]
     public string? ErrorMessage { get; set; }
 
     /// <summary>Serialized <c>Core.Application.Common.ErrorType</c>, present only when <see cref="IsSuccess"/> is false.</summary>

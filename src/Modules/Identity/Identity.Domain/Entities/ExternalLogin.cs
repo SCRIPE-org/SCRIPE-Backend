@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -34,6 +35,7 @@ public class ExternalLogin : AuditableEntity<Guid>
     /// Combined with ProviderName, this uniquely identifies an external identity.
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(500)]
     public string ProviderKey { get; set; } = null!;
 
@@ -41,12 +43,14 @@ public class ExternalLogin : AuditableEntity<Guid>
     /// Email address from the external provider. Used for initial matching
     /// against pre-provisioned Admin/User accounts.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(200)]
     public string? Email { get; set; }
 
     /// <summary>
     /// Display name from the external provider (for UI display purposes).
     /// </summary>
+    [AuditRedacted]
     [MaxLength(200)]
     public string? DisplayName { get; set; }
 

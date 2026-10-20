@@ -17,7 +17,8 @@ namespace Communication.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("communication")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -99,7 +100,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Channel")
                         .IsUnique();
 
-                    b.ToTable("ChannelConfigurations", (string)null);
+                    b.ToTable("ChannelConfigurations", "communication");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.DeliveryAttempt", b =>
@@ -175,7 +176,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SentEmailLogId");
 
-                    b.ToTable("DeliveryAttempts", (string)null);
+                    b.ToTable("DeliveryAttempts", "communication");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.MessageTemplateVersion", b =>
@@ -264,7 +265,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TemplateId");
 
-                    b.ToTable("MessageTemplateVersions", (string)null);
+                    b.ToTable("MessageTemplateVersions", "communication");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.SentSmsLog", b =>
@@ -354,7 +355,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SentSmsLogs", (string)null);
+                    b.ToTable("SentSmsLogs", "communication");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -475,7 +476,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("MessageTemplates", (string)null);
+                    b.ToTable("MessageTemplates", "communication");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -606,7 +607,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.ToTable("SentEmailLogs");
+                    b.ToTable("SentEmailLogs", "communication");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -627,12 +628,9 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_communication_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("InboxMessages", "communication");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -672,12 +670,9 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_communication_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OutboxMessages", "communication");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.DeliveryAttempt", b =>

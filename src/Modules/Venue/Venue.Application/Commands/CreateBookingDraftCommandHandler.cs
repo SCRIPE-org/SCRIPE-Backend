@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -31,8 +31,7 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
     private readonly IBookingStatusHistoryRepository _historyRepository;
     private readonly IPartyReader _partyReader;
     private readonly IIdEncryptionService _idEncryption;
-    [Obsolete]
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly VenueOperationalScopeGuard _scope;
@@ -40,14 +39,13 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
     private readonly IBookingIdempotencyRecordRepository _idempotencyRepository;
     private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
-    [Obsolete]
     public CreateBookingDraftCommandHandler(
         IReservationRepository reservationRepository,
         ISchedulableResourceRepository resourceRepository,
         IBookingStatusHistoryRepository historyRepository,
         IPartyReader partyReader,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         VenueOperationalScopeGuard scope,

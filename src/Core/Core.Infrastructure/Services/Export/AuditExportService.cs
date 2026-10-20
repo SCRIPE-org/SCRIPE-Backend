@@ -20,7 +20,6 @@ public sealed class AuditExportService : IExportService
         CancellationToken ct = default
     ) => _excelService.GenerateExcelReportAsync(data, ct);
 
-    [Obsolete]
     public Task<byte[]> GeneratePdfReportAsync(
         AuditExportData data,
         CancellationToken ct = default
@@ -36,7 +35,6 @@ public sealed class AuditExportService : IExportService
         CancellationToken ct = default
     ) => _excelService.GenerateOverviewExcelAsync(data, ct);
 
-    [Obsolete]
     public Task<byte[]> GenerateOverviewPdfAsync(
         AuditExportData data,
         CancellationToken ct = default
@@ -49,7 +47,6 @@ public sealed class AuditExportService : IExportService
         CancellationToken ct = default
     ) => _excelService.GenerateAnalyticsExcelAsync(data, ct);
 
-    [Obsolete]
     public Task<byte[]> GenerateAnalyticsPdfAsync(
         AuditExportData data,
         CancellationToken ct = default
@@ -62,7 +59,6 @@ public sealed class AuditExportService : IExportService
         CancellationToken ct = default
     ) => _excelService.GenerateSecurityExcelAsync(data, ct);
 
-    [Obsolete]
     public Task<byte[]> GenerateSecurityPdfAsync(
         AuditExportData data,
         CancellationToken ct = default
