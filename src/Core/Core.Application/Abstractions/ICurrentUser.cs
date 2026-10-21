@@ -146,4 +146,9 @@ public interface ICurrentUser
     /// Useful for DeviceInfo on RefreshToken and audit trails.
     /// </summary>
     string? UserAgent { get; }
+
+    /// <summary>
+    /// Organizational Department ID resolved from the user's claims (when present).
+    /// </summary>
+    Guid? DepartmentId => Guid.TryParse(GetClaim("department_id"), out var deptId) ? deptId : null;
 }

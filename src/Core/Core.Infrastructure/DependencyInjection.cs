@@ -78,6 +78,9 @@ public static class DependencyInjection
         // Register Export Service (Excel, PDF, CSV)
         services.AddSingleton<IExportService, AuditExportService>();
 
+        // Register Sequence Generator (for autoSequencePattern entity fields)
+        services.AddSingleton<ISequenceGenerator, SequenceGenerator>();
+
         // NOTE: IAuditLogRepository is NOT registered here.
         // It depends on IAuditDbContext (only available in Identity module).
         // Registered in Identity.Infrastructure.DependencyInjection instead.

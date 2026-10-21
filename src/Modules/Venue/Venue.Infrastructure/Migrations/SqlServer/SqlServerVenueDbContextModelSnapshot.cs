@@ -43,7 +43,10 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_venue_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", "venue");
+                    b.ToTable("InboxMessages", "venue", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,7 +88,10 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_venue_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", "venue");
+                    b.ToTable("OutboxMessages", "venue", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.AvailabilityCalendar", b =>
@@ -753,11 +759,6 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ActorId");
 
-                    b.Property<string>("ActorType")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("ActorType");
-
                     b.Property<Guid>("CorrelationId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CorrelationId");
@@ -781,10 +782,6 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                     b.Property<int?>("FromStatus")
                         .HasColumnType("int")
                         .HasColumnName("FromStatus");
-
-                    b.Property<Guid?>("GuestAccessId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("GuestAccessId");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
@@ -1114,111 +1111,6 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .IsUnique();
 
                     b.ToTable("FacilityResourceProfiles", "venue");
-                });
-
-            modelBuilder.Entity("Venue.Domain.Entities.GuestReservationAccess", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
-
-                    b.Property<int>("AccessCount")
-                        .HasColumnType("int")
-                        .HasColumnName("AccessCount");
-
-                    b.Property<string>("AllowedActions")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
-                        .HasColumnName("AllowedActions");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
-
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
-
-                    b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
-
-                    b.Property<DateTime>("ExpiresAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ExpiresAtUtc");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
-
-                    b.Property<bool>("IsRevoked")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsRevoked");
-
-                    b.Property<DateTime?>("LastAccessedAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastAccessedAtUtc");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
-
-                    b.Property<Guid>("ReservationId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ReservationId");
-
-                    b.Property<DateTime?>("RevokedAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("RevokedAtUtc");
-
-                    b.Property<string>("RevokedReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("RevokedReason");
-
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
-
-                    b.Property<string>("TokenHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)")
-                        .HasColumnName("TokenHash");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ReservationId");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("TokenHash")
-                        .IsUnique();
-
-                    b.HasIndex("ExpiresAtUtc", "IsRevoked");
-
-                    b.HasIndex("TenantId", "ReservationId");
-
-                    b.ToTable("GuestReservationAccesses", "venue");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.MaintenanceBlock", b =>
@@ -1671,14 +1563,6 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(1000)")
                         .HasColumnName("Description");
 
-                    b.Property<bool>("EnableGuestExperience")
-                        .HasColumnType("bit")
-                        .HasColumnName("EnableGuestExperience");
-
-                    b.Property<bool>("ExposeCancellationToGuests")
-                        .HasColumnType("bit")
-                        .HasColumnName("ExposeCancellationToGuests");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -1904,19 +1788,19 @@ namespace Venue.Infrastructure.Migrations.SqlServer
 
                             b1.Property<int>("CleanupBufferMinutes")
                                 .HasColumnType("int")
-                                .HasColumnName("OperatingPolicyCleanupBufferMinutes");
+                                .HasColumnName("OperatingPolicy_CleanupBufferMinutes");
 
                             b1.Property<TimeOnly>("ClosesAt")
                                 .HasColumnType("time")
-                                .HasColumnName("OperatingPolicyClosesAt");
+                                .HasColumnName("OperatingPolicy_ClosesAt");
 
                             b1.Property<int>("Days")
                                 .HasColumnType("int")
-                                .HasColumnName("OperatingPolicyDays");
+                                .HasColumnName("OperatingPolicy_Days");
 
                             b1.Property<TimeOnly>("OpensAt")
                                 .HasColumnType("time")
-                                .HasColumnName("OperatingPolicyOpensAt");
+                                .HasColumnName("OperatingPolicy_OpensAt");
 
                             b1.Property<byte[]>("RowVersion")
                                 .IsConcurrencyToken()
@@ -1927,13 +1811,13 @@ namespace Venue.Infrastructure.Migrations.SqlServer
 
                             b1.Property<int>("SetupBufferMinutes")
                                 .HasColumnType("int")
-                                .HasColumnName("OperatingPolicySetupBufferMinutes");
+                                .HasColumnName("OperatingPolicy_SetupBufferMinutes");
 
                             b1.Property<string>("TimeZoneId")
                                 .IsRequired()
                                 .HasMaxLength(100)
                                 .HasColumnType("nvarchar(100)")
-                                .HasColumnName("OperatingPolicyTimeZoneId");
+                                .HasColumnName("OperatingPolicy_TimeZoneId");
 
                             b1.HasKey("Id");
 
@@ -1948,15 +1832,6 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                     b.Navigation("OperatingPolicy");
 
                     b.Navigation("UsageTypes");
-                });
-
-            modelBuilder.Entity("Venue.Domain.Entities.GuestReservationAccess", b =>
-                {
-                    b.HasOne("Venue.Domain.Entities.Reservation", null)
-                        .WithMany()
-                        .HasForeignKey("ReservationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.MaintenanceBlock", b =>
@@ -1993,28 +1868,23 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .HasForeignKey("ParentSchedulableResourceId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.OwnsOne("Venue.Domain.Entities.BookingSlotPolicy", "SlotPolicy", b1 =>
+                    b.OwnsOne("Venue.Domain.Entities.CapacityPolicy", "Capacity", b1 =>
                         {
                             b1.Property<Guid>("Id")
                                 .HasColumnType("uniqueidentifier")
                                 .HasColumnName("Id");
 
-                            b1.Property<bool>("AllowMultiSlot")
+                            b1.Property<int>("AllocationMode")
+                                .HasColumnType("int")
+                                .HasColumnName("Capacity_AllocationMode");
+
+                            b1.Property<int>("MaxConcurrentUsage")
+                                .HasColumnType("int")
+                                .HasColumnName("Capacity_MaxConcurrentUsage");
+
+                            b1.Property<bool>("OverbookingAllowed")
                                 .HasColumnType("bit")
-                                .HasColumnName("SlotPolicyAllowMultiSlot");
-
-                            b1.Property<int>("SlotDurationMinutes")
-                                .HasColumnType("int")
-                                .HasColumnName("SlotPolicySlotDurationMinutes");
-
-                            b1.Property<int>("StartIncrementMinutes")
-                                .HasColumnType("int")
-                                .HasColumnName("SlotPolicyStartIncrementMinutes");
-
-                            b1.Property<string>("TimeZoneId")
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)")
-                                .HasColumnName("SlotPolicyTimeZoneId");
+                                .HasColumnName("Capacity_OverbookingAllowed");
 
                             b1.HasKey("Id");
 
@@ -2024,23 +1894,28 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                                 .HasForeignKey("Id");
                         });
 
-                    b.OwnsOne("Venue.Domain.Entities.CapacityPolicy", "Capacity", b1 =>
+                    b.OwnsOne("Venue.Domain.Entities.BookingSlotPolicy", "SlotPolicy", b1 =>
                         {
                             b1.Property<Guid>("Id")
                                 .HasColumnType("uniqueidentifier")
                                 .HasColumnName("Id");
 
-                            b1.Property<int>("AllocationMode")
-                                .HasColumnType("int")
-                                .HasColumnName("CapacityAllocationMode");
-
-                            b1.Property<int>("MaxConcurrentUsage")
-                                .HasColumnType("int")
-                                .HasColumnName("CapacityMaxConcurrentUsage");
-
-                            b1.Property<bool>("OverbookingAllowed")
+                            b1.Property<bool>("AllowMultiSlot")
                                 .HasColumnType("bit")
-                                .HasColumnName("CapacityOverbookingAllowed");
+                                .HasColumnName("SlotPolicy_AllowMultiSlot");
+
+                            b1.Property<int>("SlotDurationMinutes")
+                                .HasColumnType("int")
+                                .HasColumnName("SlotPolicy_SlotDurationMinutes");
+
+                            b1.Property<int>("StartIncrementMinutes")
+                                .HasColumnType("int")
+                                .HasColumnName("SlotPolicy_StartIncrementMinutes");
+
+                            b1.Property<string>("TimeZoneId")
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("SlotPolicy_TimeZoneId");
 
                             b1.HasKey("Id");
 

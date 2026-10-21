@@ -84,11 +84,14 @@ public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, i
 /// <summary>
 /// Implemented by each module to make its own entity types selectable from another module's picker.
 ///
-/// The implementing module MUST read through its own ordinary repository, so the ambient tenant
-/// query filter and the soft-delete filter apply exactly as they do on that module's own list
-/// endpoint. A provider that reaches around its repository — raw SQL, <c>IgnoreQueryFilters</c>, a
-/// second DbContext — silently makes the picker broader than the screen it mirrors, which is the one
-/// failure this seam exists to prevent.
+/// The implementing module MUST use its own persistence boundary and apply the resolved tenant and
+/// row-visibility scope inside the owning query before matching, counting, ranking, paging, or
+/// resolving by ID. Ordinary repositories and ambient query filters are preferred. An ambient tenant
+/// filter can, however, be narrower than an authorized hierarchy scope; in that case a module-owned
+/// query may bypass that narrower filter only if it reapplies the exact registry-resolved tenant list
+/// and every other relevant visibility predicate, including soft-delete, in SQL. Never use
+/// <c>IgnoreQueryFilters</c> without restoring those predicates. A second DbContext or unscoped raw SQL
+/// must not broaden the picker beyond the resolved scope.
 ///
 /// A provider does NOT check permissions. <see cref="IEntityLookupRegistry"/> enforces the entity
 /// type's own permission resource once, centrally, before it dispatches here — so a provider cannot

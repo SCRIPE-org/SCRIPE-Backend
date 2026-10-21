@@ -22,7 +22,8 @@ public static class RoleAndAdminSeeder
         IPasswordHasher passwordHasher,
         List<Permission> allPermissions,
         ILogger logger,
-        CancellationToken ct
+        CancellationToken ct,
+        IEnumerable<Core.Application.Abstractions.Seeding.IModulePermissionProvider>? permissionProviders = null
     )
     {
         // ═══════════════════════════════════════════════════
@@ -44,6 +45,20 @@ public static class RoleAndAdminSeeder
         //  3. Ensure SYSTEM_DEFAULT role
         // ═══════════════════════════════════════════════════
         await EnsureDefaultRoleAsync(context, logger, ct);
+
+        // ═══════════════════════════════════════════════════
+        //  3b. Sync default role grants declared on PermissionDefinitions
+        // ═══════════════════════════════════════════════════
+        if (permissionProviders is not null)
+        {
+            await SyncDefaultRoleGrantsAsync(
+                context,
+                allPermissions,
+                permissionProviders,
+                logger,
+                ct
+            );
+        }
 
         // ═══════════════════════════════════════════════════
         //  4. Ensure 'superadmin' user + role assignment
@@ -381,6 +396,96 @@ public static class RoleAndAdminSeeder
             context.ChangeTracker.Clear();
 
             logger.LogInformation("Role assignment fixed for super admin");
+        }
+    }
+
+    private static async Task SyncDefaultRoleGrantsAsync(
+        IdentityDbContext context,
+        List<Permission> allPermissions,
+        IEnumerable<Core.Application.Abstractions.Seeding.IModulePermissionProvider> permissionProviders,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var definitionsWithRoles = permissionProviders
+            .SelectMany(p => p.GetPermissions())
+            .Where(d => d.DefaultRoles is { Count: > 0 })
+            .ToList();
+
+        if (definitionsWithRoles.Count == 0)
+            return;
+
+        var permissionByKey = allPermissions.ToDictionary(
+            p => $"{p.Resource}.{p.Action}",
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        var roles = await context
+            .Roles.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(r => !r.IsDeleted)
+            .ToListAsync(ct);
+
+        var newAssignments = new List<RolePermission>();
+
+        foreach (var def in definitionsWithRoles)
+        {
+            var key = $"{def.Resource}.{def.Action}";
+            if (!permissionByKey.TryGetValue(key, out var permission))
+                continue;
+
+            var targetRoleNames = new HashSet<string>(
+                def.DefaultRoles!,
+                StringComparer.OrdinalIgnoreCase
+            );
+
+            var matchingRoles = roles
+                .Where(r =>
+                    targetRoleNames.Contains(r.Code)
+                    || targetRoleNames.Contains(r.NameEn)
+                )
+                .ToList();
+
+            foreach (var role in matchingRoles)
+            {
+                var exists = await context
+                    .Set<RolePermission>()
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(
+                        rp => rp.RoleId == role.Id && rp.PermissionId == permission.Id && !rp.IsDeleted,
+                        ct
+                    );
+
+                if (!exists)
+                {
+                    newAssignments.Add(
+                        new RolePermission
+                        {
+                            Id = Guid.NewGuid(),
+                            RoleId = role.Id,
+                            PermissionId = permission.Id,
+                            RestrictedFieldsJson = "[]",
+                            ScopeOverride = "own_tenant",
+                            IsActive = true,
+                            CreatedAt = DateTime.UtcNow,
+                            IsDeleted = false,
+                        }
+                    );
+                }
+            }
+        }
+
+        if (newAssignments.Count > 0)
+        {
+            await context.Set<RolePermission>().AddRangeAsync(newAssignments, ct);
+            await context.SaveChangesAsync(ct);
+            context.ChangeTracker.Clear();
+
+            logger.LogInformation(
+                "Assigned {Count} default role permission grant(s) from module permission providers",
+                newAssignments.Count
+            );
         }
     }
 }

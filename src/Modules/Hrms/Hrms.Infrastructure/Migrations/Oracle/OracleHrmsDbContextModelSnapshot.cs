@@ -42,7 +42,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
+                    b.ToTable("INBOX_MESSAGES", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
+                    b.ToTable("OUTBOX_MESSAGES", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -170,7 +170,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("CERTIFICATIONS");
+                    b.ToTable("CERTIFICATIONS", (string)null);
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.EmploymentRecord", b =>
@@ -245,7 +245,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("EMPLOYMENT_RECORDS");
+                    b.ToTable("EMPLOYMENT_RECORDS", (string)null);
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.Qualification", b =>
@@ -321,7 +321,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("QUALIFICATIONS");
+                    b.ToTable("QUALIFICATIONS", (string)null);
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffAssignment", b =>
@@ -402,7 +402,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("STAFF_ASSIGNMENTS");
+                    b.ToTable("STAFF_ASSIGNMENTS", (string)null);
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffAvailability", b =>
@@ -483,7 +483,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("STAFF_AVAILABILITIES");
+                    b.ToTable("STAFF_AVAILABILITIES", (string)null);
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffCompetency", b =>
@@ -556,7 +556,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("STAFF_COMPETENCIES");
+                    b.ToTable("STAFF_COMPETENCIES", (string)null);
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffMember", b =>
@@ -637,7 +637,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("STAFF_MEMBERS");
+                    b.ToTable("STAFF_MEMBERS", (string)null);
                 });
 #pragma warning restore 612, 618
         }

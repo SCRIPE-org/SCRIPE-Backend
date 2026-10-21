@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
@@ -512,6 +513,136 @@ public abstract class BaseDbContext : DbContext
     }
 
     /// <summary>
+    /// Get current user's department ID for row-level security filtering
+    /// </summary>
+    protected Guid? CurrentDepartmentId => _currentUser?.DepartmentId;
+
+    /// <summary>
+    /// Whether the current user has super-admin bypass for owner/department row filters
+    /// </summary>
+    protected bool IsSuperAdminUser => _currentUser?.IsSuperAdmin == true;
+
+    /// <summary>
+    /// Apply owner-level (<see cref="IOwnerScopedEntity"/>) and department-level (<see cref="IDepartmentScopedEntity"/>)
+    /// row security query filters to matching entities in the model.
+    /// Composes cleanly with existing tenant isolation filters.
+    /// </summary>
+    protected void ApplyRowSecurityFilters(ModelBuilder modelBuilder)
+    {
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            var clrType = entityType.ClrType;
+            var isOwnerScoped = typeof(IOwnerScopedEntity).IsAssignableFrom(clrType);
+            var isDeptScoped = typeof(IDepartmentScopedEntity).IsAssignableFrom(clrType);
+
+            if (isOwnerScoped || isDeptScoped)
+            {
+                var method = typeof(BaseDbContext)
+                    .GetMethod(
+                        nameof(ApplyRowSecurityFilterForEntity),
+                        System.Reflection.BindingFlags.NonPublic
+                            | System.Reflection.BindingFlags.Instance
+                    )!
+                    .MakeGenericMethod(clrType);
+
+                method.Invoke(this, new object[] { modelBuilder, isOwnerScoped, isDeptScoped });
+            }
+        }
+    }
+
+    private void ApplyRowSecurityFilterForEntity<TEntity>(
+        ModelBuilder modelBuilder,
+        bool isOwnerScoped,
+        bool isDeptScoped
+    )
+        where TEntity : class
+    {
+        var entityBuilder = modelBuilder.Entity<TEntity>();
+        var existingFilters = entityBuilder.Metadata.GetDeclaredQueryFilters().ToList();
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+
+        var isSuperAdminExpr = Expression.Property(
+            Expression.Constant(this),
+            typeof(BaseDbContext).GetProperty(
+                nameof(IsSuperAdminUser),
+                System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.NonPublic
+            )!
+        );
+
+        Expression? filterBody = null;
+
+        if (isOwnerScoped)
+        {
+            var createdByProp = Expression.Call(
+                typeof(EF),
+                nameof(EF.Property),
+                new[] { typeof(Guid?) },
+                parameter,
+                Expression.Constant(nameof(IOwnerScopedEntity.CreatedBy))
+            );
+            var currentUserIdExpr = Expression.Property(
+                Expression.Constant(this),
+                typeof(BaseDbContext).GetProperty(
+                    nameof(CurrentUserId),
+                    System.Reflection.BindingFlags.Instance
+                        | System.Reflection.BindingFlags.NonPublic
+                )!
+            );
+            var ownerMatch = Expression.OrElse(
+                Expression.Equal( isSuperAdminExpr, Expression.Constant(true)),
+                Expression.Equal(createdByProp, currentUserIdExpr)
+            );
+            filterBody = ownerMatch;
+        }
+
+        if (isDeptScoped)
+        {
+            var deptIdProp = Expression.Call(
+                typeof(EF),
+                nameof(EF.Property),
+                new[] { typeof(Guid?) },
+                parameter,
+                Expression.Constant(nameof(IDepartmentScopedEntity.DepartmentId))
+            );
+            var currentDeptIdExpr = Expression.Property(
+                Expression.Constant(this),
+                typeof(BaseDbContext).GetProperty(
+                    nameof(CurrentDepartmentId),
+                    System.Reflection.BindingFlags.Instance
+                        | System.Reflection.BindingFlags.NonPublic
+                )!
+            );
+            var deptMatch = Expression.OrElse(
+                Expression.Equal(isSuperAdminExpr, Expression.Constant(true)),
+                Expression.Equal(deptIdProp, currentDeptIdExpr)
+            );
+            filterBody = filterBody is null ? deptMatch : Expression.AndAlso(filterBody, deptMatch);
+        }
+
+        if (filterBody is null)
+            return;
+
+        foreach (var existingFilter in existingFilters)
+        {
+            var existingExpression = existingFilter.Expression;
+            if (existingExpression is null)
+                continue;
+
+            var existingBody = new ParameterReplaceVisitor(
+                existingExpression.Parameters[0],
+                parameter
+            ).Visit(existingExpression.Body)!;
+
+            filterBody = Expression.AndAlso(existingBody, filterBody);
+        }
+
+        entityBuilder.HasQueryFilter(
+            Expression.Lambda<Func<TEntity, bool>>(filterBody, parameter)
+        );
+    }
+
+    /// <summary>
     /// Override in derived class to apply entity configurations
     /// </summary>
     protected virtual void ApplyConfigurations(ModelBuilder modelBuilder)
@@ -550,6 +681,15 @@ public abstract class BaseDbContext : DbContext
                         auditable.ModifiedBy = userId;
                         break;
                 }
+            }
+
+            // Advance optimistic concurrency RowVersion token on Added or Modified entities
+            if (
+                entry.Entity is IConcurrencyAwareEntity concurrencyAware
+                && entry.State is EntityState.Added or EntityState.Modified
+            )
+            {
+                concurrencyAware.AdvanceRowVersion();
             }
 
             // Handle soft delete using ISoftDeletable interface (works for ANY ID type)

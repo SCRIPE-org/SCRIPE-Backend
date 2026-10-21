@@ -42,6 +42,8 @@ public abstract class HrmsDbContext : BaseDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Ignore<Core.Infrastructure.Outbox.OutboxMessage>();
+        modelBuilder.Ignore<Core.Infrastructure.Outbox.InboxMessage>();
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(HrmsDbContext).Assembly);
         ApplyTenantFilters(modelBuilder);
     }

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions.Seeding;
+using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Persistence;
 using Identity.Application.Abstractions;
@@ -138,7 +138,8 @@ public class DatabaseSeeder : IHostedService
                 passwordHasher,
                 allPermissions,
                 _logger,
-                cancellationToken
+                cancellationToken,
+                permissionProviders
             );
 
             // ── 4. Workspaces — provider-based smart sync ───────────────────────

@@ -43,10 +43,7 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_hrms_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "hrms", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "hrms");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -88,10 +85,7 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_hrms_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "hrms", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "hrms");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.Certification", b =>
