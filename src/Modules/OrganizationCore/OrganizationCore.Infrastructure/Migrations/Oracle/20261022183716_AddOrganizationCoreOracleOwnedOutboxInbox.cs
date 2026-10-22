@@ -2,10 +2,10 @@
 
 #nullable disable
 
-namespace Hrms.Infrastructure.Migrations.PostgreSql
+namespace OrganizationCore.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
-    public partial class RemoveExcludedHrmsQueueSnapshot : Migration
+    public partial class AddOrganizationCoreOracleOwnedOutboxInbox : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

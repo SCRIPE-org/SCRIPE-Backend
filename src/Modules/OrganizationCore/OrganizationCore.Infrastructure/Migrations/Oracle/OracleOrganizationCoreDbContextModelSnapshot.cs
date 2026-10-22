@@ -17,6 +17,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("ORGANIZATIONCORE")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -40,12 +41,9 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_ORGANIZATIONCORE_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_ORGANIZATIONCORE_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Branch", b =>
@@ -179,7 +174,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SearchProfileVersion", "NormalizedSearchName");
 
-                    b.ToTable("BRANCHES");
+                    b.ToTable("BRANCHES", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.BusinessUnit", b =>
@@ -252,7 +247,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("BUSINESS_UNITS");
+                    b.ToTable("BUSINESS_UNITS", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Department", b =>
@@ -325,7 +320,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("DEPARTMENTS");
+                    b.ToTable("DEPARTMENTS", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.LegalEntity", b =>
@@ -402,7 +397,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("LEGAL_ENTITIES");
+                    b.ToTable("LEGAL_ENTITIES", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Site", b =>
@@ -479,7 +474,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SITES");
+                    b.ToTable("SITES", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Team", b =>
@@ -546,7 +541,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("TEAMS");
+                    b.ToTable("TEAMS", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
@@ -572,7 +567,7 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ProfileVersion", "Term", "BranchId");
 
-                    b.ToTable("BranchSearchTerms", (string)null);
+                    b.ToTable("BranchSearchTerms", "ORGANIZATIONCORE");
                 });
 
             modelBuilder.Entity("OrganizationCore.Domain.Entities.Branch", b =>

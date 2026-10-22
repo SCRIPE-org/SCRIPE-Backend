@@ -9,6 +9,8 @@ namespace Hrms.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqlServerHrmsDbContext : HrmsDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public SqlServerHrmsDbContext(
         DbContextOptions<SqlServerHrmsDbContext> options,
         DatabaseOptions databaseOptions,
@@ -23,6 +25,8 @@ public sealed class SqlServerHrmsDbContext : HrmsDbContext
 /// </summary>
 public sealed class OracleHrmsDbContext : HrmsDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public OracleHrmsDbContext(
         DbContextOptions<OracleHrmsDbContext> options,
         DatabaseOptions databaseOptions,
@@ -37,6 +41,8 @@ public sealed class OracleHrmsDbContext : HrmsDbContext
 /// </summary>
 public sealed class PostgreSqlHrmsDbContext : HrmsDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public PostgreSqlHrmsDbContext(
         DbContextOptions<PostgreSqlHrmsDbContext> options,
         DatabaseOptions databaseOptions,

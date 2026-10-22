@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hrms.Infrastructure.Migrations.PostgreSql
 {
     [DbContext(typeof(PostgreSqlHrmsDbContext))]
-    [Migration("20261021163554_RemoveExcludedHrmsQueueSnapshot")]
-    partial class RemoveExcludedHrmsQueueSnapshot
+    [Migration("20261022161318_CreateHrmsOutboxInboxTables")]
+    partial class CreateHrmsOutboxInboxTables
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
