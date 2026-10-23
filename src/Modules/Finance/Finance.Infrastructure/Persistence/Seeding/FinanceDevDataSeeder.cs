@@ -500,7 +500,188 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
             });
         }
 
+        await SeedExpandedTenantInvoicesAsync(context, existingInvoices, utcNow, logger, ct);
+
         await context.SaveChangesAsync(ct);
         logger.LogInformation("✅ Finance dev data seeded successfully.");
+    }
+
+    private static async Task SeedExpandedTenantInvoicesAsync(
+        FinanceDbContext context,
+        List<string> existingInvoices,
+        DateTime utcNow,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var existingSet = existingInvoices.ToHashSet();
+
+        var tenantConfigs = new[]
+        {
+            new { TenantId = DevSeedConstants.AhlyTenantId, Code = "AHLY", Currency = "EGP", Rate = 1500m, AdminId = DevSeedConstants.AhlySuperAdminId },
+            new { TenantId = DevSeedConstants.CityTenantId, Code = "CITY", Currency = "GBP", Rate = 85m, AdminId = DevSeedConstants.CitySuperAdminId },
+            new { TenantId = DevSeedConstants.FalconTenantId, Code = "FALCON", Currency = "AED", Rate = 350m, AdminId = DevSeedConstants.FalconSuperAdminId },
+            new { TenantId = DevSeedConstants.ApexTenantId, Code = "APEX", Currency = "USD", Rate = 120m, AdminId = DevSeedConstants.ApexSuperAdminId },
+            new { TenantId = DevSeedConstants.CommunityTenantId, Code = "COMM", Currency = "EGP", Rate = 600m, AdminId = DevSeedConstants.CommunitySuperAdminId }
+        };
+
+        var descriptions = new[]
+        {
+            "Championship Match Pitch Exclusive 2h Slot",
+            "Youth Academy Monthly Coaching Subscription",
+            "Panoramic Padel Prime-Time Double Session",
+            "Olympic Pool Lane Reservation & Coaching Fee",
+            "Indoor Sports Arena Group Training",
+            "Performance Physio & Rehabilitation Assessment",
+            "Tournament Entry Fee & Team Registration",
+            "Seasonal Kit & Gear Equipment Bundle"
+        };
+
+        var newInvoices = new List<CustomerInvoice>();
+        var newLines = new List<CustomerInvoiceLine>();
+        var newPayments = new List<RecordedPayment>();
+        var newAllocations = new List<PaymentAllocation>();
+
+        foreach (var tc in tenantConfigs)
+        {
+            for (int i = 1; i <= 20; i++)
+            {
+                var invNumber = $"INV-{tc.Code}-2026-{100 + i:D3}";
+                if (existingSet.Contains(invNumber)) continue;
+
+                Guid custId;
+                Guid payerId;
+
+                if (i <= 8)
+                {
+                    custId = DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "person", i);
+                    payerId = DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "person", i + 35);
+                }
+                else if (i <= 15)
+                {
+                    int adultIdx = 71 + (i % 20);
+                    custId = DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "person", adultIdx);
+                    payerId = custId;
+                }
+                else
+                {
+                    int orgIdx = 1 + (i % 20);
+                    custId = DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "org", orgIdx);
+                    payerId = custId;
+                }
+
+                InvoiceStatus status;
+                decimal subtotal = tc.Rate * (1 + (i % 4));
+                decimal paidAmount = 0m;
+                DateTime issuedAt = utcNow.AddDays(-25 + i);
+                DateTime dueAt = issuedAt.AddDays(14);
+
+                if (i <= 10)
+                {
+                    status = InvoiceStatus.Paid;
+                    paidAmount = subtotal;
+                }
+                else if (i <= 14)
+                {
+                    status = InvoiceStatus.PartiallyPaid;
+                    paidAmount = Math.Round(subtotal * 0.5m, 2);
+                }
+                else if (i <= 18)
+                {
+                    status = InvoiceStatus.Issued;
+                    paidAmount = 0m;
+                }
+                else
+                {
+                    status = InvoiceStatus.Draft;
+                    paidAmount = 0m;
+                }
+
+                var inv = new CustomerInvoice
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tc.TenantId,
+                    InvoiceNumber = invNumber,
+                    Status = status,
+                    CustomerPartyId = custId,
+                    PayerPartyId = payerId,
+                    CurrencyCode = tc.Currency,
+                    SubtotalAmount = subtotal,
+                    DiscountAmount = 0m,
+                    TaxAmount = 0m,
+                    TotalAmount = subtotal,
+                    AdjustmentAmount = 0m,
+                    PaidAmount = paidAmount,
+                    IssuedAtUtc = issuedAt,
+                    DueAtUtc = dueAt,
+                    Source = "FacilityBooking",
+                    SourceReference = $"RES-{tc.Code}-EXP-{i:D3}",
+                    CreatedAt = issuedAt
+                };
+
+                newInvoices.Add(inv);
+                existingSet.Add(invNumber);
+
+                var lineDesc = descriptions[i % descriptions.Length];
+                newLines.Add(new CustomerInvoiceLine
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tc.TenantId,
+                    InvoiceId = inv.Id,
+                    Description = lineDesc,
+                    LineType = InvoiceLineType.Charge,
+                    Quantity = 1m,
+                    UnitAmount = subtotal,
+                    TotalAmount = subtotal,
+                    SortOrder = 1,
+                    CreatedAt = issuedAt
+                });
+
+                if (paidAmount > 0)
+                {
+                    var pay = new RecordedPayment
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tc.TenantId,
+                        PaymentNumber = $"PAY-{tc.Code}-2026-{100 + i:D3}",
+                        Status = status == InvoiceStatus.Paid ? PaymentStatus.Allocated : PaymentStatus.PartiallyAllocated,
+                        Method = (i % 2 == 0) ? PaymentMethod.Card : PaymentMethod.BankTransfer,
+                        CurrencyCode = tc.Currency,
+                        Amount = paidAmount,
+                        AllocatedAmount = paidAmount,
+                        PayerPartyId = payerId,
+                        RecordedAtUtc = issuedAt.AddDays(1),
+                        RecordedByActorId = tc.AdminId,
+                        IdempotencyKey = $"seed-pay-{tc.Code.ToLower()}-{100 + i}",
+                        ExternalReference = $"TRX-{tc.Code}-{1000 + i}",
+                        Reason = $"Settlement for invoice {invNumber}",
+                        CreatedAt = issuedAt.AddDays(1)
+                    };
+                    newPayments.Add(pay);
+
+                    newAllocations.Add(new PaymentAllocation
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tc.TenantId,
+                        PaymentId = pay.Id,
+                        InvoiceId = inv.Id,
+                        Amount = paidAmount,
+                        AllocatedAtUtc = issuedAt.AddDays(1),
+                        IdempotencyKey = $"seed-alloc-{tc.Code.ToLower()}-{100 + i}",
+                        CreatedAt = issuedAt.AddDays(1)
+                    });
+                }
+            }
+        }
+
+        if (newInvoices.Count > 0)
+        {
+            await context.CustomerInvoices.AddRangeAsync(newInvoices, ct);
+            await context.CustomerInvoiceLines.AddRangeAsync(newLines, ct);
+            await context.RecordedPayments.AddRangeAsync(newPayments, ct);
+            await context.PaymentAllocations.AddRangeAsync(newAllocations, ct);
+            await context.SaveChangesAsync(ct);
+            logger.LogInformation("Seeded {Count} expanded multi-tenant customer invoices, lines, and payment allocations ✅", newInvoices.Count);
+        }
     }
 }

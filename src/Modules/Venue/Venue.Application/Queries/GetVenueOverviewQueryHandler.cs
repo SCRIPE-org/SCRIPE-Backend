@@ -375,6 +375,46 @@ public sealed class GetVenueOverviewQueryHandler
 
         var stage = allocationsPage.IsTruncated ? "limited" : "ready";
 
+        var timelineBlocks = allocations.Select(item => new OperationsCalendarBlockResponse(
+            _ids.Encrypt(item.Reservation.Id),
+            item.Reservation.ReservationNumber,
+            _ids.Encrypt(item.Reservation.ResourceId),
+            item.Reservation.Status,
+            item.Reservation.RequestedStartUtc,
+            item.Reservation.RequestedEndUtc,
+            item.Reservation.Quantity,
+            _ids.Encrypt(item.Reservation.CustomerPartyId),
+            item.HoldExpiresAtUtc)).ToList();
+
+        var timelineDay = new OperationsCalendarResponse(
+            dateLocal,
+            timeZoneId,
+            fromUtc,
+            toUtc,
+            asOfUtc,
+            allocationsPage.IsTruncated,
+            timelineBlocks);
+
+        var profileMap = profiles.ToDictionary(p => p.Id);
+
+        var timelineResources = facilityResources.Select(r =>
+        {
+            var prof = profileMap.TryGetValue(r.FacilityResourceProfileId, out var p) ? p : null;
+            var kindCode = !string.IsNullOrWhiteSpace(prof?.ResourceKindCode)
+                ? prof!.ResourceKindCode
+                : (!string.IsNullOrWhiteSpace(r.NamedUnitLabel) ? r.NamedUnitLabel! : "General");
+
+            return new CalendarResourceDto(
+                Id: _ids.Encrypt(r.Id),
+                Name: r.Name,
+                ProfileId: _ids.Encrypt(r.FacilityResourceProfileId),
+                ProfileName: prof?.Name ?? string.Empty,
+                FacilityId: encryptedFacilityId,
+                FacilityName: facility.Name,
+                ResourceKindCode: kindCode,
+                TimeZoneId: timeZoneId);
+        }).ToList();
+
         return Result.Success(new VenueOverviewDto(
             Stage: stage,
             FacilityId: encryptedFacilityId,
@@ -388,7 +428,9 @@ public sealed class GetVenueOverviewQueryHandler
             UpNext: upNextList,
             ResourceActivity: resourceActivityList,
             RecentActivityDeferred: true,
-            Error: false));
+            Error: false,
+            TimelineDay: timelineDay,
+            TimelineResources: timelineResources));
     }
 
     private static VenueOverviewDto CreateEmptyOverview(
@@ -424,6 +466,8 @@ public sealed class GetVenueOverviewQueryHandler
             UpNext: Array.Empty<VenueOverviewUpNextItemDto>(),
             ResourceActivity: Array.Empty<VenueOverviewResourceActivityItemDto>(),
             RecentActivityDeferred: true,
-            Error: false);
+            Error: false,
+            TimelineDay: null,
+            TimelineResources: Array.Empty<CalendarResourceDto>());
     }
 }

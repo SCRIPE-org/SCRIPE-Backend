@@ -89,6 +89,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             existingSuper.PasswordHash = hashedPassword;
             existingSuper.IsActive = true;
             existingSuper.IsAccountActivated = true;
+            existingSuper.IsProtected = true;
             superAdminId = existingSuper.Id;
         }
 
@@ -122,6 +123,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             existingOps.PasswordHash = hashedPassword;
             existingOps.IsActive = true;
             existingOps.IsAccountActivated = true;
+            existingOps.IsProtected = false;
             opsAdminId = existingOps.Id;
         }
 
@@ -155,6 +157,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             existingAuditor.PasswordHash = hashedPassword;
             existingAuditor.IsActive = true;
             existingAuditor.IsAccountActivated = true;
+            existingAuditor.IsProtected = false;
             auditorAdminId = existingAuditor.Id;
         }
 
@@ -188,6 +191,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             existingSupport.PasswordHash = hashedPassword;
             existingSupport.IsActive = true;
             existingSupport.IsAccountActivated = true;
+            existingSupport.IsProtected = false;
             supportAdminId = existingSupport.Id;
         }
 
@@ -786,6 +790,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 existingSuperAdmin.PasswordHash = hashedPassword;
                 existingSuperAdmin.IsActive = true;
                 existingSuperAdmin.IsAccountActivated = true;
+                existingSuperAdmin.IsProtected = true;
                 actualSuperAdminId = existingSuperAdmin.Id;
                 await context.SaveChangesAsync(ct);
 
@@ -852,6 +857,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 existingPending.PasswordHash = hashedPassword;
                 existingPending.IsActive = false;
                 existingPending.IsAccountActivated = false;
+                existingPending.IsProtected = false;
                 existingPending.MustChangePassword = true;
                 existingPending.AccountSetupTokenHash = "dev_pending_setup_token_hash_value_123456";
                 existingPending.AccountSetupTokenExpiry = DateTime.UtcNow.AddDays(7);
@@ -948,170 +954,348 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
     {
         var personas = new List<DepartmentalPersona>();
 
-        // 1. Booking & Venue Operations Coordinator (All 4 operational tenants)
-        var bookingIds = tenantCode switch
+        // 60 Specialized Departmental Roles across all SCRIPE modules
+        var roleTemplates = new (string Suffix, string NameEn, string NameAr, string DescEn, string DescAr, Func<Permission, bool> Selector)[]
         {
-            "AHLY" => (DevSeedConstants.AhlyBookingCoordinatorAdminId, DevSeedConstants.AhlyBookingCoordinatorRoleId, "Tamer", "Hosny", "+201011113331"),
-            "CITY" => (DevSeedConstants.CityBookingCoordinatorAdminId, DevSeedConstants.CityBookingCoordinatorRoleId, "Jack", "Grealish", "+447911122201"),
-            "FALCON" => (DevSeedConstants.FalconBookingCoordinatorAdminId, DevSeedConstants.FalconBookingCoordinatorRoleId, "Tariq", "Mansour", "+971501112201"),
-            "APEX" => (DevSeedConstants.ApexBookingCoordinatorAdminId, DevSeedConstants.ApexBookingCoordinatorRoleId, "Liam", "Miller", "+15125550101"),
-            _ => default
+            // Operations & Scheduling
+            ("BOOKING", "Booking Coordinator", "منسق الحجوزات والملاعب", "Schedules facilities, manages booking lifecycle, and views contact directory", "تنسيق الملاعب والحجوزات وإدارة الجداول ودليل الاتصال",
+                p => ((p.Resource.Contains("venue", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("schedul", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("booking", StringComparison.OrdinalIgnoreCase)) && !p.Action.Equals("delete", StringComparison.OrdinalIgnoreCase)) || ((p.Resource == "parties" || p.Resource == "contact-points" || p.Resource == "party-people" || p.Resource == "party-organizations") && (p.Action == "view" || p.Action == "create" || p.Action == "update"))),
+
+            ("PITCH_MGR", "Pitch & Grounds Supervisor", "مشرف الملاعب والعشب الرياضي", "Supervises pitch readiness, line marking, turf inspections, and operational blackouts", "الإشراف على جاهزية الملاعب وتخطيط الخطوط وفحص العشب وتعيين فترات الصيانة",
+                p => p.Resource.Contains("venue", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("maintenance", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("blackout", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("schedul", StringComparison.OrdinalIgnoreCase)),
+
+            ("SCHEDULER", "Master Schedule Planner", "مخطط الجداول التشغيلية المعتمد", "Plans facility schedule allocations, holiday windows, and seasonal tournament slots", "تخطيط تخصيصات الملاعب وفترات العطلات ومواعيد البطولات الموسمية",
+                p => p.Resource.Contains("schedul", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("availability", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("calendar", StringComparison.OrdinalIgnoreCase)),
+
+            ("EQUIP_MGR", "Equipment Steward & Kit Manager", "مسؤول العهدة والمعدات الرياضية", "Tracks sports gear inventory, match balls, nets, and maintenance work orders", "تتبع مخزون المعدات والكرات وشباك الملاعب وأوامر عمل الصيانة",
+                p => p.Resource.Contains("work-items", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("assets", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("inventory", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("facilities", StringComparison.OrdinalIgnoreCase)),
+
+            ("REFEREE_COORD", "Match Officials & Referee Coordinator", "منسق الحكام والمسؤولين الفنيين", "Assigns certified referees, pitch marshals, and timekeepers to tournament fixtures", "تعيين الحكام المعتمدين ومراقبي المباريات والميقاتيين لمباريات البطولات",
+                p => p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || (p.Resource == "staff-members" && p.Action == "view") || (p.Resource == "party-people" && p.Action == "view")),
+
+            ("TOURNAMENT_DIR", "Tournament & Competition Director", "مدير البطولات والمسابقات الرياضية", "Manages championship draw brackets, league fixtures, and facility reservations", "إدارة جداول ومجموعات البطولات ومباريات الدوري وتخصيص الملاعب للفعاليات",
+                p => p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("venue", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("calendar", StringComparison.OrdinalIgnoreCase)),
+
+            // Coaching & Academy
+            ("HEAD_COACH", "Academy Head Coach & Technical Director", "المدير الفني ومدرب الأكاديمية", "Evaluates player competencies, manages guardian contacts, and checks training pitch availability", "تقييم المهارات الفنية للاعبين والاطلاع على بيانات أولياء الأمور وجداول تدريب الملاعب",
+                p => (p.Resource == "staff-members" && p.Action == "view") || p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("availability", StringComparison.OrdinalIgnoreCase) || ((p.Resource == "parties" || p.Resource == "party-people") && (p.Action == "view" || p.Action == "update")) || p.Resource.Contains("relationship", StringComparison.OrdinalIgnoreCase) || (p.Resource == "venue-dashboard" && p.Action == "view") || (p.Resource == "facilities" && p.Action == "view") || (p.Resource == "reservations" && p.Action == "view")),
+
+            ("YOUTH_COACH", "Youth Academy Development Coach", "مدرب الفئات السنية والناشئين", "Conducts technical training drills, tracks youth skill progress, and liaises with parents", "تنفيذ تدريبات الناشئين وتتبع التطور المهاري والتواصل مع أولياء الأمور",
+                p => p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("relationship", StringComparison.OrdinalIgnoreCase) || (p.Resource == "party-people" && p.Action == "view") || (p.Resource == "reservations" && p.Action == "view")),
+
+            ("FITNESS_COACH", "Strength & Conditioning Coach", "مدرب الإعداد البدني والأحمال", "Designs conditioning workouts, manages fitness gym areas, and oversees physical readiness", "تصميم برامج اللياقة البدنية وإدارة صالات الإعداد البدني ومتابعة الجاهزية",
+                p => p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("availability", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            ("GOALKEEPER_COACH", "Goalkeeping Specialist Trainer", "مدرب حراس المرمى التخصصي", "Trains goalkeepers and evaluates specialized goalkeeping metrics", "تدريب حراس المرمى وتقييم المهارات التخصصية للحراسة",
+                p => p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || (p.Resource == "reservations" && p.Action == "view")),
+
+            ("PADEL_COACH", "Head Padel Professional", "كبير مدربي أكاديمية البادل", "Conducts padel coaching clinics, ratings assessments, and court clinic schedules", "تنظيم برامج تدريب البادل وتقييم المستويات وجداول التدريب في الملاعب",
+                p => p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            ("TENNIS_PRO", "Head Tennis Professional", "مدير أكاديمية التنس الأرضي", "Directs tennis coaching curriculum, junior squads, and private court lessons", "إدارة مناهج تدريب التنس والفرق العمرية والحصص التدريبية الخاصة",
+                p => p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            ("SWIM_HEAD_COACH", "Aquatics Head Coach & Master Trainer", "كبير مدربي السباحة والألعاب المائية", "Plans squad lane allocations, swim stroke evaluations, and competition entries", "تخطيط مسارات تدريب السباحة وتقييم الأداء والمشاركة في بطولات السباحة",
+                p => p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            ("SQUASH_PRO", "Squash Technical Director", "المدير الفني لأكاديمية الإسكواش", "Coordinates exhibition glass court clinics and competitive squash ladders", "تنظيم تدريبات الإسكواش بالملعب الزجاجي وجداول دوريات التحدي",
+                p => p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            // Front Desk & Guest Services
+            ("FRONT_DESK", "Front Desk Receptionist Lead", "مسؤول الاستقبال وخدمة الأعضاء", "Welcomes athletes, registers contacts, and processes daily check-ins without delete authority", "استقبال الزوار واللاعبين وتسجيل جهات الاتصال وإجراءات الحضور اليومي",
+                p => ((p.Resource == "parties" || p.Resource == "party-people" || p.Resource == "contact-points") && (p.Action == "view" || p.Action == "create" || p.Action == "update")) || (p.Resource == "venue-dashboard" && p.Action == "view") || (p.Resource == "facilities" && p.Action == "view") || (p.Resource == "reservations" && (p.Action == "view" || p.Action == "create" || p.Action == "checkin"))),
+
+            ("RECEPTION_AM", "Morning Desk Clerk", "موظف الاستقبال الصباحي", "Handles early morning check-ins and member arrivals", "استقبال التدريبات الصباحية والحضور المبكر للأعضاء",
+                p => (p.Resource == "reservations" && (p.Action == "view" || p.Action == "checkin")) || ((p.Resource == "parties" || p.Resource == "contact-points") && p.Action == "view")),
+
+            ("RECEPTION_PM", "Evening Desk Clerk", "موظف الاستقبال المسائي", "Handles prime-time evening reservations and guest entries", "إدارة حجوزات الفترة المسائية وتسجيل دخول المشتركين",
+                p => (p.Resource == "reservations" && (p.Action == "view" || p.Action == "checkin")) || ((p.Resource == "parties" || p.Resource == "contact-points") && p.Action == "view")),
+
+            ("MEMBERSHIP_DESK", "Member Concierge & Onboarding", "أخصائي شؤون العضويات والاشتراكات", "Registers new athlete profiles, parent details, and membership inquiries", "تسجيل ملفات الأعضاء واللاعبين الجدد واستفسارات الاشتراك",
+                p => (p.Resource == "parties" || p.Resource == "party-people" || p.Resource == "contact-points") && (p.Action == "view" || p.Action == "create" || p.Action == "update")),
+
+            ("VIP_RELATIONS", "VIP & Executive Suite Liaison", "مسؤول العلاقات العامة وكبار الشخصيات", "Coordinates VIP lounge access, executive private matches, and member hospitality", "تنسيق ضيافة المنصات والمقصورات الرئيسية والحجوزات الخاصة لكبار الزوار",
+                p => (p.Resource == "parties" || p.Resource == "party-people" || p.Resource == "reservations") && p.Action == "view"),
+
+            ("CUSTOMER_CARE", "Customer Experience & Grievance Officer", "أخصائي تجربة الأعضاء وحل الشكاوى", "Processes member feedback, rating reviews, and service resolution tickets", "متابعة مقترحات وشكاوى الأعضاء وتقييمات جودة الخدمات والملاعب",
+                p => (p.Resource == "parties" || p.Resource == "contact-points") && (p.Action == "view" || p.Action == "update")),
+
+            ("CALL_CENTER", "Booking Inquiries & Support Agent", "ممثل مركز الاتصال وخدمة الحجوزات", "Answers inbound phone booking queries, checks availability, and reserves slots", "الرد على استفسارات الحجوزات الهاتفية والتحقق من التوفر وحجز المواعيد",
+                p => (p.Resource == "reservations" || p.Resource == "facilities") && (p.Action == "view" || p.Action == "create")),
+
+            // Sports Medicine & Performance
+            ("HEAD_PHYSIO", "Chief Physiotherapist", "رئيس قسم العلاج الطبيعي والتأهيل", "Oversees player medical assessments, rehabilitation schedules, and injury evaluations", "الإشراف على الفحوصات الطبية وبرامج التأهيل والإصابات الرياضية",
+                p => p.Resource.Contains("health", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || (p.Resource == "staff-members" && p.Action == "view") || (p.Resource == "party-people" && p.Action == "view")),
+
+            ("REHAB_SPEC", "Sports Rehabilitation Specialist", "أخصائي التأهيل الحركي والبدني", "Conducts injury rehabilitation sessions and mobility screening", "جلسات التأهيل الحركي والبدني بعد الإصابات الرياضية",
+                p => p.Resource.Contains("health", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || (p.Resource == "party-people" && p.Action == "view")),
+
+            ("NUTRITIONIST", "Sports Nutrition & Wellness Advisor", "أخصائي التغذية الرياضية والصحة", "Designs nutritional plans and monitors athletic body composition", "إعداد الخطط الغذائية ومتابعة القياسات البدنية للاعبين",
+                p => p.Resource.Contains("health", StringComparison.OrdinalIgnoreCase) || (p.Resource == "party-people" && p.Action == "view")),
+
+            ("SPORTS_PSYCH", "High Performance Mental Coach", "أخصائي الإعداد النفسي الرياضي", "Provides mental performance preparation, focus drills, and pressure management", "جلسات الإعداد النفسي ومهارات التركيز والتعامل مع ضغوط المباريات",
+                p => p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase) || (p.Resource == "party-people" && p.Action == "view")),
+
+            ("RECOVERY_SPEC", "Hydro & Cryotherapy Specialist", "أخصائي الاستشفاء والساونا والجاكوزي", "Manages ice baths, hydro-recovery pools, and athlete post-match recovery", "إدارة أحواض الاستشفاء والجاكوزي وغرف الساونا ومسارات التعافي العضلي",
+                p => p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase) || (p.Resource == "reservations" && p.Action == "view")),
+
+            ("DOPING_LIAISON", "Anti-Doping & Medical Compliance Officer", "مسؤول الامتثال الطبي ومكافحة المنشطات", "Ensures compliance with national sports anti-doping regulations and health filings", "متابعة معايير المنظمة الوطنية لمكافحة المنشطات والاشتراطات الصحية الرسمية",
+                p => p.Resource.Contains("compliance", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("audit", StringComparison.OrdinalIgnoreCase)),
+
+            // Finance & Billing
+            ("FINANCE", "Finance & Billing Officer", "مسؤول الحسابات والمالية", "Manages receivables, payment entries, invoices, and catalog pricing without facility mutations", "إدارة المستحقات وسندات القبض والفواتير وعروض الأسعار دون تعديل المنشآت",
+                p => p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase) || p.Resource.StartsWith("catalog-pricing.", StringComparison.OrdinalIgnoreCase) || p.Resource == "invoices" || p.Resource == "transactions" || ((p.Resource == "parties" || p.Resource == "party-organizations" || p.Resource == "contact-points") && p.Action == "view")),
+
+            ("REVENUE_MGR", "Revenue & Accounts Receivable Manager", "مدير الإيرادات والمستحقات المالية", "Tracks cash flow, booking revenue reconciliation, and unallocated deposits", "متابعة التدفقات المالية وتسوية إيرادات الحجوزات والمدفوعات المعلقة",
+                p => p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase) || p.Resource == "invoices" || p.Resource == "transactions" || p.Resource.StartsWith("catalog-pricing.", StringComparison.OrdinalIgnoreCase)),
+
+            ("PAYROLL_OFFICER", "Staff Payroll & Compensation Officer", "مسؤول الرواتب ومستحقات الكوادر", "Calculates staff coaching hours, attendance, and monthly salary disbursement", "احتساب ساعات التدريب والبدلات وإعداد مسيرات الرواتب",
+                p => p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase) || p.Resource == "staff-members" || p.Resource == "transactions"),
+
+            ("BILLING_AUDITOR", "Invoicing & Billing Auditor", "مراجع الحسابات والفواتير", "Audits invoice line items, tax compliance, and refunds without write permissions", "تدقيق بنود الفواتير والضرائب والتسويات دون صلاحيات تعديل",
+                p => (p.Resource == "invoices" || p.Resource == "transactions" || p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase)) && p.Action == "view"),
+
+            ("TAX_ACCOUNTANT", "Tax & Statutory Compliance Accountant", "محاسب الضرائب والتقارير المالية القانونية", "Prepares VAT returns, electronic invoices, and tax deduction statements", "إعداد الإقرارات الضريبية والفواتير الإلكترونية وسجلات الخصم الضريبي",
+                p => (p.Resource == "invoices" || p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase)) && p.Action == "view"),
+
+            ("REFUND_OFFICER", "Refunds & Settlement Specialist", "أخصائي التسويات والاستردادات المالية", "Processes authorized booking cancellations, deposit releases, and credit adjustments", "تنفيذ استرداد مبالغ الحجوزات الملغاة وإرجاع التأمينات وإشعارات الدائن",
+                p => p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase) || p.Resource == "invoices" || p.Resource == "transactions"),
+
+            ("ACCTS_PAYABLE", "Accounts Payable & Vendor Accountant", "محاسب الموردين والمدفوعات التشغيلية", "Reconciles supplier invoices for turf seeds, pool chemicals, and sports equipment", "تسوية مستحقات موردي البذور ومواد تعقيم المسابح ومستلزمات الملاعب",
+                p => p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase) || (p.Resource == "party-organizations" && p.Action == "view")),
+
+            ("POS_CASHIER", "Facility Cashier & Point-of-Sale Clerk", "أمين الصندوق ونقاط البيع الميدانية", "Collects on-premise court payments, locker rentals, and match day tickets", "تحصيل رسوم الملاعب وتأجير الخزائن وتذاكر الدخول الميدانية عبر الكاشير",
+                p => p.Resource == "transactions" || (p.Resource == "reservations" && (p.Action == "view" || p.Action == "checkin"))),
+
+            // Facility Engineering & Maintenance
+            ("FACILITY_ENG", "Head of Facility Engineering", "مدير الإدارة الهندسية والمرافق", "Maintains sports facilities, HVAC, stadium floodlights, and pumps", "صيانة المنشآت الهندسية وأنظمة الإضاءة والمضخات ومكافحة الحريق",
+                p => p.Resource.StartsWith("venue.", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("maintenance", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("blackout", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("work-item", StringComparison.OrdinalIgnoreCase)),
+
+            ("TURF_ENGINEER", "Agronomist & Turf Specialist", "مهندس المسطحات الخضراء والري", "Oversees natural turf aeration, irrigation schedules, and hybrid grass density", "متابعة تهوية وتسميد وقص العشب الطبيعي وأنظمة الري الآلي",
+                p => p.Resource.Contains("maintenance", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("blackout", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase)),
+
+            ("SAFETY_OFFICER", "Health, Safety & Security Steward", "مسؤول السلامة والصحة والأمن الرياضي", "Ensures spectator safety, emergency exits, and crowd management standards", "ضمان معايير السلامة العامة ومخارج الطوارئ والتأمين الرياضي",
+                p => p.Resource.Contains("compliance", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("safety", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("audit", StringComparison.OrdinalIgnoreCase)),
+
+            ("HVAC_TECH", "Aquatic & Mechanical Technician", "فني الأنظمة الكهروميكانيكية والمسابح", "Maintains pool chlorination, water filtration, and conditioning equipment", "صيانة أنظمة فلترة المسابح ومعالجة المياه والتكييف المركزي",
+                p => p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("maintenance", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("work-item", StringComparison.OrdinalIgnoreCase)),
+
+            ("HEAD_LIFEGUARD", "Aquatic Safety & Chief Lifeguard", "رئيس المنقذين والسلامة المائية", "Monitors pool safety protocols, chemical balance, and swimmer supervision", "الإشراف على سلامة السباحين والمضخات ونقاط الإنقاذ السريع",
+                p => (p.Resource == "facilities" || p.Resource == "reservations") && p.Action == "view"),
+
+            ("LOCKER_STEWARD", "Locker Rooms & Facility Steward", "مشرف غرف تبديل الملابس والخزائن", "Supervises locker room hygiene, key allocation, and player amenities", "الإشراف على نظافة غرف الملابس وتخصيص الخزائن ومستلزمات اللاعبين",
+                p => (p.Resource == "facilities" && p.Action == "view") || p.Resource.Contains("work-item", StringComparison.OrdinalIgnoreCase)),
+
+            // Security & Site Operations
+            ("SECURITY_CHIEF", "Campus Security & Surveillance Chief", "مدير الأمن والحراسة والمراقبة بالكاميرات", "Oversees perimeter guards, CCTV monitoring, and emergency procedures", "الإشراف على بوابات المجمع ومنظومة كاميرات المراقبة وخطط الطوارئ",
+                p => p.Resource.Contains("security", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            ("ACCESS_CONTROL", "Smart Badge & Turnstiles Specialist", "أخصائي البوابات الإلكترونية والبطاقات الذكية", "Manages automated turnstiles, RFID membership wristbands, and gate privileges", "برمجة بوابات الدخول الإلكترونية وأساور العضويات المشفرة وصلاحيات الدخول",
+                p => p.Resource.Contains("parties", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            ("PARKING_MGR", "VIP & Facility Parking Operations Lead", "مشرف المواقف وخدمات ركن السيارات", "Directs spectator traffic flow, VIP reserved bays, and team bus access", "تنظيم حركة المركبات وحجوزات مواقف كبار الزوار وحافلات الفرق الرياضية",
+                p => (p.Resource == "facilities" || p.Resource == "reservations") && p.Action == "view"),
+
+            // Compliance, Legal & Audit
+            ("DPO", "Data Protection & Privacy Officer", "مسؤول حماية البيانات والخصوصية", "Audits consent records, retention schedules, and subject access requests", "متابعة سجلات الموافقة وسياسات الاستبقاء وسجلات الخصوصية",
+                p => p.Resource.StartsWith("compliance_", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("audit", StringComparison.OrdinalIgnoreCase) || ((p.Resource == "parties" || p.Resource == "contact-points") && p.Action == "view")),
+
+            ("LEGAL_COUNSEL", "Sports Legal & Contract Officer", "المستشار القانوني والعقود الرياضية", "Reviews athlete agreements, sponsorship deals, and academy liability waivers", "مراجعة عقود اللاعبين واتفاقيات الرعاية وإقرارات المسؤولية",
+                p => p.Resource.Contains("compliance", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("contract", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("regulation", StringComparison.OrdinalIgnoreCase) || (p.Resource == "parties" && p.Action == "view")),
+
+            ("REGULATION_AUDITOR", "League Compliance & Regulatory Auditor", "مدقق اللوائح والاشتراطات الرسمية", "Audits facility licensing, sports federation compliance, and match certifications", "تدقيق تراخيص المنشآت والامتثال لمتطلبات الاتحادات الرياضية",
+                p => p.Resource.Contains("compliance", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("audit", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("policy", StringComparison.OrdinalIgnoreCase)),
+
+            ("OPERATIONS_AUDITOR", "Internal Operations & Quality Auditor", "مدقق الجودة والعمليات الداخلية", "Conducts operational compliance audits across facility hygiene and customer service", "مراجعة جودة العمليات التشغيلية ومعايير النظافة والخدمة المقدمة للأعضاء",
+                p => p.Resource.Contains("audit", StringComparison.OrdinalIgnoreCase) || ((p.Resource == "facilities" || p.Resource == "reservations") && p.Action == "view")),
+
+            // Analytics, Marketing & Media
+            ("SPORTS_ANALYST", "Performance & Video Analyst", "محلل الأداء الفني والبيانات الرياضية", "Analyzes match statistics, facility utilization heatmaps, and athlete KPIs", "تحليل إحصائيات المباريات ومعدلات إشغال الملاعب ومؤشرات الأداء",
+                p => p.Resource.Contains("analytics", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("dashboard", StringComparison.OrdinalIgnoreCase) || (p.Resource == "reservations" && p.Action == "view")),
+
+            ("MARKETING_LEAD", "Community Outreach & Marketing Lead", "مسؤول التسويق والمبادرات المجتمعية", "Coordinates tournament branding, public open days, and community sports programs", "تنظيم حملات تسويق البطولات والأيام الرياضية المفتوحة والفعاليات",
+                p => p.Resource.Contains("communication", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("campaign", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("marketplace", StringComparison.OrdinalIgnoreCase) || (p.Resource == "parties" && p.Action == "view")),
+
+            ("BROADCAST_LEAD", "Match Streaming & Video Production Lead", "مسؤول البث المباشر والإنتاج الإعلامي", "Operates live pitch cameras, scoreboard streaming, and tactical recording", "تشغيل كاميرات البث بالملاعب والشاشات الإلكترونية والتسجيل التكتيكي",
+                p => p.Resource.Contains("media", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            ("DIGITAL_COMM", "Digital Communications & Push Alerts Lead", "أخصائي الإعلام الرقمي والإشعارات الفورية", "Publishes mobile app broadcasts, SMS alerts, and tournament schedule changes", "إرسال الإشعارات الفورية للأعضاء ورسائل الجوال بالتحديثات والتعديلات",
+                p => p.Resource.Contains("communication", StringComparison.OrdinalIgnoreCase) || (p.Resource == "parties" && p.Action == "view")),
+
+            ("SPONSOR_EXEC", "Commercial Partnerships & Sponsorship Executive", "مسؤول الرعايات والشراكات التجارية", "Manages pitch-side advertising boards, sponsor activations, and club corporate relations", "إدارة لوحات الإعلانات بالملاعب وعقود الرعاية والشركاء التجاريين",
+                p => (p.Resource == "party-organizations" || p.Resource == "parties" || p.Resource == "facilities") && p.Action == "view"),
+
+            ("EVENT_COORD", "Matchday Hospitality & Events Planner", "منسق الفعاليات والمناسبات الخاصة", "Plans private pitch bookings, corporate sports days, and trophy celebrations", "تنسيق الفعاليات الرياضية للشركات وحفلات التتويج والمناسبات الخاصة بالمجمع",
+                p => p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase) || (p.Resource == "facilities" && p.Action == "view")),
+
+            // Store, Procurement & Retail
+            ("STORE_MGR", "Pro Shop & Sports Retail Manager", "مدير متجر الأدوات والملابس الرياضية", "Manages club merchandise, racket stringing services, and sports equipment sales", "إدارة متجر النادي ومبيعات الملابس وخدمات صيانة وشد مضارب التنس والبادل",
+                p => (p.Resource == "party-people" || p.Resource == "parties" || p.Resource.StartsWith("catalog-pricing.", StringComparison.OrdinalIgnoreCase)) && p.Action == "view"),
+
+            ("PROCUREMENT_MGR", "Equipment Procurement & Supply Chain Lead", "مدير المشتريات والتجهيزات الرياضية", "Sources sports equipment, turf fertilizer, swimming chemicals, and uniforms", "التعاقد مع موردي المستلزمات الرياضية والأسمدة ومعدات النادي",
+                p => (p.Resource == "party-organizations" && p.Action == "view") || p.Resource.Contains("work-item", StringComparison.OrdinalIgnoreCase)),
+
+            // IT & Infrastructure
+            ("IT_SUPPORT", "On-Premises IT & Network Technician", "أخصائي نظم المعلومات والشبكات بالمقر", "Maintains turnstile Wi-Fi, POS cash registers, scoreboard connectivity, and servers", "صيانة شبكات الملاعب والاتصال بنقاط البيع والشاشات وأجهزة البوابات",
+                p => p.Resource.Contains("system", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("integration", StringComparison.OrdinalIgnoreCase)),
+
+            ("CUSTOM_FIELDS_ADM", "Attributes & Taxonomy Architect", "مدير الحقول المخصصة وتصنيفات البيانات", "Customizes member registration forms, court attributes, and player medical metadata", "تخصيص نماذج تسجيل الأعضاء وخصائص الملاعب والبيانات الطبية",
+                p => p.Resource.Contains("custom", StringComparison.OrdinalIgnoreCase) || (p.Resource == "parties" && p.Action == "view")),
+
+            ("INTEGRATIONS_SPEC", "API & Webhook Integrations Specialist", "أخصائي التكامل البرمجي والربط السحابي", "Configures third-party payment gateways, federation API feeds, and booking webhooks", "إعداد بوابات الدفع الإلكتروني والربط مع أنظمة الاتحادات الرياضية",
+                p => p.Resource.Contains("integration", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("webhook", StringComparison.OrdinalIgnoreCase))
         };
 
-        if (bookingIds != default)
+        var tenantNames = tenantCode switch
         {
+            "AHLY" => new (string First, string Last)[]
+            {
+                ("Tamer", "Hosny"), ("Sherif", "Ikrami"), ("Mariam", "Nour"), ("Hossam", "El-Badry"),
+                ("Nader", "Shawky"), ("Tarek", "Yehia"), ("Essam", "El-Hadary"), ("Hazem", "Emam"),
+                ("Walid", "Soliman"), ("Ahmed", "Fathy"), ("Mohamed", "Barakat"), ("Sayed", "Moawad"),
+                ("Wael", "Gomaa"), ("Emad", "Moteab"), ("Amr", "El-Sulaya"), ("Ali", "Maaloul"),
+                ("Percy", "Tau"), ("Hussein", "El-Shahat"), ("Afsha", "Magdy"), ("Akram", "Tawfik"),
+                ("Yasser", "Ibrahim"), ("Rami", "Rabia"), ("Aliou", "Dieng"), ("Kahraba", "Mahmoud"),
+                ("Taher", "Mohamed"), ("Marwan", "Attia"), ("Khaled", "Bibo"), ("Sayed", "Abdel-Hafiz"),
+                ("Mohamed", "El-Shenawy"), ("Hamdy", "Fathy"), ("Ayman", "Ashraf"), ("Mahmoud", "Metwally"),
+                ("Ahmed", "Abdel-Kader"), ("Shady", "Hussein"), ("Bruno", "Savio"), ("Mostafa", "Shobeir"),
+                ("Karim", "Fouad"), ("Mohamed", "Hany"), ("Amr", "Gamal"), ("Ahmed", "El-Sheikh"),
+                ("Moamen", "Zakaria"), ("Abdallah", "El-Said"), ("Hossam", "Ghaly"), ("Mohamed", "Shawky"),
+                ("Wael", "Riad"), ("Ahmed", "Belal"), ("Osama", "Hosny"), ("Gilberto", "Sebastiao"),
+                ("Flavio", "Amado"), ("Manuel", "Jose"), ("Sayed", "Abdel-Naeem"), ("Ibrahim", "Saeed"),
+                ("Hany", "Ramzy"), ("Yasser", "Rayan"), ("Hady", "Khashaba"), ("Hesham", "Hanafy"),
+                ("Reda", "Shehata"), ("Ahmed", "Nagy"), ("Fikry", "Saleh"), ("Tarek", "Soliman")
+            },
+            "CITY" => new (string First, string Last)[]
+            {
+                ("Jack", "Grealish"), ("Kevin", "DeBruyne"), ("Phil", "Foden"), ("Pep", "Guardiola"),
+                ("Erling", "Haaland"), ("Rodri", "Cascante"), ("Bernardo", "Silva"), ("Ruben", "Dias"),
+                ("John", "Stones"), ("Kyle", "Walker"), ("Ederson", "Moraes"), ("Manuel", "Akanji"),
+                ("Nathan", "Ake"), ("Josko", "Gvardiol"), ("Mateo", "Kovacic"), ("Jeremy", "Doku"),
+                ("Julian", "Alvarez"), ("Rico", "Lewis"), ("Stefan", "Ortega"), ("Scott", "Carson"),
+                ("Oscar", "Bobb"), ("Brian", "Kidd"), ("Txiki", "Begiristain"), ("Ferran", "Soriano"),
+                ("Simon", "Wilson"), ("Lee", "Nobes"), ("Richard", "Pemberton"), ("Sam", "Erith"),
+                ("David", "Silva"), ("Sergio", "Aguero"), ("Vincent", "Kompany"), ("Yaya", "Toure"),
+                ("Pablo", "Zabaleta"), ("Fernandinho", "Roza"), ("Joe", "Hart"), ("Gael", "Clichy"),
+                ("Aleksandar", "Kolarov"), ("James", "Milner"), ("Gareth", "Barry"), ("Joleon", "Lescott"),
+                ("Micah", "Richards"), ("Nigel", "deJong"), ("Carlos", "Tevez"), ("Edin", "Dzeko"),
+                ("Mario", "Balotelli"), ("Samir", "Nasri"), ("Jesus", "Navas"), ("Alvaro", "Negredo"),
+                ("Martin", "Demichelis"), ("Bacary", "Sagna"), ("Wilfried", "Bony"), ("Fabian", "Delph"),
+                ("Nicolas", "Otamendi"), ("Raheem", "Sterling"), ("Leroy", "Sane"), ("Gabriel", "Jesus"),
+                ("Ilkay", "Gundogan"), ("Claudio", "Bravo"), ("Aymeric", "Laporte"), ("Riyad", "Mahrez")
+            },
+            "FALCON" => new (string First, string Last)[]
+            {
+                ("Tariq", "Mansour"), ("Saeed", "Al-Ghaithi"), ("Fatima", "Al-Zahra"), ("Omar", "Al-Futtaim"),
+                ("Khalid", "Al-Qasimi"), ("Mansour", "Al-Nahyan"), ("Rashid", "Al-Maktoum"), ("Hamdan", "Al-Falasi"),
+                ("Zayed", "Al-Nuaimi"), ("Sultan", "Al-Bawardi"), ("Reem", "Al-Hashemi"), ("Maryam", "Al-Suwaidi"),
+                ("Shaikha", "Al-Marri"), ("Latifa", "Al-Otaiba"), ("Salem", "Al-Dhaheri"), ("Nasser", "Al-Shamsi"),
+                ("Mubarak", "Al-Romaithi"), ("Butti", "Al-Ghurair"), ("Ahmed", "Bin-Huraiz"), ("Suhail", "Al-Mazrouei"),
+                ("Humaid", "Al-Qatami"), ("Obaid", "Al-Tayer"), ("Ghanim", "Al-Hajeri"), ("Khalfan", "Al-Rumaithi"),
+                ("Mattar", "Al-Tayer"), ("Helal", "Al-Marri"), ("Hesham", "Al-Qassim"), ("Essa", "Al-Ghurair"),
+                ("Bader", "Al-Olama"), ("Fahad", "Al-Gergawi"), ("Marwan", "Bin-Ghalita"), ("Saeed", "Hareb"),
+                ("Nasser", "Al-Rahma"), ("Amna", "Al-Haddad"), ("Zahra", "Lari"), ("Nada", "Al-Bedwawi"),
+                ("Yousuf", "Al-Matrooshi"), ("Ali", "Khasif"), ("Ismail", "Matar"), ("Omar", "Abdulrahman"),
+                ("Ahmed", "Khalil"), ("Ali", "Mabkhout"), ("Majed", "Nasser"), ("Walid", "Abbas"),
+                ("Mohanad", "Salem"), ("Habib", "Fardan"), ("Khamis", "Esmail"), ("Ismail", "Al-Hammadi"),
+                ("Bandar", "Al-Ahbabi"), ("Khalfan", "Mubarak"), ("Ali", "Salmin"), ("Tahnoun", "Al-Zaabi"),
+                ("Yahya", "Al-Ghassani"), ("Harib", "Abdalla"), ("Khalid", "Eisa"), ("Mohammed", "Al-Attas"),
+                ("Shahin", "Abdulrahman"), ("Abdullah", "Idris"), ("Majed", "Hassan"), ("Yousef", "Jaber")
+            },
+            "APEX" => new (string First, string Last)[]
+            {
+                ("Liam", "Miller"), ("Chloe", "Davis"), ("Marcus", "Vance"), ("Sarah", "Jenkins"),
+                ("Tyler", "Durden"), ("Jackson", "Reed"), ("Brandon", "Cole"), ("Logan", "Wright"),
+                ("Mason", "Taylor"), ("Ethan", "Hunt"), ("Lucas", "Scott"), ("Harper", "Lee"),
+                ("Evelyn", "Carter"), ("Abigail", "Adams"), ("Emily", "Stone"), ("Madison", "Clark"),
+                ("Noah", "Bennett"), ("Oliver", "Queen"), ("Aiden", "Shaw"), ("Caleb", "Rivers"),
+                ("Dylan", "McKay"), ("Luke", "Skywalker"), ("Nathan", "Drake"), ("Connor", "Kenway"),
+                ("Austin", "Powers"), ("Travis", "Bickle"), ("Wyatt", "Earp"), ("Hunter", "Thompson"),
+                ("Bradley", "Cooper"), ("Christian", "Bale"), ("Matthew", "McConaughey"), ("Woody", "Harrelson"),
+                ("Denzel", "Washington"), ("Morgan", "Freeman"), ("Samuel", "Jackson"), ("Harrison", "Ford"),
+                ("Tom", "Hanks"), ("Robert", "Downey"), ("Chris", "Evans"), ("Chris", "Hemsworth"),
+                ("Mark", "Ruffalo"), ("Jeremy", "Renner"), ("Scarlett", "Johansson"), ("Elizabeth", "Olsen"),
+                ("Brie", "Larson"), ("Zoe", "Saldana"), ("Paul", "Rudd"), ("Benedict", "Cumberbatch"),
+                ("Tom", "Holland"), ("Chadwick", "Boseman"), ("Michael", "Jordan"), ("Kobe", "Bryant"),
+                ("LeBron", "James"), ("Stephen", "Curry"), ("Kevin", "Durant"), ("Shaquille", "ONeal"),
+                ("Tim", "Duncan"), ("Dirk", "Nowitzki"), ("Steve", "Nash"), ("Giannis", "Antetokounmpo")
+            },
+            _ => new (string First, string Last)[] // COMMUNITY
+            {
+                ("Kareem", "Said"), ("Nour", "Ibrahim"), ("Mostafa", "Gamal"), ("Yasmine", "Adel"),
+                ("Inas", "Mahmoud"), ("Farida", "Samer"), ("Hend", "Bassam"), ("Radwa", "Ashraf"),
+                ("Amira", "Tawfiq"), ("Dina", "Fouad"), ("Salma", "Hassan"), ("Rana", "El-Sayed"),
+                ("Sherine", "Reda"), ("Aya", "Mansour"), ("Heba", "Kamel"), ("Nihal", "Anwar"),
+                ("Ghada", "Sami"), ("Mai", "Ezzat"), ("Rasha", "Mahdy"), ("Zeinab", "Lotfy"),
+                ("Omnia", "Magdy"), ("Nada", "Bahaa"), ("Donia", "Samir"), ("Yousra", "Mohsen"),
+                ("Asmaa", "Galal"), ("Basma", "Wahba"), ("Reham", "Saeed"), ("Menna", "Shalaby"),
+                ("Hatem", "Fahmy"), ("Tarek", "Lotfy"), ("Khaled", "El-Sawy"), ("Bassem", "Samra"),
+                ("Maged", "El-Kedwany"), ("Bayoumi", "Fouad"), ("Sayed", "Ragab"), ("Ahmed", "Dawood"),
+                ("Mohamed", "Mamdouh"), ("Asser", "Yassin"), ("Eyass", "Abdel-Monem"), ("Amr", "Youssef"),
+                ("Ahmed", "Hatoum"), ("Karim", "Mahmoud"), ("Sherif", "Mounir"), ("Fathy", "Abdel-Wahab"),
+                ("Mostafa", "Khater"), ("Mohamed", "Anwar"), ("Ali", "Rabie"), ("Hamdy", "El-Merghany"),
+                ("Osama", "Abbas"), ("Hassan", "Hosny"), ("Lotfy", "Labeeb"), ("Salah", "Abdallah"),
+                ("Ezzat", "Abu-Ouf"), ("Hussein", "Fahmy"), ("Mahmoud", "Hemida"), ("Farouk", "El-Fishawy"),
+                ("Nour", "El-Sherif"), ("Mahmoud", "Yassin"), ("Ahmed", "Zaki"), ("Adel", "Emam")
+            }
+        };
+
+        string phonePrefix = tenantCode switch
+        {
+            "AHLY" => "+20101111",
+            "CITY" => "+44791112",
+            "FALCON" => "+97150111",
+            "APEX" => "+1512555",
+            _ => "+20120000"
+        };
+
+        for (int i = 0; i < roleTemplates.Length; i++)
+        {
+            var tpl = roleTemplates[i];
+            var (first, last) = tenantNames[i % tenantNames.Length];
+            var phone = $"{phonePrefix}{1000 + i:D4}";
+
+            Guid adminId;
+            Guid roleId;
+
+            if (tpl.Suffix == "BOOKING" && tenantCode == "AHLY") { adminId = DevSeedConstants.AhlyBookingCoordinatorAdminId; roleId = DevSeedConstants.AhlyBookingCoordinatorRoleId; }
+            else if (tpl.Suffix == "BOOKING" && tenantCode == "CITY") { adminId = DevSeedConstants.CityBookingCoordinatorAdminId; roleId = DevSeedConstants.CityBookingCoordinatorRoleId; }
+            else if (tpl.Suffix == "BOOKING" && tenantCode == "FALCON") { adminId = DevSeedConstants.FalconBookingCoordinatorAdminId; roleId = DevSeedConstants.FalconBookingCoordinatorRoleId; }
+            else if (tpl.Suffix == "BOOKING" && tenantCode == "APEX") { adminId = DevSeedConstants.ApexBookingCoordinatorAdminId; roleId = DevSeedConstants.ApexBookingCoordinatorRoleId; }
+            else if (tpl.Suffix == "FINANCE" && tenantCode == "AHLY") { adminId = DevSeedConstants.AhlyFinanceOfficerAdminId; roleId = DevSeedConstants.AhlyFinanceOfficerRoleId; }
+            else if (tpl.Suffix == "FINANCE" && tenantCode == "CITY") { adminId = DevSeedConstants.CityFinanceOfficerAdminId; roleId = DevSeedConstants.CityFinanceOfficerRoleId; }
+            else if (tpl.Suffix == "FINANCE" && tenantCode == "FALCON") { adminId = DevSeedConstants.FalconFinanceOfficerAdminId; roleId = DevSeedConstants.FalconFinanceOfficerRoleId; }
+            else if (tpl.Suffix == "FINANCE" && tenantCode == "APEX") { adminId = DevSeedConstants.ApexFinanceOfficerAdminId; roleId = DevSeedConstants.ApexFinanceOfficerRoleId; }
+            else if (tpl.Suffix == "FRONT_DESK" && tenantCode == "AHLY") { adminId = DevSeedConstants.AhlyFrontDeskAdminId; roleId = DevSeedConstants.AhlyFrontDeskRoleId; }
+            else if (tpl.Suffix == "FRONT_DESK" && tenantCode == "FALCON") { adminId = DevSeedConstants.FalconFrontDeskAdminId; roleId = DevSeedConstants.FalconFrontDeskRoleId; }
+            else if (tpl.Suffix == "HEAD_COACH" && tenantCode == "AHLY") { adminId = DevSeedConstants.AhlyHeadCoachAdminId; roleId = DevSeedConstants.AhlyHeadCoachRoleId; }
+            else if (tpl.Suffix == "HEAD_COACH" && tenantCode == "CITY") { adminId = DevSeedConstants.CityHeadCoachAdminId; roleId = DevSeedConstants.CityHeadCoachRoleId; }
+            else if (tpl.Suffix == "DPO" && tenantCode == "AHLY") { adminId = DevSeedConstants.AhlyComplianceOfficerAdminId; roleId = DevSeedConstants.AhlyComplianceOfficerRoleId; }
+            else if (tpl.Suffix == "DPO" && tenantCode == "FALCON") { adminId = DevSeedConstants.FalconComplianceOfficerAdminId; roleId = DevSeedConstants.FalconComplianceOfficerRoleId; }
+            else
+            {
+                adminId = DevSeedConstants.CreateDeterministicGuid(tenantId, "admin", i + 10);
+                roleId = DevSeedConstants.CreateDeterministicGuid(tenantId, "role", i + 10);
+            }
+
             personas.Add(new DepartmentalPersona(
-                bookingIds.Item1,
-                bookingIds.Item2,
-                "BOOKING",
-                "Booking & Venue Coordinator",
-                "منسق الحجوزات والملاعب",
-                "Schedules facilities, manages booking lifecycle, and views contact directory without financial authority",
-                "تنسيق الملاعب والحجوزات وإدارة الجداول ودليل الاتصال بدون صلاحيات مالية",
-                $"{tenantCode.ToLower()}booking",
-                $"{tenantCode.ToLower()}.booking@scripe-dev.local",
-                bookingIds.Item3,
-                bookingIds.Item4,
-                bookingIds.Item5,
-                p => ((p.Resource.Contains("venue", StringComparison.OrdinalIgnoreCase)
-                    || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase)
-                    || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase)
-                    || p.Resource.Contains("schedul", StringComparison.OrdinalIgnoreCase)
-                    || p.Resource.Contains("booking", StringComparison.OrdinalIgnoreCase))
-                    && !p.Action.Equals("delete", StringComparison.OrdinalIgnoreCase))
-                    || ((p.Resource == "parties" || p.Resource == "contact-points" || p.Resource == "party-people" || p.Resource == "party-organizations")
-                        && (p.Action == "view" || p.Action == "create" || p.Action == "update"))
+                adminId,
+                roleId,
+                tpl.Suffix,
+                tpl.NameEn,
+                tpl.NameAr,
+                tpl.DescEn,
+                tpl.DescAr,
+                $"{tenantCode.ToLower()}_{tpl.Suffix.ToLower()}",
+                $"{tenantCode.ToLower()}.{tpl.Suffix.ToLower()}@scripe-dev.local",
+                first,
+                last,
+                phone,
+                tpl.Selector
             ));
         }
 
-        // 2. Finance & Billing Officer (All 4 operational tenants)
-        var financeIds = tenantCode switch
-        {
-            "AHLY" => (DevSeedConstants.AhlyFinanceOfficerAdminId, DevSeedConstants.AhlyFinanceOfficerRoleId, "Sherif", "Ikrami", "+201011113332"),
-            "CITY" => (DevSeedConstants.CityFinanceOfficerAdminId, DevSeedConstants.CityFinanceOfficerRoleId, "Kevin", "DeBruyne", "+447911122202"),
-            "FALCON" => (DevSeedConstants.FalconFinanceOfficerAdminId, DevSeedConstants.FalconFinanceOfficerRoleId, "Saeed", "Al-Ghaithi", "+971501112202"),
-            "APEX" => (DevSeedConstants.ApexFinanceOfficerAdminId, DevSeedConstants.ApexFinanceOfficerRoleId, "Chloe", "Davis", "+15125550102"),
-            _ => default
-        };
-
-        if (financeIds != default)
-        {
-            personas.Add(new DepartmentalPersona(
-                financeIds.Item1,
-                financeIds.Item2,
-                "FINANCE",
-                "Finance & Billing Officer",
-                "مسؤول الحسابات والمالية",
-                "Manages receivables, payment entries, invoices, and catalog pricing without facility mutations",
-                "إدارة المستحقات وسندات القبض والفواتير وعروض الأسعار دون تعديل المنشآت",
-                $"{tenantCode.ToLower()}finance",
-                $"{tenantCode.ToLower()}.finance@scripe-dev.local",
-                financeIds.Item3,
-                financeIds.Item4,
-                financeIds.Item5,
-                p => p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase)
-                  || p.Resource.StartsWith("catalog-pricing.", StringComparison.OrdinalIgnoreCase)
-                  || p.Resource == "invoices"
-                  || p.Resource == "transactions"
-                  || ((p.Resource == "parties" || p.Resource == "party-organizations" || p.Resource == "contact-points") && p.Action == "view")
-            ));
-        }
-
-        // 3. Front Desk Receptionist (AHLY & FALCON)
-        var frontDeskIds = tenantCode switch
-        {
-            "AHLY" => (DevSeedConstants.AhlyFrontDeskAdminId, DevSeedConstants.AhlyFrontDeskRoleId, "Mariam", "Nour", "+201011113333"),
-            "FALCON" => (DevSeedConstants.FalconFrontDeskAdminId, DevSeedConstants.FalconFrontDeskRoleId, "Fatima", "Al-Zahra", "+971501112203"),
-            _ => default
-        };
-
-        if (frontDeskIds != default)
-        {
-            personas.Add(new DepartmentalPersona(
-                frontDeskIds.Item1,
-                frontDeskIds.Item2,
-                "FRONT_DESK",
-                "Front Desk Receptionist",
-                "موظف الاستقبال وخدمة العملاء",
-                "Welcomes athletes, registers contacts, and processes daily check-ins without delete or refund authority",
-                "استقبال الزوار واللاعبين وتسجيل جهات الاتصال وإجراءات الحضور اليومي دون صلاحيات الحذف أو الاسترداد",
-                $"{tenantCode.ToLower()}reception",
-                $"{tenantCode.ToLower()}.reception@scripe-dev.local",
-                frontDeskIds.Item3,
-                frontDeskIds.Item4,
-                frontDeskIds.Item5,
-                p => ((p.Resource == "parties" || p.Resource == "party-people" || p.Resource == "contact-points")
-                        && (p.Action == "view" || p.Action == "create" || p.Action == "update"))
-                  || (p.Resource == "venue-dashboard" && p.Action == "view")
-                  || (p.Resource == "facilities" && p.Action == "view")
-                  || (p.Resource == "reservations" && (p.Action == "view" || p.Action == "create" || p.Action == "checkin"))
-            ));
-        }
-
-        // 4. Head Coach & Technical Evaluator (AHLY & CITY)
-        var coachIds = tenantCode switch
-        {
-            "AHLY" => (DevSeedConstants.AhlyHeadCoachAdminId, DevSeedConstants.AhlyHeadCoachRoleId, "Hossam", "El-Badry", "+201011113334"),
-            "CITY" => (DevSeedConstants.CityHeadCoachAdminId, DevSeedConstants.CityHeadCoachRoleId, "Pep", "Guardiola", "+447911122204"),
-            _ => default
-        };
-
-        if (coachIds != default)
-        {
-            personas.Add(new DepartmentalPersona(
-                coachIds.Item1,
-                coachIds.Item2,
-                "COACH",
-                "Head Coach & Technical Evaluator",
-                "المدير الفني ومدرب الأكاديمية",
-                "Evaluates player competencies, manages guardian contacts, and checks training pitch availability",
-                "تقييم المهارات الفنية للاعبين والاطلاع على بيانات أولياء الأمور وجداول تدريب الملاعب",
-                $"{tenantCode.ToLower()}coach",
-                $"{tenantCode.ToLower()}.coach@scripe-dev.local",
-                coachIds.Item3,
-                coachIds.Item4,
-                coachIds.Item5,
-                p => (p.Resource == "staff-members" && p.Action == "view")
-                  || p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase)
-                  || p.Resource.Contains("availability", StringComparison.OrdinalIgnoreCase)
-                  || ((p.Resource == "parties" || p.Resource == "party-people") && (p.Action == "view" || p.Action == "update"))
-                  || p.Resource.Contains("relationship", StringComparison.OrdinalIgnoreCase)
-                  || (p.Resource == "venue-dashboard" && p.Action == "view")
-                  || (p.Resource == "facilities" && p.Action == "view")
-                  || (p.Resource == "reservations" && p.Action == "view")
-            ));
-        }
-
-        // 5. Data Protection & Compliance Officer (AHLY & FALCON)
-        var complianceIds = tenantCode switch
-        {
-            "AHLY" => (DevSeedConstants.AhlyComplianceOfficerAdminId, DevSeedConstants.AhlyComplianceOfficerRoleId, "Nader", "Shawky", "+201011113335"),
-            "FALCON" => (DevSeedConstants.FalconComplianceOfficerAdminId, DevSeedConstants.FalconComplianceOfficerRoleId, "Omar", "Al-Futtaim", "+971501112205"),
-            _ => default
-        };
-
-        if (complianceIds != default)
-        {
-            personas.Add(new DepartmentalPersona(
-                complianceIds.Item1,
-                complianceIds.Item2,
-                "DPO",
-                "Data Protection & Compliance Officer",
-                "مسؤول حماية البيانات والامتثال",
-                "Audits data subject requests, consent logs, retention policies, and regulatory compliance",
-                "مراجعة طلبات أصحاب البيانات وسجلات الموافقة وسياسات الاستبقاء وتقارير الامتثال",
-                $"{tenantCode.ToLower()}compliance",
-                $"{tenantCode.ToLower()}.compliance@scripe-dev.local",
-                complianceIds.Item3,
-                complianceIds.Item4,
-                complianceIds.Item5,
-                p => p.Resource.StartsWith("compliance_", StringComparison.OrdinalIgnoreCase)
-                  || p.Resource.Contains("audit", StringComparison.OrdinalIgnoreCase)
-                  || ((p.Resource == "parties" || p.Resource == "contact-points") && p.Action == "view")
-            ));
-        }
-
-        // 6. Single-Page Read-Only Auditor (AHLY strictly)
+        // Single-Page Read-Only Auditor (AHLY strictly)
         if (tenantCode == "AHLY")
         {
             personas.Add(new DepartmentalPersona(
@@ -1136,7 +1320,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
         foreach (var persona in personas)
         {
             var roleCode = $"T_{tenantCode}_{persona.RoleSuffix}";
-            var role = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == roleCode && r.TenantId == tenantId, ct);
+            var role = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Id == persona.RoleId || (r.Code == roleCode && r.TenantId == tenantId), ct);
             if (role == null)
             {
                 role = new Role
@@ -1155,6 +1339,16 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     CreatedAt = DateTime.UtcNow.AddMonths(-9)
                 };
                 await context.Roles.AddAsync(role, ct);
+                await context.SaveChangesAsync(ct);
+            }
+            else
+            {
+                role.Code = roleCode;
+                role.NameEn = $"{persona.RoleNameEn} - {tenantCode}";
+                role.NameAr = $"{persona.RoleNameAr} - {tenantCode}";
+                role.DescriptionEn = persona.RoleDescEn;
+                role.DescriptionAr = persona.RoleDescAr;
+                role.IsActive = true;
                 await context.SaveChangesAsync(ct);
             }
 
@@ -1220,6 +1414,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 existingAdmin.PasswordHash = hashedPassword;
                 existingAdmin.IsActive = true;
                 existingAdmin.IsAccountActivated = true;
+                existingAdmin.IsProtected = false;
                 existingAdmin.FailedLoginAttempts = 0;
                 await context.SaveChangesAsync(ct);
                 adminId = existingAdmin.Id;
@@ -1290,6 +1485,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 existingSusp.PasswordHash = hashedPassword;
                 existingSusp.IsActive = false;
                 existingSusp.IsAccountActivated = false;
+                existingSusp.IsProtected = false;
                 existingSusp.FailedLoginAttempts = 5;
                 existingSusp.LockoutEnd = DateTime.UtcNow.AddYears(1);
                 existingSusp.DeactivationReason = "Administrative Security Hold";
@@ -1321,7 +1517,18 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        var usersToSeed = new[]
+        var existingUsernames = (await context.Users.IgnoreQueryFilters()
+            .Select(u => u.Username)
+            .ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var existingUserIds = (await context.Users.IgnoreQueryFilters()
+            .Select(u => u.Id)
+            .ToListAsync(ct))
+            .ToHashSet();
+
+        // 1. Well-known shared cross-tenant users
+        var wellKnownUsers = new[]
         {
             new
             {
@@ -1385,12 +1592,11 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             }
         };
 
-        foreach (var u in usersToSeed)
+        foreach (var u in wellKnownUsers)
         {
-            var existing = await context.Users.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == u.Id || x.Username == u.Username, ct);
-            if (existing == null)
+            if (!existingUserIds.Contains(u.Id) && !existingUsernames.Contains(u.Username))
             {
-                var newUser = new User
+                await context.Users.AddAsync(new User
                 {
                     Id = u.Id,
                     Username = u.Username,
@@ -1405,19 +1611,68 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     IsEmailVerified = true,
                     IsPhoneVerified = true,
                     CreatedAt = DateTime.UtcNow.AddMonths(-10)
-                };
-                await context.Users.AddAsync(newUser, ct);
-                await context.SaveChangesAsync(ct);
-                logger.LogInformation("Seeded End User: {Username} ({Email}) for Tenant {TenantId}", u.Username, u.Email, u.TenantId);
+                }, ct);
+                existingUserIds.Add(u.Id);
+                existingUsernames.Add(u.Username);
             }
-            else
+        }
+        await context.SaveChangesAsync(ct);
+
+        // 2. Seed 300 portal user accounts per tenant aligned 1:1 with PartyKernel contacts
+        var tenantData = new[]
+        {
+            (DevSeedConstants.AhlyTenantId, "AHLY", "+2010", "ahly-sports.example"),
+            (DevSeedConstants.CityTenantId, "CITY", "+4479", "cityfootball.example"),
+            (DevSeedConstants.FalconTenantId, "FALCON", "+97150", "falconsports.example"),
+            (DevSeedConstants.ApexTenantId, "APEX", "+1512", "apexchampions.example"),
+            (DevSeedConstants.CommunityTenantId, "COMMUNITY", "+2012", "alexsports.example")
+        };
+
+        var newUsers = new List<User>();
+        foreach (var (tenantId, code, phonePrefix, emailDomain) in tenantData)
+        {
+            for (int i = 1; i <= 300; i++)
             {
-                existing.PasswordHash = hashedPassword;
-                existing.IsEmailVerified = true;
-                existing.IsPhoneVerified = true;
-                existing.TenantId = u.TenantId;
-                await context.SaveChangesAsync(ct);
+                var userId = DevSeedConstants.CreateDeterministicGuid(tenantId, "person", i);
+                if (existingUserIds.Contains(userId)) continue;
+
+                var username = $"{code.ToLower()}_user_{i:D3}";
+                if (existingUsernames.Contains(username)) continue;
+
+                string email = $"{code.ToLower()}.user{i:D3}@{emailDomain}";
+                string phone = $"{phonePrefix}{i:D4}{i * 7 % 10000:D4}";
+
+                bool isMinor = i <= 80;
+                DateTime dob = isMinor
+                    ? DateTime.UtcNow.AddYears(-8 - (i % 9)).Date
+                    : DateTime.UtcNow.AddYears(-20 - (i % 35)).Date;
+
+                newUsers.Add(new User
+                {
+                    Id = userId,
+                    Username = username,
+                    Email = email,
+                    FirstName = $"Athlete{i}",
+                    LastName = $"{code}Member",
+                    BirthDate = dob,
+                    PhoneNumber = phone,
+                    PasswordHash = hashedPassword,
+                    TenantId = tenantId,
+                    IsEmailVerified = true,
+                    IsPhoneVerified = true,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-11)
+                });
+
+                existingUserIds.Add(userId);
+                existingUsernames.Add(username);
             }
+        }
+
+        if (newUsers.Count > 0)
+        {
+            await context.Users.AddRangeAsync(newUsers, ct);
+            await context.SaveChangesAsync(ct);
+            logger.LogInformation("Seeded {Count} expanded multi-tenant portal users aligned with PartyKernel ✅", newUsers.Count);
         }
     }
 

@@ -142,6 +142,13 @@ public sealed class GetVenueOverviewQueryHandlerTests
         dto.UpNext[0].ReservationNumber.Should().Be("RES-001");
         dto.ResourceActivity.Should().HaveCount(1);
         dto.ResourceActivity[0].StatusLabel.Should().Be("nextBooking");
+
+        dto.TimelineDay.Should().NotBeNull();
+        dto.TimelineDay!.Blocks.Should().HaveCount(1);
+        dto.TimelineDay.Blocks[0].ReservationNumber.Should().Be("RES-001");
+        dto.TimelineResources.Should().NotBeNull();
+        dto.TimelineResources.Should().HaveCount(1);
+        dto.TimelineResources![0].Name.Should().Be("Padel Court 1");
     }
 
     [Fact]

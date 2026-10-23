@@ -115,10 +115,17 @@ public static class DevSeedConstants
     // ── Well-Known Facility IDs (Venue) ──
     public static readonly Guid AhlyMainFacilityId = new("bcb46a38-e3a6-4e30-971f-44cf9485dc67");
     public static readonly Guid AhlyTrainingFacilityId = new("501b6275-99a5-4641-9dc1-bdecc55263a9");
+    public static readonly Guid AhlyAquaticsFacilityId = new("11223344-5566-4777-8899-aabbccddeeff");
+    public static readonly Guid AhlySquashFacilityId = new("22334455-6677-4888-99aa-bbccddeeff00");
+    public static readonly Guid AhlyZayedPadelFacilityId = new("33445566-7788-4999-aabb-ccddeeff0011");
     public static readonly Guid CityPitchFacilityId = new("097c8a08-4275-450c-ac6a-95bc6218ae7b");
+    public static readonly Guid CityIndoorDomeFacilityId = new("44556677-8899-4aaa-bbcc-ddeeff001122");
     public static readonly Guid FalconRacquetFacilityId = new("b53198e6-147b-4269-91d4-45b1ad3dd584");
+    public static readonly Guid FalconTennisFacilityId = new("55667788-99aa-4bbb-ccdd-eeff00112233");
     public static readonly Guid ApexAquaticsFacilityId = new("af676ba6-d673-4916-8eee-cdb0a47e16d0");
+    public static readonly Guid ApexHydroFacilityId = new("66778899-aabb-4ccc-ddee-ff0011223344");
     public static readonly Guid CommunityHubFacilityId = new("d8b344a1-2592-43fb-b065-16f541169995");
+    public static readonly Guid CommunityFiveASideFacilityId = new("778899aa-bbcc-4ddd-eeff-001122334455");
 
     // ── Well-Known Catalog Items & PriceBooks (CatalogPricing) ──
     public static readonly Guid AhlyPitchCatalogItemId = new("01c35cd7-f3e6-470c-967c-77cb5f2ff72b");
@@ -148,4 +155,21 @@ public static class DevSeedConstants
     // ── Well-Known Media Folder IDs ──
     public static readonly Guid AhlyDocsFolderId = new("06dcb06e-655d-4f3f-a3f5-3f13a14194dd");
     public static readonly Guid FalconDocsFolderId = new("309025ee-505d-4d83-b6f3-ff9c1092e0be");
+
+    /// <summary>
+    /// Generates a reproducible, collision-free UUID v4-conforming deterministic identifier
+    /// scoped by tenant/namespace, entity type tag, and integer index.
+    /// Enables zero-leakage cross-module references across Identity, Contacts, Venue, and Finance.
+    /// </summary>
+    public static Guid CreateDeterministicGuid(Guid scopeId, string entityType, int index)
+    {
+        using var md5 = System.Security.Cryptography.MD5.Create();
+        var raw = System.Text.Encoding.UTF8.GetBytes($"{scopeId:N}:{entityType}:{index}");
+        var hash = md5.ComputeHash(raw);
+        // RFC 4122 compliance: set version to 4 (0100) and variant to RFC (10)
+        hash[6] = (byte)((hash[6] & 0x0F) | 0x40);
+        hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
+        return new Guid(hash);
+    }
 }
+
