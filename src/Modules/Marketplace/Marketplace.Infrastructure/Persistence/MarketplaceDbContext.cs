@@ -12,6 +12,8 @@ namespace Marketplace.Infrastructure.Persistence;
 /// </summary>
 public abstract class MarketplaceDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     /// <summary>
     /// Initializes the Marketplace DbContext with provider-specific options,
     /// database configuration, and optional current user for audit fields.
@@ -25,10 +27,14 @@ public abstract class MarketplaceDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema — null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "Marketplace";
+
+    /// <summary>
+    /// Dedicated schema for the Marketplace module (default: "marketplace").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "marketplace";
 
     // ─── Primary Entities ────────────────────────────────────────
     public DbSet<DeveloperProfile> DeveloperProfiles => Set<DeveloperProfile>();

@@ -3,12 +3,10 @@
 namespace Venue.Domain.Entities;
 
 /// <summary>
-/// Persistence backing for the module's <c>IIdempotencyStore</c> implementation (Decision
-/// Register D-09) — the cross-process/cross-machine duplicate-call guard that
-/// <c>Core.Application.Idempotency.InMemoryIdempotencyStore</c> explicitly cannot provide. Unique
-/// per <c>(TenantId, OperationName, Key)</c> — the exact triple <c>IdempotencyKey.ToStorageKey()</c>
-/// serializes, stored as three columns (not the pre-joined string) so the unique index/lookup can
-/// use ordinary equality per column rather than parsing a composite string back apart.
+/// Module-owned receipt used by Venue's booking lifecycle handlers. The unique
+/// <c>(TenantId, OperationName, Key)</c> constraint arbitrates receipt identity; the owning handler's
+/// transaction is responsible for coupling that receipt to its booking effects. The fields remain
+/// separate so the unique index and lookup use ordinary equality rather than parsing a composite key.
 ///
 /// The stored result is split into an explicit success/failure shape rather than one opaque blob:
 /// <see cref="IsSuccess"/> plus either <see cref="ValueJson"/> (success) or
@@ -23,11 +21,13 @@ public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntit
     public string OperationName { get; set; } = string.Empty;
 
     /// <summary>The caller-supplied idempotency token.</summary>
+    [AuditRedacted]
     public string Key { get; set; } = string.Empty;
 
     public bool IsSuccess { get; set; }
 
     /// <summary>JSON-serialized success value, present only when <see cref="IsSuccess"/> is true.</summary>
+    [AuditRedacted]
     public string? ValueJson { get; set; }
 
     /// <summary>.NET type name of the serialized success value — guards against replaying a stored result under the wrong generic type parameter.</summary>
@@ -35,6 +35,7 @@ public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntit
 
     public string? ErrorCode { get; set; }
 
+    [AuditRedacted]
     public string? ErrorMessage { get; set; }
 
     /// <summary>Serialized <c>Core.Application.Common.ErrorType</c>, present only when <see cref="IsSuccess"/> is false.</summary>

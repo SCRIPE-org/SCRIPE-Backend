@@ -17,7 +17,8 @@ namespace Plugins.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("PLUGINS")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -40,12 +41,9 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_PLUGINS_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "PLUGINS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_PLUGINS_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginApiKey", b =>
@@ -172,7 +167,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PluginInstallationId", "TenantId");
 
-                    b.ToTable("PLUGIN_API_KEYS");
+                    b.ToTable("PLUGIN_API_KEYS", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginDataStore", b =>
@@ -256,7 +251,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("PluginInstallationId", "Namespace", "Key")
                         .IsUnique();
 
-                    b.ToTable("PLUGIN_DATA_STORES");
+                    b.ToTable("PLUGIN_DATA_STORES", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginDefinition", b =>
@@ -413,7 +408,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Tier");
 
-                    b.ToTable("PLUGIN_DEFINITIONS");
+                    b.ToTable("PLUGIN_DEFINITIONS", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginExecutionLog", b =>
@@ -507,7 +502,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PluginInstallationId", "ExecutedAt");
 
-                    b.ToTable("PLUGIN_EXECUTION_LOGS");
+                    b.ToTable("PLUGIN_EXECUTION_LOGS", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginInstallation", b =>
@@ -607,7 +602,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "PluginDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("PLUGIN_INSTALLATIONS");
+                    b.ToTable("PLUGIN_INSTALLATIONS", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginPermissionGrant", b =>
@@ -679,7 +674,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("PluginInstallationId", "Permission")
                         .IsUnique();
 
-                    b.ToTable("PLUGIN_PERMISSION_GRANTS");
+                    b.ToTable("PLUGIN_PERMISSION_GRANTS", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginVersion", b =>
@@ -767,7 +762,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("PluginDefinitionId", "Version")
                         .IsUnique();
 
-                    b.ToTable("PLUGIN_VERSIONS");
+                    b.ToTable("PLUGIN_VERSIONS", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginWebhookSubscription", b =>
@@ -840,7 +835,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PluginInstallationId", "EventType");
 
-                    b.ToTable("PLUGIN_WEBHOOK_SUBSCRIPTIONS");
+                    b.ToTable("PLUGIN_WEBHOOK_SUBSCRIPTIONS", "PLUGINS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginApiKey", b =>

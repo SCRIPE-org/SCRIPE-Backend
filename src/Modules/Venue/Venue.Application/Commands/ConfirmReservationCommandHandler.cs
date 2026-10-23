@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -43,6 +45,7 @@ public sealed class ConfirmReservationCommandHandler
     private const string OperationName = "ResourceSchedulingBooking.ConfirmReservation";
     private const string ConfirmPermission = "reservations.confirm";
     private const string QuotaResourceType = QuotaResourceTypes.Reservation;
+    private const int IdempotencyFingerprintVersion = 1;
 
     private readonly IReservationRepository _reservationRepository;
     private readonly IBookingHoldRepository _bookingHoldRepository;
@@ -51,7 +54,7 @@ public sealed class ConfirmReservationCommandHandler
     private readonly ICapacityLedgerEntryRepository _ledgerRepository;
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
@@ -69,7 +72,7 @@ public sealed class ConfirmReservationCommandHandler
         ICapacityLedgerEntryRepository ledgerRepository,
         IQuotaCounterService quotaCounterService,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDateTimeProvider clock,
@@ -122,18 +125,25 @@ public sealed class ConfirmReservationCommandHandler
             return Result.Failure<ConfirmReservationResult>(idempotencyKeyResult.Error);
         }
 
-        // D-09: a replay returns the original result without reconfirming or double-counting quota.
-        var existingRecord = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
-        if (existingRecord is not null)
-        {
-            return BookingIdempotencyRecordMapper.Deserialize<ConfirmReservationResult>(existingRecord);
-        }
-
         var reservationId = _idEncryption.TryDecrypt(request.ReservationId);
         if (!reservationId.HasValue)
         {
             return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
         }
+
+        // A receipt is an execution cache, not an authorization cache. Resolve the target from the
+        // current tenant's authoritative Venue data and re-check its live operational scope before
+        // returning any stored response. This intentionally avoids re-running mutable booking rules.
+        var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
+        if (reservation == null || reservation.IsDeleted || reservation.TenantId != tenantId.Value)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        }
+
+        var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
+        if (resource is null || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
 
         if (string.IsNullOrWhiteSpace(request.PriceQuoteId))
         {
@@ -147,16 +157,15 @@ public sealed class ConfirmReservationCommandHandler
                 _l["entity.invalidId", new { entity = _l.Entity("priceQuote") }]);
         }
 
-        var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
-        if (reservation == null || reservation.IsDeleted)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
-        }
+        var requestFingerprint = CreateRequestFingerprint(reservationId.Value, priceQuoteId.Value);
 
-        var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
-        if (resource is null || resource.IsDeleted
-            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        // D-09: a replay returns the original result without reconfirming or double-counting quota,
+        // but only after current target authorization has been established.
+        var existingRecord = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
+        if (existingRecord is not null)
+        {
+            return ReplayConfirm(existingRecord, reservationId.Value, requestFingerprint);
+        }
 
         if (_slotPolicyValidator is not null)
         {
@@ -202,6 +211,12 @@ public sealed class ConfirmReservationCommandHandler
                 // against the idempotency key — a replay should re-observe live state rather than be
                 // bound permanently to this failure.
                 await _unitOfWork.RollbackTransactionAsync(ct);
+                var winner = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
+                if (winner is not null)
+                {
+                    return ReplayConfirm(winner, reservationId.Value, requestFingerprint);
+                }
+
                 return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.noActiveHold"]);
             }
 
@@ -277,6 +292,7 @@ public sealed class ConfirmReservationCommandHandler
                 ToStatus = ReservationStatus.Confirmed,
                 TransitionCode = "T06",
                 ActorId = _currentUser.Id,
+                ActorType = "Staff",
                 CorrelationId = Guid.NewGuid(),
             }, ct);
 
@@ -284,8 +300,16 @@ public sealed class ConfirmReservationCommandHandler
                 _idEncryption.Encrypt(reservation.Id),
                 _idEncryption.Encrypt(hold.Id)));
 
+            var receipt = new ConfirmReservationIdempotencyReceipt(
+                IdempotencyFingerprintVersion,
+                requestFingerprint,
+                successResult.Value);
             await _idempotencyRepository.AddAsync(
-                BookingIdempotencyRecordMapper.ToRecord(tenantId.Value, OperationName, request.IdempotencyKey, successResult),
+                BookingIdempotencyRecordMapper.ToRecord(
+                    tenantId.Value,
+                    OperationName,
+                    request.IdempotencyKey,
+                    Result.Success(receipt)),
                 ct);
 
             await _unitOfWork.CommitTransactionAsync(ct);
@@ -351,4 +375,58 @@ public sealed class ConfirmReservationCommandHandler
                 reservationId, tenantId, priceSnapshotId);
         }
     }
+
+    private static string CreateRequestFingerprint(Guid reservationId, Guid priceQuoteId)
+    {
+        var canonical = $"confirm-v{IdempotencyFingerprintVersion}\n{reservationId:N}\n{priceQuoteId:N}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+    }
+
+    private static bool FingerprintsMatch(int version, string stored, string current) =>
+        version == IdempotencyFingerprintVersion
+        && CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(stored),
+            Encoding.ASCII.GetBytes(current));
+
+    private Result<ConfirmReservationResult> ReplayConfirm(
+        BookingIdempotencyRecord record,
+        Guid requestedReservationId,
+        string requestFingerprint)
+    {
+        if (record.ValueTypeName == typeof(ConfirmReservationIdempotencyReceipt).FullName)
+        {
+            var receiptResult = BookingIdempotencyRecordMapper.Deserialize<ConfirmReservationIdempotencyReceipt>(record);
+            if (!receiptResult.IsSuccess)
+            {
+                return Result.Failure<ConfirmReservationResult>(receiptResult.Error);
+            }
+
+            var receipt = receiptResult.Value;
+            if (!FingerprintsMatch(receipt.FingerprintVersion, receipt.RequestFingerprint, requestFingerprint))
+            {
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+            }
+
+            return Result.Success(receipt.Result);
+        }
+
+        // Backward compatibility for durable receipts written before fingerprint version 1.
+        // Their original quote ID was not stored, so legacy replay can verify only the target.
+        var replay = BookingIdempotencyRecordMapper.Deserialize<ConfirmReservationResult>(record);
+        if (replay.IsSuccess)
+        {
+            var replayReservationId = _idEncryption.TryDecrypt(replay.Value.ReservationId);
+            if (!replayReservationId.HasValue || replayReservationId.Value != requestedReservationId)
+            {
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+            }
+        }
+
+        return replay;
+    }
+
+    private sealed record ConfirmReservationIdempotencyReceipt(
+        int FingerprintVersion,
+        string RequestFingerprint,
+        ConfirmReservationResult Result);
 }

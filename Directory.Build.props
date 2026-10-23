@@ -5,6 +5,7 @@
     <RunAnalyzersDuringLiveAnalysis>true</RunAnalyzersDuringLiveAnalysis>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <CodePage>65001</CodePage>
     <NoWarn>$(NoWarn);8631</NoWarn>
   </PropertyGroup>
   <ItemGroup>

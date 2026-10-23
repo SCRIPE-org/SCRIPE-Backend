@@ -125,17 +125,20 @@ public class SchedulableResourcesController : ControllerBase
           CancellationToken ct = default)
     {
         var command = new UpdateSchedulableResourceCommand(
-        id,
-        request.Name,
-        request.Description,
-        request.ParentSchedulableResourceId,
-        request.IsComposite,
-        request.NamedUnitLabel,
-        request.UnitCount,
-        request.AllocationMode,
-        request.MaxConcurrentUsage,
-        request.SlotPolicy
-        );
+            id,
+            request.Name,
+            request.Description,
+            request.ParentSchedulableResourceId,
+            request.IsComposite,
+            request.NamedUnitLabel,
+            request.UnitCount,
+            request.AllocationMode,
+            request.MaxConcurrentUsage,
+            request.SlotPolicy
+        )
+        {
+            RowVersion = request.RowVersion
+        };
 
         var result = await _mediator.Send(command, ct);
 

@@ -11,4 +11,7 @@ public sealed record TrackEventCommand(
     string? UserId,
     string? TenantId,
     string? MetadataJson
-) : ICommand<bool>;
+) : ICommand<bool>, IRequireFeature
+{
+    public string RequiredFeatureName => "Analytics.Enabled";
+}

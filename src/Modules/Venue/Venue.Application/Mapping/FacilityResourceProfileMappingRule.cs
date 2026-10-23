@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mapper;
+using AstraFlow.Mapper;
 using Venue.Application.DTOs;
 
 namespace Venue.Application.Mapping;
@@ -65,7 +65,8 @@ public sealed class FacilityResourceProfileMappingRule : IDeclaredObjectMappingR
                 op,
                 entity.UsageTypes.Select(u => new UsageTypeInput(u.Code, u.Label)).ToList(),
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                entity.RowVersion);
         }
 
         throw new InvalidOperationException(

@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -109,19 +109,22 @@ public class FacilityResourceProfilesController : ControllerBase
           CancellationToken ct = default)
     {
         var command = new UpdateFacilityResourceProfileCommand(
-        id,
-        request.Code,
-        request.Name,
-        request.Description,
-        request.ResourceKindCode,
-        request.TimeZoneId,
-        request.Days,
-        request.OpensAt,
-        request.ClosesAt,
-        request.SetupBufferMinutes,
-        request.CleanupBufferMinutes,
-        request.UsageTypes ?? Array.Empty<UsageTypeInput>()
-        );
+            id,
+            request.Code,
+            request.Name,
+            request.Description,
+            request.ResourceKindCode,
+            request.TimeZoneId,
+            request.Days,
+            request.OpensAt,
+            request.ClosesAt,
+            request.SetupBufferMinutes,
+            request.CleanupBufferMinutes,
+            request.UsageTypes ?? Array.Empty<UsageTypeInput>()
+        )
+        {
+            RowVersion = request.RowVersion
+        };
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

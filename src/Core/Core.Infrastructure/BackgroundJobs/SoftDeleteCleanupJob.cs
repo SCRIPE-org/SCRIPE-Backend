@@ -107,7 +107,19 @@ public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
         {
             try
             {
-                var deleted = await DeleteSoftDeletedEntitiesAsync(entityType, cutoffDate, ct);
+                var gdprAttr = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<
+                    Core.Domain.Abstractions.GdprRetentionAttribute
+                >(entityType);
+                var entityCutoffDate =
+                    gdprAttr is { Days: > 0 }
+                        ? DateTime.UtcNow.AddDays(-gdprAttr.Days)
+                        : cutoffDate;
+
+                var deleted = await DeleteSoftDeletedEntitiesAsync(
+                    entityType,
+                    entityCutoffDate,
+                    ct
+                );
                 if (deleted > 0)
                 {
                     LogEntityDeleted(Logger, JobId, deleted, entityType.Name);

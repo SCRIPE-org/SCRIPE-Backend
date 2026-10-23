@@ -39,9 +39,11 @@ public sealed class PartyRoleMappingRule : IDeclaredObjectMappingRule
         {
             return new PartyRoleListResponse(
                 _ids.Encrypt(entity.Id),
+                _ids.Encrypt(entity.PartyId),
                 entity.RoleType.ToString(),
                 entity.ValidFrom,
-                entity.ValidTo
+                entity.ValidTo,
+                entity.CreatedAt
             );
         }
 
@@ -49,7 +51,7 @@ public sealed class PartyRoleMappingRule : IDeclaredObjectMappingRule
         {
             return new PartyRoleResponse(
                 _ids.Encrypt(entity.Id),
-                entity.PartyId,
+                _ids.Encrypt(entity.PartyId),
                 entity.RoleType.ToString(),
                 entity.ValidFrom,
                 entity.ValidTo,

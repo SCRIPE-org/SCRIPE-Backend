@@ -22,6 +22,7 @@ public class DsrModuleExecution : AuditableEntity<Guid>
     public int ProcessedCount { get; set; }
 
     /// <summary>Error message if the module execution failed.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? ErrorMessage { get; set; }
 

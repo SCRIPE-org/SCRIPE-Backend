@@ -8,5 +8,8 @@ namespace CatalogPricing.Domain.Interfaces;
 /// </summary>
 public interface IPriceSnapshotRepository : IRepository<PriceSnapshot, Guid>
 {
-    Task<PriceSnapshot?> GetByCaptureIdempotencyKeyAsync(string captureIdempotencyKey, CancellationToken ct = default);
+    Task<PriceSnapshot?> GetByCaptureIdempotencyKeyAsync(
+        Guid tenantId,
+        string captureIdempotencyKey,
+        CancellationToken ct = default);
 }

@@ -17,16 +17,27 @@ public sealed class PagedResult<T>
     public bool HasPreviousPage => PageNumber > 1;
     public bool HasNextPage => PageNumber < TotalPages;
 
+    /// <summary>Indicates a bounded result may omit additional matches.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MayHaveMoreResults { get; }
+
     /// <summary>
     /// Maximum allowed page size to prevent DoS via excessive queries.
     /// </summary>
     public const int MaxPageSize = 100;
 
-    public PagedResult(IReadOnlyList<T> items, int totalCount, int pageNumber, int pageSize)
+    public PagedResult(
+        IReadOnlyList<T> items,
+        int totalCount,
+        int pageNumber,
+        int pageSize,
+        bool mayHaveMoreResults = false)
     {
         Items = items;
         TotalCount = totalCount;
         PageNumber = Math.Max(1, pageNumber);
+        MayHaveMoreResults = mayHaveMoreResults;
         // S0.18: Enforce maximum page size
         PageSize = Math.Clamp(pageSize, 1, MaxPageSize);
     }
@@ -41,5 +52,5 @@ public sealed class PagedResult<T>
     /// Map items to a different type
     /// </summary>
     public PagedResult<TDestination> Map<TDestination>(Func<T, TDestination> mapper) =>
-        new(Items.Select(mapper).ToList(), TotalCount, PageNumber, PageSize);
+        new(Items.Select(mapper).ToList(), TotalCount, PageNumber, PageSize, MayHaveMoreResults);
 }

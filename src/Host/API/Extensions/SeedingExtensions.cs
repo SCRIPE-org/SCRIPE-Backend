@@ -26,12 +26,21 @@ public static class SeedingExtensions
             return false;
         }
 
-        using (var scope = app.Services.CreateScope())
+        try
         {
-            var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
-            await seeder.StartAsync(CancellationToken.None);
-        }
+            using (var scope = app.Services.CreateScope())
+            {
+                var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+                await seeder.StartAsync(CancellationToken.None);
+            }
 
-        return true;
+            Environment.Exit(0);
+            return true;
+        }
+        catch (Exception)
+        {
+            Environment.Exit(1);
+            throw;
+        }
     }
 }

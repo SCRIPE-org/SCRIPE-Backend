@@ -93,7 +93,7 @@ public sealed class GeoLocationService : IGeoLocationService
         catch (Exception ex)
         {
             // UX-only — never surface; just fall back to USD.
-            _logger.LogWarning(ex, "GeoIP lookup failed; falling back to default currency");
+            _logger.LogWarning("GeoIP lookup failed ({Reason}); falling back to default currency", ex.Message);
         }
 
         // Negative cache so a flaky/blocked provider doesn't get hit on every request.

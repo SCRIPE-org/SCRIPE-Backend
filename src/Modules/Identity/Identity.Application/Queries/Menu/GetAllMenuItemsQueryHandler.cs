@@ -55,9 +55,10 @@ public sealed class GetAllMenuItemsQueryHandler
         }
 
         // Fetch overrides for this admin (User + Tenant scope)
+        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
         var overrides = await _overrideRepository.GetResolvedOverridesAsync(
             _currentUser.Id,
-            _currentUser.TenantId,
+            adminTenantId,
             ct
         );
 

@@ -20,6 +20,7 @@ public class CustomFieldTenantEncryptionKey : AuditableEntity<Guid>, ITenantAwar
     public int ActiveVersion { get; set; } = 1;
 
     /// <summary>Encrypted tenant secret wrapped by the platform master key (null if using platform default derivation).</summary>
+    [AuditRedacted]
     public string? EncryptedTenantSecret { get; set; }
 
     /// <summary>Current operational status of this tenant key.</summary>

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -22,7 +22,7 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
     private readonly IBookingRequestRepository _bookingRequestRepository;
     private readonly IBookingStatusHistoryRepository _historyRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ISchedulableResourceRepository _resources;
@@ -33,7 +33,7 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
         IBookingRequestRepository bookingRequestRepository,
         IBookingStatusHistoryRepository historyRepository,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ISchedulableResourceRepository resources,
@@ -126,6 +126,7 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
                 ToStatus = ReservationStatus.Requested,
                 TransitionCode = "T02",
                 ActorId = _currentUser.Id,
+                ActorType = "Staff",
                 CorrelationId = Guid.NewGuid(),
             }, ct);
 

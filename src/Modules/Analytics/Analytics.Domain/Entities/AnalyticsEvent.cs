@@ -69,6 +69,7 @@ public class AnalyticsEvent : AuditableEntity<Guid>, ITenantAwareEntity
     /// event. Must never carry PII or secrets — analytics events are broadly
     /// readable operational facts.
     /// </summary>
+    [AuditRedacted]
     public string? PayloadJson { get; set; }
 
     /// <summary>When the measured thing actually happened (UTC), set by the emitter.</summary>

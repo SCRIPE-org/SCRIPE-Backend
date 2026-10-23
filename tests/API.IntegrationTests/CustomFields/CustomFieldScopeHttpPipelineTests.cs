@@ -443,6 +443,35 @@ public sealed class CustomFieldScopeHttpPipelineTests
         public Task<HashSet<string>> GetPermissionsAsync(Guid adminId, CancellationToken ct = default) =>
             Task.FromResult(new HashSet<string>(Granted));
 
+        public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
+            Task.FromResult<Guid?>(null);
+
+        public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+        {
+            permissions = new HashSet<string>(Granted, StringComparer.OrdinalIgnoreCase);
+            return true;
+        }
+
+        public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+        {
+            var superAdminHeader = contextAccessor.HttpContext?.Request.Headers["X-Test-SuperAdmin"].ToString();
+            var isSuperAdmin = !string.Equals(superAdminHeader, "false", StringComparison.Ordinal);
+            roles = isSuperAdmin ? ["SUPER_ADMIN"] : [];
+            return true;
+        }
+
+        public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+        {
+            isSystemProtected = false;
+            return true;
+        }
+
+        public bool TryGetCachedDefaultTenantId(out Guid? tenantId)
+        {
+            tenantId = null;
+            return true;
+        }
+
         public Task<IReadOnlyList<string>> GetRolesAsync(Guid adminId, CancellationToken ct = default)
         {
             var superAdminHeader = contextAccessor.HttpContext?.Request.Headers["X-Test-SuperAdmin"].ToString();
@@ -468,9 +497,6 @@ public sealed class CustomFieldScopeHttpPipelineTests
 
         public Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(CancellationToken ct = default) =>
             Task.FromResult(new HashSet<string>());
-
-        public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
-            Task.FromResult<Guid?>(null);
 
         public void PrimeCache(
             Guid adminId,

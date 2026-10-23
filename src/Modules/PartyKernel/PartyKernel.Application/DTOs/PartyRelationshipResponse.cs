@@ -5,8 +5,8 @@ namespace PartyKernel.Application.DTOs;
 /// </summary>
 public sealed record PartyRelationshipResponse(
 string Id,
-Guid SourcePartyId,
-Guid TargetPartyId,
+string SourcePartyId,
+string TargetPartyId,
 string RelationshipType,
 DateTime ValidFrom,
 DateTime? ValidTo,

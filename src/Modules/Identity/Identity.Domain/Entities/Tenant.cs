@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -26,6 +27,7 @@ public class Tenant : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? Description { get; set; }
 
+    [AuditRedacted]
     [MaxLength(500)]
     public string? Address { get; set; }
 

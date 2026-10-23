@@ -55,6 +55,14 @@ public sealed class NotificationService : INotificationService
         switch (target)
         {
             case NotificationTarget.User when userId.HasValue:
+                if (!await dbContext.IsRecipientInTenantScopeAsync(userId.Value, tenantId, ct))
+                {
+                    _logger.LogWarning(
+                        "Notification skipped because the recipient is outside the requested tenant scope."
+                    );
+                    break;
+                }
+
                 await PersistAndPushAsync(
                     dbContext,
                     userId.Value,
@@ -76,7 +84,7 @@ public sealed class NotificationService : INotificationService
 
             case NotificationTarget.Role when userId.HasValue:
                 // userId here carries the RoleId for role-targeted notifications
-                var roleUserIds = await dbContext.GetUserIdsByRoleAsync(userId.Value, ct);
+                var roleUserIds = await dbContext.GetUserIdsByRoleAsync(userId.Value, tenantId, ct);
                 foreach (var uid in roleUserIds)
                     await PersistAndPushAsync(
                         dbContext,
@@ -122,7 +130,9 @@ public sealed class NotificationService : INotificationService
                 break;
 
             case NotificationTarget.Broadcast:
-                var allUserIds = await dbContext.GetAllUserIdsAsync(ct);
+                var allUserIds = tenantId.HasValue
+                    ? await dbContext.GetUserIdsByTenantAsync(tenantId.Value, ct)
+                    : await dbContext.GetAllUserIdsAsync(ct);
                 foreach (var uid in allUserIds)
                     await PersistAndPushAsync(
                         dbContext,

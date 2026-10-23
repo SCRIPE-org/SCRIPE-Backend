@@ -38,7 +38,7 @@ public sealed class GetMyAdminSettingsQueryHandler
     public async Task<Result<AdminSettingsResponse>> Handle(
         GetMyAdminSettingsQuery request, CancellationToken ct)
     {
-        var admin = await _adminRepository.GetByIdAsync(_currentUser.Id!.Value, ct);
+        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(_currentUser.Id!.Value, ct);
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 

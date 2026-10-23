@@ -28,12 +28,12 @@ public class PartyPersonConfiguration : IEntityTypeConfiguration<PartyPerson>
             .WithMany()
             .HasForeignKey(e => e.PartyId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.Property(e => e.FirstName)
-            .IsRequired()
-            .HasMaxLength(150);
-        builder.Property(e => e.LastName)
-            .IsRequired()
-            .HasMaxLength(150);
+        builder.Property(e => e.FullName).HasMaxLength(300);
+        builder.Property(e => e.GivenName).HasMaxLength(150);
+        builder.Property(e => e.MiddleNames).HasMaxLength(300);
+        builder.Property(e => e.FamilyName).HasMaxLength(150);
+        builder.Property(e => e.FirstName).HasMaxLength(150);
+        builder.Property(e => e.LastName).HasMaxLength(150);
 
 
     }

@@ -17,7 +17,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("ENTITLEMENTS")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -40,12 +41,9 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_ENTITLEMENTS_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_ENTITLEMENTS_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsReportPreference", b =>
@@ -188,7 +183,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("ANALYTICS_REPORT_PREFERENCES");
+                    b.ToTable("ANALYTICS_REPORT_PREFERENCES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsSnapshot", b =>
@@ -361,7 +356,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "Month")
                         .IsUnique();
 
-                    b.ToTable("ANALYTICS_SNAPSHOTS");
+                    b.ToTable("ANALYTICS_SNAPSHOTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>
@@ -499,7 +494,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Status", "ChargeStartedAt");
 
-                    b.ToTable("COMMISSION_CHARGE_ATTEMPTS");
+                    b.ToTable("COMMISSION_CHARGE_ATTEMPTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionInvoice", b =>
@@ -641,7 +636,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("COMMISSION_INVOICES");
+                    b.ToTable("COMMISSION_INVOICES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionLedgerEntry", b =>
@@ -754,7 +749,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("COMMISSION_LEDGER_ENTRIES");
+                    b.ToTable("COMMISSION_LEDGER_ENTRIES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.ConnectPlatformSettings", b =>
@@ -826,7 +821,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("CONNECT_PLATFORM_SETTINGS");
+                    b.ToTable("CONNECT_PLATFORM_SETTINGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.DunningNotification", b =>
@@ -896,7 +891,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.ToTable("DUNNING_NOTIFICATIONS");
+                    b.ToTable("DUNNING_NOTIFICATIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
@@ -1080,7 +1075,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("EDITIONS");
+                    b.ToTable("EDITIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
@@ -1176,7 +1171,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("EDITION_CATEGORIES");
+                    b.ToTable("EDITION_CATEGORIES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>
@@ -1270,7 +1265,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("EditionId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("EDITION_FEATURES");
+                    b.ToTable("EDITION_FEATURES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPrice", b =>
@@ -1352,7 +1347,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("EditionId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("EDITION_PRICES");
+                    b.ToTable("EDITION_PRICES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
@@ -1519,7 +1514,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"PROMO_CODE\" IS NOT NULL");
 
-                    b.ToTable("EDITION_PROMOTIONS");
+                    b.ToTable("EDITION_PROMOTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
@@ -1631,7 +1626,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("EditionId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("EDITION_VERSIONS");
+                    b.ToTable("EDITION_VERSIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
@@ -1751,7 +1746,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("FEATURES");
+                    b.ToTable("FEATURES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.GatewayPriceMapping", b =>
@@ -1838,7 +1833,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("EditionPriceId", "Gateway")
                         .IsUnique();
 
-                    b.ToTable("GATEWAY_PRICE_MAPPINGS");
+                    b.ToTable("GATEWAY_PRICE_MAPPINGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Invoice", b =>
@@ -1982,7 +1977,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("INVOICES");
+                    b.ToTable("INVOICES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.InvoiceLineItem", b =>
@@ -2059,7 +2054,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("INVOICE_LINE_ITEMS");
+                    b.ToTable("INVOICE_LINE_ITEMS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.LeadActivity", b =>
@@ -2114,7 +2109,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("LeadId", "OccurredAt");
 
-                    b.ToTable("LEAD_ACTIVITIES");
+                    b.ToTable("LEAD_ACTIVITIES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.LeadCommunicationLog", b =>
@@ -2235,7 +2230,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SentByAdminId");
 
-                    b.ToTable("LEAD_COMMUNICATION_LOGS");
+                    b.ToTable("LEAD_COMMUNICATION_LOGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
@@ -2340,7 +2335,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("OnboardingQuestionId", "Value")
                         .IsUnique();
 
-                    b.ToTable("ONBOARDING_ANSWER_OPTIONS");
+                    b.ToTable("ONBOARDING_ANSWER_OPTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
@@ -2417,7 +2412,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("ONBOARDING_ANSWER_OPTION_CONDITIONS");
+                    b.ToTable("ONBOARDING_ANSWER_OPTION_CONDITIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
@@ -2548,7 +2543,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("ONBOARDING_QUESTIONS");
+                    b.ToTable("ONBOARDING_QUESTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OperationalAlert", b =>
@@ -2650,7 +2645,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Type");
 
-                    b.ToTable("OPERATIONAL_ALERTS");
+                    b.ToTable("OPERATIONAL_ALERTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
@@ -2718,7 +2713,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("OverrideId")
                         .IsUnique();
 
-                    b.ToTable("OVERRIDE_COST_ADJUSTMENTS");
+                    b.ToTable("OVERRIDE_COST_ADJUSTMENTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PaymentTransaction", b =>
@@ -2838,7 +2833,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PAYMENT_TRANSACTIONS");
+                    b.ToTable("PAYMENT_TRANSACTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PaymobEventLog", b =>
@@ -2933,7 +2928,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Status", "ProcessedAt");
 
-                    b.ToTable("PAYMOB_EVENT_LOGS");
+                    b.ToTable("PAYMOB_EVENT_LOGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PendingSignupSession", b =>
@@ -3055,7 +3050,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Status", "ModifiedAt", "CreatedAt");
 
-                    b.ToTable("PENDING_SIGNUP_SESSIONS");
+                    b.ToTable("PENDING_SIGNUP_SESSIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PlatformCommission", b =>
@@ -3191,7 +3186,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "CreatedAt");
 
-                    b.ToTable("PLATFORM_COMMISSIONS");
+                    b.ToTable("PLATFORM_COMMISSIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PlatformLead", b =>
@@ -3331,7 +3326,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Email", "CompanyName", "RequestedAt");
 
-                    b.ToTable("PLATFORM_LEADS");
+                    b.ToTable("PLATFORM_LEADS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PromotionRedemption", b =>
@@ -3390,7 +3385,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PromotionId", "EmailHash");
 
-                    b.ToTable("PROMOTION_REDEMPTIONS");
+                    b.ToTable("PROMOTION_REDEMPTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.QuotaCounter", b =>
@@ -3484,7 +3479,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
 
-                    b.ToTable("QUOTA_COUNTERS", t =>
+                    b.ToTable("QUOTA_COUNTERS", "ENTITLEMENTS", t =>
                         {
                             t.HasCheckConstraint("CK_QuotaCounters_Reserved_NonNegative", "\"RESERVED\" >= 0");
 
@@ -3594,7 +3589,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("RecommendedEditionId");
 
-                    b.ToTable("RECOMMENDATION_RULES");
+                    b.ToTable("RECOMMENDATION_RULES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecurringBillingAttempt", b =>
@@ -3741,7 +3736,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Gateway", "Status", "ChargeStartedAt");
 
-                    b.ToTable("RECURRING_BILLING_ATTEMPTS");
+                    b.ToTable("RECURRING_BILLING_ATTEMPTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupContentSettings", b =>
@@ -3805,7 +3800,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SIGNUP_CONTENT_SETTINGS");
+                    b.ToTable("SIGNUP_CONTENT_SETTINGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupCustomerLogo", b =>
@@ -3891,7 +3886,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("SIGNUP_CUSTOMER_LOGOS");
+                    b.ToTable("SIGNUP_CUSTOMER_LOGOS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupSessionAnswer", b =>
@@ -3969,7 +3964,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("SignupSessionRef", "QuestionKey")
                         .IsUnique();
 
-                    b.ToTable("SIGNUP_SESSION_ANSWERS");
+                    b.ToTable("SIGNUP_SESSION_ANSWERS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupTrustMark", b =>
@@ -4071,7 +4066,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("SIGNUP_TRUST_MARKS");
+                    b.ToTable("SIGNUP_TRUST_MARKS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupWelcomeContent", b =>
@@ -4187,7 +4182,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SIGNUP_WELCOME_CONTENTS");
+                    b.ToTable("SIGNUP_WELCOME_CONTENTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.StripeEventLog", b =>
@@ -4282,7 +4277,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Status", "ProcessedAt");
 
-                    b.ToTable("STRIPE_EVENT_LOGS");
+                    b.ToTable("STRIPE_EVENT_LOGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureDefinition", b =>
@@ -4384,7 +4379,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "Key")
                         .IsUnique();
 
-                    b.ToTable("TENANT_FEATURE_DEFINITIONS");
+                    b.ToTable("TENANT_FEATURE_DEFINITIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
@@ -4461,7 +4456,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("TENANT_FEATURE_OVERRIDES");
+                    b.ToTable("TENANT_FEATURE_OVERRIDES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPaymentGateway", b =>
@@ -4566,7 +4561,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "Gateway")
                         .IsUnique();
 
-                    b.ToTable("TENANT_PAYMENT_GATEWAYS");
+                    b.ToTable("TENANT_PAYMENT_GATEWAYS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlan", b =>
@@ -4755,7 +4750,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SortOrder");
 
-                    b.ToTable("TENANT_PLANS");
+                    b.ToTable("TENANT_PLANS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanFeature", b =>
@@ -4809,7 +4804,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantPlanId", "TenantFeatureDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("TENANT_PLAN_FEATURES");
+                    b.ToTable("TENANT_PLAN_FEATURES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPrice", b =>
@@ -4884,7 +4879,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantPlanId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("TENANT_PLAN_PRICES");
+                    b.ToTable("TENANT_PLAN_PRICES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPromotion", b =>
@@ -5005,7 +5000,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("TENANT_PLAN_PROMOTIONS");
+                    b.ToTable("TENANT_PLAN_PROMOTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanVersion", b =>
@@ -5104,7 +5099,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantPlanId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("TENANT_PLAN_VERSIONS");
+                    b.ToTable("TENANT_PLAN_VERSIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantStripeAccount", b =>
@@ -5233,7 +5228,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TENANT_STRIPE_ACCOUNTS");
+                    b.ToTable("TENANT_STRIPE_ACCOUNTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
@@ -5468,7 +5463,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Type", "Status");
 
-                    b.ToTable("TENANT_SUBSCRIPTIONS");
+                    b.ToTable("TENANT_SUBSCRIPTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialNotification", b =>
@@ -5547,7 +5542,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("SubscriptionId", "Stage")
                         .IsUnique();
 
-                    b.ToTable("TRIAL_NOTIFICATIONS");
+                    b.ToTable("TRIAL_NOTIFICATIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
@@ -5627,7 +5622,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("SubscriptionId")
                         .IsUnique();
 
-                    b.ToTable("TRIAL_SNAPSHOTS");
+                    b.ToTable("TRIAL_SNAPSHOTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.UserSubscription", b =>
@@ -5777,7 +5772,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("UserId", "TenantId", "Status");
 
-                    b.ToTable("USER_SUBSCRIPTIONS");
+                    b.ToTable("USER_SUBSCRIPTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>

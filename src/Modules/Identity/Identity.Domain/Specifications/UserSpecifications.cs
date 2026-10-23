@@ -36,20 +36,37 @@ public sealed class UserByTenantSpec : Specification<User>
 // ─── Search ─────────────────────────────────────────────────────
 
 /// <summary>
-/// Search users by username, first name, last name, or email.
+/// Search users by username, first name, last name, or email without depending on the database's
+/// default collation for case-insensitive matching. Optional email aliases support equivalent
+/// Unicode and ASCII IDNA domain forms for a complete email query.
 /// </summary>
 public sealed class UserSearchSpec : Specification<User>
 {
     private readonly string _search;
+    private readonly string? _emailSearchAlias1;
+    private readonly string? _emailSearchAlias2;
 
-    public UserSearchSpec(string search) => _search = search.ToLowerInvariant();
+    public UserSearchSpec(string search, IReadOnlyList<string>? emailSearchAliases = null)
+    {
+        _search = search.ToLowerInvariant();
+        var aliases = emailSearchAliases?
+            .Where(alias => !string.IsNullOrWhiteSpace(alias))
+            .Take(2)
+            .Select(alias => alias.ToLowerInvariant())
+            .ToArray() ?? [];
+        _emailSearchAlias1 = aliases.ElementAtOrDefault(0);
+        _emailSearchAlias2 = aliases.ElementAtOrDefault(1);
+    }
 
     public override Expression<Func<User, bool>> ToExpression() =>
         u =>
-            u.Username.Contains(_search)
-            || (u.FirstName != null && u.FirstName.Contains(_search))
-            || (u.LastName != null && u.LastName.Contains(_search))
-            || (u.Email != null && u.Email.Contains(_search));
+            u.Username.ToLower().Contains(_search)
+            || (u.FirstName != null && u.FirstName.ToLower().Contains(_search))
+            || (u.LastName != null && u.LastName.ToLower().Contains(_search))
+            || (u.Email != null &&
+                (u.Email.ToLower().Contains(_search)
+                 || (_emailSearchAlias1 != null && u.Email.ToLower() == _emailSearchAlias1)
+                 || (_emailSearchAlias2 != null && u.Email.ToLower() == _emailSearchAlias2)));
 }
 
 // ─── Status ─────────────────────────────────────────────────────

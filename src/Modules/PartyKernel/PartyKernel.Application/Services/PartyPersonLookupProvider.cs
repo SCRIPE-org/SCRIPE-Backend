@@ -37,6 +37,7 @@ namespace PartyKernel.Application.Services;
 public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : IEntityLookupProvider
 {
     public const string PartyPersonKey = "party.person";
+    private const string UnnamedPerson = "Unnamed person";
 
     public IReadOnlyList<string> HandledKeys { get; } = [PartyPersonKey];
 
@@ -95,7 +96,9 @@ public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : I
     private static EntityLookupRow Project(PartyPerson person) => new(
         new EntityLookupItem(
             person.Id,
-            BuildDisplayName(person.FirstName, person.LastName, person.Id),
+            !string.IsNullOrWhiteSpace(person.FullName)
+                ? person.FullName
+                : BuildDisplayName(person.FirstName, person.LastName),
             Secondary: null,
             // person.IsActive -- inherited unchanged from Entity&lt;TId&gt; (PartyPerson does not shadow
             // it the way StaffMember does), so it defaults true and is reported rather than hardcoded:
@@ -105,12 +108,12 @@ public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : I
         person.TenantId);
 
     /// <summary>
-    /// Never returns blank — see <c>HrmsStaffLookupProvider</c> for why a row with no usable name
-    /// falls back to its id instead of rendering as a gap.
+    /// Never returns a blank label or an internal identifier. The lookup wire contract encrypts
+    /// the row id separately; repeating the raw GUID in a display label would bypass that boundary.
     /// </summary>
-    private static string BuildDisplayName(string? first, string? last, Guid id)
+    private static string BuildDisplayName(string? first, string? last)
     {
         var name = $"{first} {last}".Trim();
-        return name.Length > 0 ? name : id.ToString();
+        return name.Length > 0 ? name : UnnamedPerson;
     }
 }

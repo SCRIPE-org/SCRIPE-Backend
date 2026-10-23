@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Identity.Domain.Entities;
@@ -18,6 +19,7 @@ public class AdminPasskey : AuditableEntity<Guid>
     /// Unique across all passkeys; used to look up the credential during authentication.
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(1024)]
     public string CredentialId { get; set; } = null!;
 
@@ -26,6 +28,7 @@ public class AdminPasskey : AuditableEntity<Guid>
     /// Used to verify assertion signatures during authentication ceremonies.
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(2048)]
     public string PublicKey { get; set; } = null!;
 

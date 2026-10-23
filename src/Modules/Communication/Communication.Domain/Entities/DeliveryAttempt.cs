@@ -14,6 +14,7 @@ public class DeliveryAttempt : AuditableEntity<Guid>
     [MaxLength(50)]
     public string? ResultCode { get; set; }
 
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? ResultMessage { get; set; }
     public bool IsSuccessful { get; set; }
 

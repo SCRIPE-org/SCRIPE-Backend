@@ -64,7 +64,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
         // 2. Get admin's permissions as HashSet for fast lookup
         var adminPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var adminTenantId = _currentUser.TenantId;
+        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
         var isSuperAdmin = _currentUser.IsSuperAdmin;
 
         // 3. Get role-level menu visibility overrides
@@ -145,13 +145,18 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
             // ── Context Scope Filtering ───────────────────────────────────────────────────
             // Only return workspaces appropriate for the current context:
-            //   Platform (no tenant): Both + PlatformOnly
+            //   Platform (no tenant): Both + PlatformOnly (+ TenantOnly module workspaces if billing-capable admin)
             //   Tenant (drilled/native): Both + TenantOnly
             var hasTenantContext = adminTenantId.HasValue;
+            var canManageSubscriptions = isSuperAdmin
+                || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
+
             var contextFiltered = ordered.Where(w =>
                 w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
                 (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
-                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly)
+                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly) ||
+                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
+                    && w.Type == Identity.Domain.Entities.WorkspaceType.Module && canManageSubscriptions)
             ).ToList();
 
             // ── Pre-compute module unlock status (async) ──────────────────────────────
@@ -191,10 +196,6 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
             // ── Build WorkspaceGroups with 5-Gate Pipeline ────────────────────────────
-            // Can this admin manage subscriptions? (determines locked workspace visibility)
-            var canManageSubscriptions = isSuperAdmin
-                || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
-
             var workspaceGroups = new List<WorkspaceMenuGroup>();
 
             foreach (var w in contextFiltered)
@@ -306,7 +307,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         // Check 1: No tenant context → all Module workspaces are locked, no exceptions —
         // a platform admin (SuperAdmin included) only gets a tenant's modules by actually
         // drilling into that tenant.
-        var hasTenantContextJit = _currentUser.TenantId.HasValue;
+        var hasTenantContextJit = adminTenantId.HasValue;
         var isModuleWsJit = targetWorkspace.Type == Identity.Domain.Entities.WorkspaceType.Module;
         if (isModuleWsJit && !hasTenantContextJit)
         {
@@ -316,7 +317,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         // Check 2: FeatureFlag — use Entitlements feature resolution.
         if (!string.IsNullOrEmpty(targetWorkspace.FeatureFlag))
         {
-            var isUnlocked = await IsModuleUnlockedAsync(targetWorkspace.FeatureFlag, _currentUser.TenantId, ct);
+            var isUnlocked = await IsModuleUnlockedAsync(targetWorkspace.FeatureFlag, adminTenantId, ct);
             if (!isUnlocked)
                 return new MyMenuResponse([], [], []);
         }

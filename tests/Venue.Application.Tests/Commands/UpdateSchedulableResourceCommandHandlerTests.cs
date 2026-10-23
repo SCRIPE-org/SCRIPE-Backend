@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -16,7 +16,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
 {
     private readonly ISchedulableResourceRepository _repository = Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdateSchedulableResourceCommandHandler _handler;
 
@@ -163,5 +163,25 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         existingEntity.ParentSchedulableResourceId.Should().Be(proposedParentId);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenRowVersionIsStaleOrMismatched()
+    {
+        var originalToken = Guid.NewGuid().ToByteArray();
+        var staleToken = Guid.NewGuid().ToByteArray();
+        var command = LeafCommand() with { RowVersion = staleToken };
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Court 1", RowVersion = originalToken };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _l["venue.concurrencyConflict"].Returns("Another user modified this entity.");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

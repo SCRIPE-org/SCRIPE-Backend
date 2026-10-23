@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -19,7 +19,7 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
     private readonly IFacilityResourceProfileRepository _repository = Substitute.For<IFacilityResourceProfileRepository>();
     private readonly IFacilityRepository _facilityRepository = Substitute.For<IFacilityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IFacilityOperationsUnitOfWork _unitOfWork = Substitute.For<IFacilityOperationsUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDistributedLock _distributedLock = Substitute.For<IDistributedLock>();
@@ -137,6 +137,21 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
         captured!.OperatingPolicy.Should().NotBeNull();
         captured.OperatingPolicy!.TimeZoneId.Should().Be("Africa/Cairo");
         captured.UsageTypes.Should().ContainSingle(u => u.Code == "football-5aside");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldDefaultToCanonicalStandardUsageType_WhenNoUsageTypesProvided()
+    {
+        var command = ValidCommand(timeZoneId: "Africa/Cairo", usageTypes: null);
+        _repository.CodeExistsAsync(_facilityId, command.Code, null, Arg.Any<CancellationToken>()).Returns(false);
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.UsageTypes.Should().ContainSingle(u => u.Code == "STANDARD" && u.Label == "Standard Match");
     }
 
     [Fact]

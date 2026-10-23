@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -42,6 +43,7 @@ public class TenantDomain : AuditableEntity<Guid>
     /// 128-bit random token for DNS TXT record verification.
     /// Tenants add: TXT _scr-verify.{domain} = "scr_{token}"
     /// </summary>
+    [AuditRedacted]
     [MaxLength(200)]
     public string? VerificationToken { get; set; }
 

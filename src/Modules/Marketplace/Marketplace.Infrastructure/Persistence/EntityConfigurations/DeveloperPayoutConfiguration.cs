@@ -28,6 +28,18 @@ public class DeveloperPayoutConfiguration : IEntityTypeConfiguration<DeveloperPa
         builder.Property(x => x.StripeTransferId).HasMaxLength(100);
         builder.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();
 
+        // A developer can receive separate payouts per currency for the same period, but
+        // the database must prevent concurrent batch instances from creating duplicates.
+        builder.HasIndex(x => new
+            {
+                x.DeveloperProfileId,
+                x.PeriodStart,
+                x.PeriodEnd,
+                x.Currency,
+            })
+            .IsUnique()
+            .HasDatabaseName("IX_DeveloperPayouts_Profile_Period_Currency");
+
         builder.HasOne(x => x.DeveloperProfile)
             .WithMany(x => x.Payouts)
             .HasForeignKey(x => x.DeveloperProfileId)

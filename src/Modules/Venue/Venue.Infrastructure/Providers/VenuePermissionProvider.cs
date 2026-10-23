@@ -45,6 +45,16 @@ public sealed class VenuePermissionProvider : IModulePermissionProvider
                 Category: "Venue Management",
                 RequiredModule: "Venue"
             ),
+            new(
+                Resource: "venue-reports",
+                Action: "view",
+                DescriptionEn: "Access venue reports and performance analytics.",
+                DescriptionAr: "الوصول إلى تقارير المنشأة والتحليلات البيانية.",
+                NameEn: "View Venue Reports",
+                NameAr: "عرض تقارير المنشأة",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
 
             // ── VenueProfile Management ──
             new(

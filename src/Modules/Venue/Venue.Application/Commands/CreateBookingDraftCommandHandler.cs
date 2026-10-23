@@ -1,9 +1,13 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
+using Venue.Application.Services;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
@@ -20,17 +24,19 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
 {
     /// <summary>Only the actions this work package's 3 commands actually use are seeded (ResourceSchedulingBookingPermissionProvider) — see that provider for the naming-convention rationale (D-02 2026-08-07 changelog entry).</summary>
     private const string CreatePermission = "reservations.create";
+    private const string IdempotencyOperationName = "ResourceSchedulingBooking.CreateBookingDraft";
 
     private readonly IReservationRepository _reservationRepository;
     private readonly ISchedulableResourceRepository _resourceRepository;
     private readonly IBookingStatusHistoryRepository _historyRepository;
     private readonly IPartyReader _partyReader;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly VenueOperationalScopeGuard _scope;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IBookingIdempotencyRecordRepository _idempotencyRepository;
     private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
     public CreateBookingDraftCommandHandler(
@@ -39,11 +45,12 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         IBookingStatusHistoryRepository historyRepository,
         IPartyReader partyReader,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         VenueOperationalScopeGuard scope,
         IFeatureChecker featureChecker,
+        IBookingIdempotencyRecordRepository idempotencyRepository,
         IBookingSlotPolicyValidator? slotPolicyValidator = null)
     {
         _reservationRepository = reservationRepository;
@@ -56,6 +63,7 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         _currentUser = currentUser;
         _scope = scope;
         _featureChecker = featureChecker;
+        _idempotencyRepository = idempotencyRepository;
         _slotPolicyValidator = slotPolicyValidator;
     }
 
@@ -74,6 +82,15 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
             return Error.Forbidden(ErrorCodes.Forbidden, _l["booking.permissionDenied"]);
         }
 
+        if (request.IdempotencyKey is not null)
+        {
+            var keyResult = IdempotencyKey.Create(tenantId.Value, IdempotencyOperationName, request.IdempotencyKey);
+            if (!keyResult.IsSuccess)
+            {
+                return Result.Failure<string>(keyResult.Error);
+            }
+        }
+
         var resourceId = _idEncryption.TryDecrypt(request.ResourceId);
         if (!resourceId.HasValue)
         {
@@ -90,6 +107,11 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
+        if (resource.ArchivedAtUtc.HasValue || resource.PublicationStatus != PublicationStatus.Published)
+        {
+            return Error.Validation("resource.notPublished", _l["booking.resourceNotPublished", "This court or space is not ready for bookings. Please complete setup first."]);
+        }
+
         if (request.Quantity < 1)
         {
             return Error.Validation(ErrorCodes.Range, _l["booking.quantityInvalid"]);
@@ -100,25 +122,6 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         if (endUtc <= startUtc)
         {
             return Error.Validation(ErrorCodes.Range, _l["booking.intervalInvalid"]);
-        }
-
-        if (_slotPolicyValidator is not null)
-        {
-            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(resource, startUtc, endUtc, ct);
-            if (!slotValidation.IsSuccess)
-            {
-                return slotValidation.Error;
-            }
-        }
-
-        var maxAdvanceDays = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxBookingDaysInAdvance", ct);
-        if (maxAdvanceDays > 0)
-        {
-            var daysInAdvance = (startUtc.Date - DateTime.UtcNow.Date).TotalDays;
-            if (daysInAdvance > maxAdvanceDays)
-            {
-                return Error.Validation(ErrorCodes.QuotaExceeded, _l["booking.maxAdvanceDaysExceeded", new { maxDays = maxAdvanceDays }]);
-            }
         }
 
         var customerResult = await ResolvePartyAsync(tenantId.Value, request.CustomerPartyId, ct);
@@ -141,6 +144,43 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         if (!payerResult.IsSuccess)
         {
             return payerResult.Error;
+        }
+
+        var requestFingerprint = CreateRequestFingerprint(
+            resourceId.Value,
+            customerResult.Value,
+            bookerResult.Value,
+            payerResult.Value,
+            startUtc,
+            endUtc,
+            request.Quantity);
+
+        if (request.IdempotencyKey is not null)
+        {
+            var existing = await _idempotencyRepository.GetAsync(IdempotencyOperationName, request.IdempotencyKey, ct);
+            if (existing is not null)
+            {
+                return ReplayDraft(existing, requestFingerprint);
+            }
+        }
+
+        if (_slotPolicyValidator is not null)
+        {
+            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(resource, startUtc, endUtc, ct);
+            if (!slotValidation.IsSuccess)
+            {
+                return slotValidation.Error;
+            }
+        }
+
+        var maxAdvanceDays = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxBookingDaysInAdvance", ct);
+        if (maxAdvanceDays > 0)
+        {
+            var daysInAdvance = (startUtc.Date - DateTime.UtcNow.Date).TotalDays;
+            if (daysInAdvance > maxAdvanceDays)
+            {
+                return Error.Validation(ErrorCodes.QuotaExceeded, _l["booking.maxAdvanceDaysExceeded", new { maxDays = maxAdvanceDays }]);
+            }
         }
 
         var reservationNumber = await GenerateUniqueReservationNumberAsync(ct);
@@ -173,13 +213,120 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
             ToStatus = ReservationStatus.Draft,
             TransitionCode = "T01",
             ActorId = _currentUser.Id,
+            ActorType = "Staff",
             CorrelationId = Guid.NewGuid(),
         }, ct);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        var encryptedReservationId = _idEncryption.Encrypt(reservation.Id);
 
-        return _idEncryption.Encrypt(reservation.Id);
+        if (request.IdempotencyKey is null)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        else
+        {
+            var receipt = new BookingDraftIdempotencyReceipt(1, requestFingerprint, encryptedReservationId);
+            await _idempotencyRepository.AddAsync(
+                BookingIdempotencyRecordMapper.ToRecord(
+                    tenantId.Value,
+                    IdempotencyOperationName,
+                    request.IdempotencyKey,
+                    Result.Success(receipt)),
+                ct);
+
+            try
+            {
+                // Reservation, T01 history, and the unique receipt are committed by the same
+                // SaveChanges transaction. A key race rolls back all three before replay lookup.
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                // Keep Application provider-agnostic: only treat a failed write as a replay when
+                // a committed same-key receipt is observable after clearing the failed unit of work.
+                _unitOfWork.ClearTrackingAfterFailedSave();
+                var winningReceipt = await _idempotencyRepository.GetAsync(
+                    IdempotencyOperationName,
+                    request.IdempotencyKey,
+                    ct);
+                if (winningReceipt is null)
+                {
+                    throw;
+                }
+
+                return ReplayDraft(winningReceipt, requestFingerprint);
+            }
+        }
+
+        return encryptedReservationId;
     }
+
+    private Result<string> ReplayDraft(BookingIdempotencyRecord record, string requestFingerprint)
+    {
+        var receiptResult = BookingIdempotencyRecordMapper.Deserialize<BookingDraftIdempotencyReceipt>(record);
+        if (!receiptResult.IsSuccess)
+        {
+            return Result.Failure<string>(receiptResult.Error);
+        }
+
+        var receipt = receiptResult.Value;
+        if (!FingerprintsMatch(receipt.FingerprintVersion, receipt.RequestFingerprint, requestFingerprint))
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+        }
+
+        return Result.Success(receipt.EncryptedReservationId);
+    }
+
+    private static bool FingerprintsMatch(int version, string storedFingerprint, string requestFingerprint)
+    {
+        if (version != 1 || storedFingerprint.Length != 64 || requestFingerprint.Length != 64)
+        {
+            return false;
+        }
+
+        try
+        {
+            return CryptographicOperations.FixedTimeEquals(
+                Convert.FromHexString(storedFingerprint),
+                Convert.FromHexString(requestFingerprint));
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private static string CreateRequestFingerprint(
+        Guid resourceId,
+        Guid customerPartyId,
+        Guid bookerPartyId,
+        Guid payerPartyId,
+        DateTime startUtc,
+        DateTime endUtc,
+        int quantity)
+    {
+        var canonicalRequest = new DraftRequestFingerprintV1(
+            1,
+            resourceId,
+            customerPartyId,
+            bookerPartyId,
+            payerPartyId,
+            startUtc.Ticks,
+            endUtc.Ticks,
+            quantity);
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonicalRequest)));
+    }
+
+    private sealed record DraftRequestFingerprintV1(
+        int Version,
+        Guid ResourceId,
+        Guid CustomerPartyId,
+        Guid BookerPartyId,
+        Guid PayerPartyId,
+        long RequestedStartUtcTicks,
+        long RequestedEndUtcTicks,
+        int Quantity);
 
     /// <summary>Decrypts and validates a party id fail-closed via IPartyReader (D-25) — a foreign or missing party id returns the identical NotFound as a malformed one, enumeration-safe.</summary>
     private async Task<Result<Guid>> ResolvePartyAsync(Guid tenantId, string encryptedPartyId, CancellationToken ct)

@@ -83,7 +83,7 @@ public sealed class ExternalAuthService : IExternalAuthService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error validating Google token");
+            _logger.LogWarning("Error validating Google token: {Reason}", ex.Message);
             return null;
         }
     }
@@ -129,7 +129,7 @@ public sealed class ExternalAuthService : IExternalAuthService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error validating Facebook token");
+            _logger.LogWarning("Error validating Facebook token: {Reason}", ex.Message);
             return null;
         }
     }
@@ -173,7 +173,7 @@ public sealed class ExternalAuthService : IExternalAuthService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error validating Apple token");
+            _logger.LogWarning("Error validating Apple token: {Reason}", ex.Message);
             return null;
         }
     }
@@ -213,7 +213,7 @@ public sealed class ExternalAuthService : IExternalAuthService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error validating Microsoft token");
+            _logger.LogWarning("Error validating Microsoft token: {Reason}", ex.Message);
             return null;
         }
     }

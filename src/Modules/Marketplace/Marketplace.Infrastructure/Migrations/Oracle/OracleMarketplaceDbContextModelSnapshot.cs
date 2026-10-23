@@ -17,7 +17,8 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("MARKETPLACE")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -40,12 +41,9 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_MARKETPLACE_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_MARKETPLACE_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppCategory", b =>
@@ -176,7 +171,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("APP_CATEGORIES");
+                    b.ToTable("APP_CATEGORIES", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppCategoryMapping", b =>
@@ -238,7 +233,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("AppListingId", "AppCategoryId")
                         .IsUnique();
 
-                    b.ToTable("APP_CATEGORY_MAPPINGS");
+                    b.ToTable("APP_CATEGORY_MAPPINGS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppInstallCount", b =>
@@ -305,7 +300,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("APP_INSTALL_COUNTS");
+                    b.ToTable("APP_INSTALL_COUNTS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppListing", b =>
@@ -426,7 +421,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("PluginId")
                         .IsUnique();
 
-                    b.ToTable("APP_LISTINGS");
+                    b.ToTable("APP_LISTINGS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppPricing", b =>
@@ -503,7 +498,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("AppListingId")
                         .IsUnique();
 
-                    b.ToTable("APP_PRICINGS");
+                    b.ToTable("APP_PRICINGS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppPurchase", b =>
@@ -587,7 +582,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasDatabaseName("IX_AppPurchases_TenantId_AppListingId");
 
-                    b.ToTable("APP_PURCHASES");
+                    b.ToTable("APP_PURCHASES", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReview", b =>
@@ -666,7 +661,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("APP_REVIEWS");
+                    b.ToTable("APP_REVIEWS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReviewReply", b =>
@@ -728,7 +723,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("AppReviewId")
                         .IsUnique();
 
-                    b.ToTable("APP_REVIEW_REPLIES");
+                    b.ToTable("APP_REVIEW_REPLIES", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReviewTask", b =>
@@ -800,7 +795,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("AppSubmissionId")
                         .IsUnique();
 
-                    b.ToTable("APP_REVIEW_TASKS");
+                    b.ToTable("APP_REVIEW_TASKS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppScreenshot", b =>
@@ -871,7 +866,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("APP_SCREENSHOTS");
+                    b.ToTable("APP_SCREENSHOTS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppSubmission", b =>
@@ -944,7 +939,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("APP_SUBMISSIONS");
+                    b.ToTable("APP_SUBMISSIONS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.DeveloperPayout", b =>
@@ -1048,9 +1043,11 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DeveloperProfileId");
+                    b.HasIndex("DeveloperProfileId", "PeriodStart", "PeriodEnd", "Currency")
+                        .IsUnique()
+                        .HasDatabaseName("IX_DeveloperPayouts_Profile_Period_Currency");
 
-                    b.ToTable("DEVELOPER_PAYOUTS");
+                    b.ToTable("DEVELOPER_PAYOUTS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.DeveloperProfile", b =>
@@ -1145,7 +1142,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("DEVELOPER_PROFILES");
+                    b.ToTable("DEVELOPER_PROFILES", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.MarketplaceCommissionSettings", b =>
@@ -1199,7 +1196,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.ToTable("MARKETPLACE_COMMISSION_SETTINGS");
+                    b.ToTable("MARKETPLACE_COMMISSION_SETTINGS", "MARKETPLACE");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppCategoryMapping", b =>

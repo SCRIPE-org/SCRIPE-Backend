@@ -17,7 +17,8 @@ namespace Analytics.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("ANALYTICS")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -111,7 +112,7 @@ namespace Analytics.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("ANALYTICS_DAILY_METRICS");
+                    b.ToTable("ANALYTICS_DAILY_METRICS", "ANALYTICS");
                 });
 
             modelBuilder.Entity("Analytics.Domain.Entities.AnalyticsEvent", b =>
@@ -230,7 +231,7 @@ namespace Analytics.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "EventName", "OccurredAt");
 
-                    b.ToTable("ANALYTICS_EVENTS");
+                    b.ToTable("ANALYTICS_EVENTS", "ANALYTICS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -251,12 +252,9 @@ namespace Analytics.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_ANALYTICS_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "ANALYTICS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -296,12 +294,9 @@ namespace Analytics.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_ANALYTICS_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "ANALYTICS");
                 });
 #pragma warning restore 612, 618
         }

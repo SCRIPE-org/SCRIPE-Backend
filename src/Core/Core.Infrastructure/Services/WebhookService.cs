@@ -143,7 +143,7 @@ public sealed class WebhookService : IWebhookService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error dispatching webhook to {SubId}", sub.Id);
+                _logger.LogWarning("Error dispatching webhook to {SubId}: {Reason}", sub.Id, ex.Message);
             }
         }
     }

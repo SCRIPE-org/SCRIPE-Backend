@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
+using System;
 
 namespace PartyKernel.Application.Commands;
 
@@ -16,34 +17,30 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
 {
     private readonly IPartyOrganizationRepository _repository;
     private readonly IPartyRepository _partyRepository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdatePartyOrganizationCommandHandler(
         IPartyOrganizationRepository repository,
         IPartyRepository partyRepository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer)
     {
         _repository = repository;
         _partyRepository = partyRepository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
     }
 
     public async Task<Result> Handle(UpdatePartyOrganizationCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]);
         }
-        var id = decrypted.Value;
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
@@ -67,19 +64,40 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
                 "Only a party of type Organization can have a PartyOrganization record.");
         }
 
+        if (request.PartyId != entity.PartyId)
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, "An Organization profile cannot be reassigned to another Party.");
+        }
+
+        if (!MatchesCurrentVersion(party.RowVersion, request.RowVersion))
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict,
+                "The Party was changed after it was read. Reload the profile and retry the update.");
+        }
+
         // Pre-empt the DB's real unique index on PartyId (PartyOrganizationConfiguration.cs)
         // with a clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         // Excludes this entity's own id so re-saving the same PartyId isn't a false conflict.
-        if (await _repository.PartyIdExistsAsync(request.PartyId, entity.Id, ct))
+        if (await _repository.PartyIdExistsAsync(
+                request.PartyId,
+                entity.TenantId ?? Guid.Empty,
+                entity.Id,
+                ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyOrganization"));
         }
 
-        entity.PartyId = request.PartyId;
         entity.LegalName = request.LegalName;
         entity.TaxId = request.TaxId;
+        party.AdvanceRowVersion();
 
-        await _unitOfWork.SaveChangesAsync(ct);
-        return Result.Success();
+        var outcome = await _unitOfWork.SavePartyUpdateChangesAsync(ct);
+        return outcome == PartyUpdateSaveOutcome.Saved
+            ? Result.Success()
+            : Error.Conflict(ErrorCodes.ConcurrencyConflict,
+                "The Party was changed by another update. Reload the profile and retry.");
     }
+
+    private static bool MatchesCurrentVersion(byte[]? current, byte[]? requested) =>
+        requested is null || current is not null && current.AsSpan().SequenceEqual(requested);
 }

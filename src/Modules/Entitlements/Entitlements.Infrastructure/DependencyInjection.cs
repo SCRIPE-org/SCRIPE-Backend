@@ -16,6 +16,7 @@ using Entitlements.Infrastructure.BackgroundJobs;
 using Entitlements.Infrastructure.Payment;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
+using Entitlements.Infrastructure.Persistence.Seeding;
 using Entitlements.Infrastructure.Services;
 using Entitlements.Infrastructure.Providers;
 using Core.Application.Abstractions.Seeding;
@@ -374,6 +375,9 @@ public static class DependencyInjection
         services.AddSingleton<EntitlementsStartupSeeder>();
         services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<EntitlementsStartupSeeder>());
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EntitlementsStartupSeeder>());
+
+        // Register Entitlements Dev Data Seeder
+        services.AddSingleton<IModuleDevDataSeeder, EntitlementsDevDataSeeder>();
 
         // Register module-level permission, menu, and feature providers (discovered by DatabaseSeeder / FeatureSeeder)
         services.AddSingleton<IModulePermissionProvider, EntitlementsPermissionProvider>();

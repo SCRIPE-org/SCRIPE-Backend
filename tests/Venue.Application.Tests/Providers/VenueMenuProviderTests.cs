@@ -26,22 +26,45 @@ public sealed class VenueMenuProviderTests
     public void GetMenuItems_ContainsAllCoreOperationalRoutes()
     {
         var items = _sut.GetMenuItems();
-        var allItems = items.SelectMany(i => (i.Children ?? (IReadOnlyList<MenuItemDefinition>)Array.Empty<MenuItemDefinition>()).Prepend(i)).ToList();
 
-
-        // Groups exist
+        // 5 Groups exist
+        items.Should().HaveCount(5);
         items.Should().Contain(i => i.Slug == "venue-group-operations");
-        items.Should().Contain(i => i.Slug == "venue-group-facilities");
+        items.Should().Contain(i => i.Slug == "venue-group-spaces");
         items.Should().Contain(i => i.Slug == "venue-group-commercial");
+        items.Should().Contain(i => i.Slug == "venue-group-analytics");
         items.Should().Contain(i => i.Slug == "venue-group-settings");
 
         var allChildren = items.SelectMany(i => i.Children ?? Array.Empty<MenuItemDefinition>()).ToList();
-        allChildren.Should().Contain(i => i.Route == "/venue" && i.Slug == "venue-dashboard");
+        allChildren.Should().HaveCount(18);
 
-        // Commercial items must map to their real permission resources, not venue-dashboard
+        // Core operational routes
+        allChildren.Should().Contain(i => i.Route == "/venue" && i.Slug == "venue-dashboard");
+        allChildren.Should().Contain(i => i.Route == "/venue/calendar" && i.Slug == "venue-calendar");
+        allChildren.Should().Contain(i => i.Route == "/venue/bookings/new" && i.Slug == "venue-booking-create");
+        allChildren.Should().Contain(i => i.Route == "/venue/attention" && i.Slug == "venue-attention");
+        allChildren.Should().Contain(i => i.Route == "/venue/customers" && i.Slug == "venue-customers");
+
+        // Spaces routes
+        allChildren.Should().Contain(i => i.Route == "/venue/resources" && i.Slug == "venue-resources");
+        allChildren.Should().Contain(i => i.Route == "/venue/facilities" && i.Slug == "venue-facilities");
+        allChildren.Should().Contain(i => i.Route == "/venue/availability" && i.Slug == "venue-availability");
+        allChildren.Should().Contain(i => i.Route == "/venue/resource-profiles" && i.Slug == "venue-resource-profiles");
+        allChildren.Should().Contain(i => i.Route == "/venue/resource-builder" && i.Slug == "venue-resource-builder");
+
+        // Commercial items must map to their real permission resources
         allChildren.First(i => i.Slug == "venue-pricing").Resource.Should().Be("catalog-pricing.view-commercials");
         allChildren.First(i => i.Slug == "venue-receivables").Resource.Should().Be("finance.receivables");
         allChildren.First(i => i.Slug == "venue-payments").Resource.Should().Be("finance.payments");
         allChildren.First(i => i.Slug == "venue-resource-profiles").Resource.Should().Be("facility-resource-profiles");
+
+        // Analytics & Reports
+        allChildren.First(i => i.Slug == "venue-reports").Resource.Should().Be("venue-reports");
+        allChildren.Should().Contain(i => i.Route == "/venue/reports" && i.Slug == "venue-reports");
+
+        // Settings
+        allChildren.Should().Contain(i => i.Route == "/venue/venue-setup" && i.Slug == "venue-setup");
+        allChildren.Should().Contain(i => i.Route == "/venue/sites" && i.Slug == "venue-sites");
+        allChildren.Should().Contain(i => i.Route == "/venue/settings" && i.Slug == "venue-settings");
     }
 }

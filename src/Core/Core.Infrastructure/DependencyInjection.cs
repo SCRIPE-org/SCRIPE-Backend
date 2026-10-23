@@ -49,6 +49,7 @@ public static class DependencyInjection
         // Register AuditableEntityInterceptor as SINGLETON
         // Safe because it resolves scoped IAuditService lazily via IServiceScopeFactory per invocation
         services.AddSingleton<AuditableEntityInterceptor>();
+        services.AddSingleton<AuditableEntityTransactionInterceptor>();
 
         // Register ID Encryption Service
         services.Configure<IdEncryptionOptions>(
@@ -76,6 +77,9 @@ public static class DependencyInjection
 
         // Register Export Service (Excel, PDF, CSV)
         services.AddSingleton<IExportService, AuditExportService>();
+
+        // Register Sequence Generator (for autoSequencePattern entity fields)
+        services.AddSingleton<ISequenceGenerator, SequenceGenerator>();
 
         // NOTE: IAuditLogRepository is NOT registered here.
         // It depends on IAuditDbContext (only available in Identity module).
@@ -270,9 +274,9 @@ public static class DependencyInjection
             }
             else
             {
-                // Fallback to memory if Redis connection not configured
-                services.AddMemoryCache();
-                services.AddSingleton<ICacheService, MemoryCacheService>();
+                throw new InvalidOperationException(
+                    "Cache:Mode is Redis, but Cache:RedisConnectionString is not configured. " +
+                    "Refusing to silently downgrade distributed cache operations to process-local memory.");
             }
         }
         else
@@ -403,7 +407,8 @@ public static class DependencyInjection
 
         // ── Outbox Pattern ──
         services.AddSingleton<OutboxContextRegistry>();
-        services.AddHostedService<OutboxTableInitializer>();
+        services.AddSingleton<OutboxTableInitializer>();
+        services.AddHostedService<OutboxTableInitializer>(sp => sp.GetRequiredService<OutboxTableInitializer>());
         services.AddScoped<OutboxProcessorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();
@@ -442,6 +447,7 @@ public static class DependencyInjection
 
         // ── Module Registry ──
         services.AddSingleton<ModuleRegistry>();
+        services.AddSingleton<DevDataSeederRunner>();
 
         // Register Deployment Mode Validator (Workstream 1)
         services.AddHostedService<DeploymentModeValidator>();

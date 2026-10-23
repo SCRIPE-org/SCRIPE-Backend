@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions.Seeding;
+using Core.Application.Abstractions.Seeding;
 
 namespace Hrms.Infrastructure.Providers;
 
@@ -39,14 +39,14 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
     private static IEnumerable<PermissionDefinition> GetStaffCorePermissions() =>
         new List<PermissionDefinition>
         {
-            // â”€â”€ Staff Members â”€â”€
+            // ── Staff Members ──
             new(
                 Resource: "staff-members",
                 Action: "view",
                 DescriptionEn: "View Staff Members records and their information.",
-                DescriptionAr: "Ø¹Ø±Ø¶ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ† ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ø§.",
+                DescriptionAr: "عرض سجلات الموظفون ومعلوماتها.",
                 NameEn: "View Staff Members",
-                NameAr: "Ø¹Ø±Ø¶ Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ†",
+                NameAr: "عرض الموظفون",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -54,9 +54,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-members",
                 Action: "create",
                 DescriptionEn: "Create new Staff Members records.",
-                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ† Ø¬Ø¯ÙŠØ¯Ø©.",
+                DescriptionAr: "إنشاء سجلات الموظفون جديدة.",
                 NameEn: "Create Staff Members",
-                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ†",
+                NameAr: "إنشاء الموظفون",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -64,9 +64,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-members",
                 Action: "update",
                 DescriptionEn: "Update existing Staff Members records.",
-                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ† Ø§Ù„Ø­Ø§Ù„ÙŠØ©.",
+                DescriptionAr: "تعديل سجلات الموظفون الحالية.",
                 NameEn: "Update Staff Members",
-                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ†",
+                NameAr: "تعديل الموظفون",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -74,21 +74,21 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-members",
                 Action: "delete",
                 DescriptionEn: "Delete Staff Members records (soft delete).",
-                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ† (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
+                DescriptionAr: "حذف سجلات الموظفون (حذف مؤقت).",
                 NameEn: "Delete Staff Members",
-                NameAr: "Ø­Ø°Ù Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ†",
+                NameAr: "حذف الموظفون",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
 
-            // â”€â”€ Employment Records â”€â”€
+            // ── Employment Records ──
             new(
                 Resource: "employment-records",
                 Action: "view",
                 DescriptionEn: "View Employment Records records and their information.",
-                DescriptionAr: "Ø¹Ø±Ø¶ Ø³Ø¬Ù„Ø§Øª Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªÙˆØ¸ÙŠÙ ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ø§.",
+                DescriptionAr: "عرض سجلات سجلات التوظيف ومعلوماتها.",
                 NameEn: "View Employment Records",
-                NameAr: "Ø¹Ø±Ø¶ Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªÙˆØ¸ÙŠÙ",
+                NameAr: "عرض سجلات التوظيف",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -96,9 +96,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "employment-records",
                 Action: "create",
                 DescriptionEn: "Create new Employment Records records.",
-                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªÙˆØ¸ÙŠÙ Ø¬Ø¯ÙŠØ¯Ø©.",
+                DescriptionAr: "إنشاء سجلات سجلات التوظيف جديدة.",
                 NameEn: "Create Employment Records",
-                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªÙˆØ¸ÙŠÙ",
+                NameAr: "إنشاء سجلات التوظيف",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -106,9 +106,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "employment-records",
                 Action: "update",
                 DescriptionEn: "Update existing Employment Records records.",
-                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ Ø³Ø¬Ù„Ø§Øª Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªÙˆØ¸ÙŠÙ Ø§Ù„Ø­Ø§Ù„ÙŠØ©.",
+                DescriptionAr: "تعديل سجلات سجلات التوظيف الحالية.",
                 NameEn: "Update Employment Records",
-                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªÙˆØ¸ÙŠÙ",
+                NameAr: "تعديل سجلات التوظيف",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -116,21 +116,21 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "employment-records",
                 Action: "delete",
                 DescriptionEn: "Delete Employment Records records (soft delete).",
-                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„Ø§Øª Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªÙˆØ¸ÙŠÙ (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
+                DescriptionAr: "حذف سجلات سجلات التوظيف (حذف مؤقت).",
                 NameEn: "Delete Employment Records",
-                NameAr: "Ø­Ø°Ù Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªÙˆØ¸ÙŠÙ",
+                NameAr: "حذف سجلات التوظيف",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
 
-            // â”€â”€ Staff Assignments â”€â”€
+            // ── Staff Assignments ──
             new(
                 Resource: "staff-assignments",
                 Action: "view",
                 DescriptionEn: "View Staff Assignments records and their information.",
-                DescriptionAr: "Ø¹Ø±Ø¶ Ø³Ø¬Ù„Ø§Øª ØªÙƒÙ„ÙŠÙØ§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ø§.",
+                DescriptionAr: "عرض سجلات تكليفات الموظفين ومعلوماتها.",
                 NameEn: "View Staff Assignments",
-                NameAr: "Ø¹Ø±Ø¶ ØªÙƒÙ„ÙŠÙØ§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
+                NameAr: "عرض تكليفات الموظفين",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -138,9 +138,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-assignments",
                 Action: "create",
                 DescriptionEn: "Create new Staff Assignments records.",
-                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª ØªÙƒÙ„ÙŠÙØ§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† Ø¬Ø¯ÙŠØ¯Ø©.",
+                DescriptionAr: "إنشاء سجلات تكليفات الموظفين جديدة.",
                 NameEn: "Create Staff Assignments",
-                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ ØªÙƒÙ„ÙŠÙØ§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
+                NameAr: "إنشاء تكليفات الموظفين",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -148,9 +148,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-assignments",
                 Action: "update",
                 DescriptionEn: "Update existing Staff Assignments records.",
-                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ Ø³Ø¬Ù„Ø§Øª ØªÙƒÙ„ÙŠÙØ§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† Ø§Ù„Ø­Ø§Ù„ÙŠØ©.",
+                DescriptionAr: "تعديل سجلات تكليفات الموظفين الحالية.",
                 NameEn: "Update Staff Assignments",
-                NameAr: "ØªØ¹Ø¯ÙŠÙ„ ØªÙƒÙ„ÙŠÙØ§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
+                NameAr: "تعديل تكليفات الموظفين",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
@@ -158,9 +158,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "staff-assignments",
                 Action: "delete",
                 DescriptionEn: "Delete Staff Assignments records (soft delete).",
-                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„Ø§Øª ØªÙƒÙ„ÙŠÙØ§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
+                DescriptionAr: "حذف سجلات تكليفات الموظفين (حذف مؤقت).",
                 NameEn: "Delete Staff Assignments",
-                NameAr: "Ø­Ø°Ù ØªÙƒÙ„ÙŠÙØ§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ†",
+                NameAr: "حذف تكليفات الموظفين",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),

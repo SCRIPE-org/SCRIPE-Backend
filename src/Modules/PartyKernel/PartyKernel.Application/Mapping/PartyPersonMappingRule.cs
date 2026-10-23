@@ -39,10 +39,17 @@ public sealed class PartyPersonMappingRule : IDeclaredObjectMappingRule
         {
             return new PartyPersonListResponse(
                 _ids.Encrypt(entity.Id),
+                _ids.Encrypt(entity.PartyId),
                 entity.FirstName,
                 entity.LastName,
                 entity.DateOfBirth,
-                entity.IsMinor
+                entity.IsMinor,
+                entity.CreatedAt,
+                entity.FullName,
+                entity.GivenName,
+                entity.MiddleNames,
+                entity.FamilyName,
+                entity.ModifiedAt
             );
         }
 
@@ -50,13 +57,18 @@ public sealed class PartyPersonMappingRule : IDeclaredObjectMappingRule
         {
             return new PartyPersonResponse(
                 _ids.Encrypt(entity.Id),
-                entity.PartyId,
+                _ids.Encrypt(entity.PartyId),
                 entity.FirstName,
                 entity.LastName,
                 entity.DateOfBirth,
                 entity.IsMinor,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                entity.FullName,
+                entity.GivenName,
+                entity.MiddleNames,
+                entity.FamilyName,
+                _ids.Encrypt(entity.PartyId));
         }
 
         throw new InvalidOperationException(

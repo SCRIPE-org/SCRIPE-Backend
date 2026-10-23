@@ -1,6 +1,8 @@
 
 using Core.Infrastructure.Architecture;
+using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Seeding;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -41,6 +43,13 @@ public class EntitlementsStartupSeeder : IModuleSeeder, IHostedService
 
         try
         {
+            using (var scope = serviceProvider.CreateScope())
+            {
+                var context = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+                _logger.LogInformation("Applying pending Entitlements migrations...");
+                await context.Database.MigrateAsync(ct);
+            }
+
             _logger.LogInformation("Entitlements module startup: Seeding features...");
             await FeatureSeeder.SeedAsync(serviceProvider);
 

@@ -28,6 +28,7 @@ public class OAuthApplication : AuditableEntity<Guid>, ITenantAwareEntity
     /// BCrypt hash of the client_secret.
     /// Null for public clients (mobile apps, SPAs using PKCE).
     /// </summary>
+    [AuditRedacted]
     [MaxLength(500)]
     public string? ClientSecretHash { get; set; }
 
@@ -95,6 +96,7 @@ public class OAuthApplication : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>
     /// Optional public X.509 certificate of the SAML Service Provider for validating signed requests.
     /// </summary>
+    [AuditRedacted]
     public string? SamlSpCertificate { get; set; }
 
     // ═══════ OIDC/OAuth2 Specifics ═══════

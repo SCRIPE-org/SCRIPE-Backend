@@ -99,6 +99,7 @@ public static class DependencyInjection
         services.AddSingleton<ComplianceStartupSeeder>();
         services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<ComplianceStartupSeeder>());
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<ComplianceStartupSeeder>());
+        services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.ComplianceDevDataSeeder>();
 
         return services;
     }

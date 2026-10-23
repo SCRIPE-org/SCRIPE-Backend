@@ -13,6 +13,9 @@ public sealed record VenueProfileResponse(
     bool IsActive,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    string? SiteName = null
+    string? SiteName = null,
+    bool EnableGuestExperience = false,
+    bool ExposeCancellationToGuests = false,
+    byte[]? RowVersion = null
 );
 

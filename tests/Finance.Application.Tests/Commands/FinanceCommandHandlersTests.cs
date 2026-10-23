@@ -7,6 +7,7 @@ using Finance.Application.Commands;
 using Finance.Application.DTOs;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Finance.Application.Tests.Commands;
@@ -75,6 +76,47 @@ public sealed class FinanceCommandHandlersTests
         capturedLines.Should().ContainSingle();
         capturedLines[0].InvoiceId.Should().Be(capturedInvoice.Id);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public Task IssueInvoice_RejectsLineInputExceedingFinanceStorageScale() =>
+        AssertInvoiceAmountRejected(quantity: 1m, unitAmount: 12.34567m);
+
+    [Fact]
+    public Task IssueInvoice_RejectsUnrepresentableDerivedLineTotal() =>
+        AssertInvoiceAmountRejected(quantity: 0.0001m, unitAmount: 0.0001m);
+
+    private async Task AssertInvoiceAmountRejected(decimal quantity, decimal unitAmount)
+    {
+        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
+            "customer", "payer", null, null, null, null, "USD", null, null, null,
+            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, quantity, unitAmount, 0m, 0m)]),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.Range);
+        await _invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task IssueInvoice_ConcurrentReservationInvoiceReturnsOperationConflict()
+    {
+        _ids.TryDecrypt("reservation").Returns(Guid.NewGuid());
+        var uniqueViolation = new DbUpdateException("The reservation already has an invoice.");
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceNumber).Returns(false);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceReservation).Returns(true);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(uniqueViolation));
+
+        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
+            "customer", "payer", "reservation", null, null, null, "USD", null, null, null,
+            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, 1m, 20m, 0m, 0m)]), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        _unitOfWork.Received(1).IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceNumber);
+        _unitOfWork.Received(1).IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceReservation);
     }
 
     [Fact]
@@ -164,6 +206,132 @@ public sealed class FinanceCommandHandlersTests
     }
 
     [Fact]
+    public async Task RecordPayment_RejectsAmountThatWouldBeRoundedByFinanceStorage()
+    {
+        var result = await CreatePaymentHandler().Handle(
+            ValidPaymentCommand() with { Amount = 12.34567m }, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _payments.DidNotReceive().GetByIdempotencyKeyAsync(
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPayment_ConcurrentUniqueWinnerDiscardsFailedTrackedPaymentBeforeReplay()
+    {
+        var winner = new RecordedPayment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 50m,
+            Method = PaymentMethod.Cash,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "payment-key",
+            ExternalReference = "receipt",
+            Reason = "cash desk",
+            RecordedAtUtc = DateTime.UtcNow,
+        };
+        var uniqueViolation = new DbUpdateException("Unique payment key was committed by a concurrent request.");
+        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+            .Returns((RecordedPayment?)null, winner);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(uniqueViolation));
+
+        var result = await CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.WasIdempotentReplay.Should().BeTrue();
+        result.Value.Id.Should().Be($"encrypted-{winner.Id}");
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
+        await _payments.Received(2).GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPayment_UnknownPersistenceFailurePropagatesAfterDiscardingFailedTrackedPayment()
+    {
+        var persistenceFailure = new DbUpdateException("Unclassified persistence failure.");
+        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+            .Returns((RecordedPayment?)null);
+        _unitOfWork.IsUniqueConstraintViolation(persistenceFailure, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(false);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(persistenceFailure));
+
+        var act = () => CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+
+        await act.Should().ThrowAsync<DbUpdateException>();
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
+    }
+
+    [Fact]
+    public async Task RecordPayment_UniqueViolationWithoutIdempotencyWinnerPropagatesOriginalFailure()
+    {
+        var uniqueViolation = new DbUpdateException("An unrelated unique constraint was violated.");
+        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+            .Returns((RecordedPayment?)null);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(uniqueViolation));
+
+        var act = () => CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+
+        var thrown = await act.Should().ThrowAsync<DbUpdateException>().WithMessage(uniqueViolation.Message);
+        thrown.Which.Should().BeSameAs(uniqueViolation);
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
+        await _payments.Received(2).GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPayment_UniqueViolationWithDifferentPayloadWinnerReturnsConflict()
+    {
+        var winner = new RecordedPayment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 49m,
+            Method = PaymentMethod.Cash,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "payment-key",
+            ExternalReference = "receipt",
+            Reason = "cash desk",
+            RecordedAtUtc = DateTime.UtcNow,
+        };
+        var uniqueViolation = new DbUpdateException("A competing payment won the idempotency key.");
+        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+            .Returns((RecordedPayment?)null, winner);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(uniqueViolation));
+
+        var result = await CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
+        await _payments.Received(2).GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPayment_CancelledSaveDiscardsFailedTrackedPaymentAndRemainsCancelled()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        var ct = cancellation.Token;
+        _payments.GetByIdempotencyKeyAsync("payment-key", ct).Returns((RecordedPayment?)null);
+        _unitOfWork.SaveChangesAsync(ct).Returns(Task.FromCanceled<int>(ct));
+
+        var act = () => CreatePaymentHandler().Handle(ValidPaymentCommand(), ct);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
+    }
+
+    [Fact]
     public async Task RecordPayment_FailsClosedWhenResourceLinkedRecordHasNoScopedProfile()
     {
         _ids.TryDecrypt("resource").Returns(Guid.NewGuid());
@@ -174,6 +342,18 @@ public sealed class FinanceCommandHandlersTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
         await _payments.DidNotReceive().AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AllocatePayment_RejectsAmountThatWouldBeRoundedByFinanceStorage()
+    {
+        var result = await CreateAllocationHandler().Handle(
+            new AllocatePaymentCommand("payment", "invoice", 12.34567m, "allocation-key"),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _payments.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -227,6 +407,75 @@ public sealed class FinanceCommandHandlersTests
         captured!.Amount.Should().Be(40m);
         captured.IdempotencyKey.Should().Be("allocation-key");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(40, true)]
+    [InlineData(41, false)]
+    public async Task AllocatePayment_ResolvesConcurrentSameKeyWinnerAfterConcurrencyConflict(
+        int attemptedAmount,
+        bool expectedReplay)
+    {
+        var paymentId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        _ids.TryDecrypt("payment").Returns(paymentId);
+        _ids.TryDecrypt("invoice").Returns(invoiceId);
+        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
+        {
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 100m,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
+        });
+        _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(new CustomerInvoice
+        {
+            Id = invoiceId,
+            TenantId = _tenantId,
+            InvoiceNumber = "INV-1",
+            CurrencyCode = "USD",
+            TotalAmount = 100m,
+            CustomerPartyId = _customerId,
+            PayerPartyId = _payerId,
+            IssuedAtUtc = DateTime.UtcNow,
+        });
+
+        var winner = new PaymentAllocation
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PaymentId = paymentId,
+            InvoiceId = invoiceId,
+            Amount = 40m,
+            AllocatedAtUtc = DateTime.UtcNow,
+            IdempotencyKey = "allocation-key",
+        };
+        _allocations.GetByIdempotencyKeyAsync("allocation-key", Arg.Any<CancellationToken>())
+            .Returns((PaymentAllocation?)null, winner);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(new DbUpdateConcurrencyException("Concurrent winner committed.")));
+
+        var result = await CreateAllocationHandler().Handle(
+            new AllocatePaymentCommand("payment", "invoice", attemptedAmount, "allocation-key"),
+            CancellationToken.None);
+
+        if (expectedReplay)
+        {
+            result.IsSuccess.Should().BeTrue();
+            result.Value.WasIdempotentReplay.Should().BeTrue();
+            result.Value.Id.Should().Be(_ids.Encrypt(winner.Id));
+        }
+        else
+        {
+            result.IsFailure.Should().BeTrue();
+            result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        }
+
+        await _allocations.Received(2).GetByIdempotencyKeyAsync("allocation-key", Arg.Any<CancellationToken>());
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
     }
 
     [Fact]
@@ -299,9 +548,115 @@ public sealed class FinanceCommandHandlersTests
 
         _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>()).Returns(captured);
         var replay = await CreateReceiptHandler().Handle(
-            new IssuePaymentReceiptCommand("payment", "receipt-key", "ignored"), CancellationToken.None);
+            new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"), CancellationToken.None);
         replay.IsSuccess.Should().BeTrue();
         replay.Value.WasIdempotentReplay.Should().BeTrue();
+
+        var changedPayload = await CreateReceiptHandler().Handle(
+            new IssuePaymentReceiptCommand("payment", "receipt-key", "different notes"), CancellationToken.None);
+        changedPayload.IsSuccess.Should().BeFalse();
+        changedPayload.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+    }
+
+    [Fact]
+    public async Task IssueReceipt_UniqueViolationWithoutIdempotencyWinnerPropagatesOriginalFailure()
+    {
+        var paymentId = Guid.NewGuid();
+        _ids.TryDecrypt("payment").Returns(paymentId);
+        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
+        {
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 50m,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
+        });
+        _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
+            .Returns((PaymentReceipt?)null);
+        var uniqueViolation = new DbUpdateException("An unrelated receipt-number constraint was violated.");
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.PaymentReceiptIdempotencyKey).Returns(false);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(uniqueViolation));
+
+        var act = () => CreateReceiptHandler().Handle(
+            new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"),
+            CancellationToken.None);
+
+        var thrown = await act.Should().ThrowAsync<DbUpdateException>().WithMessage(uniqueViolation.Message);
+        thrown.Which.Should().BeSameAs(uniqueViolation);
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
+    }
+
+    [Theory]
+    [InlineData("cash acknowledgement", true)]
+    [InlineData("changed notes", false)]
+    public async Task IssueReceipt_UniqueViolationWithWinnerReplaysOnlyMatchingPayload(
+        string winningNotes,
+        bool expectedReplay)
+    {
+        var paymentId = Guid.NewGuid();
+        _ids.TryDecrypt("payment").Returns(paymentId);
+        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
+        {
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 50m,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
+        });
+        var winner = new PaymentReceipt
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            RecordedPaymentId = paymentId,
+            ReceiptNumber = "REC-1",
+            IdempotencyKey = "receipt-key",
+            IssuedAtUtc = DateTime.UtcNow,
+            AcknowledgementNotes = winningNotes,
+        };
+        var uniqueViolation = new DbUpdateException("A competing receipt won the idempotency key.");
+        _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
+            .Returns((PaymentReceipt?)null, winner);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.PaymentReceiptIdempotencyKey).Returns(true);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(uniqueViolation));
+
+        var result = await CreateReceiptHandler().Handle(
+            new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"),
+            CancellationToken.None);
+
+        if (expectedReplay)
+        {
+            result.IsSuccess.Should().BeTrue();
+            result.Value.WasIdempotentReplay.Should().BeTrue();
+            result.Value.Id.Should().Be(_ids.Encrypt(winner.Id));
+        }
+        else
+        {
+            result.IsFailure.Should().BeTrue();
+            result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        }
+
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
+        await _receipts.Received(2).GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Refund_RejectsAmountThatWouldBeRoundedByFinanceStorage()
+    {
+        var result = await CreateRefundHandler().Handle(
+            new RefundPaymentCommand("payment", "invoice", 12.34567m, "refund-key", "reason", null),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _payments.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -358,6 +713,102 @@ public sealed class FinanceCommandHandlersTests
         invoice.Status.Should().Be(InvoiceStatus.PartiallyPaid);
         payment.Version.Should().Be(2);
         invoice.Version.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(40, true, true)]
+    [InlineData(41, true, false)]
+    [InlineData(40, false, false)]
+    public async Task Refund_ResolvesConcurrentSameKeyWinnerAfterConcurrencyFailure(
+        int attemptedAmount,
+        bool winnerExists,
+        bool expectedReplay)
+    {
+        var paymentId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        _ids.TryDecrypt("payment").Returns(paymentId);
+        _ids.TryDecrypt("invoice").Returns(invoiceId);
+        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
+        {
+            Id = paymentId,
+            TenantId = _tenantId,
+            PaymentNumber = "PAY-1",
+            CurrencyCode = "USD",
+            Amount = 100m,
+            AllocatedAmount = 100m,
+            Status = PaymentStatus.Allocated,
+            PayerPartyId = _payerId,
+            IdempotencyKey = "origin",
+            RecordedAtUtc = DateTime.UtcNow,
+        });
+        _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(new CustomerInvoice
+        {
+            Id = invoiceId,
+            TenantId = _tenantId,
+            InvoiceNumber = "INV-1",
+            CurrencyCode = "USD",
+            TotalAmount = 100m,
+            PaidAmount = 100m,
+            Status = InvoiceStatus.Paid,
+            CustomerPartyId = _customerId,
+            PayerPartyId = _payerId,
+            IssuedAtUtc = DateTime.UtcNow,
+        });
+        _allocations.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
+            .Returns(100m);
+        _refunds.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
+            .Returns(0m);
+        var winner = new PaymentRefund
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            RecordedPaymentId = paymentId,
+            CustomerInvoiceId = invoiceId,
+            CurrencyCode = "USD",
+            Amount = 40m,
+            IdempotencyKey = "refund-key",
+            Reason = "Service not delivered",
+            ExternalReference = "bank-ref",
+            RefundedAtUtc = DateTime.UtcNow,
+        };
+        if (winnerExists)
+        {
+            _refunds.GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>())
+                .Returns((PaymentRefund?)null, winner);
+        }
+        else
+        {
+            _refunds.GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>())
+                .Returns((PaymentRefund?)null);
+        }
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<int>(new DbUpdateConcurrencyException("Concurrent refund won.")));
+
+        var result = await CreateRefundHandler().Handle(
+            new RefundPaymentCommand(
+                "payment", "invoice", attemptedAmount, "refund-key", "Service not delivered", "bank-ref"),
+            CancellationToken.None);
+
+        if (expectedReplay)
+        {
+            result.IsSuccess.Should().BeTrue();
+            result.Value.WasIdempotentReplay.Should().BeTrue();
+            result.Value.Id.Should().Be(_ids.Encrypt(winner.Id));
+        }
+        else if (winnerExists)
+        {
+            result.IsFailure.Should().BeTrue();
+            result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        }
+        else
+        {
+            result.IsFailure.Should().BeTrue();
+            result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        }
+
+        _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
+        await _refunds.Received(2)
+            .GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>());
     }
 
     [Fact]

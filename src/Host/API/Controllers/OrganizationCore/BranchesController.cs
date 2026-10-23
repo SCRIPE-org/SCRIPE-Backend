@@ -52,6 +52,19 @@ public class BranchesController : ControllerBase
     }
 
     /// <summary>
+    /// Backfill one bounded batch of versioned branch search keys. Repeat until the result is zero.
+    /// Restricted in the handler to platform operators; this is an explicit maintenance action.
+    /// </summary>
+    [HttpPost("search-index/backfill")]
+    public async Task<IActionResult> BackfillSearchIndex(
+        [FromQuery] int batchSize = 200,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new BackfillBranchSearchNamesCommand(batchSize), ct);
+        return result.IsSuccess ? Ok(new { updated = result.Value }) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Get branch by ID
     /// </summary>
     [HttpGet("{id}")]

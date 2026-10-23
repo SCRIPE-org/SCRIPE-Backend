@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -18,7 +18,7 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IFacilityOperationsUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ISiteReader _siteReader;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
@@ -28,7 +28,7 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
     public CreateVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
-        IFacilityOperationsUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ISiteReader siteReader,
         ILocalizer localizer,
         ICurrentUser currentUser,
@@ -117,6 +117,8 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
                 Name = request.Name,
                 Description = request.Description,
                 IsActive = true,
+                EnableGuestExperience = request.EnableGuestExperience ?? false,
+                ExposeCancellationToGuests = request.ExposeCancellationToGuests ?? false,
             };
 
             await _repository.AddAsync(entity, ct);

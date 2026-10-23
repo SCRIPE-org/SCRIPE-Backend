@@ -242,7 +242,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     public async Task SweepOrphan_ShouldSoftDeleteFieldDefinitionTwin_ForARealSoftDeletedCustomFieldWithANonDeletedTwin()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = DefinitionEditor(tenantId);
+        var currentUser = PlatformMaintenanceUser(tenantId);
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, "legacy_orphan", "Legacy Orphan", CustomFieldValueType.Text);
@@ -285,7 +285,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     public async Task RepairSync_ShouldResyncARealStaleTwin_ToMatchTheLiveCustomFieldsCurrentState()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = DefinitionEditor(tenantId);
+        var currentUser = PlatformMaintenanceUser(tenantId);
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, "role", "Role", CustomFieldValueType.Select, options: "Old1\nOld2");
@@ -496,15 +496,15 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
 
     /// <summary>
     /// The caller the definition-editing tests run as. Grants nothing: neither
-    /// CreateCustomFieldCommandHandler (IsGlobal is false in every command here) nor
-    /// UpdateCustomFieldCommandHandler performs a handler-level authorization check --
-    /// update is gated by the controller's <c>[PermissionRequired("custom-fields.update")]</c>
-    /// attribute instead, which no handler-level test can exercise.
+    /// CreateCustomFieldCommandHandler (IsGlobal is false in every command here) does not
+    /// require this permission. UpdateCustomFieldCommandHandler checks
+    /// <c>custom-fields.update</c> itself, matching the endpoint policy.
     /// </summary>
     private static FakeCurrentUser DefinitionEditor(Guid? tenantId) =>
         FakeCurrentUser.Authenticated()
             .WithUsername("definition-dual-write-integration-test")
-            .ForTenant(tenantId);
+            .ForTenant(tenantId)
+            .WithPermissions("custom-fields.update");
 
     /// <summary>
     /// The elevated caller the sweep and repair tests run as. Both

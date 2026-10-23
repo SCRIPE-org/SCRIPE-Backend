@@ -6,6 +6,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 
 namespace Core.Application.Tests.Behaviors;
 
@@ -70,6 +71,19 @@ public sealed class DomainExceptionHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Conflict);
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+    }
+
+    [Fact]
+    public async Task Send_CommandWithValueThrowingEfConcurrency_ReturnsRetryableConflict_NotThrow()
+    {
+        await using var provider = BuildProvider();
+        var sender = provider.GetRequiredService<ISender>();
+
+        var result = await sender.Send(new ThrowingValueCommand(nameof(DbUpdateConcurrencyException)));
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
     }
 
     [Fact]
@@ -211,6 +225,7 @@ public sealed class DomainExceptionHandlerTests
             nameof(UnauthorizedAccessException) => new UnauthorizedAccessException("not allowed"),
             nameof(ArgumentException) => new ArgumentException("bad argument"),
             nameof(InvalidOperationException) => new InvalidOperationException("bad state"),
+            nameof(DbUpdateConcurrencyException) => new DbUpdateConcurrencyException("concurrent update"),
             nameof(NotSupportedException) => new NotSupportedException("unmapped"),
             _ => throw new ArgumentOutOfRangeException(nameof(name)),
         };

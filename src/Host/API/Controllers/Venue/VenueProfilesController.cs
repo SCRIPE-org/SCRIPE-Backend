@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -81,10 +81,12 @@ public class VenueProfilesController : ControllerBase
           CancellationToken ct = default)
     {
         var command = new CreateVenueProfileCommand(
-        request.SiteId,
-        request.Code,
-        request.Name,
-        request.Description
+            request.SiteId,
+            request.Code,
+            request.Name,
+            request.Description,
+            request.EnableGuestExperience,
+            request.ExposeCancellationToGuests
         );
 
         var result = await _mediator.Send(command, ct);
@@ -110,12 +112,17 @@ public class VenueProfilesController : ControllerBase
           CancellationToken ct = default)
     {
         var command = new UpdateVenueProfileCommand(
-        id,
-        request.Code,
-        request.Name,
-        request.Description,
-        request.IsActive ?? true
-        );
+            id,
+            request.Code,
+            request.Name,
+            request.Description,
+            request.IsActive ?? true,
+            request.EnableGuestExperience,
+            request.ExposeCancellationToGuests
+        )
+        {
+            RowVersion = request.RowVersion
+        };
 
         var result = await _mediator.Send(command, ct);
 

@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<Core.Domain.Abstractions.IMessageTemplateRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateRepository>();
         services.AddScoped<Communication.Domain.Interfaces.IMessageTemplateVersionRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateVersionRepository>();
         services.AddScoped<Core.Domain.Abstractions.ISentEmailLogRepository, Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository>();
+        services.AddScoped<Communication.Domain.Interfaces.ICommunicationEmailRetryRepository, Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository>();
         services.AddScoped<Communication.Domain.Interfaces.ISentSmsLogRepository, Communication.Infrastructure.Persistence.Repositories.SentSmsLogRepository>();
         services.AddScoped<Communication.Domain.Interfaces.IChannelConfigurationRepository, Communication.Infrastructure.Persistence.Repositories.ChannelConfigurationRepository>();
         services.AddScoped<Communication.Domain.Interfaces.IDeliveryAttemptRepository, Communication.Infrastructure.Persistence.Repositories.DeliveryAttemptRepository>();
@@ -124,6 +125,7 @@ public static class DependencyInjection
         services.AddSingleton<CommunicationModuleSeeder>();
         services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<CommunicationModuleSeeder>());
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<CommunicationModuleSeeder>());
+        services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.CommunicationDevDataSeeder>();
 
         // Register permission, menu, and feature providers (auto-discovered by DatabaseSeeder/FeatureSeeder at startup)
         services.AddSingleton<IModulePermissionProvider, CommunicationPermissionProvider>();

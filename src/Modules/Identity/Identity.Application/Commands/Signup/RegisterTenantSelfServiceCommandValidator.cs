@@ -9,6 +9,8 @@ public sealed class RegisterTenantSelfServiceCommandValidator : AbstractValidato
 {
     public RegisterTenantSelfServiceCommandValidator()
     {
-        // Specific rules were not generated
+        RuleFor(x => x.EditionId)
+            .NotEmpty()
+            .WithMessage("EditionId is required for self-service signup.");
     }
 }

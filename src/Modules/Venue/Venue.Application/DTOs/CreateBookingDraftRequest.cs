@@ -2,7 +2,7 @@
 
 namespace Venue.Application.DTOs;
 
-/// <summary>Request DTO for creating a booking draft (T01) — the entry point of a Reservation's lifecycle.</summary>
+/// <summary>Request DTO for T01; the optional key preserves legacy clients while enabling durable replay for keyed callers.</summary>
 /// <summary>
 /// Represents the CreateBookingDraftRequest type.
 /// </summary>
@@ -13,5 +13,6 @@ public sealed record CreateBookingDraftRequest(
     string? PayerPartyId,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
-    int Quantity
+    int Quantity,
+    string? IdempotencyKey = null
 );

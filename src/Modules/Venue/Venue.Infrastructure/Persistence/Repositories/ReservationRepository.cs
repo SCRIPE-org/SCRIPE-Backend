@@ -168,9 +168,34 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
             );
         }
 
-        return await DbSet
+        var affected = await DbSet
             .Where(e => e.Id == reservationId && e.Status == from)
             .ExecuteUpdateAsync(setters => setters.SetProperty(e => e.Status, to), ct);
+
+        if (affected > 0)
+        {
+            // ExecuteUpdate bypasses the change tracker. SQL Server also advances the generated
+            // RowVersion, so a later SaveChanges on the already-tracked aggregate would otherwise
+            // fail with a false concurrency conflict. Refresh only the token: reloading the full
+            // entity would move its tracked Status before callers reapply the domain transition.
+            var trackedReservation = Context.ChangeTracker
+                .Entries<Entity>()
+                .FirstOrDefault(entry => entry.Entity.Id == reservationId);
+            if (trackedReservation is not null)
+            {
+                var rowVersion = await DbSet
+                    .AsNoTracking()
+                    .Where(entity => entity.Id == reservationId)
+                    .Select(entity => entity.RowVersion)
+                    .SingleAsync(ct);
+                var rowVersionProperty = trackedReservation.Property(entity => entity.RowVersion);
+                rowVersionProperty.CurrentValue = rowVersion;
+                rowVersionProperty.OriginalValue = rowVersion;
+                rowVersionProperty.IsModified = false;
+            }
+        }
+
+        return affected;
     }
 
     public async Task<int> TryBindPriceSnapshotAsync(

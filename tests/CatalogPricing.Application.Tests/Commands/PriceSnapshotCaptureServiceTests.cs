@@ -2,13 +2,70 @@ using CatalogPricing.Application.Abstractions;
 using CatalogPricing.Application.Services;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Domain.Interfaces;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Core.Application.Common;
 using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Tests.Commands;
 
 public sealed class PriceSnapshotCaptureServiceTests
 {
+    [Fact]
+    public async Task CapturePending_NormalizesKeyAndConflictsWhenReplayIntentChanges()
+    {
+        var tenantId = Guid.NewGuid();
+        var quoteId = Guid.NewGuid();
+        var reservationId = Guid.NewGuid();
+        var resourceId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var startUtc = DateTime.UtcNow.AddDays(1);
+        var endUtc = startUtc.AddHours(1);
+        var snapshots = Substitute.For<IPriceSnapshotRepository>();
+        snapshots.GetByCaptureIdempotencyKeyAsync(tenantId, "capture-key", Arg.Any<CancellationToken>())
+            .Returns(new PriceSnapshot
+            {
+                TenantId = tenantId,
+                PriceQuoteId = quoteId,
+                ReservationId = reservationId,
+                ResourceId = resourceId,
+                PayerPartyId = Guid.NewGuid(),
+                Quantity = 1,
+                RequestedStartUtc = startUtc,
+                RequestedEndUtc = endUtc,
+            });
+
+        var service = new PriceSnapshotCaptureService(
+            Substitute.For<IPriceQuoteRepository>(),
+            Substitute.For<IPriceQuoteLineRepository>(),
+            snapshots,
+            Substitute.For<IPriceSnapshotLineRepository>(),
+            Substitute.For<IResourceRentalOfferingRepository>(),
+            Substitute.For<IOfferingRepository>(),
+            Substitute.For<ICatalogPricingUnitOfWork>(),
+            Substitute.For<ILocalizer>(),
+            Substitute.For<ILogger<PriceSnapshotCaptureService>>());
+
+        var result = await service.CapturePendingAsync(new PriceSnapshotCaptureRequest(
+            tenantId,
+            quoteId,
+            reservationId,
+            resourceId,
+            payerId,
+            1,
+            startUtc,
+            endUtc,
+            "  capture-key  ",
+            null));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorCodes.OperationConflict, result.Error.Code);
+        await snapshots.Received(1).GetByCaptureIdempotencyKeyAsync(
+            tenantId,
+            "capture-key",
+            Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task MarkBound_AdvancesSnapshotAndQuoteTogetherOnlyAfterRsbConfirmation()
     {

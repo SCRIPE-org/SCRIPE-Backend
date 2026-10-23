@@ -75,6 +75,7 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity
     /// OAuth2 client_secret, AES encrypted at rest.
     /// NEVER returned to the frontend — only used server-side during token exchange.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(500)]
     public string? ClientSecretEncrypted { get; set; }
 
@@ -108,6 +109,7 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>
     /// The external SAML Identity Provider's public X.509 certificate for validating signatures.
     /// </summary>
+    [AuditRedacted]
     public string? SamlCertificate { get; set; }
 
     // ═══════ Claim Mapping ═══════

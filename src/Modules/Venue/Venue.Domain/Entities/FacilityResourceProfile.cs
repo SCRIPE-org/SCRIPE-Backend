@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Venue.Domain.Entities;
@@ -11,9 +11,12 @@ namespace Venue.Domain.Entities;
 /// references this profile by id only (cross-module, no FK — validated fail-closed via
 /// <c>IFacilityResourceProfileReader</c>).
 /// </summary>
-public class FacilityResourceProfile : AuditableEntity<Guid>, ITenantAwareEntity
+public class FacilityResourceProfile : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVersion
 {
     public Guid? TenantId { get; set; }
+
+    /// <summary>Optimistic concurrency token.</summary>
+    public byte[] RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
     public Guid FacilityId { get; set; }
 
@@ -33,6 +36,4 @@ public class FacilityResourceProfile : AuditableEntity<Guid>, ITenantAwareEntity
 
     public virtual ICollection<FacilityResourceUsageType> UsageTypes { get; set; } = new List<FacilityResourceUsageType>();
 
-    [Timestamp]
-    public byte[] RowVersion { get; set; } = [];
 }

@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Services;
 using AwesomeAssertions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -37,15 +38,27 @@ public class IdentityUserLookupProviderTests
 
     /// <summary>
     /// The scope the registry hands down. Unlike the Hrms and PartyKernel providers, this one PUSHES it
-    /// into the repository, because <see cref="IUserRepository.GetPagedAsync"/> already takes an
+    /// into the repository, because <see cref="IUserRepository.GetLookupPagedAsync"/> accepts an
     /// <c>accessibleTenantIds</c> list -- so the page and the total count are computed over the right
     /// set in SQL rather than trimmed afterwards.
     /// </summary>
     private static readonly EntityLookupScope Scope = EntityLookupScope.ForTenants([TenantId]);
+    private const string UserResource = "users";
 
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
 
-    private IdentityUserLookupProvider Provider() => new(_users);
+    public IdentityUserLookupProviderTests()
+    {
+        _restrictedFields.GetRestrictedFieldsAsync(UserResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+    }
+
+    private IdentityUserLookupProvider Provider() => new(_users, _restrictedFields);
+
+    private void Restrict(params string[] fields) =>
+        _restrictedFields.GetRestrictedFieldsAsync(UserResource, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
 
     private static User MakeUser(string? first, string? last, string username = "auser") =>
         new()
@@ -59,10 +72,45 @@ public class IdentityUserLookupProviderTests
         };
 
     private void Paged(params User[] items) =>
-        _users.GetPagedAsync(
+        _users.GetLookupPagedAsync(
                 Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
-                Arg.Any<bool?>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<User>)items, items.Length));
+
+    [Theory]
+    [InlineData(nameof(User.Email))]
+    [InlineData(nameof(User.FirstName))]
+    [InlineData(nameof(User.Username))]
+    [InlineData(nameof(User.IsActive))]
+    public async Task Search_fails_closed_before_matching_or_counting_restricted_fields(string field)
+    {
+        Restrict(field);
+        Paged(MakeUser("Protected", "User"));
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(IdentityUserLookupProvider.UserKey, "protected", 1, 20),
+            Scope,
+            default);
+
+        page.Items.Should().BeEmpty();
+        page.TotalCount.Should().Be(0);
+        await _users.DidNotReceive().GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
+            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Resolve_does_not_return_a_label_when_a_projected_user_field_is_restricted()
+    {
+        Restrict(nameof(User.FirstName));
+        var user = MakeUser("Protected", "User");
+        _users.GetLookupByIdAsync(user.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(user);
+
+        var row = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
+
+        row.Should().BeNull();
+        await _users.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public void It_handles_only_identity_user()
@@ -82,8 +130,8 @@ public class IdentityUserLookupProviderTests
         await Provider().SearchAsync(
             new EntityLookupRequest(IdentityUserLookupProvider.UserKey, "sar", 2, 15), Scope, default);
 
-        await _users.Received(1).GetPagedAsync(
-            2, 15, "sar", Arg.Any<bool?>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        await _users.Received(1).GetLookupPagedAsync(
+            2, 15, "sar", Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -98,26 +146,23 @@ public class IdentityUserLookupProviderTests
         await Provider().SearchAsync(
             new EntityLookupRequest(IdentityUserLookupProvider.UserKey, null, 1, 20), Scope, default);
 
-        await _users.Received(1).GetPagedAsync(
+        await _users.Received(1).GetLookupPagedAsync(
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
-            isActive: null, accessibleTenantIds: Arg.Any<IReadOnlyList<Guid>?>(),
-            ct: Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task It_pushes_the_scopes_tenant_ids_into_the_repository()
     {
-        // The accuracy half of the seam's contract. The registry would drop out-of-scope rows anyway,
-        // but a page trimmed after the fact carries a TotalCount computed over the wrong set. This
-        // provider can avoid that, so it must: it is the same parameter GetUsersQueryHandler fills from
-        // IDataScopeService, which is exactly why the picker and the users screen now agree.
+        // The repository-level scope protects count and page boundaries. The registry rejects a
+        // contradictory out-of-scope page rather than returning its untrusted count.
         Paged(MakeUser("Sara", "Nabil"));
 
         await Provider().SearchAsync(
             new EntityLookupRequest(IdentityUserLookupProvider.UserKey, null, 1, 20), Scope, default);
 
-        await _users.Received(1).GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
+        await _users.Received(1).GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
             Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.Count == 1 && ids[0] == TenantId),
             Arg.Any<CancellationToken>());
     }
@@ -125,17 +170,16 @@ public class IdentityUserLookupProviderTests
     [Fact]
     public async Task A_platform_principal_pushes_no_tenant_restriction_at_all()
     {
-        // Null means "no tenant restriction" to that repository, the same meaning it has in
-        // GetUsersQueryHandler. Sending an empty list instead would return zero users to a platform
-        // admin, and sending the caller's own tenant would be a fabrication.
+        // Null is the registry's platform-wide scope token. Users are tenant-owned and cannot be
+        // returned from platform scope; the owning repository interprets this as an empty lookup.
         Paged(MakeUser("Sara", "Nabil"));
 
         await Provider().SearchAsync(
             new EntityLookupRequest(IdentityUserLookupProvider.UserKey, null, 1, 20),
             EntityLookupScope.PlatformWide, default);
 
-        await _users.Received(1).GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
+        await _users.Received(1).GetLookupPagedAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
             accessibleTenantIds: null, ct: Arg.Any<CancellationToken>());
     }
 
@@ -158,7 +202,7 @@ public class IdentityUserLookupProviderTests
     public async Task Resolve_reports_the_tenant_that_owns_the_row_too()
     {
         var user = MakeUser("Sara", "Nabil");
-        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _users.GetLookupByIdAsync(user.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(user);
 
         var row = await Provider().ResolveAsync(
             IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
@@ -170,11 +214,11 @@ public class IdentityUserLookupProviderTests
     public async Task Resolve_reads_through_the_same_repository_and_projects_the_same_shape()
     {
         var user = MakeUser("Sara", "Nabil", "snabil");
-        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _users.GetLookupByIdAsync(user.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(user);
 
         var item = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
 
-        await _users.Received(1).GetByIdAsync(user.Id, Arg.Any<CancellationToken>());
+        await _users.Received(1).GetLookupByIdAsync(user.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
         item.Should().NotBeNull();
         item!.Item.DisplayName.Should().Be("Sara Nabil");
         item.Item.Secondary.Should().Be("snabil");
@@ -183,7 +227,7 @@ public class IdentityUserLookupProviderTests
     [Fact]
     public async Task Resolve_returns_null_when_the_repository_does_not_return_the_row()
     {
-        _users.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((User?)null);
+        _users.GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns((User?)null);
 
         var item = await Provider().ResolveAsync(
             IdentityUserLookupProvider.UserKey, Guid.NewGuid(), Scope, default);
@@ -200,7 +244,7 @@ public class IdentityUserLookupProviderTests
         var item = await Provider().ResolveAsync("identity.admin", Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
-        await _users.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _users.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -210,7 +254,7 @@ public class IdentityUserLookupProviderTests
         // address to every holder of users.view.
         var user = MakeUser("Sara", "Nabil", "snabil");
         user.Email = "sara.nabil@example.test";
-        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _users.GetLookupByIdAsync(user.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(user);
 
         var item = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
 
@@ -224,7 +268,7 @@ public class IdentityUserLookupProviderTests
         // Unlike the staff and party providers, which go straight to the id: a username is
         // non-nullable and is what the person logs in with, so it is a strictly better last resort.
         var user = MakeUser("", "   ", "snabil");
-        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _users.GetLookupByIdAsync(user.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(user);
 
         var item = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
 
@@ -254,7 +298,7 @@ public class IdentityUserLookupProviderTests
         // hardcoded true, or a LockoutEnd-derived value, would silently misreport.
         var user = MakeUser("Sara", "Nabil");
         user.IsActive = false;
-        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _users.GetLookupByIdAsync(user.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(user);
 
         var item = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
 
@@ -271,7 +315,7 @@ public class IdentityUserLookupProviderTests
         // IdentityAdminLookupProvider applies to Admin.LockoutEnd.
         var user = MakeUser("Sara", "Nabil");
         user.LockoutEnd = DateTime.UtcNow.AddHours(1);
-        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _users.GetLookupByIdAsync(user.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(user);
 
         var item = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
 

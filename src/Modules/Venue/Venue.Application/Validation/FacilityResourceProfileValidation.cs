@@ -1,4 +1,4 @@
-﻿using Core.Application.Common;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
 using Venue.Application.DTOs;
@@ -83,8 +83,16 @@ public static class FacilityResourceProfileValidation
     private const int MaxUsageTypesPerProfile = 50;
 
     public static Result<List<FacilityResourceUsageType>> BuildUsageTypes(
-        IReadOnlyList<UsageTypeInput> inputs, ILocalizer l)
+        IReadOnlyList<UsageTypeInput>? inputs, ILocalizer l)
     {
+        if (inputs == null || inputs.Count == 0)
+        {
+            return new List<FacilityResourceUsageType>
+            {
+                new() { Code = "STANDARD", Label = "Standard Match" }
+            };
+        }
+
         if (inputs.Count > MaxUsageTypesPerProfile)
         {
             return Error.Validation(

@@ -17,6 +17,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("finance")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -40,12 +41,9 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_finance_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "finance");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_finance_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.CustomerInvoice", b =>
@@ -257,7 +252,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
-                    b.ToTable("customer_invoices");
+                    b.ToTable("customer_invoices", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.CustomerInvoiceAdjustment", b =>
@@ -348,7 +343,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "CustomerInvoiceId", "AdjustedAtUtc");
 
-                    b.ToTable("customer_invoice_adjustments");
+                    b.ToTable("customer_invoice_adjustments", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.CustomerInvoiceLine", b =>
@@ -456,7 +451,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "InvoiceId", "SortOrder");
 
-                    b.ToTable("customer_invoice_lines");
+                    b.ToTable("customer_invoice_lines", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.PaymentAllocation", b =>
@@ -545,7 +540,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "PaymentId");
 
-                    b.ToTable("payment_allocations");
+                    b.ToTable("payment_allocations", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.PaymentReceipt", b =>
@@ -637,7 +632,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "RecordedPaymentId");
 
-                    b.ToTable("payment_receipts");
+                    b.ToTable("payment_receipts", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.PaymentRefund", b =>
@@ -744,7 +739,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "RecordedPaymentId", "CustomerInvoiceId");
 
-                    b.ToTable("payment_refunds");
+                    b.ToTable("payment_refunds", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.RecordedPayment", b =>
@@ -889,7 +884,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
-                    b.ToTable("recorded_payments");
+                    b.ToTable("recorded_payments", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.CustomerInvoiceAdjustment", b =>

@@ -4,6 +4,7 @@ using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Queries.Features.GetGroupedFeatures;
 
@@ -32,7 +33,7 @@ public sealed class GetGroupedFeaturesQueryHandler
     {
         var allFeatures = await _repository.GetAllActiveAsync(ct);
 
-        IEnumerable<Entitlements.Domain.Entities.Feature> filtered = allFeatures;
+        IEnumerable<Feature> filtered = allFeatures.Where(f => f.IsVisibleInUI);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

@@ -17,7 +17,8 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("plugins")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -40,12 +41,9 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_plugins_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("InboxMessages", "plugins");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_plugins_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OutboxMessages", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginApiKey", b =>
@@ -172,7 +167,7 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PluginInstallationId", "TenantId");
 
-                    b.ToTable("PluginApiKeys", (string)null);
+                    b.ToTable("PluginApiKeys", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginDataStore", b =>
@@ -256,7 +251,7 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                     b.HasIndex("PluginInstallationId", "Namespace", "Key")
                         .IsUnique();
 
-                    b.ToTable("PluginDataStores", (string)null);
+                    b.ToTable("PluginDataStores", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginDefinition", b =>
@@ -413,7 +408,7 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Tier");
 
-                    b.ToTable("PluginDefinitions", (string)null);
+                    b.ToTable("PluginDefinitions", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginExecutionLog", b =>
@@ -507,7 +502,7 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PluginInstallationId", "ExecutedAt");
 
-                    b.ToTable("PluginExecutionLogs", (string)null);
+                    b.ToTable("PluginExecutionLogs", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginInstallation", b =>
@@ -607,7 +602,7 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "PluginDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("PluginInstallations", (string)null);
+                    b.ToTable("PluginInstallations", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginPermissionGrant", b =>
@@ -679,7 +674,7 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                     b.HasIndex("PluginInstallationId", "Permission")
                         .IsUnique();
 
-                    b.ToTable("PluginPermissionGrants", (string)null);
+                    b.ToTable("PluginPermissionGrants", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginVersion", b =>
@@ -767,7 +762,7 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                     b.HasIndex("PluginDefinitionId", "Version")
                         .IsUnique();
 
-                    b.ToTable("PluginVersions", (string)null);
+                    b.ToTable("PluginVersions", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginWebhookSubscription", b =>
@@ -840,7 +835,7 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PluginInstallationId", "EventType");
 
-                    b.ToTable("PluginWebhookSubscriptions", (string)null);
+                    b.ToTable("PluginWebhookSubscriptions", "plugins");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginApiKey", b =>
