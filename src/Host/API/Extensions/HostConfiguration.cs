@@ -1,4 +1,3 @@
-
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace API.Extensions;
@@ -64,7 +63,9 @@ public static class HostConfiguration
             builder.Configuration.LoadDotEnvFile($".env.{envName.ToLowerInvariant()}");
         }
 
+        builder.Configuration.AddEnvironmentVariables();
         builder.Configuration.AddEnvironmentVariables(brandingEnvPrefix);
+
         if (builder.Environment.IsDevelopment())
         {
             builder.Configuration.AddUserSecrets<Program>(optional: true);
@@ -79,29 +80,42 @@ public static class HostConfiguration
         Core.Infrastructure.Observability.ScripeDiagnostics.Initialize(brandingServiceName, brandingMetricsPrefix);
     }
 
-    private static bool HasDotEnvFile(string fileName)
+    private static string? ResolveDotEnvFilePath(string fileName)
     {
-        var filePath = System.IO.Path.Combine(System.AppContext.BaseDirectory, fileName);
-        if (System.IO.File.Exists(filePath)) return true;
+        var candidates = new List<string>
+        {
+            System.IO.Path.Combine(System.AppContext.BaseDirectory, fileName),
+            System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), fileName),
+        };
 
-        filePath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), fileName);
-        return System.IO.File.Exists(filePath);
+        try
+        {
+            var dir = new System.IO.DirectoryInfo(System.IO.Directory.GetCurrentDirectory());
+            for (int i = 0; i < 3 && dir?.Parent != null; i++)
+            {
+                candidates.Add(System.IO.Path.Combine(dir.Parent.FullName, fileName));
+                dir = dir.Parent;
+            }
+        }
+        catch
+        {
+            // Ignore path traversal errors
+        }
+
+        return candidates.FirstOrDefault(System.IO.File.Exists);
     }
+
+    private static bool HasDotEnvFile(string fileName) => ResolveDotEnvFilePath(fileName) != null;
 
     private static void LoadDotEnvFile(this IConfigurationBuilder configBuilder, string fileName)
     {
-        var filePath = System.IO.Path.Combine(System.AppContext.BaseDirectory, fileName);
-        if (!System.IO.File.Exists(filePath))
-        {
-            filePath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), fileName);
-        }
-
-        if (!System.IO.File.Exists(filePath)) return;
+        var filePath = ResolveDotEnvFilePath(fileName);
+        if (filePath == null) return;
 
         try
         {
             var lines = System.IO.File.ReadAllLines(filePath);
-            var dict = new System.Collections.Generic.Dictionary<string, string?>();
+            var dict = new System.Collections.Generic.Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
             foreach (var line in lines)
             {
                 var trimmed = line.Trim();
@@ -123,6 +137,16 @@ public static class HostConfiguration
 
                 var configKey = key.Replace("__", ":");
                 dict[configKey] = val;
+
+                if (key.Equals("CACHE_MODE", StringComparison.OrdinalIgnoreCase))
+                {
+                    dict["Cache:Mode"] = val;
+                }
+                else if (key.Equals("REDIS_CONNECTION_STRING", StringComparison.OrdinalIgnoreCase) ||
+                         key.Equals("CACHE_REDIS_CONNECTION_STRING", StringComparison.OrdinalIgnoreCase))
+                {
+                    dict["Cache:RedisConnectionString"] = val;
+                }
             }
 
             configBuilder.AddInMemoryCollection(dict);
