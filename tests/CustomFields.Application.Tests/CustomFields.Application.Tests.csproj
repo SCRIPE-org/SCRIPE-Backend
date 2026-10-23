@@ -20,7 +20,7 @@
     <!-- Test-only, in-process EF provider (no Docker/external DB) used to exercise the real
          EF configurations (tenant filter) rather than only mocking ICustomFieldRepository.
          Version matches the other EF packages in this repo. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.12" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.13" />
   </ItemGroup>
 
   <ItemGroup>
