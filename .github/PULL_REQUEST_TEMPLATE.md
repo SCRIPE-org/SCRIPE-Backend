@@ -30,5 +30,5 @@ Closes #<!-- Issue Number -->
 ## 🧪 Verification Evidence
 
 ```shell
-dotnet test SCRIPE-Backend.sln --configuration Release
+dotnet test SCRIPE-Backend.slnx --configuration Release
 ```

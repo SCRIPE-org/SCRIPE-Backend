@@ -14,7 +14,7 @@
 | HTTP Person detail authorization + FLS | `dotnet test tests/API.IntegrationTests/API.IntegrationTests.csproj --no-restore -c Release --filter FullyQualifiedName~PartyIdentityAuthorizationHttpTests --verbosity minimal` | PASS — 11 passed, 0 failed. The real API host verifies anonymous 401, missing permission 403, unrestricted 200, restricted 200, foreign-tenant 404 mapping, encrypted Party ID, and null projection of restricted raw PartyId/DOB/IsMinor. Mediator is a test boundary; the foreign-tenant handler itself is tested against SQLite query filters. |
 | Legacy Person detail route | `GET /api/v1/party-people/{encryptedPersonId}` | PASS — the previous empty 404 was a test URL mismatch: the app-wide `SlugifyParameterTransformer` converts `[controller]` to `party-people`, not `PartyPeople`. `[Resource("party-people")]` now aligns the authorization FLS filter with the seeded permission resource. |
 | PostgreSQL / SQL Server / Oracle runtime | No database opened; no migration generated/applied | NOT_RUN — this follow-up makes no schema change. |
-| Full backend solution build | `dotnet build SCRIPE-Backend.sln --no-restore -c Release --verbosity minimal` | PASS — solution build succeeded, 0 warnings, 0 errors (2:22). |
+| Full backend solution build | `dotnet build SCRIPE-Backend.slnx --no-restore -c Release --verbosity minimal` | PASS — solution build succeeded, 0 warnings, 0 errors (2:22). |
 
 ## Security behavior confirmed in source
 

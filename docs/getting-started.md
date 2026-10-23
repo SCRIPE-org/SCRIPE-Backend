@@ -25,7 +25,7 @@ git clone <repository-url>
 cd SCRIPE-Backend
 ```
 
-Open `SCRIPE-Backend.sln` in your IDE.
+Open `SCRIPE-Backend.slnx` in your IDE.
 
 ### 2. Configure Database
 
