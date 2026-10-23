@@ -28,7 +28,8 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
             SortOrder: 3,
             ColorHue: 270,
             ColorChroma: 0.22,
-            HomeRoute: "/entitlements/invoices",             // Tenant context: only invoices visible
+            ContextScope: WorkspaceContextScope.PlatformOnly,
+            HomeRoute: "/entitlements/billing-hub",             // Platform-only workspace
             PlatformHomeRoute: "/entitlements/billing-hub" // Platform context: billing hub
         );
 
@@ -63,7 +64,8 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Route: "/entitlements/invoices",
                         Icon: "Receipt",
                         SortOrder: 2,
-                        Resource: "invoices"
+                        Resource: "invoices",
+                        RequiresPlatformContext: true
                     ),
                     new(
                         Slug: "revenue-analytics",

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Services;
@@ -35,14 +35,14 @@ public class PartyPersonLookupProviderTests
         _people.GetPagedAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<PartyPerson>)items, items.Length));
 
-    private static PartyPerson Person(string first, string last) =>
+    private static PartyPerson Person(string first, string last, bool platformOwned = false) =>
         new()
         {
             Id = Guid.NewGuid(),
             PartyId = Guid.NewGuid(),
             FirstName = first,
             LastName = last,
-            TenantId = TenantId,
+            TenantId = platformOwned ? null : TenantId,
         };
 
     [Fact]
@@ -61,6 +61,26 @@ public class PartyPersonLookupProviderTests
             new EntityLookupRequest(PartyPersonLookupProvider.PartyPersonKey, "sar", 2, 15), Scope, default);
 
         await _people.Received(1).GetPagedAsync(2, 15, "sar", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task It_projectsCanonicalFullNameWhenLegacyStructuredColumnsAreNull()
+    {
+        var person = new PartyPerson
+        {
+            Id = Guid.NewGuid(),
+            PartyId = Guid.NewGuid(),
+            TenantId = TenantId,
+            FullName = "أحمد",
+            FirstName = null,
+            LastName = null
+        };
+        Returns(person);
+
+        var result = await Provider().SearchAsync(
+            new EntityLookupRequest(PartyPersonLookupProvider.PartyPersonKey, null, 1, 20), Scope, default);
+
+        result.Items.Should().ContainSingle().Which.Item.DisplayName.Should().Be("أحمد");
     }
 
     [Fact]
@@ -111,8 +131,7 @@ public class PartyPersonLookupProviderTests
     [Fact]
     public async Task A_platform_owned_person_is_reported_as_platform_owned()
     {
-        var platformPerson = Person("Platform", "Person");
-        platformPerson.TenantId = null;
+        var platformPerson = Person("Platform", "Person", platformOwned: true);
         Returns(platformPerson);
 
         var page = await Provider().SearchAsync(
@@ -124,8 +143,7 @@ public class PartyPersonLookupProviderTests
     [Fact]
     public async Task Resolve_reports_the_tenant_that_owns_the_row_too()
     {
-        var person = Person("Sara", "Hassan");
-        person.TenantId = null;
+        var person = Person("Sara", "Hassan", platformOwned: true);
         _people.GetByIdAsync(person.Id, Arg.Any<CancellationToken>()).Returns(person);
 
         var row = await Provider().ResolveAsync(
@@ -152,7 +170,7 @@ public class PartyPersonLookupProviderTests
     }
 
     [Fact]
-    public async Task A_row_with_no_usable_name_falls_back_to_its_id_rather_than_rendering_blank()
+    public async Task A_row_with_no_usable_name_uses_a_safe_label_without_exposing_its_id()
     {
         var person = new PartyPerson { Id = Guid.NewGuid(), PartyId = Guid.NewGuid(), FirstName = "", LastName = " " };
         Returns(person);
@@ -160,7 +178,9 @@ public class PartyPersonLookupProviderTests
         var page = await Provider().SearchAsync(
             new EntityLookupRequest(PartyPersonLookupProvider.PartyPersonKey, null, 1, 20), Scope, default);
 
-        page.Items.Should().ContainSingle().Which.Item.DisplayName.Should().Be(person.Id.ToString());
+        var label = page.Items.Should().ContainSingle().Which.Item.DisplayName;
+        label.Should().Be("Unnamed person");
+        label.Should().NotContain(person.Id.ToString());
     }
 
     [Fact]

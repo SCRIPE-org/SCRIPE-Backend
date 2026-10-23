@@ -28,11 +28,18 @@ public sealed class GetPartyRolesQueryHandler
         GetPartyRolesQuery request,
         CancellationToken ct)
     {
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            ct);
+        var (items, totalCount) = request.PartyId.HasValue
+            ? await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.PartyId,
+                ct)
+            : await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                ct);
 
         var dtos = _mapper.Map<List<PartyRoleListResponse>>(items);
         return new PagedResult<PartyRoleListResponse>(

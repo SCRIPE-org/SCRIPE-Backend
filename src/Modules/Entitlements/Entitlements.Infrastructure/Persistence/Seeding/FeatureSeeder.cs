@@ -54,7 +54,10 @@ public static class FeatureSeeder
 
         foreach (var def in featureDefs)
         {
-            var isInternal = def.Key == "Identity.AdminPoolMode" || def.Key == "Identity.TotalAdminPool" || def.Key == "Identity.TotalTenantPool";
+            var isInternal = def.Key == "Identity.AdminPoolMode"
+                || def.Key == "Identity.TotalAdminPool"
+                || def.Key == "Identity.TotalTenantPool"
+                || def.Key.StartsWith("Entitlements.", StringComparison.OrdinalIgnoreCase);
             var existing = await repo.GetByNameAsync(def.Key);
             if (existing != null)
             {

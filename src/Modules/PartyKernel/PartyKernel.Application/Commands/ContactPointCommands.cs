@@ -1,6 +1,9 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace PartyKernel.Application.Commands;
 
@@ -11,23 +14,35 @@ public sealed record CreateContactPointCommand(
 Guid PartyId,
 ContactPointType Type,
 string Value,
-bool IsPrimary
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+bool IsPrimary,
+string? IdempotencyKey = null
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
+    public string? KeyHash => string.IsNullOrWhiteSpace(IdempotencyKey) ? null : Hash(IdempotencyKey);
+    public string RequestHash => Hash(JsonSerializer.Serialize(new { PartyId, Type, Value, IsPrimary }));
+
+    /// <summary>
+    /// FLS write resource shared with the ContactPoints controller and permission seed. This is a
+    /// full insert: all fields are persisted, including CLR-default values, so any configured
+    /// restriction on this resource conservatively rejects the create.
+    /// </summary>
+    public string RestrictableResource => "contact-points";
+
+    private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }
 
 /// <summary>
 /// Update an existing contactPoint
 /// </summary>
 public sealed record UpdateContactPointCommand(
-    string Id,
+    Guid Id,
     Guid PartyId,
     ContactPointType Type,
     string Value,
     bool IsPrimary
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
@@ -37,17 +52,17 @@ public sealed record UpdateContactPointCommand(
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "contactpoints" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
-    /// <c>Value</c>, the actual contact detail (email/phone/etc) this record carries.
+    /// FLS write-path enforcement resource key shared with the ContactPoints permission seed.
+    /// This is a full-replacement command: every supplied field is assigned, including CLR-default
+    /// values, so any configured restriction on this resource must reject the whole update.
     /// </summary>
-    public string RestrictableResource => "contactpoints";
+    public string RestrictableResource => "contact-points";
 }
 
 /// <summary>
 /// Delete a contactPoint (soft delete)
 /// </summary>
-public sealed record DeleteContactPointCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteContactPointCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];

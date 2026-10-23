@@ -68,7 +68,7 @@ public sealed class TwilioSmsSender : ISmsSender
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send SMS to {PhoneNumber}", phoneNumber);
+            _logger.LogError("Failed to send SMS to {PhoneNumber}: {Reason}", phoneNumber, ex.Message);
             throw;
         }
     }

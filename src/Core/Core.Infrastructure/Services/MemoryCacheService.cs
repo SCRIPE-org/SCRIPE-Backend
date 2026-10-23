@@ -20,6 +20,10 @@ public sealed class MemoryCacheService : ICacheService
     // P0.5: Per-key lock to prevent cache stampede
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
 
+    // Keep the atomic-add lock set bounded while allowing unrelated keys to proceed concurrently.
+    private static readonly object[] AtomicAddLockStripes =
+        Enumerable.Range(0, 256).Select(static _ => new object()).ToArray();
+
     // P3.8: Max tracked keys — prevents unbounded growth in long-running processes
     private const int MaxTrackedKeys = 10_000;
 
@@ -42,6 +46,37 @@ public sealed class MemoryCacheService : ICacheService
         TimeSpan? expiration = null,
         CancellationToken ct = default
     )
+        where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        SetValue(key, value, expiration);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> TryAddAsync<T>(
+        string key,
+        T value,
+        TimeSpan? expiration = null,
+        CancellationToken ct = default
+    )
+        where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        var stripe = AtomicAddLockStripes[
+            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length];
+
+        lock (stripe)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (_cache.TryGetValue(key, out _))
+                return Task.FromResult(false);
+
+            SetValue(key, value, expiration);
+            return Task.FromResult(true);
+        }
+    }
+
+    private void SetValue<T>(string key, T value, TimeSpan? expiration)
         where T : class
     {
         var options = new MemoryCacheEntryOptions();
@@ -78,7 +113,6 @@ public sealed class MemoryCacheService : ICacheService
         }
 
         _logger.LogDebug("Cache set: {Key}", key);
-        return Task.CompletedTask;
     }
 
     public Task RemoveAsync(string key, CancellationToken ct = default)

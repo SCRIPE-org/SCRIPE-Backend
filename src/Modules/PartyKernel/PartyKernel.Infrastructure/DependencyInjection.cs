@@ -61,6 +61,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, PartyKernelModuleSeeder>();
+        services.AddSingleton<Core.Infrastructure.Architecture.IModuleDevDataSeeder, PartyKernel.Infrastructure.Persistence.Seeding.PartyKernelDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
@@ -70,10 +71,16 @@ public static class DependencyInjection
         services.AddSingleton<IModuleFeatureProvider, PartyKernelFeatureProvider>();
 
         services.AddScoped<IPartyRepository, PartyRepository>();
+        services.AddScoped<IPartyTenantUsageStore, PartyTenantUsageStore>();
+        services.AddScoped<IPartyIdentityAuditReader, PartyIdentityAuditReader>();
+        services.AddScoped<IPartyContactLookupReader, PartyContactLookupReader>();
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IPartyReader, PartyReader>();
         services.AddScoped<IPartyPersonRepository, PartyPersonRepository>();
+        services.AddScoped<IPartyPersonCreateReceiptRepository, PartyPersonCreateReceiptRepository>();
+        services.AddScoped<IPartyOrganizationCreateReceiptRepository, PartyOrganizationCreateReceiptRepository>();
+        services.AddScoped<IContactPointCreateReceiptRepository, ContactPointCreateReceiptRepository>();
         services.AddScoped<IPartyOrganizationRepository, PartyOrganizationRepository>();
         services.AddScoped<IPartyRoleRepository, PartyRoleRepository>();
         services.AddScoped<IContactPointRepository, ContactPointRepository>();

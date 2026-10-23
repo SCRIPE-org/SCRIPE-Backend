@@ -49,9 +49,15 @@ public class CommunicationModuleSeeder : IModuleSeeder, IHostedService
         }
     }
 
-    public Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
+    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        return SeedAsync(serviceProvider, ct);
+        await SeedAsync(serviceProvider, ct);
+        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
+            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+        if (devSeeder != null)
+        {
+            await devSeeder.SeedDevAsync(serviceProvider, ct);
+        }
     }
 
     // ─── IHostedService Implementation ───

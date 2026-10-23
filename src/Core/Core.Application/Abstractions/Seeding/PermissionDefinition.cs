@@ -1,4 +1,4 @@
-﻿namespace Core.Application.Abstractions.Seeding;
+namespace Core.Application.Abstractions.Seeding;
 
 /// <summary>
 /// Immutable definition of a single permission, provided by an IModulePermissionProvider.
@@ -31,5 +31,6 @@ public sealed record PermissionDefinition(
     string? Category = null,
     string? RequiredModule = null,
     string? RequiredFeature = null,
-    bool PlatformOnly = false
+    bool PlatformOnly = false,
+    IReadOnlyList<string>? DefaultRoles = null
 );

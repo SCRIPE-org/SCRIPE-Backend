@@ -50,6 +50,24 @@ public class UnitOfWork : IUnitOfWork
             await _context.SaveChangesAsync(ct);
             await _transaction.CommitAsync(ct);
         }
+        catch (Exception failure)
+        {
+            try
+            {
+                // A failed flush or commit still needs transaction-scoped cleanup. Use a
+                // non-cancelable token so request cancellation cannot skip rollback callbacks.
+                await _transaction.RollbackAsync(CancellationToken.None);
+            }
+            catch (Exception rollbackFailure)
+            {
+                throw new AggregateException(
+                    "Transaction commit failed and rollback cleanup also failed.",
+                    failure,
+                    rollbackFailure);
+            }
+
+            throw;
+        }
         finally
         {
             if (_transaction != null)
@@ -60,6 +78,8 @@ public class UnitOfWork : IUnitOfWork
         }
     }
 
+    /// <summary>Rolls back the active transaction even when the originating request was cancelled.</summary>
+    /// <param name="ct">The request token is ignored for cleanup so it cannot interrupt rollback.</param>
     public async Task RollbackTransactionAsync(CancellationToken ct = default)
     {
         if (_transaction == null)
@@ -69,7 +89,10 @@ public class UnitOfWork : IUnitOfWork
 
         try
         {
-            await _transaction.RollbackAsync(ct);
+            // Rollback is cleanup: a cancelled request must not cancel the rollback itself. In
+            // addition to reverting writes, completion raises EF's transaction interceptor event,
+            // which lets transaction-scoped audit state discard the rolled-back outbox rows.
+            await _transaction.RollbackAsync(CancellationToken.None);
         }
         finally
         {
@@ -90,11 +113,12 @@ public class UnitOfWork : IUnitOfWork
             try
             {
                 await operation(cancellationToken);
+                await _context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
             }
             catch
             {
-                await transaction.RollbackAsync(cancellationToken);
+                await transaction.RollbackAsync(CancellationToken.None);
                 throw;
             }
         }, ct);
@@ -112,12 +136,19 @@ public class UnitOfWork : IUnitOfWork
             try
             {
                 var result = await operation(cancellationToken);
+                if (result is Result res && !res.IsSuccess)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return result;
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return result;
             }
             catch
             {
-                await transaction.RollbackAsync(cancellationToken);
+                await transaction.RollbackAsync(CancellationToken.None);
                 throw;
             }
         }, ct);

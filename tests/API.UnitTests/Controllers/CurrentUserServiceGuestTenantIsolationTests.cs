@@ -1,0 +1,382 @@
+using System.Security.Claims;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Infrastructure.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+using Xunit;
+
+namespace API.UnitTests.Controllers;
+
+public sealed class CurrentUserServiceGuestTenantIsolationTests
+{
+    private readonly IHttpContextAccessor _httpContextAccessor = Substitute.For<IHttpContextAccessor>();
+    private readonly ILogger<CurrentUserService> _logger = Substitute.For<ILogger<CurrentUserService>>();
+    private readonly IIdEncryptionService _idEncryptionService = Substitute.For<IIdEncryptionService>();
+    private readonly IAdminPermissionCache _permissionCache = Substitute.For<IAdminPermissionCache>();
+
+    private readonly Guid _claimTenant = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private readonly Guid _guestTenant = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private readonly Guid _contextTenant = Guid.Parse("33333333-3333-3333-3333-333333333333");
+
+    [Fact]
+    public void TenantId_WhenAdminHasClaimTenant_PrioritizesClaimOverAmbientGuestTenant()
+    {
+        // Arrange
+        var context = new DefaultHttpContext();
+        context.Items["GuestTenantId"] = _guestTenant;
+
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+            new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("admin", "true"),
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var result = service.TenantId;
+
+        // Assert: Authenticated admin claim must NEVER be hijacked by ambient guest tenant
+        result.Should().Be(_claimTenant);
+    }
+
+    [Fact]
+    public void TenantId_WhenDrillDownContextTenantIsActive_PrioritizesDrillDownOverGuestTenant()
+    {
+        // Arrange
+        var context = new DefaultHttpContext();
+        context.Items["GuestTenantId"] = _guestTenant;
+        context.Request.Headers["X-Tenant-Context"] = "enc_tenant_333";
+
+        var adminId = Guid.NewGuid();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("admin", "true"),
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        _idEncryptionService.TryDecrypt("enc_tenant_333").Returns(_contextTenant);
+
+        // Grant drill_down permission
+        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tenants.drill_down" };
+        _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .Returns(x =>
+            {
+                x[1] = cachedPerms;
+                return true;
+            });
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var result = service.TenantId;
+
+        // Assert: Drill-down tenant takes highest priority
+        result.Should().Be(_contextTenant);
+    }
+
+    [Fact]
+    public void TenantId_WhenAnonymousGuest_ResolvesToGuestTenant()
+    {
+        // Arrange: Unauthenticated caller accessing guest booking portal
+        var context = new DefaultHttpContext();
+        context.Items["GuestTenantId"] = _guestTenant;
+        context.User = new ClaimsPrincipal(new ClaimsIdentity()); // Not authenticated
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var result = service.TenantId;
+
+        // Assert: Guest portal relies on verified GuestTenantId in HttpContext.Items
+        result.Should().Be(_guestTenant);
+    }
+
+    [Fact]
+    public void TenantId_WhenNoClaimsAndNoGuestTenant_ReturnsNull()
+    {
+        // Arrange: Completely anonymous caller
+        var context = new DefaultHttpContext();
+        context.User = new ClaimsPrincipal(new ClaimsIdentity());
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var result = service.TenantId;
+
+        // Assert
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public void TenantId_WhenPlatformSuperAdminHasNoTenantClaimAndNoDrillDown_DoesNotFallBackToFirstTenant_ReturnsNull()
+    {
+        // Arrange: Platform Super Admin with no claim tenant and no drill-down context
+        var context = new DefaultHttpContext();
+        var adminId = Guid.NewGuid();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.Name, "superadmin"),
+            new Claim("admin", "true"),
+            // No tenantId claim
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        // Configure default tenant in cache (which an implicit fallback would have picked up)
+        var firstTenant = Guid.Parse("99999999-9999-9999-9999-999999999999");
+        _permissionCache.TryGetCachedDefaultTenantId(out Arg.Any<Guid?>())
+            .Returns(x =>
+            {
+                x[0] = firstTenant;
+                return true;
+            });
+        _permissionCache.TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>>()!)
+            .Returns(x =>
+            {
+                x[1] = new List<string> { "SUPER_ADMIN" };
+                return true;
+            });
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var result = service.TenantId;
+
+        // Assert: MUST BE NULL. Platform Super Admin must NEVER implicitly fall back to the first tenant.
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public void TenantId_WhenAuthenticatedPlatformAdminHasNoClaimTenant_AndAmbientGuestTenantPresent_DoesNotUseGuestTenant_ReturnsNull()
+    {
+        // Arrange: Authenticated admin with no tenant claim, but ambient GuestTenantId exists in HttpContext
+        var context = new DefaultHttpContext();
+        context.Items["GuestTenantId"] = _guestTenant;
+
+        var adminId = Guid.NewGuid();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.Name, "platform_admin"),
+            new Claim("admin", "true"),
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var result = service.TenantId;
+
+        // Assert: Authenticated context must NEVER fall back to untrusted guest context
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public void TenantId_WhenDrillDownHeaderPresent_ButUserLacksDrillDownPermission_FailsClosed()
+    {
+        // Arrange: User attempts to drill down into another tenant without permission
+        var context = new DefaultHttpContext();
+        context.Request.Headers["X-Tenant-Context"] = "enc_unauthorized_target";
+
+        var adminId = Guid.NewGuid();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("admin", "true"),
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        // Permissions do NOT include tenants.drill_down
+        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "venue.view" };
+        _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .Returns(x =>
+            {
+                x[1] = cachedPerms;
+                return true;
+            });
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var result = service.TenantId;
+
+        // Assert: Must fail closed and return home claim tenant, NOT the target context tenant
+        result.Should().Be(_claimTenant);
+        _idEncryptionService.DidNotReceiveWithAnyArgs().TryDecrypt(default!);
+    }
+
+    [Fact]
+    public void TenantId_WhenDrillDownHeaderIsTamperedOrInvalid_FailsClosed()
+    {
+        // Arrange: User has drill_down permission, but header has invalid/tampered ciphertext
+        var context = new DefaultHttpContext();
+        context.Request.Headers["X-Tenant-Context"] = "corrupted_or_tampered_token";
+
+        var adminId = Guid.NewGuid();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("admin", "true"),
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tenants.drill_down" };
+        _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .Returns(x =>
+            {
+                x[1] = cachedPerms;
+                return true;
+            });
+
+        // Decryption fails / returns null
+        _idEncryptionService.TryDecrypt("corrupted_or_tampered_token").Returns((Guid?)null);
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var result = service.TenantId;
+
+        // Assert: Must fail closed and retain home claim tenant
+        result.Should().Be(_claimTenant);
+    }
+
+    [Fact]
+    public void CanAccessTenant_WhenAdminBelongsToTenantA_TargetIsTenantB_ReturnsFalse_FailsClosed()
+    {
+        // Arrange: Tenant A admin attempts to access Tenant B
+        var context = new DefaultHttpContext();
+        var adminId = Guid.NewGuid();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("admin", "true"),
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var canAccess = service.CanAccessTenant(Guid.NewGuid());
+
+        // Assert: Cross-tenant access must fail closed
+        canAccess.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanAccessTenant_WhenAnonymousGuestInTenantA_TargetIsTenantB_ReturnsFalse_FailsClosed()
+    {
+        // Arrange: Guest with session in Tenant A attempts to access Tenant B
+        var context = new DefaultHttpContext();
+        context.Items["GuestTenantId"] = _guestTenant;
+        context.User = new ClaimsPrincipal(new ClaimsIdentity());
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var canAccess = service.CanAccessTenant(Guid.NewGuid());
+
+        // Assert: Guest cannot access other tenants
+        canAccess.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanAccessTenant_WhenAnonymousWithoutSession_TargetIsAnyTenant_ReturnsFalse_FailsClosed()
+    {
+        // Arrange: Anonymous caller with no session
+        var context = new DefaultHttpContext();
+        context.User = new ClaimsPrincipal(new ClaimsIdentity());
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var canAccess = service.CanAccessTenant(_claimTenant);
+
+        // Assert
+        canAccess.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanAccessTenant_WhenTargetTenantIsNull_AndUserNotSystemProtectedAdmin_ReturnsFalse_FailsClosed()
+    {
+        // Arrange: Standard admin attempting system-level resource access (null tenant)
+        var context = new DefaultHttpContext();
+        var adminId = Guid.NewGuid();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("admin", "true"),
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        _permissionCache.TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .Returns(x =>
+            {
+                x[1] = false;
+                return true;
+            });
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var canAccess = service.CanAccessTenant(null);
+
+        // Assert: System-level access denied to regular admin
+        canAccess.Should().BeFalse();
+    }
+
+    [Fact]
+    public void HasPermissionForTenant_WhenUserHasBasePermission_ButDifferentTenant_ReturnsFalse_FailsClosed()
+    {
+        // Arrange: User has permission in Tenant A, but request targets Tenant B
+        var context = new DefaultHttpContext();
+        var adminId = Guid.NewGuid();
+        var otherTenant = Guid.NewGuid();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("admin", "true"),
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "venue.booking.create" };
+        _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .Returns(x =>
+            {
+                x[1] = cachedPerms;
+                return true;
+            });
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        // Act
+        var hasPermission = service.HasPermissionForTenant("venue.booking.create", otherTenant);
+
+        // Assert: Cross-tenant permission check must fail closed
+        hasPermission.Should().BeFalse();
+    }
+}

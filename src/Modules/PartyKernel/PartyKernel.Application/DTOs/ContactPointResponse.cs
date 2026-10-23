@@ -5,9 +5,9 @@ namespace PartyKernel.Application.DTOs;
 /// </summary>
 public sealed record ContactPointResponse(
 string Id,
-Guid PartyId,
+ string PartyId,
 string Type,
-string Value,
+ string? Value,
 bool IsPrimary,
 DateTime CreatedAt,
 DateTime? ModifiedAt

@@ -8,6 +8,7 @@ namespace Entitlements.Domain.Entities;
 public class PendingSignupSession : AuditableEntity<Guid>
 {
     /// <summary>Gateway checkout session/order ID (e.g. Stripe "cs_test_..." or Paymob order id).</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string SessionId { get; set; } = string.Empty;
 
     /// <summary>Gateway used for this pending signup session ("Stripe" | "Paymob").</summary>
@@ -23,9 +24,11 @@ public class PendingSignupSession : AuditableEntity<Guid>
     public string Currency { get; set; } = "USD";
 
     /// <summary>Email address provided at checkout initiation.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string ContactEmail { get; set; } = string.Empty;
 
     /// <summary>Optional company name provided at checkout initiation.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? CompanyName { get; set; }
 
     /// <summary>Session lifecycle state: "Pending" | "CheckoutCreated" | "Processing" | "RecoveryPending" | "Completed" | "Expired" | "Failed".</summary>
@@ -35,8 +38,10 @@ public class PendingSignupSession : AuditableEntity<Guid>
     public DateTime ExpiresAt { get; set; }
 
     /// <summary>Set after successful tenant provisioning; null while still Pending.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? TenantId { get; set; }
 
     /// <summary>Gateway payment intent/transaction ID populated from webhook payload on success.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? StripePaymentIntentId { get; set; }
 }

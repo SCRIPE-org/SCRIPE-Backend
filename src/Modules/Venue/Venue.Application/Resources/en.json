@@ -66,6 +66,7 @@
   },
   "booking": {
     "permissionDenied": "Your permission to perform this booking action has changed. Any hold you already created remains valid until it expires.",
+    "idempotencyKeyPayloadConflict": "This request key was already used for a different booking draft.",
     "quantityInvalid": "Quantity must be at least 1.",
     "intervalInvalid": "The requested end time must be after the requested start time.",
     "notInDraft": "This reservation is no longer in draft and cannot be requested again.",

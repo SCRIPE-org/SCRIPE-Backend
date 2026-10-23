@@ -23,28 +23,35 @@ public class LeadCommunicationLog : AuditableEntity<Guid>
 
     // â”€â”€ Email Content â”€â”€
 
+    [Core.Domain.Abstractions.AuditRedacted]
     public string Subject { get; set; } = string.Empty;
 
     /// <summary>Full branded HTML output from ScripeEmailTheme.Page(). Stored for audit replay.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string BodyHtml { get; set; } = string.Empty;
 
     /// <summary>Plain text version stripped from BodyHtml.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string BodyText { get; set; } = string.Empty;
 
     // â”€â”€ Sender â”€â”€
 
     public Guid SentByAdminId { get; set; }
+    [Core.Domain.Abstractions.AuditRedacted]
     public string SentByAdminName { get; set; } = string.Empty;
 
     // â”€â”€ Recipient â”€â”€
 
+    [Core.Domain.Abstractions.AuditRedacted]
     public string RecipientEmail { get; set; } = string.Empty;
+    [Core.Domain.Abstractions.AuditRedacted]
     public string RecipientName { get; set; } = string.Empty;
 
     // â”€â”€ Delivery â”€â”€
 
     public DateTime SentAt { get; set; }
     public CommunicationLogStatus Status { get; set; } = CommunicationLogStatus.Pending;
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? ErrorMessage { get; set; }
 
     // â”€â”€ Template â”€â”€

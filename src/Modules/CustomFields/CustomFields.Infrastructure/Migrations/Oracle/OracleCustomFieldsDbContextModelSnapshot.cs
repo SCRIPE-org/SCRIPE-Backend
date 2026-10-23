@@ -17,6 +17,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("CUSTOMFIELDS")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -40,12 +41,9 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_CUSTOMFIELDS_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_CUSTOMFIELDS_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomField", b =>
@@ -236,7 +231,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("CUSTOM_FIELDS", t =>
+                    b.ToTable("CUSTOM_FIELDS", "CUSTOMFIELDS", t =>
                         {
                             t.HasCheckConstraint("CK_CUSTOM_FIELDS_TENANT_SCOPE", "\"TENANT_ID\" IS NULL OR \"IS_GLOBALLY_AVAILABLE\" = 0");
                         });
@@ -348,7 +343,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "FieldDefinitionId", "Timestamp");
 
-                    b.ToTable("CUSTOM_FIELD_ENCRYPTION_AUDIT_LOGS");
+                    b.ToTable("CUSTOM_FIELD_ENCRYPTION_AUDIT_LOGS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldMigrationSession", b =>
@@ -423,8 +418,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("ROW_VERSION");
 
                     b.Property<DateTime?>("StartedAt")
@@ -465,7 +459,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CUSTOM_FIELD_MIGRATION_SESSIONS");
+                    b.ToTable("CUSTOM_FIELD_MIGRATION_SESSIONS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldTenantEncryptionKey", b =>
@@ -542,8 +536,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("ROW_VERSION");
 
                     b.Property<int>("Status")
@@ -568,7 +561,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CUSTOM_FIELD_TENANT_ENCRYPTION_KEYS");
+                    b.ToTable("CUSTOM_FIELD_TENANT_ENCRYPTION_KEYS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>
@@ -690,7 +683,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("CUSTOM_FIELD_VALUES");
+                    b.ToTable("CUSTOM_FIELD_VALUES", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValue", b =>
@@ -829,7 +822,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("ENTITY_FIELD_VALUES");
+                    b.ToTable("ENTITY_FIELD_VALUES", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
@@ -910,7 +903,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasDatabaseName("IX_EntityFieldValueOptions_EntityFieldValueId_FieldOptionId");
 
-                    b.ToTable("ENTITY_FIELD_VALUE_OPTIONS");
+                    b.ToTable("ENTITY_FIELD_VALUE_OPTIONS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.ExtensibleEntityType", b =>
@@ -1001,7 +994,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("EXTENSIBLE_ENTITY_TYPES");
+                    b.ToTable("EXTENSIBLE_ENTITY_TYPES", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldDefinition", b =>
@@ -1129,7 +1122,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("FIELD_DEFINITIONS");
+                    b.ToTable("FIELD_DEFINITIONS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldGroup", b =>
@@ -1220,7 +1213,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("FIELD_GROUPS");
+                    b.ToTable("FIELD_GROUPS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldOption", b =>
@@ -1332,7 +1325,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"OPTION_SET_ITEM_ID\" IS NOT NULL");
 
-                    b.ToTable("FIELD_OPTIONS");
+                    b.ToTable("FIELD_OPTIONS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldValueSnapshot", b =>
@@ -1400,7 +1393,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("FIELD_VALUE_SNAPSHOTS");
+                    b.ToTable("FIELD_VALUE_SNAPSHOTS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldVersion", b =>
@@ -1522,7 +1515,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasIndex("FieldDefinitionId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("FIELD_VERSIONS");
+                    b.ToTable("FIELD_VERSIONS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldVisibilityRule", b =>
@@ -1601,7 +1594,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("FieldVersionId", "Priority");
 
-                    b.ToTable("FIELD_VISIBILITY_RULES");
+                    b.ToTable("FIELD_VISIBILITY_RULES", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSet", b =>
@@ -1691,7 +1684,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("OPTION_SETS");
+                    b.ToTable("OPTION_SETS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetItem", b =>
@@ -1793,7 +1786,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasIndex("OptionSetVersionId", "Key")
                         .IsUnique();
 
-                    b.ToTable("OPTION_SET_ITEMS");
+                    b.ToTable("OPTION_SET_ITEMS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetVersion", b =>
@@ -1878,7 +1871,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasIndex("OptionSetId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("OPTION_SET_VERSIONS");
+                    b.ToTable("OPTION_SET_VERSIONS", "CUSTOMFIELDS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>

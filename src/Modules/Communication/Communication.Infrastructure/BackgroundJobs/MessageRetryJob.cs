@@ -17,6 +17,9 @@ namespace Communication.Infrastructure.BackgroundJobs;
 /// </summary>
 public class MessageRetryJob : IAutoRegisteredJob
 {
+    private static readonly TimeSpan RetryClaimLease = TimeSpan.FromMinutes(15);
+
+    private readonly ICommunicationEmailRetryRepository _retryRepository;
     private readonly ISentEmailLogRepository _logRepository;
     private readonly IDeliveryAttemptRepository _deliveryAttemptRepository;
     private readonly IEmailSender _emailSender;
@@ -24,12 +27,14 @@ public class MessageRetryJob : IAutoRegisteredJob
     private readonly ILogger<MessageRetryJob> _logger;
 
     public MessageRetryJob(
+        ICommunicationEmailRetryRepository retryRepository,
         ISentEmailLogRepository logRepository,
         IDeliveryAttemptRepository deliveryAttemptRepository,
         IEmailSender emailSender,
         ICommunicationUnitOfWork unitOfWork,
         ILogger<MessageRetryJob> logger)
     {
+        _retryRepository = retryRepository;
         _logRepository = logRepository;
         _deliveryAttemptRepository = deliveryAttemptRepository;
         _emailSender = emailSender;
@@ -63,19 +68,16 @@ public class MessageRetryJob : IAutoRegisteredJob
         _logger.LogInformation("Starting MessageRetryJob...");
 
         // Fetch failed logs
-        var (failedLogs, _) = await _logRepository.GetAllAsync(1, 50, null, "Failed", null, null, ct);
-
-        // Filter those with less than 3 retries.
-        // Rows carrying attachments are excluded: re-sending them here would deliver a message
-        // stripped of its attachments, because this job has no validated attachment loader.
-        // They stay Failed for an operator to resend deliberately.
-        var retriableLogs = failedLogs
-            .Where(l =>
-                l.RetryCount < 3
-                && !IsOneTimeTokenEmail(l)
-                && string.IsNullOrWhiteSpace(l.Attachments)
-            )
-            .ToList();
+        // Cross-tenant retry selection is explicit and bounded. The tenant-scoped admin listing
+        // is intentionally not used by background workers and cannot starve eligible rows behind
+        // non-retryable messages.
+        var claimExpiresBefore = DateTime.UtcNow.Subtract(RetryClaimLease);
+        var retriableLogs = await _retryRepository.GetRetryableFailedEmailsAsync(
+            50,
+            OneTimeTokenTemplateKeys,
+            claimExpiresBefore,
+            ct
+        );
 
         if (retriableLogs.Count == 0)
         {
@@ -85,9 +87,23 @@ public class MessageRetryJob : IAutoRegisteredJob
 
         _logger.LogInformation("Found {Count} failed messages to retry.", retriableLogs.Count);
 
-        foreach (var log in retriableLogs)
+        foreach (var candidate in retriableLogs)
         {
-            log.RetryCount++;
+            var claimedAt = DateTime.UtcNow;
+            var log = await _retryRepository.TryClaimFailedEmailRetryAsync(
+                candidate.Id,
+                candidate.RetryCount,
+                OneTimeTokenTemplateKeys,
+                claimedAt.Subtract(RetryClaimLease),
+                claimedAt,
+                ct);
+            if (log is null)
+            {
+                _logger.LogDebug("Retry message {LogId} was claimed by another worker or is no longer eligible.",
+                    candidate.Id);
+                continue;
+            }
+
             _logger.LogInformation("Retrying message {LogId} to {RecipientHash} (Attempt {AttemptNumber})",
                 log.Id, HashRecipient(log.To), log.RetryCount);
 
@@ -131,16 +147,16 @@ public class MessageRetryJob : IAutoRegisteredJob
             }
 
             await _deliveryAttemptRepository.AddAsync(attempt, ct);
+            _retryRepository.ReleaseFailedEmailRetryClaim(log);
             await _logRepository.UpdateAsync(log, ct);
+            // Persist each delivery outcome before attempting the next provider side effect. If a
+            // later send or database operation fails, completed attempt records are not lost as a
+            // batch. A provider-accepted send followed by a process crash remains at-least-once.
+            await _unitOfWork.SaveChangesAsync(ct);
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
         _logger.LogInformation("MessageRetryJob completed.");
     }
-
-    private static bool IsOneTimeTokenEmail(SentEmailLog log) =>
-        !string.IsNullOrWhiteSpace(log.TemplateKey)
-        && OneTimeTokenTemplateKeys.Contains(log.TemplateKey);
 
     private static string[]? SplitAddresses(string? addresses) =>
         string.IsNullOrWhiteSpace(addresses)

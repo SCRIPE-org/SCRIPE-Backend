@@ -15,18 +15,18 @@ public sealed class GetPartyRelationshipByIdQueryHandler
     : IRequestHandler<GetPartyRelationshipByIdQuery, Result<PartyRelationshipResponse>>
 {
     private readonly IPartyRelationshipRepository _repository;
-    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
     public GetPartyRelationshipByIdQueryHandler(
         IPartyRelationshipRepository repository,
-        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         IMapper mapper,
         ILocalizer localizer)
     {
         _repository = repository;
-        _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _mapper = mapper;
         _l = localizer;
     }
@@ -35,17 +35,22 @@ public sealed class GetPartyRelationshipByIdQueryHandler
         GetPartyRelationshipByIdQuery request,
         CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("partyRelationship") }]);
         }
-        var id = decrypted.Value;
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
-        if (entity == null || entity.IsDeleted)
+        if (entity == null || entity.IsDeleted || entity.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyRelationship"));
         }

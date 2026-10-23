@@ -9,11 +9,13 @@ public sealed class CreatePartyRelationshipRequest
 {
     [Required]
 
-    public Guid SourcePartyId { get; set; }
+    [StringLength(200)]
+    public string SourcePartyId { get; set; } = string.Empty;
 
     [Required]
 
-    public Guid TargetPartyId { get; set; }
+    [StringLength(200)]
+    public string TargetPartyId { get; set; } = string.Empty;
 
     [Required]
 

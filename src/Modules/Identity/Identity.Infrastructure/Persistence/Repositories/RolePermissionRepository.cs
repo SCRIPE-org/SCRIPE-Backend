@@ -24,7 +24,8 @@ public class RolePermissionRepository : IRolePermissionRepository
     )
     {
         return await _context
-            .RolePermissions.IgnoreQueryFilters() // Get ALL (Active + Deleted) to manage state correctly
+            .RolePermissions.AsNoTracking()
+            .IgnoreQueryFilters() // Get ALL (Active + Deleted) to manage state correctly
             .Where(new RolePermissionByRoleSpec(roleId))
             .ToListAsync(ct);
     }

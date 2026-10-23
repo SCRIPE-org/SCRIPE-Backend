@@ -16,6 +16,7 @@ public class StripeEventLog : AuditableEntity<Guid>
     public string Status { get; set; } = "Processing";
 
     /// <summary>Sanitized failure or recovery note. Never store raw Stripe payloads, signatures, or secrets.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? ErrorMessage { get; set; }
 
     /// <summary>Number of accepted processing attempts for this Stripe event.</summary>

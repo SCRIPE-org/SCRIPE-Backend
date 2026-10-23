@@ -11,7 +11,8 @@ public static class RetentionPolicySeeder
 {
     public static async Task EnsureAsync(ComplianceDbContext context, ILogger logger, CancellationToken ct)
     {
-        var gdprId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var gdprProfile = await context.RegulationProfiles.FirstOrDefaultAsync(r => r.Code == "GDPR", ct);
+        var gdprId = gdprProfile?.Id ?? Guid.Parse("4a1e948c-d2b3-4f9e-bc48-c89b88cf1425");
 
         // Seed Default Retention Policies as system templates (TenantId = null, the
         // codebase-wide convention for global/all-tenant visibility — see

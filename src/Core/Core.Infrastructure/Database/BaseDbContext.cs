@@ -1,8 +1,10 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 using Core.Infrastructure.Outbox;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -56,12 +58,27 @@ public abstract class BaseDbContext : DbContext
     public DbSet<InboxMessage> InboxMessages { get; set; } = null!;
 
     /// <summary>
-    /// Override in module DbContext to include outbox/inbox tables in that module's EF migrations.
-    /// Default is <c>false</c> — tables are excluded from migrations (uses ExcludeFromMigrations).
-    /// Set to <c>true</c> in the "platform host" module (Identity) so it owns the table creation.
-    /// In Multi-mode deployments, <see cref="OutboxTableInitializer"/> ensures tables exist per-DB.
+    /// The logical name of the module owning this DbContext (e.g., "Analytics", "Identity").
+    /// Used for resolving module-specific options and schema defaults.
+    /// </summary>
+    protected virtual string? ModuleName => null;
+
+    /// <summary>
+    /// Whether EF migrations for this context create the outbox and inbox tables.
+    /// In the dual-mode schema-isolated architecture, outbox/inbox tables are provisioned
+    /// by OutboxTableInitializer unless a context explicitly overrides this to true.
     /// </summary>
     protected virtual bool IncludeOutboxInMigrations => false;
+
+    /// <summary>
+    /// Whether this context uses the shared database mode.
+    /// </summary>
+    internal bool UsesSingleDatabaseMode => _databaseOptions.IsSingleDatabase;
+
+    /// <summary>
+    /// Whether this context owns the outbox/inbox table migrations.
+    /// </summary>
+    internal bool OwnsOutboxMigrations => IncludeOutboxInMigrations;
 
     // ══════════════════════════════════════════════════════════════
     // Provider & Schema Detection
@@ -103,19 +120,33 @@ public abstract class BaseDbContext : DbContext
         }
     }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+        optionsBuilder.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Apply module-specific schema isolation across Single and Multi database modes per AGENTS.md.
+        var effectiveSchema = Schema;
+
+        if (!string.IsNullOrWhiteSpace(effectiveSchema))
+        {
+            modelBuilder.HasDefaultSchema(effectiveSchema);
+        }
 
         // Apply entity configurations from the derived module's assembly
         ApplyConfigurations(modelBuilder);
 
         // Apply outbox/inbox entity configurations (from Core, not module assembly)
-        ApplyOutboxConfigurations(modelBuilder);
+        ApplyOutboxConfigurations(modelBuilder, effectiveSchema);
 
         // Apply database-specific conventions (handles Guid/DateTime/String naming)
         // Uses DetectProvider() which reads the ACTUAL EF provider, not shared config
-        DatabaseConventions.ApplyConventions(modelBuilder, Provider, Schema);
+        DatabaseConventions.ApplyConventions(modelBuilder, Provider, effectiveSchema);
 
         // NOTE: Global query filters for IsDeleted are intentionally NOT applied here.
         // The Oracle EF Core provider has issues with boolean handling in query filters.
@@ -127,19 +158,20 @@ public abstract class BaseDbContext : DbContext
 
     /// <summary>
     /// Configure OutboxMessage and InboxMessage entities.
-    /// Uses <see cref="IncludeOutboxInMigrations"/> to conditionally exclude from EF migrations.
-    /// Only the "platform host" module (Identity) includes these in migrations;
-    /// other modules use the tables but don't generate migration steps for them.
+    /// Each module maps outbox/inbox to its own isolated schema (e.g., identity.outbox_messages, analytics.outbox_messages),
+    /// allowing independent migrations without table collisions across modules.
     /// </summary>
-    private void ApplyOutboxConfigurations(ModelBuilder modelBuilder)
+    private void ApplyOutboxConfigurations(ModelBuilder modelBuilder, string? schema)
     {
-        var includeInMigrations = IncludeOutboxInMigrations;
-
         modelBuilder.Entity<OutboxMessage>(entity =>
         {
-            if (!includeInMigrations)
+            if (!string.IsNullOrWhiteSpace(schema))
             {
-                entity.ToTable(t => t.ExcludeFromMigrations());
+                entity.ToTable("outbox_messages", schema);
+            }
+            else
+            {
+                entity.ToTable("outbox_messages");
             }
 
             entity.HasKey(x => x.Id);
@@ -147,21 +179,25 @@ public abstract class BaseDbContext : DbContext
             entity.Property(x => x.Content).IsRequired();
             entity.Property(x => x.OccurredOn).IsRequired();
             entity.HasIndex(x => x.ProcessedOn)
-                .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                .HasDatabaseName($"IX_{schema ?? "shared"}_OutboxMessages_ProcessedOn");
         });
 
         modelBuilder.Entity<InboxMessage>(entity =>
         {
-            if (!includeInMigrations)
+            if (!string.IsNullOrWhiteSpace(schema))
             {
-                entity.ToTable(t => t.ExcludeFromMigrations());
+                entity.ToTable("inbox_messages", schema);
+            }
+            else
+            {
+                entity.ToTable("inbox_messages");
             }
 
             entity.HasKey(x => new { x.EventId, x.HandlerName });
             entity.Property(x => x.HandlerName).IsRequired().HasMaxLength(500);
             entity.Property(x => x.ProcessedOn).IsRequired();
             entity.HasIndex(x => x.ProcessedOn)
-                .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                .HasDatabaseName($"IX_{schema ?? "shared"}_InboxMessages_ProcessedOn");
         });
     }
 
@@ -191,6 +227,21 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     private void CaptureOutboxMessages()
     {
+        if (SeedingScope.IsActive)
+        {
+            var seededAggregates = ChangeTracker
+                .Entries<Core.Domain.Primitives.IHasDomainEvents>()
+                .Where(e => e.Entity.DomainEvents.Count > 0)
+                .Select(e => e.Entity)
+                .ToList();
+
+            foreach (var aggregate in seededAggregates)
+            {
+                aggregate.ClearDomainEvents();
+            }
+            return;
+        }
+
         var aggregatesWithEvents = ChangeTracker
             .Entries<Core.Domain.Primitives.IHasDomainEvents>()
             .Where(e => e.Entity.DomainEvents.Count > 0)
@@ -253,12 +304,37 @@ public abstract class BaseDbContext : DbContext
     }
 
     /// <summary>
-    /// Detect the schema. Module DbContexts should override this property
-    /// if they need a different schema than the shared one.
+    /// Detect the schema. Uses module-specific schema resolution from DatabaseOptions.
     /// </summary>
     private string? DetectSchema()
     {
-        return _databaseOptions.Schema;
+        return _databaseOptions.GetSchema(ModuleName);
+    }
+
+    /// <summary>
+    /// Ensure the dedicated schema for this DbContext exists in the database.
+    /// Supports PostgreSQL (CREATE SCHEMA IF NOT EXISTS) and SQL Server.
+    /// </summary>
+    public async Task EnsureSchemaCreatedAsync(CancellationToken cancellationToken = default)
+    {
+        var schema = Schema;
+
+        if (string.IsNullOrWhiteSpace(schema))
+            return;
+
+        if (Provider == DatabaseProvider.PostgreSql)
+        {
+            await Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS \"{schema}\";", cancellationToken);
+        }
+        else if (Provider == DatabaseProvider.SqlServer)
+        {
+            await Database.ExecuteSqlRawAsync($"""
+                IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = '{schema}')
+                BEGIN
+                    EXEC('CREATE SCHEMA [{schema}]')
+                END
+                """, cancellationToken);
+        }
     }
 
     /// <summary>
@@ -437,6 +513,136 @@ public abstract class BaseDbContext : DbContext
     }
 
     /// <summary>
+    /// Get current user's department ID for row-level security filtering
+    /// </summary>
+    protected Guid? CurrentDepartmentId => _currentUser?.DepartmentId;
+
+    /// <summary>
+    /// Whether the current user has super-admin bypass for owner/department row filters
+    /// </summary>
+    protected bool IsSuperAdminUser => _currentUser?.IsSuperAdmin == true;
+
+    /// <summary>
+    /// Apply owner-level (<see cref="IOwnerScopedEntity"/>) and department-level (<see cref="IDepartmentScopedEntity"/>)
+    /// row security query filters to matching entities in the model.
+    /// Composes cleanly with existing tenant isolation filters.
+    /// </summary>
+    protected void ApplyRowSecurityFilters(ModelBuilder modelBuilder)
+    {
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            var clrType = entityType.ClrType;
+            var isOwnerScoped = typeof(IOwnerScopedEntity).IsAssignableFrom(clrType);
+            var isDeptScoped = typeof(IDepartmentScopedEntity).IsAssignableFrom(clrType);
+
+            if (isOwnerScoped || isDeptScoped)
+            {
+                var method = typeof(BaseDbContext)
+                    .GetMethod(
+                        nameof(ApplyRowSecurityFilterForEntity),
+                        System.Reflection.BindingFlags.NonPublic
+                            | System.Reflection.BindingFlags.Instance
+                    )!
+                    .MakeGenericMethod(clrType);
+
+                method.Invoke(this, new object[] { modelBuilder, isOwnerScoped, isDeptScoped });
+            }
+        }
+    }
+
+    private void ApplyRowSecurityFilterForEntity<TEntity>(
+        ModelBuilder modelBuilder,
+        bool isOwnerScoped,
+        bool isDeptScoped
+    )
+        where TEntity : class
+    {
+        var entityBuilder = modelBuilder.Entity<TEntity>();
+        var existingFilters = entityBuilder.Metadata.GetDeclaredQueryFilters().ToList();
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+
+        var isSuperAdminExpr = Expression.Property(
+            Expression.Constant(this),
+            typeof(BaseDbContext).GetProperty(
+                nameof(IsSuperAdminUser),
+                System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.NonPublic
+            )!
+        );
+
+        Expression? filterBody = null;
+
+        if (isOwnerScoped)
+        {
+            var createdByProp = Expression.Call(
+                typeof(EF),
+                nameof(EF.Property),
+                new[] { typeof(Guid?) },
+                parameter,
+                Expression.Constant(nameof(IOwnerScopedEntity.CreatedBy))
+            );
+            var currentUserIdExpr = Expression.Property(
+                Expression.Constant(this),
+                typeof(BaseDbContext).GetProperty(
+                    nameof(CurrentUserId),
+                    System.Reflection.BindingFlags.Instance
+                        | System.Reflection.BindingFlags.NonPublic
+                )!
+            );
+            var ownerMatch = Expression.OrElse(
+                Expression.Equal( isSuperAdminExpr, Expression.Constant(true)),
+                Expression.Equal(createdByProp, currentUserIdExpr)
+            );
+            filterBody = ownerMatch;
+        }
+
+        if (isDeptScoped)
+        {
+            var deptIdProp = Expression.Call(
+                typeof(EF),
+                nameof(EF.Property),
+                new[] { typeof(Guid?) },
+                parameter,
+                Expression.Constant(nameof(IDepartmentScopedEntity.DepartmentId))
+            );
+            var currentDeptIdExpr = Expression.Property(
+                Expression.Constant(this),
+                typeof(BaseDbContext).GetProperty(
+                    nameof(CurrentDepartmentId),
+                    System.Reflection.BindingFlags.Instance
+                        | System.Reflection.BindingFlags.NonPublic
+                )!
+            );
+            var deptMatch = Expression.OrElse(
+                Expression.Equal(isSuperAdminExpr, Expression.Constant(true)),
+                Expression.Equal(deptIdProp, currentDeptIdExpr)
+            );
+            filterBody = filterBody is null ? deptMatch : Expression.AndAlso(filterBody, deptMatch);
+        }
+
+        if (filterBody is null)
+            return;
+
+        foreach (var existingFilter in existingFilters)
+        {
+            var existingExpression = existingFilter.Expression;
+            if (existingExpression is null)
+                continue;
+
+            var existingBody = new ParameterReplaceVisitor(
+                existingExpression.Parameters[0],
+                parameter
+            ).Visit(existingExpression.Body)!;
+
+            filterBody = Expression.AndAlso(existingBody, filterBody);
+        }
+
+        entityBuilder.HasQueryFilter(
+            Expression.Lambda<Func<TEntity, bool>>(filterBody, parameter)
+        );
+    }
+
+    /// <summary>
     /// Override in derived class to apply entity configurations
     /// </summary>
     protected virtual void ApplyConfigurations(ModelBuilder modelBuilder)
@@ -475,6 +681,15 @@ public abstract class BaseDbContext : DbContext
                         auditable.ModifiedBy = userId;
                         break;
                 }
+            }
+
+            // Advance optimistic concurrency RowVersion token on Added or Modified entities
+            if (
+                entry.Entity is IConcurrencyAwareEntity concurrencyAware
+                && entry.State is EntityState.Added or EntityState.Modified
+            )
+            {
+                concurrencyAware.AdvanceRowVersion();
             }
 
             // Handle soft delete using ISoftDeletable interface (works for ANY ID type)

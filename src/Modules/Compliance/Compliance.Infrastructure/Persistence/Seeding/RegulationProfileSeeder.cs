@@ -11,8 +11,8 @@ public static class RegulationProfileSeeder
 {
     public static async Task EnsureAsync(ComplianceDbContext context, ILogger logger, CancellationToken ct)
     {
-        var gdprId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var ccpaId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var gdprId = Guid.Parse("4a1e948c-d2b3-4f9e-bc48-c89b88cf1425");
+        var ccpaId = Guid.Parse("b7e6f835-1d42-4f30-81f9-3d1be5296860");
 
         if (!await context.RegulationProfiles.AnyAsync(r => r.Code == "GDPR", ct))
         {

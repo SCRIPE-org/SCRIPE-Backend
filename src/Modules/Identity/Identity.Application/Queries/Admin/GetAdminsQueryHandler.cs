@@ -88,9 +88,9 @@ public sealed class GetAdminsQueryHandler
 
             if (entity.TenantId == null)
             {
-                // System admin — check system admin count
+                // System super admin — check system super admin count
                 systemAdminCount ??= await _adminRepository.CountSystemAdminsAsync(ct);
-                isLastInScope = systemAdminCount <= 1;
+                isLastInScope = entity.IsSuperAdmin && systemAdminCount <= 1;
             }
             else
             {

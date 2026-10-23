@@ -59,10 +59,14 @@ public sealed class PriceSnapshotCaptureService : IPriceSnapshotCaptureService, 
             return Error.Validation(ErrorCodes.ValidationFailed, _l["pricing.snapshotInputInvalid"]);
         }
 
-        var existing = await _snapshots.GetByCaptureIdempotencyKeyAsync(request.IdempotencyKey, ct);
+        var normalizedIdempotencyKey = request.IdempotencyKey.Trim();
+        var existing = await _snapshots.GetByCaptureIdempotencyKeyAsync(
+            request.TenantId,
+            normalizedIdempotencyKey,
+            ct);
         if (existing is not null)
         {
-            if (existing.ReservationId != request.ReservationId || existing.PriceQuoteId != request.PriceQuoteId)
+            if (!MatchesCaptureIntent(existing, request))
                 return Error.Conflict(ErrorCodes.OperationConflict, _l["pricing.snapshotIdempotencyConflict"]);
 
             return new PriceSnapshotCaptureResult(existing.Id, WasIdempotentReplay: true);
@@ -109,7 +113,7 @@ public sealed class PriceSnapshotCaptureService : IPriceSnapshotCaptureService, 
             TaxAmount = quote.TaxAmount,
             RoundingAdjustment = quote.RoundingAdjustment,
             GrandTotal = quote.GrandTotal,
-            CaptureIdempotencyKey = request.IdempotencyKey.Trim(),
+            CaptureIdempotencyKey = normalizedIdempotencyKey,
             Status = PriceSnapshotStatus.PendingBinding,
             CapturedAtUtc = DateTime.UtcNow,
         };
@@ -135,8 +139,11 @@ public sealed class PriceSnapshotCaptureService : IPriceSnapshotCaptureService, 
         }
         catch (DbUpdateException)
         {
-            var replay = await _snapshots.GetByCaptureIdempotencyKeyAsync(request.IdempotencyKey.Trim(), ct);
-            if (replay is not null && replay.ReservationId == request.ReservationId && replay.PriceQuoteId == request.PriceQuoteId)
+            var replay = await _snapshots.GetByCaptureIdempotencyKeyAsync(
+                request.TenantId,
+                normalizedIdempotencyKey,
+                ct);
+            if (replay is not null && MatchesCaptureIntent(replay, request))
                 return new PriceSnapshotCaptureResult(replay.Id, WasIdempotentReplay: true);
 
             return Error.Conflict(ErrorCodes.OperationConflict, _l["pricing.snapshotIdempotencyConflict"]);
@@ -247,4 +254,14 @@ public sealed class PriceSnapshotCaptureService : IPriceSnapshotCaptureService, 
         PriceQuoteLineType.Fee => CommercialSnapshotLineKind.Fee,
         _ => throw new ArgumentOutOfRangeException(nameof(lineType), lineType, "Unknown commercial line kind."),
     };
+
+    private static bool MatchesCaptureIntent(PriceSnapshot snapshot, PriceSnapshotCaptureRequest request) =>
+        snapshot.TenantId == request.TenantId &&
+        snapshot.PriceQuoteId == request.PriceQuoteId &&
+        snapshot.ReservationId == request.ReservationId &&
+        snapshot.ResourceId == request.ResourceId &&
+        snapshot.PayerPartyId == request.PayerPartyId &&
+        snapshot.Quantity == request.Quantity &&
+        snapshot.RequestedStartUtc == request.RequestedStartUtc &&
+        snapshot.RequestedEndUtc == request.RequestedEndUtc;
 }

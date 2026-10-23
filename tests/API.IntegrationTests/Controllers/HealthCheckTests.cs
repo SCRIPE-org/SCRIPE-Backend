@@ -9,10 +9,17 @@ public class HealthCheckTests : BaseIntegrationTest
     public HealthCheckTests(TestWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
-    public async Task Health_Endpoint_ReturnsOk()
+    public async Task HealthLive_Endpoint_ReturnsOkWithoutDependencyChecks()
+    {
+        var response = await Client.GetAsync("/health/live");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Health_Endpoint_RequiresAuthorization()
     {
         var response = await Client.GetAsync("/health");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

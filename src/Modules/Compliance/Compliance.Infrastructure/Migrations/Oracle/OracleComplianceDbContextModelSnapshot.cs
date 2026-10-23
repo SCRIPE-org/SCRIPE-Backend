@@ -17,7 +17,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("COMPLIANCE")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -121,7 +122,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("COMPLIANCE_REPORTS");
+                    b.ToTable("COMPLIANCE_REPORTS", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentPurpose", b =>
@@ -218,7 +219,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasIndex("RegulationProfileId", "Key")
                         .IsUnique();
 
-                    b.ToTable("CONSENT_PURPOSES");
+                    b.ToTable("CONSENT_PURPOSES", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentRecord", b =>
@@ -323,7 +324,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SubjectId");
 
-                    b.ToTable("CONSENT_RECORDS");
+                    b.ToTable("CONSENT_RECORDS", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentSnapshot", b =>
@@ -411,7 +412,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "SubjectId", "PurposeId")
                         .IsUnique();
 
-                    b.ToTable("CONSENT_SNAPSHOTS");
+                    b.ToTable("CONSENT_SNAPSHOTS", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataInventoryItem", b =>
@@ -518,7 +519,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("DATA_INVENTORY_ITEMS");
+                    b.ToTable("DATA_INVENTORY_ITEMS", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataSubjectRequest", b =>
@@ -646,7 +647,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("DATA_SUBJECT_REQUESTS");
+                    b.ToTable("DATA_SUBJECT_REQUESTS", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrModuleExecution", b =>
@@ -733,7 +734,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasIndex("DataSubjectRequestId", "ModuleName")
                         .IsUnique();
 
-                    b.ToTable("DSR_MODULE_EXECUTIONS");
+                    b.ToTable("DSR_MODULE_EXECUTIONS", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrStatusHistory", b =>
@@ -804,7 +805,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("DataSubjectRequestId");
 
-                    b.ToTable("DSR_STATUS_HISTORIES");
+                    b.ToTable("DSR_STATUS_HISTORIES", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RegulationProfile", b =>
@@ -892,7 +893,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("REGULATION_PROFILES");
+                    b.ToTable("REGULATION_PROFILES", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionExecution", b =>
@@ -976,7 +977,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("RetentionPolicyId");
 
-                    b.ToTable("RETENTION_EXECUTIONS");
+                    b.ToTable("RETENTION_EXECUTIONS", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionPolicy", b =>
@@ -1074,7 +1075,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("RETENTION_POLICIES");
+                    b.ToTable("RETENTION_POLICIES", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -1095,12 +1096,9 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_COMPLIANCE_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -1140,12 +1138,9 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_COMPLIANCE_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "COMPLIANCE");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ComplianceReport", b =>

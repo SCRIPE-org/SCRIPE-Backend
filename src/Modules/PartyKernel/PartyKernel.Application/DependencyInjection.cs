@@ -25,6 +25,7 @@ public static class DependencyInjection
         // (see CoreEntityTypeCatalog for the registered keys).
         services.AddScoped<IEntityExistenceChecker, PartyKernelEntityExistenceChecker>();
         services.AddScoped<IEntityLookupProvider, PartyPersonLookupProvider>();
+        services.AddScoped<IEntityLookupProvider, PartyOrganizationLookupProvider>();
 
         return services;
     }

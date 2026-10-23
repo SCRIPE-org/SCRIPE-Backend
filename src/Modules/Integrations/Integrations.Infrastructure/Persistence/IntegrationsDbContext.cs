@@ -12,6 +12,8 @@ namespace Integrations.Infrastructure.Persistence;
 /// </summary>
 public abstract class IntegrationsDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     protected IntegrationsDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
@@ -21,10 +23,14 @@ public abstract class IntegrationsDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "Integrations";
+
+    /// <summary>
+    /// Dedicated schema for the Integrations module (default: "integrations").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "integrations";
 
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<Integration> Integrations => Set<Integration>();

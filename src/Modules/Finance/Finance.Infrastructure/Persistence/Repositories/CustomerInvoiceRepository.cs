@@ -50,11 +50,17 @@ public sealed class CustomerInvoiceRepository : Repository<CustomerInvoice, Guid
         }
 
         var total = await query.CountAsync(ct);
+        var normalizedPage = Math.Max(page, 1);
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
+        var offset = ((long)normalizedPage - 1) * normalizedPageSize;
+        if (offset >= total)
+            return (Array.Empty<CustomerInvoice>(), total);
+
         var items = await query
             .OrderByDescending(e => e.IssuedAtUtc)
             .ThenByDescending(e => e.CreatedAt)
-            .Skip((Math.Max(page, 1) - 1) * Math.Clamp(pageSize, 1, 100))
-            .Take(Math.Clamp(pageSize, 1, 100))
+            .Skip((int)offset)
+            .Take(normalizedPageSize)
             .ToListAsync(ct);
 
         return (items, total);

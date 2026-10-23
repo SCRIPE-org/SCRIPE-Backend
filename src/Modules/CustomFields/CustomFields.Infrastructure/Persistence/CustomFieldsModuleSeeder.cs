@@ -65,9 +65,14 @@ public class CustomFieldsModuleSeeder : IModuleSeeder
         logger.LogInformation("CustomFields seeding complete ✅");
     }
 
-    public Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
+    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        // Override this to add dev/test data seeding
-        return SeedAsync(serviceProvider, ct);
+        await SeedAsync(serviceProvider, ct);
+        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
+            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+        if (devSeeder != null)
+        {
+            await devSeeder.SeedDevAsync(serviceProvider, ct);
+        }
     }
 }

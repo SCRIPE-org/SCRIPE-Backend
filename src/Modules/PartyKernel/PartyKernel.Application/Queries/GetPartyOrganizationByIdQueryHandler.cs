@@ -15,34 +15,33 @@ public sealed class GetPartyOrganizationByIdQueryHandler
     : IRequestHandler<GetPartyOrganizationByIdQuery, Result<PartyOrganizationResponse>>
 {
     private readonly IPartyOrganizationRepository _repository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetPartyOrganizationByIdQueryHandler(
         IPartyOrganizationRepository repository,
-        IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
-        _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PartyOrganizationResponse>> Handle(
         GetPartyOrganizationByIdQuery request,
         CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]);
         }
-        var id = decrypted.Value;
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
@@ -50,6 +49,20 @@ public sealed class GetPartyOrganizationByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyOrganization"));
         }
 
-        return _mapper.Map<PartyOrganizationResponse>(entity);
+        var dto = _mapper.Map<PartyOrganizationResponse>(entity);
+        if (_restrictedFieldsResolver is not null)
+        {
+            var restricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("party-organizations", ct);
+            if (restricted.Count > 0)
+            {
+                dto = dto with
+                {
+                    LegalName = restricted.Contains("LegalName") ? string.Empty : dto.LegalName,
+                    TaxId = restricted.Contains("TaxId") ? null : dto.TaxId,
+                };
+            }
+        }
+
+        return dto;
     }
 }

@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -100,11 +100,14 @@ public class FacilitiesController : ControllerBase
           CancellationToken ct = default)
     {
         var command = new UpdateFacilityCommand(
-        id,
-        request.Code,
-        request.Name,
-        request.Description
-        );
+            id,
+            request.Code,
+            request.Name,
+            request.Description
+        )
+        {
+            RowVersion = request.RowVersion
+        };
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

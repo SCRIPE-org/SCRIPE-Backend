@@ -1,4 +1,4 @@
-﻿
+
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
@@ -13,6 +13,8 @@ namespace Entitlements.Infrastructure.Persistence;
 /// </summary>
 public abstract class EntitlementsDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public EntitlementsDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
@@ -21,9 +23,14 @@ public abstract class EntitlementsDbContext : BaseDbContext
         : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "Entitlements";
+
+    /// <summary>
+    /// Dedicated schema for the Entitlements module (default: "entitlements").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "entitlements";
 
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<Feature> Features => Set<Feature>();

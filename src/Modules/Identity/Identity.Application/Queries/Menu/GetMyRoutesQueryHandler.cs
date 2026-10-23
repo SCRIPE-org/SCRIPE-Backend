@@ -48,7 +48,7 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         var allMenuItems = await _menuItemRepository.GetAllActiveAsync(ct);
 
         var adminPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var adminTenantId = _currentUser.TenantId;
+        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
         var isSuperAdmin = _currentUser.IsSuperAdmin;
 
         // 2. Role-based visibility overrides

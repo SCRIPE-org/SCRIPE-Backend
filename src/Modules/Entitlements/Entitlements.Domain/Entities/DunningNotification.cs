@@ -30,5 +30,6 @@ public class DunningNotification : AuditableEntity<Guid>
     public DateTime SentAt { get; set; }
 
     /// <summary>Email address the notification was sent to (for audit).</summary>
+    [AuditRedacted]
     public string? SentToEmail { get; set; }
 }

@@ -4,8 +4,10 @@ namespace PartyKernel.Application.DTOs;
 /// ContactPoint list response DTO (used in paginated lists)
 /// </summary>
 public sealed record ContactPointListResponse(
-string Id,
-string Type,
-string Value,
-bool IsPrimary
+    string Id,
+    string PartyId,
+    string Type,
+    string? Value,
+    bool IsPrimary,
+    DateTime CreatedAt
 );

@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
@@ -15,43 +15,39 @@ public sealed class UpdateContactPointCommandHandler : IRequestHandler<UpdateCon
 {
     private readonly IContactPointRepository _repository;
     private readonly IPartyRepository _partyRepository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateContactPointCommandHandler(
         IContactPointRepository repository,
         IPartyRepository partyRepository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _partyRepository = partyRepository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateContactPointCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
         {
-            return Error.NotFound(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("contactPoint") }]);
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
-        var id = decrypted.Value;
 
-        var entity = await _repository.GetByIdAsync(id, ct);
+        var entity = await _repository.GetByIdAsync(request.Id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contactPoint"));
         }
 
         var party = await _partyRepository.GetByIdAsync(request.PartyId, ct);
-        if (party == null || party.IsDeleted)
+        if (party == null || party.IsDeleted || !party.IsActive)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }

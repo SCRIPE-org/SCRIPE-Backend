@@ -103,11 +103,13 @@ public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeD
 
         var candidates = new[]
         {
-                  Path.Combine(current, "src", "Host", "API"),
-                  Path.Combine(current, "..", "Host", "API"),
-                  Path.Combine(current, "..", "..", "Host", "API"),
-                  Path.Combine(current, "..", "..", "..", "Host", "API"),
-                  };
+            Path.Combine(current, "src", "Host", "API"),
+            Path.Combine(current, "SCRIPE-Backend", "src", "Host", "API"),
+            Path.Combine(current, "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "..", "..", "Host", "API"),
+        };
 
         foreach (var candidate in candidates)
         {

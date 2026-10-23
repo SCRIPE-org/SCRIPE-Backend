@@ -10,7 +10,7 @@ namespace Communication.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Represents the SentEmailLogRepository type.
 /// </summary>
-public sealed class SentEmailLogRepository : ISentEmailLogRepository
+public sealed class SentEmailLogRepository : ISentEmailLogRepository, Communication.Domain.Interfaces.ICommunicationEmailRetryRepository
 {
     private readonly CommunicationDbContext _db;
 
@@ -105,6 +105,96 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
             .OrderBy(l => l.ScheduledAt)
             .Take(batchSize)
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<SentEmailLog>> GetRetryableFailedEmailsAsync(
+        int batchSize,
+        IReadOnlyCollection<string> excludedTemplateKeys,
+        DateTime retryClaimExpiresBefore,
+        CancellationToken ct = default
+    )
+    {
+        // This is a system-worker query, not an admin-facing listing. It deliberately bypasses
+        // ambient tenant filters and then applies only retry eligibility rules. Keeping it as a
+        // separate module contract prevents background work from broadening GetAllAsync's scope.
+        var normalizedExcludedKeys = excludedTemplateKeys
+            .Where(key => !string.IsNullOrWhiteSpace(key))
+            .Select(key => key.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToArray();
+
+        var query = _db.SentEmailLogs
+            .IgnoreQueryFilters()
+            .Where(log => !log.IsDeleted
+                && log.Status == EmailDeliveryStatus.Failed
+                && log.RetryCount < 3
+                && (EF.Property<DateTime?>(log, "RetryClaimedAt") == null
+                    || EF.Property<DateTime?>(log, "RetryClaimedAt") <= retryClaimExpiresBefore)
+                && (log.Attachments == null || log.Attachments.Trim() == ""));
+
+        if (normalizedExcludedKeys.Length > 0)
+        {
+            query = query.Where(log => log.TemplateKey == null
+                || !normalizedExcludedKeys.Contains(log.TemplateKey.ToLower()));
+        }
+
+        return await query
+            .AsNoTracking()
+            .OrderBy(log => log.CreatedAt)
+            .ThenBy(log => log.Id)
+            .Take(Math.Clamp(batchSize, 1, 100))
+            .ToListAsync(ct);
+    }
+
+    public async Task<SentEmailLog?> TryClaimFailedEmailRetryAsync(
+        Guid emailId,
+        int expectedRetryCount,
+        IReadOnlyCollection<string> excludedTemplateKeys,
+        DateTime retryClaimExpiresBefore,
+        DateTime claimedAt,
+        CancellationToken ct = default
+    )
+    {
+        var normalizedExcludedKeys = excludedTemplateKeys
+            .Where(key => !string.IsNullOrWhiteSpace(key))
+            .Select(key => key.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToArray();
+
+        var query = _db.SentEmailLogs
+            .IgnoreQueryFilters()
+            .Where(log => log.Id == emailId
+                && !log.IsDeleted
+                && log.Status == EmailDeliveryStatus.Failed
+                && log.RetryCount == expectedRetryCount
+                && log.RetryCount < 3
+                && (EF.Property<DateTime?>(log, "RetryClaimedAt") == null
+                    || EF.Property<DateTime?>(log, "RetryClaimedAt") <= retryClaimExpiresBefore)
+                && (log.Attachments == null || log.Attachments.Trim() == ""));
+
+        if (normalizedExcludedKeys.Length > 0)
+        {
+            query = query.Where(log => log.TemplateKey == null
+                || !normalizedExcludedKeys.Contains(log.TemplateKey.ToLower()));
+        }
+
+        var claimed = await query.ExecuteUpdateAsync(setters => setters
+            .SetProperty(log => EF.Property<DateTime?>(log, "RetryClaimedAt"), (DateTime?)claimedAt)
+            .SetProperty(log => log.RetryCount, log => log.RetryCount + 1), ct);
+        if (claimed != 1)
+            return null;
+
+        // Load after the atomic claim so EF records the new token as the original concurrency
+        // value. A stale worker cannot overwrite the status if another worker later reclaims it.
+        return await _db.SentEmailLogs
+            .IgnoreQueryFilters()
+            .SingleOrDefaultAsync(log => log.Id == emailId
+                && EF.Property<DateTime?>(log, "RetryClaimedAt") == claimedAt, ct);
+    }
+
+    public void ReleaseFailedEmailRetryClaim(SentEmailLog email)
+    {
+        _db.Entry(email).Property<DateTime?>("RetryClaimedAt").CurrentValue = null;
     }
 
     public async Task<Dictionary<string, int>> GetStatisticsAsync(CancellationToken ct = default)

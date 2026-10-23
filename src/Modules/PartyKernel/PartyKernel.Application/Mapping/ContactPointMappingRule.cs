@@ -39,9 +39,11 @@ public sealed class ContactPointMappingRule : IDeclaredObjectMappingRule
         {
             return new ContactPointListResponse(
                 _ids.Encrypt(entity.Id),
+                _ids.Encrypt(entity.PartyId),
                 entity.Type.ToString(),
                 entity.Value,
-                entity.IsPrimary
+                entity.IsPrimary,
+                entity.CreatedAt
             );
         }
 
@@ -49,7 +51,7 @@ public sealed class ContactPointMappingRule : IDeclaredObjectMappingRule
         {
             return new ContactPointResponse(
                 _ids.Encrypt(entity.Id),
-                entity.PartyId,
+                _ids.Encrypt(entity.PartyId),
                 entity.Type.ToString(),
                 entity.Value,
                 entity.IsPrimary,

@@ -33,9 +33,9 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     private readonly IPartyRelationshipRepository _repository =
         Substitute.For<IPartyRelationshipRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -46,18 +46,19 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     private readonly Guid _entityId = Guid.NewGuid();
     private readonly Guid _sourcePartyId = Guid.NewGuid();
     private readonly Guid _targetPartyId = Guid.NewGuid();
-    private const string EncryptedId = "encrypted-relationship-id";
+    private readonly Guid _tenantId = Guid.NewGuid();
 
     public UpdatePartyRelationshipFieldRestrictionTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_entityId);
 
         _entity = new Entity
         {
             Id = _entityId,
+            TenantId = _tenantId,
             SourcePartyId = _sourcePartyId,
             TargetPartyId = _targetPartyId,
             RelationshipType = PartyRelationshipType.Guardian,
@@ -67,17 +68,17 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
         _repository.GetByIdAsync(_entityId, Arg.Any<CancellationToken>()).Returns(_entity);
         _partyRepository
             .GetByIdAsync(_sourcePartyId, Arg.Any<CancellationToken>())
-            .Returns(new Party { Id = _sourcePartyId });
+            .Returns(new Party { Id = _sourcePartyId, TenantId = _tenantId });
         _partyRepository
             .GetByIdAsync(_targetPartyId, Arg.Any<CancellationToken>())
-            .Returns(new Party { Id = _targetPartyId });
+            .Returns(new Party { Id = _targetPartyId, TenantId = _tenantId });
 
         _handler = new UpdatePartyRelationshipCommandHandler(
             _repository,
             _partyRepository,
-            _idEncryption,
             _unitOfWork,
-            _l
+            _l,
+            _currentUser
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyRelationshipCommand, Result>(
@@ -95,7 +96,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     }
 
     private UpdatePartyRelationshipCommand BuildCommand(PartyRelationshipType relationshipType) =>
-        new(EncryptedId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
+        new(_entityId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
 
     private Task<Result> RunThroughBehavior(UpdatePartyRelationshipCommand command) =>
         _behavior.Handle(

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -15,7 +15,7 @@ public sealed class UpdateFacilityCommandHandlerTests
 {
     private readonly IFacilityRepository _repository = Substitute.For<IFacilityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IFacilityOperationsUnitOfWork _unitOfWork = Substitute.For<IFacilityOperationsUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdateFacilityCommandHandler _handler;
 
@@ -117,5 +117,44 @@ public sealed class UpdateFacilityCommandHandlerTests
         existingEntity.Code.Should().Be("BLD-A");
         await _repository.DidNotReceive().CodeExistsAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenRowVersionIsStaleOrMismatched()
+    {
+        var originalToken = Guid.NewGuid().ToByteArray();
+        var staleToken = Guid.NewGuid().ToByteArray();
+        var command = new UpdateFacilityCommand("encrypted-id", "BLD-B", "Updated Name", "Updated Description") { RowVersion = staleToken };
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, VenueProfileId = Guid.NewGuid(), Code = "BLD-A", Name = "Old", RowVersion = originalToken };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _l["venue.concurrencyConflict"].Returns("Another user modified this entity.");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSucceed_WhenRowVersionMatchesAuthoritativeToken()
+    {
+        var token = Guid.NewGuid().ToByteArray();
+        var command = new UpdateFacilityCommand("encrypted-id", "BLD-B", "Updated Name", "Updated Description") { RowVersion = token };
+        var decryptedGuid = Guid.NewGuid();
+        var venueProfileId = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, VenueProfileId = venueProfileId, Code = "BLD-A", Name = "Old", RowVersion = token };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository.CodeExistsAsync(venueProfileId, command.Code, decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

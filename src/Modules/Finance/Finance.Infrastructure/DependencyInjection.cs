@@ -12,6 +12,7 @@ using Finance.Infrastructure.BackgroundJobs;
 using Finance.Infrastructure.Providers;
 using Finance.Infrastructure.Persistence;
 using Finance.Infrastructure.Persistence.Repositories;
+using Finance.Infrastructure.Persistence.Seeding;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -56,6 +57,8 @@ public static class DependencyInjection
         services.AddScoped<IPaymentAllocationRepository, PaymentAllocationRepository>();
         services.AddScoped<IPaymentReceiptRepository, PaymentReceiptRepository>();
         services.AddScoped<IPaymentRefundRepository, PaymentRefundRepository>();
+        services.AddScoped<IFinanceAnalyticsRepository, FinanceAnalyticsRepository>();
+        services.AddScoped<Core.Application.Abstractions.IFinanceReservationSummaryReader, Finance.Infrastructure.CrossModule.FinanceReservationSummaryReader>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<FinanceSoftDeleteCleanupJob>();
@@ -67,6 +70,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, FinanceModuleSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, FinanceDevDataSeeder>();
 
         // Register feature, permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         services.AddSingleton<IModuleFeatureProvider, FinanceFeatureProvider>();

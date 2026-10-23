@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -27,7 +27,7 @@ public sealed class BookingHoldExpiryJobTests
     private readonly IBookingStatusHistoryRepository _historyRepository = Substitute.For<IBookingStatusHistoryRepository>();
     private readonly IReservationRepository _reservationRepository = Substitute.For<IReservationRepository>();
     private readonly IQuotaCounterService _quotaCounterService = Substitute.For<IQuotaCounterService>();
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILogger<BookingHoldExpiryJob> _logger = Substitute.For<ILogger<BookingHoldExpiryJob>>();
     private readonly BookingHoldExpiryJob _sut;
 
@@ -106,6 +106,23 @@ public sealed class BookingHoldExpiryJobTests
         await _bookingHoldRepository.DidNotReceive().GetExpiredActiveHoldsForTenantAsync(
             Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().BeginTransactionAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ShouldRollBackWithoutCancellation_WhenCancellationOccursDuringHoldExpiry()
+    {
+        var hold = ExpiredHold();
+        SetupSingleTenantSingleHold(hold, Array.Empty<CapacityLedgerEntry>());
+        _bookingHoldRepository.TryExpireAsync(_tenantId, hold.Id, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new OperationCanceledException("synthetic cancellation"));
+
+        Func<Task> act = () => _sut.ExecuteAsync(CancellationToken.None);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        await _unitOfWork.Received(1).RollbackTransactionAsync(CancellationToken.None);
+        await _unitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());
+        await _ledgerRepository.DidNotReceive().AddAsync(
+            Arg.Any<CapacityLedgerEntry>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>Happy path: a genuinely expired hold releases its bucket capacity, writes the release ledger entry + T08 history row, expires the Reservation, and releases the quota slot.</summary>

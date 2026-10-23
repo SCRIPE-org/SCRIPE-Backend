@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions.Seeding;
+using Core.Application.Abstractions.Seeding;
 
 namespace PartyKernel.Infrastructure.Providers;
 
@@ -39,129 +39,139 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
     private static IEnumerable<PermissionDefinition> GetCorePartyPermissions() =>
         new List<PermissionDefinition>
         {
-            // â”€â”€ Parties â”€â”€
+            // ── Contacts (Parties) ──
             new(
                 Resource: "parties",
                 Action: "view",
-                DescriptionEn: "View the list of Parties and their basic information.",
-                DescriptionAr: "Ø¹Ø±Ø¶ Ù‚Ø§Ø¦Ù…Ø© Ø§Ù„Ø£Ø·Ø±Ø§Ù ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ù… Ø§Ù„Ø£Ø³Ø§Ø³ÙŠØ©.",
-                NameEn: "View Parties",
-                NameAr: "Ø¹Ø±Ø¶ Ø§Ù„Ø£Ø·Ø±Ø§Ù",
-                Category: "PartyKernel Management",
+                DescriptionEn: "View the Contacts directory, overview, and basic contact profiles.",
+                DescriptionAr: "عرض دليل جهات الاتصال والنظرة العامة والملفات الأساسية.",
+                NameEn: "View Contacts",
+                NameAr: "عرض جهات الاتصال",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "parties",
                 Action: "create",
-                DescriptionEn: "Create new Parties records.",
-                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ø£Ø·Ø±Ø§Ù Ø¬Ø¯ÙŠØ¯Ø©.",
-                NameEn: "Create Parties",
-                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ø£Ø·Ø±Ø§Ù",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Create new contact records.",
+                DescriptionAr: "إنشاء سجلات جهات اتصال جديدة.",
+                NameEn: "Create Contacts",
+                NameAr: "إنشاء جهات الاتصال",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "parties",
                 Action: "update",
-                DescriptionEn: "Modify existing Parties details.",
-                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ ØªÙØ§ØµÙŠÙ„ Ø§Ù„Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø­Ø§Ù„ÙŠ.",
-                NameEn: "Update Parties",
-                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø£Ø·Ø±Ø§Ù",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Modify existing contact profiles.",
+                DescriptionAr: "تعديل ملفات جهات الاتصال الحالية.",
+                NameEn: "Update Contacts",
+                NameAr: "تعديل جهات الاتصال",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "parties",
                 Action: "delete",
-                DescriptionEn: "Delete a Parties record (soft delete).",
-                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„ Ø§Ù„Ø£Ø·Ø±Ø§Ù (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
-                NameEn: "Delete Parties",
-                NameAr: "Ø­Ø°Ù Ø§Ù„Ø£Ø·Ø±Ø§Ù",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Delete a contact record (soft delete).",
+                DescriptionAr: "حذف سجل جهة اتصال (حذف مؤقت).",
+                NameEn: "Delete Contacts",
+                NameAr: "حذف جهات الاتصال",
+                Category: "Contacts Management",
+                RequiredModule: "PartyKernel"
+            ),
+            new(
+                Resource: "parties",
+                Action: "audit",
+                DescriptionEn: "View contact identity integrity audit and activity diagnostics.",
+                DescriptionAr: "عرض تدقيق سلامة هوية جهات الاتصال وتشخيصات النشاط.",
+                NameEn: "Audit Contacts",
+                NameAr: "تدقيق جهات الاتصال",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
 
-            // â”€â”€ Party People â”€â”€
+            // ── Individual Contacts (Party People) ──
             new(
                 Resource: "party-people",
                 Action: "view",
-                DescriptionEn: "View the list of Party People and their basic information.",
-                DescriptionAr: "Ø¹Ø±Ø¶ Ù‚Ø§Ø¦Ù…Ø© Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø£ÙØ±Ø§Ø¯ ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ù… Ø§Ù„Ø£Ø³Ø§Ø³ÙŠØ©.",
-                NameEn: "View Party People",
-                NameAr: "Ø¹Ø±Ø¶ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø£ÙØ±Ø§Ø¯",
-                Category: "PartyKernel Management",
+                DescriptionEn: "View individual person identity details and authorized personal attributes.",
+                DescriptionAr: "عرض تفاصيل هوية الأفراد والسمات الشخصية المصرح بها.",
+                NameEn: "View Individual Contacts",
+                NameAr: "عرض جهات اتصال الأفراد",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "party-people",
                 Action: "create",
-                DescriptionEn: "Create new Party People records.",
-                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø£ÙØ±Ø§Ø¯ Ø¬Ø¯ÙŠØ¯Ø©.",
-                NameEn: "Create Party People",
-                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø£ÙØ±Ø§Ø¯",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Create new individual person contact records.",
+                DescriptionAr: "إنشاء سجلات جهات اتصال أفراد جديدة.",
+                NameEn: "Create Individual Contacts",
+                NameAr: "إنشاء جهات اتصال الأفراد",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "party-people",
                 Action: "update",
-                DescriptionEn: "Modify existing Party People details.",
-                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ ØªÙØ§ØµÙŠÙ„ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø£ÙØ±Ø§Ø¯ Ø§Ù„Ø­Ø§Ù„ÙŠ.",
-                NameEn: "Update Party People",
-                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø£ÙØ±Ø§Ø¯",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Modify existing individual person contact details.",
+                DescriptionAr: "تعديل تفاصيل جهات اتصال الأفراد الحالية.",
+                NameEn: "Update Individual Contacts",
+                NameAr: "تعديل جهات اتصال الأفراد",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "party-people",
                 Action: "delete",
-                DescriptionEn: "Delete a Party People record (soft delete).",
-                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø£ÙØ±Ø§Ø¯ (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
-                NameEn: "Delete Party People",
-                NameAr: "Ø­Ø°Ù Ø£Ø·Ø±Ø§Ù Ø§Ù„Ø£ÙØ±Ø§Ø¯",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Delete an individual person contact record (soft delete).",
+                DescriptionAr: "حذف سجل جهة اتصال فرد (حذف مؤقت).",
+                NameEn: "Delete Individual Contacts",
+                NameAr: "حذف جهات اتصال الأفراد",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
 
-            // â”€â”€ Party Organizations â”€â”€
+            // ── Organization Contacts (Party Organizations) ──
             new(
                 Resource: "party-organizations",
                 Action: "view",
-                DescriptionEn: "View the list of Party Organizations and their basic information.",
-                DescriptionAr: "Ø¹Ø±Ø¶ Ù‚Ø§Ø¦Ù…Ø© Ø£Ø·Ø±Ø§Ù Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª ÙˆÙ…Ø¹Ù„ÙˆÙ…Ø§ØªÙ‡Ù… Ø§Ù„Ø£Ø³Ø§Ø³ÙŠØ©.",
-                NameEn: "View Party Organizations",
-                NameAr: "Ø¹Ø±Ø¶ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª",
-                Category: "PartyKernel Management",
+                DescriptionEn: "View organization contact details, legal name, and tax identifier.",
+                DescriptionAr: "عرض تفاصيل جهات اتصال المؤسسات والاسم القانوني والرقم الضريبي.",
+                NameEn: "View Organization Contacts",
+                NameAr: "عرض جهات اتصال المؤسسات",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "party-organizations",
                 Action: "create",
-                DescriptionEn: "Create new Party Organizations records.",
-                DescriptionAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„Ø§Øª Ø£Ø·Ø±Ø§Ù Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª Ø¬Ø¯ÙŠØ¯Ø©.",
-                NameEn: "Create Party Organizations",
-                NameAr: "Ø¥Ù†Ø´Ø§Ø¡ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Create new organization contact records.",
+                DescriptionAr: "إنشاء سجلات جهات اتصال مؤسسات جديدة.",
+                NameEn: "Create Organization Contacts",
+                NameAr: "إنشاء جهات اتصال المؤسسات",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "party-organizations",
                 Action: "update",
-                DescriptionEn: "Modify existing Party Organizations details.",
-                DescriptionAr: "ØªØ¹Ø¯ÙŠÙ„ ØªÙØ§ØµÙŠÙ„ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª Ø§Ù„Ø­Ø§Ù„ÙŠ.",
-                NameEn: "Update Party Organizations",
-                NameAr: "ØªØ¹Ø¯ÙŠÙ„ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Modify existing organization contact details.",
+                DescriptionAr: "تعديل تفاصيل جهات اتصال المؤسسات الحالية.",
+                NameEn: "Update Organization Contacts",
+                NameAr: "تعديل جهات اتصال المؤسسات",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
             new(
                 Resource: "party-organizations",
                 Action: "delete",
-                DescriptionEn: "Delete a Party Organizations record (soft delete).",
-                DescriptionAr: "Ø­Ø°Ù Ø³Ø¬Ù„ Ø£Ø·Ø±Ø§Ù Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª (Ø­Ø°Ù Ù…Ø¤Ù‚Øª).",
-                NameEn: "Delete Party Organizations",
-                NameAr: "Ø­Ø°Ù Ø£Ø·Ø±Ø§Ù Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª",
-                Category: "PartyKernel Management",
+                DescriptionEn: "Delete an organization contact record (soft delete).",
+                DescriptionAr: "حذف سجل جهة اتصال مؤسسة (حذف مؤقت).",
+                NameEn: "Delete Organization Contacts",
+                NameAr: "حذف جهات اتصال المؤسسات",
+                Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
         };

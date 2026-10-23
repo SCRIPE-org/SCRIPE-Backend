@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Venue.Domain.Entities;
@@ -8,9 +8,12 @@ namespace Venue.Domain.Entities;
 /// <see cref="SiteId"/>, validated via <c>ISiteReader</c> — no cross-module FK). Root of the
 /// FacilityOperations aggregate chain: a venue owns one or more <see cref="Facility"/>.
 /// </summary>
-public class VenueProfile : AuditableEntity<Guid>, ITenantAwareEntity
+public class VenueProfile : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVersion
 {
     public Guid? TenantId { get; set; }
+
+    /// <summary>Optimistic concurrency token.</summary>
+    public byte[] RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
     /// <summary>The OrganizationCore Site this venue operates at (cross-module id, no FK).</summary>
     public Guid SiteId { get; set; }
@@ -22,8 +25,12 @@ public class VenueProfile : AuditableEntity<Guid>, ITenantAwareEntity
 
     public string? Description { get; set; }
 
+    /// <summary>Whether the unauthenticated guest booking experience channel is enabled for this venue.</summary>
+    public bool EnableGuestExperience { get; set; } = false;
+
+    /// <summary>Whether the cancellation action is exposed to guests through the guest experience channel.</summary>
+    public bool ExposeCancellationToGuests { get; set; } = false;
+
     public virtual ICollection<Facility> Facilities { get; set; } = new List<Facility>();
 
-    [Timestamp]
-    public byte[] RowVersion { get; set; } = [];
 }

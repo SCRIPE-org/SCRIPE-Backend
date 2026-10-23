@@ -42,3 +42,4 @@ packages/
 *FileHost
 logs/
 TestResults/
+.tmp-party-runtime/party-e2e-auth.dpapi.json

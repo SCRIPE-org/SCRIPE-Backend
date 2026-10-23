@@ -9,32 +9,25 @@ namespace OrganizationCore.Application.Services;
 /// Makes OrganizationCore teams selectable from another module's picker, and resolvable by id
 /// so a stored <c>EntityReference</c> to a team can render a name.
 ///
-/// Reads through <see cref="ITeamRepository.GetPagedAsync"/> — the identical call
-/// <c>GetTeamsQueryHandler</c> makes for the teams list screen, and
-/// <c>IReadRepository.GetByIdAsync</c> for the single row, which is what
-/// <c>GetTeamByIdQueryHandler</c> uses. Nothing here reaches around the repository, and nothing here
-/// checks permissions — <see cref="IEntityLookupRegistry"/> has already required <c>teams.view</c>
-/// before dispatching.
+/// Reads through the owning repository's lookup-specific page and by-ID methods. For a tenant list
+/// authorized by the registry, the repository applies that exact list before search/count/page and
+/// restores soft-delete filtering if it bypasses the narrower ambient home-tenant filter for hierarchy
+/// scope. Platform scope retains ambient filtering. Nothing here reaches around the repository. The
+/// registry requires <c>teams.view</c>; this provider separately enforces team field restrictions before
+/// a name predicate, count, projection, or by-id label is evaluated.
 ///
 /// <para>
-/// THE SCOPE IS RECEIVED BUT CANNOT BE PUSHED DOWN, exactly as in <c>HrmsStaffLookupProvider</c> and
-/// <c>PartyPersonLookupProvider</c>: <see cref="ITeamRepository.GetPagedAsync"/> takes page, size and
-/// search and nothing about tenancy, because the teams list screen leaves that to the ambient EF
-/// filter. So this provider reports each row's <c>TenantId</c> and the registry drops what the caller's
-/// scope forbids. That matters concretely here — <c>Team.TenantId</c> is nullable and <c>Team</c> is
-/// <c>ITenantAwareEntity</c>, so the ambient filter (<c>TenantId == null || TenantId ==
-/// CurrentTenantId</c>) admits a platform-owned team to every tenant's DbSet, and the registry's check
-/// is the only thing standing between that row and a tenant admin's dropdown.
+/// The effective tenant scope is pushed into the owning repository's lookup query before match,
+/// count, sort, and pagination. Tenant-bounded calls exclude platform-owned rows. The registry still
+/// rechecks returned rows as defense in depth.
 /// </para>
 ///
 /// <para>
 /// A NOTE THE OTHER PROVIDERS DO NOT NEED: <c>GetTeamsQueryHandler</c> does not consult
 /// <see cref="IDataScopeService"/> at all, so the teams SCREEN is the ambient filter and nothing more —
-/// which means the screen currently shows platform-owned teams to every tenant while this picker will
-/// not. The picker is therefore NARROWER than the screen it mirrors for that one class of row, which is
-/// the permitted direction (see <see cref="EntityLookupScope"/>: a scope may only narrow). It is not
-/// this provider's business to widen itself to match, and the screen's own exposure is recorded for
-/// OrganizationCore rather than papered over from in here.
+/// which means that screen's platform-row behavior differs from this picker. The lookup provider follows
+/// the registry's authorized tenant set (including hierarchy IDs when granted) and continues to exclude
+/// platform-owned records from tenant-bounded calls. It does not change the separate list-screen policy.
 /// </para>
 ///
 /// <para>
@@ -59,15 +52,28 @@ namespace OrganizationCore.Application.Services;
 /// already on <c>BranchListResponse</c>, so its picker can disambiguate and this one cannot.)
 /// </para>
 /// </summary>
-public sealed class OrganizationTeamLookupProvider(ITeamRepository teams) : IEntityLookupProvider
+public sealed class OrganizationTeamLookupProvider(
+    ITeamRepository teams,
+    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
 {
     public const string TeamKey = "organization.team";
 
     public IReadOnlyList<string> HandledKeys { get; } = [TeamKey];
+    public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("teams", ct);
+        if (restricted.Contains(nameof(Team.Name)) || restricted.Contains(nameof(Team.IsActive)))
+        {
+            // Name participates in candidate matching and is returned as DisplayName; IsActive is
+            // part of the fixed lookup DTO. Do not query matching rows or counts when either field is
+            // restricted. The empty shape matches a search with no candidates.
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         if (!string.Equals(request.EntityTypeKey, TeamKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
@@ -81,8 +87,13 @@ public sealed class OrganizationTeamLookupProvider(ITeamRepository teams) : IEnt
         // descending internally, which is stable across calls -- the property a paged picker needs, so
         // that page 2 does not repeat rows from page 1. Where HrmsStaffLookupProvider passes an explicit
         // sort for exactly this reason, here the repository already settles it.
-        var (items, totalCount) = await teams.GetPagedAsync(
-            request.Page, request.PageSize, request.Search, ct);
+        var (items, totalCount) = await teams.GetLookupPagedAsync(
+            request.Page,
+            request.PageSize,
+            request.Search,
+            scope.TenantIds,
+            scope.AllowsPlatformRows,
+            ct);
 
         var projected = items.Select(Project).ToList();
 
@@ -104,13 +115,19 @@ public sealed class OrganizationTeamLookupProvider(ITeamRepository teams) : IEnt
     public async Task<EntityLookupRow?> ResolveAsync(
         string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("teams", ct);
+        if (restricted.Contains(nameof(Team.Name)) || restricted.Contains(nameof(Team.IsActive)))
+        {
+            return null;
+        }
+
         if (!string.Equals(entityTypeKey, TeamKey, StringComparison.OrdinalIgnoreCase))
         {
             // Same fail-closed guard as SearchAsync's, for the same reason.
             return null;
         }
 
-        var team = await teams.GetByIdAsync(entityId, ct);
+        var team = await teams.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
 
         return team is null ? null : Project(team);
     }

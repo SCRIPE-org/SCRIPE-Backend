@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Venue.Domain.Entities;
@@ -7,9 +7,12 @@ namespace Venue.Domain.Entities;
 /// A physical facility inside a <see cref="VenueProfile"/> (a building, pitch cluster, or
 /// standalone court block). Owns one or more <see cref="FacilityResourceProfile"/>.
 /// </summary>
-public class Facility : AuditableEntity<Guid>, ITenantAwareEntity
+public class Facility : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVersion
 {
     public Guid? TenantId { get; set; }
+
+    /// <summary>Optimistic concurrency token.</summary>
+    public byte[] RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
     public Guid VenueProfileId { get; set; }
 
@@ -24,6 +27,4 @@ public class Facility : AuditableEntity<Guid>, ITenantAwareEntity
 
     public virtual ICollection<FacilityResourceProfile> ResourceProfiles { get; set; } = new List<FacilityResourceProfile>();
 
-    [Timestamp]
-    public byte[] RowVersion { get; set; } = [];
 }

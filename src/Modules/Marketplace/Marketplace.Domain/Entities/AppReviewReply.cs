@@ -10,6 +10,7 @@ public class AppReviewReply : AuditableEntity<Guid>
     public Guid AppReviewId { get; set; }
 
     /// <summary>Text content of the developer's response.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string Content { get; set; } = string.Empty;
 
     // ── Navigation Properties ──

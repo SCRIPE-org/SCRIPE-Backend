@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -21,7 +21,7 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -31,7 +31,7 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
     public PublishSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         IFacilityResourceProfileReader profileReader,
         ICurrentUser currentUser,
         ILocalizer localizer,

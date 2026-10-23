@@ -44,7 +44,8 @@ public static class PermissionSeeder
                         d.Category ?? string.Empty,
                         d.RequiredModule ?? p.ModuleName,
                         d.RequiredFeature,
-                        d.PlatformOnly
+                        d.PlatformOnly,
+                        d.DefaultRoles
                     ))
             )
             .ToList();

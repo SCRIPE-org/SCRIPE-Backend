@@ -15,6 +15,7 @@ using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using TestCommon.Authorization;
@@ -197,8 +198,13 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         // remains correct by source-level analysis (Core.Infrastructure/Database/
         // DatabaseOptions.cs:51, UnitOfWork.cs:28-31) but is not exercised by this
         // or any other test in this suite.
-        await using var contextA = CreateCustomFieldsContext(tenantId);
-        await using var contextB = CreateCustomFieldsContext(tenantId);
+        // Force both commands to finish their reads and stage inserts before either
+        // SaveChanges proceeds. Without this barrier, Task.WhenAll can legally run
+        // one complete request before the other loads, turning the second request
+        // into an ordinary update instead of testing the unique-index race.
+        var saveBarrier = new ConcurrentSaveChangesBarrier(expectedArrivals: 2);
+        await using var contextA = CreateCustomFieldsContext(tenantId, saveBarrier);
+        await using var contextB = CreateCustomFieldsContext(tenantId, saveBarrier);
         var handlerA = BuildSaveHandler(contextA, currentUser);
         var handlerB = BuildSaveHandler(contextB, currentUser);
 
@@ -229,7 +235,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     public async Task Backfill_ShouldBeIdempotent_CreatingZeroNewRowsOnTheSecondRun()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = ValuesEditor(tenantId);
+        var currentUser = PlatformMaintenanceUser(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
@@ -271,7 +277,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     public async Task Reconcile_ShouldReportRowSetParityFalse_ForADeliberatelySeededDrift()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = ValuesEditor(tenantId);
+        var currentUser = PlatformMaintenanceUser(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
@@ -501,16 +507,42 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             .WithUsername("dual-write-integration-test")
             .ForTenant(tenantId);
 
-    private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
+    private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(
+        Guid? tenantId, SaveChangesInterceptor? interceptor = null)
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
-            .UseNpgsql(Factory.ConnectionString)
-            .Options;
+        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
+            .UseNpgsql(Factory.ConnectionString);
+        if (interceptor is not null)
+        {
+            optionsBuilder.AddInterceptors(interceptor);
+        }
+
+        var options = optionsBuilder.Options;
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
             ValuesEditor(tenantId));
+    }
+
+    private sealed class ConcurrentSaveChangesBarrier(int expectedArrivals) : SaveChangesInterceptor
+    {
+        private readonly TaskCompletionSource _allArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _arrivals;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _arrivals) == expectedArrivals)
+            {
+                _allArrived.TrySetResult();
+            }
+
+            await _allArrived.Task.WaitAsync(cancellationToken);
+            return result;
+        }
     }
 
     // ------------------------------------------------------------------

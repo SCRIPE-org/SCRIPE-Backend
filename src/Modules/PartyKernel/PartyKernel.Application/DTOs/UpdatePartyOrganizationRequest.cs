@@ -9,7 +9,7 @@ public sealed class UpdatePartyOrganizationRequest
 {
     [Required]
 
-    public Guid PartyId { get; set; }
+    public string PartyId { get; set; } = string.Empty;
 
     [Required]
 

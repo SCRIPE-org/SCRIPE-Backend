@@ -8,4 +8,8 @@ namespace Venue.Application.Abstractions;
 /// </summary>
 public interface IVenueUnitOfWork : IUnitOfWork
 {
+    void SetOriginalRowVersion<TEntity>(TEntity entity, byte[] rowVersion) where TEntity : class;
+
+    /// <summary>Discards pending tracked writes after a failed atomic receipt commit.</summary>
+    void ClearTrackingAfterFailedSave();
 }

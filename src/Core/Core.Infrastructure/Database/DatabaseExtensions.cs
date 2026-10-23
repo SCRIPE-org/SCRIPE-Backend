@@ -52,9 +52,11 @@ public static class DatabaseExtensions
                     migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
                 );
 
-                // Wire AuditableEntityInterceptor so ALL entity changes are tracked
-                // and written to the centralized AuditLogs table (in Identity DB)
-                dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
+                // Capture audit events in this module's transactional outbox. The outbox
+                // processor forwards committed events to the centralized Identity audit store.
+                dbOptions.AddInterceptors(
+                    sp.GetRequiredService<AuditableEntityInterceptor>(),
+                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>());
             }
         );
 
@@ -118,9 +120,11 @@ public static class DatabaseExtensions
                     migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
                 );
 
-                // Wire AuditableEntityInterceptor so ALL entity changes are tracked
-                // and written to the centralized AuditLogs table (in Identity DB)
-                dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
+                // Capture audit events in this module's transactional outbox. The outbox
+                // processor forwards committed events to the centralized Identity audit store.
+                dbOptions.AddInterceptors(
+                    sp.GetRequiredService<AuditableEntityInterceptor>(),
+                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>());
             }
         );
 
@@ -287,7 +291,8 @@ public static class DatabaseExtensions
                             migrationAssembly ?? typeof(TSqlServer).Assembly.GetName().Name
                         );
                         dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                            sp.GetRequiredService<AuditableEntityInterceptor>(),
+                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );
@@ -303,7 +308,8 @@ public static class DatabaseExtensions
                             migrationAssembly ?? typeof(TOracle).Assembly.GetName().Name
                         );
                         dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                            sp.GetRequiredService<AuditableEntityInterceptor>(),
+                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );
@@ -319,7 +325,8 @@ public static class DatabaseExtensions
                             migrationAssembly ?? typeof(TPostgres).Assembly.GetName().Name
                         );
                         dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                            sp.GetRequiredService<AuditableEntityInterceptor>(),
+                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );
@@ -384,9 +391,11 @@ public static class DatabaseExtensions
             options.EnableDetailedErrors();
         }
 
-        // Suppress expected warnings about query filters on required child relationships
+        // Suppress expected warnings about query filters on required child relationships,
+        // and log pending model changes during runtime migration rather than throwing an exception.
         options.ConfigureWarnings(warnings =>
-            warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
+            warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)
+                    .Log(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 
 #if DEBUG
         options.EnableSensitiveDataLogging();

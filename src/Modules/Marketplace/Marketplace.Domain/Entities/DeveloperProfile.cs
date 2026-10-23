@@ -17,6 +17,7 @@ public class DeveloperProfile : AuditableEntity<Guid>
     public string Website { get; set; } = string.Empty;
 
     /// <summary>Email address for support inquiries from app users.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string SupportEmail { get; set; } = string.Empty;
 
     /// <summary>Developer biography/description shown on the developer page.</summary>
@@ -26,6 +27,7 @@ public class DeveloperProfile : AuditableEntity<Guid>
     public bool IsVerified { get; set; }
 
     /// <summary>Stripe Connect account ID for receiving marketplace payouts.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string StripeConnectAccountId { get; set; } = string.Empty;
 
     /// <summary>

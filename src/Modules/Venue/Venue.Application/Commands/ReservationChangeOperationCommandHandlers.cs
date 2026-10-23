@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -27,6 +27,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
     private const string OperationName = "ResourceSchedulingBooking.CancelReservation";
     private const string Permission = "reservations.cancel";
     private const int MaximumReasonLength = 1000;
+    private const int IdempotencyFingerprintVersion = 1;
     private readonly IBookingHoldRepository _holds;
     private readonly IQuotaCounterService _quota;
     private readonly ILogger<CancelReservationCommandHandler> _typedLogger;
@@ -40,7 +41,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
         IBookingHoldRepository holds,
         IQuotaCounterService quota,
         IIdEncryptionService ids,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger<CancelReservationCommandHandler> logger,
@@ -62,17 +63,53 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
 
         var keyResult = IdempotencyKey.Create(tenantId.Value, OperationName, request.IdempotencyKey);
         if (!keyResult.IsSuccess) return Result.Failure<ReservationLifecycleActionResult>(keyResult.Error);
-        var existing = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
-        if (existing is not null) return BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(existing);
-
         var reason = request.Reason?.Trim();
-        if (string.IsNullOrWhiteSpace(reason)) return Error.Validation(ErrorCodes.Required, _l["booking.cancellationReasonRequired"]);
-        if (reason.Length > MaximumReasonLength) return Error.Validation(ErrorCodes.MaxLength, _l["booking.cancellationReasonTooLong"]);
-
         var reservationId = _idEncryption.TryDecrypt(request.ReservationId);
         if (!reservationId.HasValue) return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
-        if (reservation is null || reservation.IsDeleted) return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        if (reservation is null || reservation.IsDeleted || reservation.TenantId != tenantId.Value)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        var resource = await _resourceRepository.GetByIdAsync(reservation.ResourceId, ct);
+        if (resource is null || resource.IsDeleted || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+
+        var requestFingerprint = CreateCancellationFingerprint(reservationId.Value, reason);
+        var existing = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
+        if (existing is not null)
+        {
+            if (existing.ValueTypeName == typeof(CancellationIdempotencyReceipt).FullName)
+            {
+                var receiptResult = BookingIdempotencyRecordMapper.Deserialize<CancellationIdempotencyReceipt>(existing);
+                if (!receiptResult.IsSuccess)
+                    return Result.Failure<ReservationLifecycleActionResult>(receiptResult.Error);
+
+                var receipt = receiptResult.Value;
+                if (receipt.FingerprintVersion != IdempotencyFingerprintVersion ||
+                    !CryptographicOperations.FixedTimeEquals(
+                        Encoding.ASCII.GetBytes(receipt.RequestFingerprint),
+                        Encoding.ASCII.GetBytes(requestFingerprint)))
+                {
+                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+                }
+
+                return Result.Success(receipt.Result);
+            }
+
+            // Older receipts did not include the request reason. Preserve their established
+            // reservation-identity compatibility; new receipts bind the reason below.
+            var replay = BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(existing);
+            if (replay.IsSuccess)
+            {
+                var replayReservationId = _idEncryption.TryDecrypt(replay.Value.ReservationId);
+                if (!replayReservationId.HasValue || replayReservationId.Value != reservationId.Value)
+                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+            }
+
+            return replay;
+        }
+
+        if (string.IsNullOrWhiteSpace(reason)) return Error.Validation(ErrorCodes.Required, _l["booking.cancellationReasonRequired"]);
+        if (reason.Length > MaximumReasonLength) return Error.Validation(ErrorCodes.MaxLength, _l["booking.cancellationReasonTooLong"]);
 
         var source = reservation.Status;
         var ordinarySource = source is ReservationStatus.Draft or ReservationStatus.Requested or ReservationStatus.Held
@@ -127,13 +164,22 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
                 ToStatus = ReservationStatus.Cancelled,
                 TransitionCode = "T13",
                 ActorId = _currentUser.Id,
+                ActorType = "Staff",
                 Reason = reason,
                 CorrelationId = correlationId,
             }, ct);
-            var result = Result.Success(new ReservationLifecycleActionResult(
-                _idEncryption.Encrypt(reservation.Id), ReservationStatus.Cancelled.ToString()));
+            var result = new ReservationLifecycleActionResult(
+                _idEncryption.Encrypt(reservation.Id), ReservationStatus.Cancelled.ToString());
+            var receipt = new CancellationIdempotencyReceipt(
+                IdempotencyFingerprintVersion,
+                requestFingerprint,
+                result);
             await _idempotencyRepository.AddAsync(
-                BookingIdempotencyRecordMapper.ToRecord(tenantId.Value, OperationName, request.IdempotencyKey, result), ct);
+                BookingIdempotencyRecordMapper.ToRecord(
+                    tenantId.Value,
+                    OperationName,
+                    request.IdempotencyKey,
+                    Result.Success(receipt)), ct);
             await _unitOfWork.CommitTransactionAsync(ct);
 
             if (activeHold is not null)
@@ -150,7 +196,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
             _typedLogger.LogInformation(
                 "Reservation cancellation committed T13 for reservation {ReservationId} tenant {TenantId} actor {ActorId} correlation {CorrelationId}.",
                 reservation.Id, tenantId.Value, _currentUser.Id, correlationId);
-            return result;
+            return Result.Success(result);
         }
         catch
         {
@@ -158,6 +204,20 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
             throw;
         }
     }
+
+    private static string CreateCancellationFingerprint(Guid reservationId, string? normalizedReason)
+    {
+        var reasonPart = normalizedReason is null
+            ? "null"
+            : $"{normalizedReason.Length}:{normalizedReason}";
+        var canonical = $"cancel-v{IdempotencyFingerprintVersion}\n{reservationId:N}\n{reasonPart}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+    }
+
+    private sealed record CancellationIdempotencyReceipt(
+        int FingerprintVersion,
+        string RequestFingerprint,
+        ReservationLifecycleActionResult Result);
 }
 
 /// <summary>Shared T14/T15 protocol. Both operations remain Confirmed and are linearized by the
@@ -167,6 +227,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
 /// </summary>
 public abstract class ConfirmedReservationChangeCommandHandlerBase
 {
+    private const int IdempotencyFingerprintVersion = 1;
     private readonly IReservationRepository _reservations;
     private readonly ISchedulableResourceRepository _resources;
     private readonly IBookingIdempotencyRecordRepository _idempotency;
@@ -175,7 +236,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     private readonly IAvailabilityProjectionResolver _availability;
     private readonly ICapacityTransferCoordinator _transfer;
     private readonly IIdEncryptionService _ids;
-    private readonly IResourceSchedulingBookingUnitOfWork _uow;
+    private readonly IVenueUnitOfWork _uow;
     private readonly Core.Application.Localization.ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger _logger;
@@ -188,7 +249,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability,
         ICapacityTransferCoordinator transfer, IIdEncryptionService ids,
-        IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
+        IVenueUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger logger, VenueOperationalScopeGuard scope,
         IPriceSnapshotCaptureService priceSnapshots,
         IBookingSlotPolicyValidator? slotPolicyValidator = null)
@@ -212,9 +273,6 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
         if (!_currentUser.HasPermission(permission)) return Error.Forbidden(ErrorCodes.Forbidden, _l["booking.changeOperationPermissionDenied"]);
         var keyResult = IdempotencyKey.Create(tenantId.Value, operationName, idempotencyKey);
         if (!keyResult.IsSuccess) return Result.Failure<ReservationLifecycleActionResult>(keyResult.Error);
-        var existing = await _idempotency.GetAsync(operationName, idempotencyKey, ct);
-        if (existing is not null) return BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(existing);
-
         if (targetStartUtc.Kind != DateTimeKind.Utc || targetEndUtc.Kind != DateTimeKind.Utc || targetEndUtc <= targetStartUtc)
             return Error.Validation(ErrorCodes.Range, _l["booking.changeOperationIntervalInvalid"]);
         var reservationId = _ids.TryDecrypt(encryptedReservationId);
@@ -222,12 +280,17 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
         if (!reservationId.HasValue || !targetResourceId.HasValue)
             return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
         var reservation = await _reservations.GetByIdAsync(reservationId.Value, ct);
-        if (reservation is null || reservation.IsDeleted) return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        if (reservation is null || reservation.IsDeleted || reservation.TenantId != tenantId.Value)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         var source = await _resources.GetByIdAsync(reservation.ResourceId, ct);
         if (source is null || source.IsDeleted || !(await _scope.EnsureCanAccessAsync(source, ct)).IsSuccess)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
-        if (reservation.Status != ReservationStatus.Confirmed)
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForChangeOperation"]);
+
+        var target = await _resources.GetByIdAsync(targetResourceId.Value, ct);
+        if (target is null || target.IsDeleted) return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
+        var targetScope = await _scope.EnsureCanAccessAsync(target, ct);
+        if (!targetScope.IsSuccess)
+            return Result.Failure<ReservationLifecycleActionResult>(targetScope.Error);
 
         Guid? priceQuoteId = null;
         if (!string.IsNullOrWhiteSpace(encryptedPriceQuoteId))
@@ -236,6 +299,16 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
             if (!priceQuoteId.HasValue)
                 return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("priceQuote") }]);
         }
+
+        var requestFingerprint = CreateRequestFingerprint(
+            reservationId.Value, targetResourceId.Value, targetStartUtc, targetEndUtc, priceQuoteId);
+        var existing = await _idempotency.GetAsync(operationName, idempotencyKey, ct);
+        if (existing is not null)
+            return ReplayChange(existing, reservationId.Value, targetResourceId.Value, targetStartUtc, targetEndUtc, requestFingerprint, reservation);
+
+        if (reservation.Status != ReservationStatus.Confirmed)
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForChangeOperation"]);
+
         if (reservation.PriceSnapshotId.HasValue && !priceQuoteId.HasValue)
             return Error.Validation(ErrorCodes.Required, _l["booking.changeOperationPriceQuoteRequired"]);
         if (!reservation.PriceSnapshotId.HasValue && priceQuoteId.HasValue)
@@ -248,11 +321,6 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
         if (reservation.ResourceId == targetResourceId.Value && reservation.RequestedStartUtc == targetStartUtc && reservation.RequestedEndUtc == targetEndUtc)
             return Error.Validation(ErrorCodes.Range, _l["booking.changeOperationNoChange"]);
 
-        var target = await _resources.GetByIdAsync(targetResourceId.Value, ct);
-        if (target is null || target.IsDeleted) return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
-        var targetScope = await _scope.EnsureCanAccessAsync(target, ct);
-        if (!targetScope.IsSuccess)
-            return Result.Failure<ReservationLifecycleActionResult>(targetScope.Error);
         if (target.ArchivedAtUtc.HasValue || target.IsComposite || target.Capacity is null || target.PublicationStatus != PublicationStatus.Published)
             return Error.Validation(ErrorCodes.OperationConflict, _l["booking.changeOperationTargetNotBookable"]);
 
@@ -326,7 +394,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
                 await _uow.RollbackTransactionAsync(ct);
                 var winner = await _idempotency.GetAsync(operationName, idempotencyKey, ct);
                 return winner is not null
-                    ? BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(winner)
+                    ? ReplayChange(winner, reservationId.Value, targetResourceId.Value, targetStartUtc, targetEndUtc, requestFingerprint, reservation)
                     : Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["booking.changeOperationConcurrent"]);
             }
 
@@ -350,9 +418,13 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
                 TransitionCode = transitionCode,
                 ActorId = _currentUser.Id,
                 CorrelationId = correlationId,
+                ActorType = "Staff",
             }, ct);
             var result = Result.Success(new ReservationLifecycleActionResult(_ids.Encrypt(reservation.Id), ReservationStatus.Confirmed.ToString()));
-            await _idempotency.AddAsync(BookingIdempotencyRecordMapper.ToRecord(tenantId.Value, operationName, idempotencyKey, result), ct);
+            var receipt = new ChangeIdempotencyReceipt(IdempotencyFingerprintVersion, requestFingerprint, result.Value);
+            await _idempotency.AddAsync(
+                BookingIdempotencyRecordMapper.ToRecord(tenantId.Value, operationName, idempotencyKey, Result.Success(receipt)),
+                ct);
             if (replacementSnapshotId.HasValue)
                 reservation.RecordCommercialSnapshotChanged(sourcePriceSnapshotId!.Value, target.FacilityResourceProfileId, transitionCode, _currentUser.Id);
             await _uow.CommitTransactionAsync(ct);
@@ -381,6 +453,68 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
             throw;
         }
     }
+
+    private static string CreateRequestFingerprint(
+        Guid reservationId,
+        Guid targetResourceId,
+        DateTime targetStartUtc,
+        DateTime targetEndUtc,
+        Guid? priceQuoteId)
+    {
+        var canonical = $"change-v{IdempotencyFingerprintVersion}\n{reservationId:N}\n{targetResourceId:N}" +
+                       $"\n{targetStartUtc.Ticks}\n{targetEndUtc.Ticks}\n{priceQuoteId?.ToString("N") ?? "-"}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+    }
+
+    private Result<ReservationLifecycleActionResult> ReplayChange(
+        BookingIdempotencyRecord record,
+        Guid requestedReservationId,
+        Guid requestedTargetResourceId,
+        DateTime requestedStartUtc,
+        DateTime requestedEndUtc,
+        string requestFingerprint,
+        Reservation currentReservation)
+    {
+        if (record.ValueTypeName == typeof(ChangeIdempotencyReceipt).FullName)
+        {
+            var receiptResult = BookingIdempotencyRecordMapper.Deserialize<ChangeIdempotencyReceipt>(record);
+            if (!receiptResult.IsSuccess)
+                return Result.Failure<ReservationLifecycleActionResult>(receiptResult.Error);
+
+            var receipt = receiptResult.Value;
+            if (receipt.FingerprintVersion != IdempotencyFingerprintVersion ||
+                !CryptographicOperations.FixedTimeEquals(
+                    Encoding.ASCII.GetBytes(receipt.RequestFingerprint),
+                    Encoding.ASCII.GetBytes(requestFingerprint)))
+            {
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+            }
+
+            return Result.Success(receipt.Result);
+        }
+
+        // Older receipts did not persist their request payload. Their resulting allocation still
+        // lets us reject a different reservation, target, or interval while keeping them readable.
+        var replay = BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(record);
+        if (replay.IsSuccess)
+        {
+            var replayReservationId = _ids.TryDecrypt(replay.Value.ReservationId);
+            if (!replayReservationId.HasValue || replayReservationId.Value != requestedReservationId ||
+                currentReservation.ResourceId != requestedTargetResourceId ||
+                currentReservation.RequestedStartUtc != requestedStartUtc ||
+                currentReservation.RequestedEndUtc != requestedEndUtc)
+            {
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+            }
+        }
+
+        return replay;
+    }
+
+    private sealed record ChangeIdempotencyReceipt(
+        int FingerprintVersion,
+        string RequestFingerprint,
+        ReservationLifecycleActionResult Result);
 
     private static string CreateCommercialCaptureKey(string operationName, string idempotencyKey) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{operationName}:{idempotencyKey}")));
@@ -415,7 +549,7 @@ public sealed class RescheduleReservationCommandHandler : ConfirmedReservationCh
     public RescheduleReservationCommandHandler(IReservationRepository reservations, ISchedulableResourceRepository resources,
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
-        IIdEncryptionService ids, IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
+        IIdEncryptionService ids, IVenueUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger<RescheduleReservationCommandHandler> logger, VenueOperationalScopeGuard scope,
         IPriceSnapshotCaptureService priceSnapshots,
         IBookingSlotPolicyValidator? slotPolicyValidator = null)
@@ -436,7 +570,7 @@ public sealed class ChangeReservationResourceCommandHandler : ConfirmedReservati
     public ChangeReservationResourceCommandHandler(IReservationRepository reservations, ISchedulableResourceRepository resources,
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
-        IIdEncryptionService ids, IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
+        IIdEncryptionService ids, IVenueUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser, ILogger<ChangeReservationResourceCommandHandler> logger, VenueOperationalScopeGuard scope,
         IPriceSnapshotCaptureService priceSnapshots,
         IBookingSlotPolicyValidator? slotPolicyValidator = null)

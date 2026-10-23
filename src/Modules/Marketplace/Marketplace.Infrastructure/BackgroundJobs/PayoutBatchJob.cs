@@ -11,13 +11,13 @@ namespace Marketplace.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Monthly payout batch job for marketplace developers.
-/// Aggregates unpaid purchase revenue per developer profile for the previous calendar month,
+/// Aggregates eligible completed purchase revenue per developer profile and currency for the previous calendar month,
 /// creates DeveloperPayout records (net of platform commission -- see
 /// <see cref="MarketplaceCommissionRateResolver"/>), and marks them as pending for manual or
 /// automated settlement.
 ///
 /// <para><b>Schedule:</b> 1st of every month at 2:00 AM UTC.</para>
-/// <para><b>Idempotency:</b> Skips developers who already have a payout for the target period.</para>
+/// <para><b>Idempotency:</b> Skips developer/currency/period keys that already have a payout; a database unique index prevents duplicate keys under concurrent batches.</para>
 /// <para><b>G26 Fix:</b> Uses <see cref="ILockProvider"/> distributed lock to prevent concurrent execution
 /// across horizontally-scaled instances.</para>
 /// </summary>
@@ -51,7 +51,8 @@ public class PayoutBatchJob(
 
         var now = DateTime.UtcNow;
         var periodStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-1);
-        var periodEnd = periodStart.AddMonths(1).AddTicks(-1);
+        var nextPeriodStart = periodStart.AddMonths(1);
+        var periodEnd = nextPeriodStart.AddTicks(-1);
 
         logger.LogInformation(
             "Starting payout batch for period {PeriodStart:yyyy-MM-dd} to {PeriodEnd:yyyy-MM-dd}",
@@ -63,31 +64,37 @@ public class PayoutBatchJob(
         // Get developers who have purchases in the period but no payout yet
         var developerRevenue = await context.AppPurchases
             .IgnoreQueryFilters()
-            .Where(p => p.CreatedAt >= periodStart && p.CreatedAt <= periodEnd)
-            .Where(p => !p.IsDeleted)
-            .GroupBy(p => p.AppListing!.DeveloperProfileId)
+            .Where(p => !p.IsDeleted
+                && p.Status == "Completed"
+                && p.PurchaseDate >= periodStart
+                && p.PurchaseDate < nextPeriodStart)
+            .GroupBy(p => new { p.AppListing!.DeveloperProfileId, p.Currency })
             .Select(g => new
             {
-                DeveloperProfileId = g.Key,
+                g.Key.DeveloperProfileId,
+                g.Key.Currency,
                 TotalAmount = g.Sum(p => p.AmountPaid),
-                Currency = g.First().Currency
             })
             .ToListAsync(ct);
 
         // Same IgnoreQueryFilters rationale as above: no ambient tenant in this job.
         var developerTenants = await context.DeveloperProfiles
             .IgnoreQueryFilters()
-            .Where(d => developerRevenue.Select(r => r.DeveloperProfileId).Contains(d.Id))
+            .Where(d => developerRevenue.Select(r => r.DeveloperProfileId).Distinct().Contains(d.Id))
             .Select(d => new { d.Id, d.TenantId, d.CommissionRateOverride })
             .ToDictionaryAsync(d => d.Id, ct);
 
         var existingPayouts = await context.DeveloperPayouts
             .Where(p => p.PeriodStart == periodStart && p.PeriodEnd == periodEnd)
-            .Select(p => p.DeveloperProfileId)
+            .Select(p => new { p.DeveloperProfileId, p.Currency })
             .ToListAsync(ct);
+        var existingPayoutKeys = existingPayouts
+            .Select(p => (p.DeveloperProfileId, p.Currency))
+            .ToHashSet();
 
         var newPayouts = developerRevenue
-            .Where(r => !existingPayouts.Contains(r.DeveloperProfileId) && r.TotalAmount > 0)
+            .Where(r => !existingPayoutKeys.Contains((r.DeveloperProfileId, r.Currency))
+                && r.TotalAmount > 0)
             .ToList();
 
         decimal totalNet = 0;
@@ -116,7 +123,7 @@ public class PayoutBatchJob(
                 CommissionRate = rate,
                 CommissionAmount = commissionAmount,
                 Amount = netAmount,
-                Currency = revenue.Currency ?? "USD",
+                Currency = revenue.Currency,
                 PeriodStart = periodStart,
                 PeriodEnd = periodEnd,
                 Status = PayoutStatus.Pending,

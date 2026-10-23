@@ -28,12 +28,15 @@ namespace Core.Application.Abstractions;
 /// </para>
 ///
 /// <para>
-/// A scope can only ever NARROW what the owning module's repository already returns. The ambient
-/// filter is the ceiling and nothing here raises it: <see cref="Permits"/> is a predicate that rejects
-/// rows, never a request for more of them. A caller whose effective scope is <c>hierarchy</c> or
-/// <c>all_tenants</c> therefore still sees only what their DbContext hands over — the picker can be
-/// narrower than the list screen for such a caller, never wider. Narrower is a usability question;
-/// wider is the bug this exists to close.
+/// This is the authorized tenant boundary, not merely a narrowing hint. Providers must apply a
+/// non-null <see cref="TenantIds"/> list inside the owning-module query before matching, count, ranking,
+/// or paging. An ambient DbContext filter may be narrower than an authorized hierarchy list; a provider
+/// may bypass that narrower tenant filter only when it reapplies the exact registry-resolved tenant list
+/// and every other relevant visibility predicate (including soft-delete) in SQL. Never call
+/// <c>IgnoreQueryFilters</c> without restoring those predicates. The registry rechecks returned rows via
+/// <see cref="Permits"/> as defense in depth. A null list is the platform-wide scope, not permission to
+/// enumerate all tenant-owned rows: platform-owned records remain bounded by the ambient platform
+/// context unless the authorization layer supplies an explicit tenant list.
 /// </para>
 /// </summary>
 public sealed class EntityLookupScope
@@ -44,13 +47,14 @@ public sealed class EntityLookupScope
     }
 
     /// <summary>
-    /// The tenants whose rows this caller may see, or null for "not restricted to any tenant list".
+    /// The exact tenants whose rows this caller may see, or null for platform-wide scope.
     ///
     /// <para>
     /// Passed down to providers so a provider whose repository accepts a tenant list can push the
-    /// constraint into SQL and get an exact page and an exact total count. Providers whose repository
-    /// takes no such parameter simply cannot, and are constrained by the registry instead — see
-    /// <see cref="IEntityLookupProvider"/>.
+    /// authorized constraint into SQL and get an exact page and an exact total count. This list may
+    /// include authorized hierarchy tenants beyond the ambient home tenant. Providers whose repository
+    /// takes no such parameter cannot enforce it in SQL and are constrained by the registry instead —
+    /// see <see cref="IEntityLookupProvider"/>.
     /// </para>
     /// </summary>
     public IReadOnlyList<Guid>? TenantIds { get; }

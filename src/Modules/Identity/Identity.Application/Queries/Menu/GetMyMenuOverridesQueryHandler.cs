@@ -33,7 +33,7 @@ public sealed class GetMyMenuOverridesQueryHandler
         CancellationToken ct
     )
     {
-        var adminTenantId = _currentUser.TenantId;
+        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
 
         // Simple 2-level query: personal (User) + organization (Tenant)
         var overrides = await _overrideRepository.GetResolvedOverridesAsync(

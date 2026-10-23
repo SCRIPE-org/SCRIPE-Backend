@@ -70,6 +70,27 @@ public sealed class RedisCacheService : ICacheService
         _logger.LogDebug("Redis cache set: {Key}", key);
     }
 
+    public async Task<bool> TryAddAsync<T>(
+        string key,
+        T value,
+        TimeSpan? expiration = null,
+        CancellationToken ct = default
+    )
+        where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+
+        var serialized = JsonSerializer.Serialize(value, JsonOptions);
+        var added = await _connectionMultiplexer
+            .GetDatabase()
+            .StringSetAsync(key, serialized, expiration ?? TimeSpan.FromMinutes(30), When.NotExists);
+
+        if (added)
+            _logger.LogDebug("Redis cache key atomically claimed: {Key}", key);
+
+        return added;
+    }
+
     public async Task RemoveAsync(string key, CancellationToken ct = default)
     {
         await _cache.RemoveAsync(key, ct);

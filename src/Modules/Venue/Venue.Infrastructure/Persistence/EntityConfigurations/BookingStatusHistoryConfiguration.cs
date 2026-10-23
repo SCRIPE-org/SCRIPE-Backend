@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
@@ -29,6 +29,8 @@ public class BookingStatusHistoryConfiguration : IEntityTypeConfiguration<Bookin
         builder.Property(e => e.ToStatus).IsRequired();
         builder.Property(e => e.TransitionCode).IsRequired().HasMaxLength(10);
         builder.Property(e => e.ActorId).IsRequired(false);
+        builder.Property(e => e.ActorType).HasMaxLength(20).IsRequired(false);
+        builder.Property(e => e.GuestAccessId).IsRequired(false);
         builder.Property(e => e.Reason).HasMaxLength(1000);
         builder.Property(e => e.CorrelationId).IsRequired();
     }

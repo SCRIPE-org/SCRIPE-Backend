@@ -1,6 +1,8 @@
 
 using Core.Application;
 using Core.Application.Behaviors;
+using Core.Application.Events;
+using Core.Domain.Events;
 using AstraFlow.Mediator;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,5 +86,22 @@ public sealed class ApplicationServiceExtensionsTests
         pipelineCount.Should().Be(6,
             "the pipeline must contain exactly: Logging, Validation, FeatureCheck, " +
             "FieldRestrictionEnforcement, WebhookDispatch, Caching.");
+    }
+
+    /// <summary>Confirms Core Application registers the committed entity-audit handler exactly once.</summary>
+    [Fact]
+    public void AddCoreApplication_RegistersCommittedEntityAuditOutboxHandlerExactlyOnce()
+    {
+        var services = new ServiceCollection();
+
+        services.AddCoreApplication();
+
+        var handlerType = typeof(INotificationHandler<DomainEventNotification<EntityChangeAuditCommittedEvent>>);
+        var registrations = services
+            .Where(descriptor => descriptor.ServiceType == handlerType)
+            .ToArray();
+
+        registrations.Should().ContainSingle();
+        registrations[0].ImplementationType.Should().Be(typeof(EntityChangeAuditCommittedEventHandler));
     }
 }

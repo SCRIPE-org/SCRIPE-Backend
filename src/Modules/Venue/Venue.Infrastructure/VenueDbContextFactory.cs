@@ -50,6 +50,11 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        // Keep design-time EF operations consistent with the API host: process
+        // environment variables override JSON and dotenv configuration, which
+        // allows CLI migration/reset commands to target an explicitly selected database.
+        builder.AddEnvironmentVariables();
+
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -105,9 +110,11 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
         var candidates = new[]
         {
             Path.Combine(current, "src", "Host", "API"),
+            Path.Combine(current, "SCRIPE-Backend", "src", "Host", "API"),
             Path.Combine(current, "..", "Host", "API"),
             Path.Combine(current, "..", "..", "Host", "API"),
             Path.Combine(current, "..", "..", "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "..", "..", "Host", "API"),
         };
 
         foreach (var candidate in candidates)

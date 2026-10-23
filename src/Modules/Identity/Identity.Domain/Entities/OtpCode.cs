@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -11,6 +12,7 @@ public class OtpCode : AuditableEntity<Guid>
     public Guid? AdminId { get; set; }
 
     [Required]
+    [AuditRedacted]
     [MaxLength(10)]
     public string Code { get; set; } = null!;
 
@@ -22,6 +24,7 @@ public class OtpCode : AuditableEntity<Guid>
     public bool IsUsed { get; set; }
 
     [Required]
+    [AuditRedacted]
     [MaxLength(200)]
     public string Email { get; set; } = null!;
 

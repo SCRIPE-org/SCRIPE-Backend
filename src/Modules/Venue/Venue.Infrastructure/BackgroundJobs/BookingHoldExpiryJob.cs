@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
@@ -37,7 +37,7 @@ namespace Venue.Infrastructure.BackgroundJobs;
 /// <c>ConfirmReservationCommand</c>, composite/named-unit capacity, <c>Domain/Availability</c> and
 /// <c>Domain/ConflictEngine</c>.
 /// </summary>
-[JobOwnership("ResourceSchedulingBooking")]
+[JobOwnership("Venue", "ResourceSchedulingBooking")]
 public class BookingHoldExpiryJob(
     IBookingHoldRepository bookingHoldRepository,
     IResourceCapacityBucketRepository bucketRepository,
@@ -45,7 +45,7 @@ public class BookingHoldExpiryJob(
     IBookingStatusHistoryRepository historyRepository,
     IReservationRepository reservationRepository,
     IQuotaCounterService quotaCounterService,
-    IResourceSchedulingBookingUnitOfWork unitOfWork,
+    IVenueUnitOfWork unitOfWork,
     ILogger<BookingHoldExpiryJob> logger
 ) : IAutoRegisteredJob
 {
@@ -141,9 +141,10 @@ public class BookingHoldExpiryJob(
 
     private async Task<ExpiryOutcome> TryExpireHoldAsync(Guid tenantId, BookingHold hold, CancellationToken ct)
     {
-        await unitOfWork.BeginTransactionAsync(ct);
         try
         {
+            await unitOfWork.BeginTransactionAsync(ct);
+
             // D-24: CAS on the hold's own status first. This is the linearization point — whichever
             // actor (Confirm, an explicit release, or this job) wins it is the one allowed to act on
             // the allocation it protects. 0 rows means someone else already won; take no action.
@@ -231,6 +232,7 @@ public class BookingHoldExpiryJob(
                 ToStatus = ReservationStatus.Expired,
                 TransitionCode = TransitionCode,
                 ActorId = null, // System-driven transition — Decision Register D-01.
+                ActorType = "System",
                 Reason = "Hold expired without conversion.",
                 CorrelationId = Guid.NewGuid(),
             }, ct);
@@ -270,6 +272,13 @@ public class BookingHoldExpiryJob(
             }
 
             return ExpiryOutcome.Expired;
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation must not interrupt transaction cleanup. The UnitOfWork uses the
+            // transaction callback to discard audit outbox rows that were rolled back.
+            await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

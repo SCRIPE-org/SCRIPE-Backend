@@ -14,34 +14,30 @@ namespace PartyKernel.Application.Commands;
 public sealed class DeleteContactPointCommandHandler : IRequestHandler<DeleteContactPointCommand, Result>
 {
     private readonly IContactPointRepository _repository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public DeleteContactPointCommandHandler(
         IContactPointRepository repository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeleteContactPointCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
         {
-            return Error.NotFound(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("contactPoint") }]);
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
-        var id = decrypted.Value;
 
-        var entity = await _repository.GetByIdAsync(id, ct);
+        var entity = await _repository.GetByIdAsync(request.Id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contactPoint"));

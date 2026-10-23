@@ -1,0 +1,252 @@
+using Core.Infrastructure.Architecture;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using OrganizationCore.Domain.Entities;
+
+namespace OrganizationCore.Infrastructure.Persistence.Seeding;
+
+/// <summary>
+/// Development data seeder for OrganizationCore module.
+/// Seeds legal entities, business units, branches, sites, departments, and teams
+/// for each tenant in the system.
+/// </summary>
+public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
+{
+    public string ModuleName => "OrganizationCore";
+    public int Order => 30;
+
+    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
+    {
+        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("OrganizationCoreDevDataSeeder");
+        using var scope = serviceProvider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
+
+        var tenantConfigs = new[]
+        {
+            new
+            {
+                TenantId = DevSeedConstants.AhlyTenantId,
+                LegalName = "Al-Ahly Sports Club SAE",
+                Country = "EG",
+                RegNum = "EGY-SAE-1907",
+                BuName = "Football & Athletics Operations",
+                BranchName = "Gezira Main Campus",
+                TimeZone = "Africa/Cairo",
+                MainSiteId = DevSeedConstants.AhlyMainSiteId,
+                MainSiteName = "Al-Ahly Olympic Complex / المقر الأولمبي الرئيسي",
+                SecondSiteId = (Guid?)DevSeedConstants.AhlyEastSiteId,
+                SecondSiteName = (string?)"Al-Ahly Nasr City Pitch Hub / فرع مدينة نصر",
+                DeptName = "First Team & Elite Academy",
+                TeamName = "Under-19 Youth Football Squad"
+            },
+            new
+            {
+                TenantId = DevSeedConstants.CityTenantId,
+                LegalName = "City Football Performance Group Ltd",
+                Country = "GB",
+                RegNum = "UK-CO-0892",
+                BuName = "Performance Academies & Pitches",
+                BranchName = "Manchester Etihad Training Ground",
+                TimeZone = "Europe/London",
+                MainSiteId = DevSeedConstants.CityMainSiteId,
+                MainSiteName = "Etihad Campus Ground 1",
+                SecondSiteId = (Guid?)null,
+                SecondSiteName = (string?)null,
+                DeptName = "Youth Development Academy",
+                TeamName = "City Elite Development Squad"
+            },
+            new
+            {
+                TenantId = DevSeedConstants.FalconTenantId,
+                LegalName = "Desert Falcons Racquet Sports LLC",
+                Country = "AE",
+                RegNum = "DED-LLC-4491",
+                BuName = "Racquet Sports Operations",
+                BranchName = "Dubai Al Barsha South Club",
+                TimeZone = "Asia/Dubai",
+                MainSiteId = DevSeedConstants.FalconMainSiteId,
+                MainSiteName = "Falcons Court Pavilion",
+                SecondSiteId = (Guid?)null,
+                SecondSiteName = (string?)null,
+                DeptName = "Padel Academy & Tournaments",
+                TeamName = "Padel Premier League Team"
+            },
+            new
+            {
+                TenantId = DevSeedConstants.ApexTenantId,
+                LegalName = "Apex Aquatics Athletic Holdings Inc",
+                Country = "US",
+                RegNum = "DEL-INC-5512",
+                BuName = "Aquatic Facilities & Wellness",
+                BranchName = "Austin Champions Complex",
+                TimeZone = "America/Chicago",
+                MainSiteId = DevSeedConstants.ApexMainSiteId,
+                MainSiteName = "Apex Aquatic Arena",
+                SecondSiteId = (Guid?)null,
+                SecondSiteName = (string?)null,
+                DeptName = "Aquatics & Swim Team Operations",
+                TeamName = "Junior Olympic Swim Squad"
+            },
+            new
+            {
+                TenantId = DevSeedConstants.CommunityTenantId,
+                LegalName = "Alexandria Youth Athletic Foundation",
+                Country = "EG",
+                RegNum = "NGO-EGY-2015",
+                BuName = "Grassroots Development Hub",
+                BranchName = "Alexandria Sports Complex",
+                TimeZone = "Africa/Cairo",
+                MainSiteId = DevSeedConstants.CommunityMainSiteId,
+                MainSiteName = "Community Youth Center Ground",
+                SecondSiteId = (Guid?)null,
+                SecondSiteName = (string?)null,
+                DeptName = "Grassroots Coaching Unit",
+                TeamName = "Alexandria Grassroots Stars"
+            }
+        };
+
+        foreach (var tc in tenantConfigs)
+        {
+            // 1. Legal Entity
+            var legalEntity = await context.LegalEntities
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(l => l.TenantId == tc.TenantId, ct);
+
+            if (legalEntity == null)
+            {
+                legalEntity = new LegalEntity
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tc.TenantId,
+                    Name = tc.LegalName,
+                    Country = tc.Country,
+                    RegistrationNumber = tc.RegNum,
+                    DefaultTimeZone = tc.TimeZone,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                };
+                await context.LegalEntities.AddAsync(legalEntity, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            // 2. Business Unit
+            var bu = await context.BusinessUnits
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
+
+            if (bu == null)
+            {
+                bu = new BusinessUnit
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tc.TenantId,
+                    Name = tc.BuName,
+                    LegalEntityId = legalEntity.Id,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                };
+                await context.BusinessUnits.AddAsync(bu, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            // 3. Branch
+            var branch = await context.Branches
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
+
+            if (branch == null)
+            {
+                branch = new Branch
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tc.TenantId,
+                    Name = tc.BranchName,
+                    BusinessUnitId = bu.Id,
+                    TimeZone = tc.TimeZone,
+                    NormalizedSearchName = tc.BranchName.ToUpperInvariant(),
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                };
+                await context.Branches.AddAsync(branch, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            // 4. Sites (Deterministic IDs for VenueProfile cross-module linkage)
+            var mainSite = await context.Sites.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == tc.MainSiteId, ct);
+            if (mainSite == null)
+            {
+                mainSite = new Site
+                {
+                    Id = tc.MainSiteId,
+                    TenantId = tc.TenantId,
+                    Name = tc.MainSiteName,
+                    BranchId = branch.Id,
+                    TimeZone = tc.TimeZone,
+                    Address = branch.Name,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                };
+                await context.Sites.AddAsync(mainSite, ct);
+                logger.LogInformation("Seeded OrganizationCore Site: {SiteName} [{SiteId}] for Tenant {TenantId}", tc.MainSiteName, tc.MainSiteId, tc.TenantId);
+            }
+
+            if (tc.SecondSiteId.HasValue && tc.SecondSiteName != null)
+            {
+                var secondSite = await context.Sites.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == tc.SecondSiteId.Value, ct);
+                if (secondSite == null)
+                {
+                    secondSite = new Site
+                    {
+                        Id = tc.SecondSiteId.Value,
+                        TenantId = tc.TenantId,
+                        Name = tc.SecondSiteName,
+                        BranchId = branch.Id,
+                        TimeZone = tc.TimeZone,
+                        Address = tc.SecondSiteName,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    };
+                    await context.Sites.AddAsync(secondSite, ct);
+                    logger.LogInformation("Seeded Second OrganizationCore Site: {SiteName} [{SiteId}]", tc.SecondSiteName, tc.SecondSiteId.Value);
+                }
+            }
+
+            // 5. Department
+            var dept = await context.Departments
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(d => d.TenantId == tc.TenantId, ct);
+
+            if (dept == null)
+            {
+                dept = new Department
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tc.TenantId,
+                    Name = tc.DeptName,
+                    BranchId = branch.Id,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                };
+                await context.Departments.AddAsync(dept, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            // 6. Team
+            var team = await context.Teams
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(t => t.TenantId == tc.TenantId, ct);
+
+            if (team == null)
+            {
+                team = new Team
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tc.TenantId,
+                    Name = tc.TeamName,
+                    DepartmentId = dept.Id,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                };
+                await context.Teams.AddAsync(team, ct);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("OrganizationCore dev test data seeding completed successfully ✅");
+    }
+}

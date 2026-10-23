@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -21,6 +22,7 @@ public class QrLoginSession : AuditableEntity<Guid>
     /// Cryptographically random (64 bytes, base64url encoded).
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(200)]
     public string SessionToken { get; set; } = null!;
 
@@ -28,6 +30,7 @@ public class QrLoginSession : AuditableEntity<Guid>
     public QrSessionStatus Status { get; set; } = QrSessionStatus.Pending;
 
     /// <summary>IP address of the device that initiated the QR request (desktop browser)</summary>
+    [AuditRedacted]
     [MaxLength(50)]
     public string? InitiatorIp { get; set; }
 
@@ -36,6 +39,7 @@ public class QrLoginSession : AuditableEntity<Guid>
 
     private string? _initiatorUserAgent;
 
+    [AuditRedacted]
     [MaxLength(MaxInitiatorUserAgentLength)]
     public string? InitiatorUserAgent
     {
@@ -56,6 +60,7 @@ public class QrLoginSession : AuditableEntity<Guid>
     /// JWT access token generated for the initiating device after approval.
     /// Set during approval, consumed once by the polling endpoint.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(2000)]
     public string? AccessToken { get; set; }
 
@@ -63,6 +68,7 @@ public class QrLoginSession : AuditableEntity<Guid>
     /// Refresh token value for the initiating device session.
     /// Set during approval, consumed once by the polling endpoint.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(500)]
     public string? RefreshTokenValue { get; set; }
 

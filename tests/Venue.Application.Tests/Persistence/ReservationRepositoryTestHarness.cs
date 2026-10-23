@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NSubstitute;
 using Venue.Domain.Entities;
 using Venue.Infrastructure.Persistence;
@@ -42,11 +43,14 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
     /// ICurrentUser sees only null-tenant rows. Satisfied rather than bypassed — the repository under
     /// test runs behind this same fence in production.
     /// </summary>
-    public VenueDbContext CreateContext(Guid tenantId)
+    public VenueDbContext CreateContext(Guid tenantId, params IInterceptor[] interceptors)
     {
-        var options = new DbContextOptionsBuilder<TestSqliteVenueDbContext>()
-            .UseSqlite(_connectionString)
-            .Options;
+        var optionsBuilder = new DbContextOptionsBuilder<TestSqliteVenueDbContext>()
+            .UseSqlite(_connectionString);
+        if (interceptors.Length > 0)
+            optionsBuilder.AddInterceptors(interceptors);
+
+        var options = optionsBuilder.Options;
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);

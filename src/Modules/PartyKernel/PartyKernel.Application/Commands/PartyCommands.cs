@@ -11,23 +11,25 @@ public sealed record CreatePartyCommand(
 PartyType Type,
 string DisplayName,
 Guid? LinkedAdminId,
-Guid? LinkedUserId
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+Guid? LinkedUserId,
+string? IdempotencyKey = null
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:"];
+    public string RestrictableResource => "parties";
 }
 
 /// <summary>
 /// Update an existing party
 /// </summary>
 public sealed record UpdatePartyCommand(
-    string Id,
+    Guid Id,
     PartyType Type,
     string DisplayName,
     Guid? LinkedAdminId,
     Guid? LinkedUserId
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
 {
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
@@ -37,9 +39,9 @@ public sealed record UpdatePartyCommand(
     public string[] CachePrefixesToInvalidate => ["Parties:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "parties" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
-    /// <c>DisplayName</c>, the party's real-world display identity.
+    /// FLS write-path enforcement resource key -- matches the "parties" key. This full
+    /// replacement fails closed if any Party field is restricted; CLR defaults cannot establish
+    /// whether a restricted field was omitted or intentionally written.
     /// </summary>
     public string RestrictableResource => "parties";
 }
@@ -47,8 +49,8 @@ public sealed record UpdatePartyCommand(
 /// <summary>
 /// Delete a party (soft delete)
 /// </summary>
-public sealed record DeletePartyCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeletePartyCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
-    public string[] CachePrefixesToInvalidate => ["Parties:"];
+    public string[] CachePrefixesToInvalidate => ["Parties:", "ContactPoints:", "PartyPeople:", "PartyOrganizations:"];
 }
