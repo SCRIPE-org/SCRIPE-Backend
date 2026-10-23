@@ -629,7 +629,7 @@ public sealed class RichTextValueTypeHandlerTests
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
 
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.sln")))
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx")))
         {
             dir = dir.Parent;
         }
@@ -637,7 +637,7 @@ public sealed class RichTextValueTypeHandlerTests
         if (dir is null)
         {
             throw new InvalidOperationException(
-                "Could not locate SCRIPE-Backend.sln by walking up from the test assembly's base "
+                "Could not locate SCRIPE-Backend.slnx by walking up from the test assembly's base "
                     + $"directory ({AppContext.BaseDirectory}).");
         }
 

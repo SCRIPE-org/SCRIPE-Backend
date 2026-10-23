@@ -3,7 +3,7 @@ FROM mcr.azure.cn/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Copy solution file
-COPY ["SCRIPE-Backend.sln", "./"]
+COPY ["SCRIPE-Backend.slnx", "./"]
 
 # Copy Core projects
 COPY ["src/Core/Core.Domain/Core.Domain.csproj", "src/Core/Core.Domain/"]
