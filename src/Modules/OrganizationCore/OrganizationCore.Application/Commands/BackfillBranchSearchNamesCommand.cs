@@ -8,7 +8,7 @@ namespace OrganizationCore.Application.Commands;
 
 /// <summary>Operator-invoked, bounded backfill for the OrganizationCore branch search projection.</summary>
 public sealed record BackfillBranchSearchNamesCommand(int BatchSize)
-    : IRequest<Result<int>>;
+    : ICommand<int>;
 
 public sealed class BackfillBranchSearchNamesCommandHandler(
     IBranchRepository branches,
