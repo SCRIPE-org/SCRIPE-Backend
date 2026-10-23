@@ -1130,6 +1130,14 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
 
         if (resources.TryGetValue("PADEL-ZAYED-1", out var zayedPadel))
         {
+            // 7a. Live In-Progress Match right now!
+            await SeedReservationAsync(
+                context, DevSeedConstants.AhlyTenantId, "RES-AHLY-1009",
+                zayedPadel.Id, now.AddMinutes(-40), now.AddMinutes(50),
+                DevSeedConstants.AthleteOmarPartyId, DevSeedConstants.ParentFaroukPartyId, DevSeedConstants.ParentFaroukPartyId,
+                ReservationStatus.CheckedIn, ct
+            );
+
             // 7. Confirmed Padel Evening Match
             await SeedReservationAsync(
                 context, DevSeedConstants.AhlyTenantId, "RES-AHLY-1007",
@@ -1144,6 +1152,43 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                 zayedPadel.Id, today.AddDays(-1).AddHours(17), today.AddDays(-1).AddHours(18).AddMinutes(30),
                 DevSeedConstants.CoachTarekPartyId, DevSeedConstants.CoachTarekPartyId, DevSeedConstants.CoachTarekPartyId,
                 ReservationStatus.Cancelled, ct
+            );
+        }
+
+        if (resources.TryGetValue("PADEL-ZAYED-2", out var zayedPadel2))
+        {
+            // Live In-Progress Match right now!
+            await SeedReservationAsync(
+                context, DevSeedConstants.AhlyTenantId, "RES-AHLY-1010",
+                zayedPadel2.Id, now.AddMinutes(-20), now.AddMinutes(70),
+                new Guid("7c8d9e0f-1a23-4233-9445-c3d4e5f6a7b8"), // Ashour
+                DevSeedConstants.ParentFaroukPartyId, DevSeedConstants.ParentFaroukPartyId,
+                ReservationStatus.CheckedIn, ct
+            );
+
+            await SeedReservationAsync(
+                context, DevSeedConstants.AhlyTenantId, "RES-AHLY-1011",
+                zayedPadel2.Id, today.AddDays(1).AddHours(18), today.AddDays(1).AddHours(19).AddMinutes(30),
+                DevSeedConstants.CoachTarekPartyId, DevSeedConstants.CoachTarekPartyId, DevSeedConstants.CoachTarekPartyId,
+                ReservationStatus.Confirmed, ct
+            );
+        }
+
+        if (resources.TryGetValue("PITCH-7A-AHLY", out var zayedPitch7))
+        {
+            // Live In-Progress Match right now!
+            await SeedReservationAsync(
+                context, DevSeedConstants.AhlyTenantId, "RES-AHLY-1012",
+                zayedPitch7.Id, now.AddMinutes(-15), now.AddMinutes(75),
+                DevSeedConstants.CoachTarekPartyId, DevSeedConstants.CoachTarekPartyId, DevSeedConstants.CoachTarekPartyId,
+                ReservationStatus.CheckedIn, ct
+            );
+
+            await SeedReservationAsync(
+                context, DevSeedConstants.AhlyTenantId, "RES-AHLY-1013",
+                zayedPitch7.Id, today.AddDays(1).AddHours(19), today.AddDays(1).AddHours(21),
+                DevSeedConstants.AthleteOmarPartyId, DevSeedConstants.ParentFaroukPartyId, DevSeedConstants.ParentFaroukPartyId,
+                ReservationStatus.Confirmed, ct
             );
         }
 
@@ -1784,13 +1829,13 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         if (newReservations.Count > 0)
         {
             await context.Reservations.AddRangeAsync(newReservations, ct);
-            if (newHolds.Count > 0)
-            {
-                await context.BookingHolds.AddRangeAsync(newHolds, ct);
-            }
-            await context.SaveChangesAsync(ct);
-            logger.LogInformation("Seeded {Count} expanded multi-state reservations & {Holds} active 15-min countdown holds ✅", newReservations.Count, newHolds.Count);
         }
+        if (newHolds.Count > 0)
+        {
+            await context.BookingHolds.AddRangeAsync(newHolds, ct);
+        }
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded/refreshed expanded multi-state reservations (new: {NewRes}, new holds: {NewHolds}) & synchronized active today slots ✅", newReservations.Count, newHolds.Count);
     }
 
     private static async Task SeedBlackoutsAndMaintenanceAsync(

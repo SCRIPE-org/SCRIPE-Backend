@@ -369,7 +369,12 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 PrimaryColor = "#C4122F",
                 SecondaryColor = "#800A1D",
                 LoginHeadline = "Al-Ahly Club Sports Platform",
-                LoginSubtitle = "Olympic Academy & Facility Operations OS"
+                LoginSubtitle = "Olympic Academy & Facility Operations OS",
+                LogoUrl = "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=200&h=200&fit=crop",
+                FaviconUrl = "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=32&h=32&fit=crop",
+                TermsOfServiceUrl = "https://alahlyclub.com/terms",
+                PrivacyPolicyUrl = "https://alahlyclub.com/privacy",
+                CustomDomain = "academy.alahlyclub.com"
             },
             new
             {
@@ -388,7 +393,12 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 PrimaryColor = "#6CABDD",
                 SecondaryColor = "#1C2C5B",
                 LoginHeadline = "City Football Training Operations",
-                LoginSubtitle = "Elite Player Development & Pitch Booking"
+                LoginSubtitle = "Elite Player Development & Pitch Booking",
+                LogoUrl = "https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=200&h=200&fit=crop",
+                FaviconUrl = "https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=32&h=32&fit=crop",
+                TermsOfServiceUrl = "https://cityfootball.com/terms",
+                PrivacyPolicyUrl = "https://cityfootball.com/privacy",
+                CustomDomain = "performance.cityfootball.com"
             },
             new
             {
@@ -407,7 +417,12 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 PrimaryColor = "#E5A93C",
                 SecondaryColor = "#1E293B",
                 LoginHeadline = "Desert Falcons Racquet Performance",
-                LoginSubtitle = "Premier Padel & Tennis Scheduling"
+                LoginSubtitle = "Premier Padel & Tennis Scheduling",
+                LogoUrl = "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=200&h=200&fit=crop",
+                FaviconUrl = "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=32&h=32&fit=crop",
+                TermsOfServiceUrl = "https://desertfalcons.ae/terms",
+                PrivacyPolicyUrl = "https://desertfalcons.ae/privacy",
+                CustomDomain = "padel.desertfalcons.ae"
             },
             new
             {
@@ -426,7 +441,12 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 PrimaryColor = "#0D9488",
                 SecondaryColor = "#111827",
                 LoginHeadline = "Apex Aquatics Center",
-                LoginSubtitle = "State-of-the-art Aquatics & Wellness"
+                LoginSubtitle = "State-of-the-art Aquatics & Wellness",
+                LogoUrl = "https://images.unsplash.com/photo-1519315901367-f34ff9154487?w=200&h=200&fit=crop",
+                FaviconUrl = "https://images.unsplash.com/photo-1519315901367-f34ff9154487?w=32&h=32&fit=crop",
+                TermsOfServiceUrl = "https://apexcomplex.com/terms",
+                PrivacyPolicyUrl = "https://apexcomplex.com/privacy",
+                CustomDomain = "aquatics.apexcomplex.com"
             },
             new
             {
@@ -445,7 +465,12 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 PrimaryColor = "#16A34A",
                 SecondaryColor = "#14532D",
                 LoginHeadline = "Community Youth Sports",
-                LoginSubtitle = "Empowering the Next Generation of Athletes"
+                LoginSubtitle = "Empowering the Next Generation of Athletes",
+                LogoUrl = "https://images.unsplash.com/photo-1517649763962-0c623266ddc0?w=200&h=200&fit=crop",
+                FaviconUrl = "https://images.unsplash.com/photo-1517649763962-0c623266ddc0?w=32&h=32&fit=crop",
+                TermsOfServiceUrl = "https://communitysports.org/terms",
+                PrivacyPolicyUrl = "https://communitysports.org/privacy",
+                CustomDomain = "hub.communitysports.org"
             }
         };
 
@@ -493,6 +518,10 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     SecondaryColor = def.SecondaryColor,
                     LoginHeadline = def.LoginHeadline,
                     LoginSubtitle = def.LoginSubtitle,
+                    LogoUrl = def.LogoUrl,
+                    FaviconUrl = def.FaviconUrl,
+                    TermsOfServiceUrl = def.TermsOfServiceUrl,
+                    PrivacyPolicyUrl = def.PrivacyPolicyUrl,
                     MaxAdmins = 50,
                     MaxRoles = 20,
                     PasswordMinLength = 8,
@@ -509,6 +538,58 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 settings.SecondaryColor = def.SecondaryColor;
                 settings.LoginHeadline = def.LoginHeadline;
                 settings.LoginSubtitle = def.LoginSubtitle;
+                settings.LogoUrl = def.LogoUrl;
+                settings.FaviconUrl = def.FaviconUrl;
+                settings.TermsOfServiceUrl = def.TermsOfServiceUrl;
+                settings.PrivacyPolicyUrl = def.PrivacyPolicyUrl;
+            }
+
+            // ── Multi-Domain Architecture (Primary Subdomain, Short Subdomain, Local Dev, and Custom Domain) ──
+            var sub = def.Code.ToLowerInvariant();
+            var domainsToSeed = new[]
+            {
+                new { Domain = $"{sub}.admin.scripe.org", Type = "auto", IsPrimary = true },
+                new { Domain = $"{sub}.scripe.org", Type = "auto", IsPrimary = false },
+                new { Domain = $"{sub}.localhost", Type = "auto", IsPrimary = false },
+                new { Domain = def.CustomDomain, Type = "custom", IsPrimary = false }
+            };
+
+            foreach (var d in domainsToSeed)
+            {
+                if (string.IsNullOrWhiteSpace(d.Domain)) continue;
+                var domainNormalized = d.Domain.Trim().ToLowerInvariant();
+
+                var existingDomain = await context.TenantDomains.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(td => td.Domain == domainNormalized, ct);
+
+                if (existingDomain == null)
+                {
+                    var tenantDomain = new TenantDomain
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = def.Id,
+                        Domain = domainNormalized,
+                        Type = d.Type,
+                        IsPrimary = d.IsPrimary,
+                        IsVerified = true,
+                        VerificationToken = $"nxr_{Guid.NewGuid():N}",
+                        VerifiedAt = DateTime.UtcNow.AddMonths(-9),
+                        CreatedBy = DevSeedConstants.PlatformSuperAdminId,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
+                    };
+                    await context.TenantDomains.AddAsync(tenantDomain, ct);
+                    logger.LogInformation("Seeded Tenant Domain: {Domain} for {Code} ({Type}, Primary={IsPrimary})", domainNormalized, def.Code, d.Type, d.IsPrimary);
+                }
+                else
+                {
+                    existingDomain.TenantId = def.Id;
+                    existingDomain.IsVerified = true;
+                    existingDomain.VerifiedAt ??= DateTime.UtcNow.AddMonths(-9);
+                    if (d.IsPrimary)
+                    {
+                        existingDomain.IsPrimary = true;
+                    }
+                }
             }
         }
 
