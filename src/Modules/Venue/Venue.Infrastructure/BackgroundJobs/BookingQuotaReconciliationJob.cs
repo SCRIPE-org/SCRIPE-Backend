@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Venue.Domain.Interfaces;
@@ -31,7 +31,7 @@ namespace Venue.Infrastructure.BackgroundJobs;
 /// leaves every later tenant unreconciled, and the symptom — a tenant slowly drifting toward a
 /// wrong quota — is invisible until someone reads the logs. Each tenant is its own unit of failure.
 /// </summary>
-[JobOwnership("ResourceSchedulingBooking")]
+[JobOwnership("Venue", "ResourceSchedulingBooking")]
 public class BookingQuotaReconciliationJob(
     IBookingStatusHistoryRepository historyRepository,
     IBookingHoldRepository holdRepository,

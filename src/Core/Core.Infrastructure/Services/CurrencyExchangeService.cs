@@ -191,8 +191,8 @@ public class CurrencyExchangeService : ICurrencyExchangeService
         catch (Exception ex)
         {
             _logger.LogWarning(
-                ex,
-                "Failed toCurrency fetch exchange rates from ExchangeRate-API. Using fallback rates."
+                "Failed to fetch exchange rates from ExchangeRate-API ({Reason}). Using fallback rates.",
+                ex.Message
             );
         }
 

@@ -128,6 +128,64 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
         return (items, totalCount);
     }
 
+    public async Task<(IReadOnlyList<User> Items, int TotalCount)> GetLookupPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default,
+        IReadOnlyList<string>? emailSearchAliases = null)
+    {
+        // Users are tenant-owned and cannot appear in the platform-owned (null-tenant) scope.
+        // For a tenant lookup, the registry's exact hierarchy set replaces the narrower ambient
+        // home-tenant filter. Restore soft-delete and that exact tenant predicate before search/count.
+        if (accessibleTenantIds is null || accessibleTenantIds.Count == 0)
+        {
+            return (Array.Empty<User>(), 0);
+        }
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(user => accessibleTenantIds.Contains(user.TenantId));
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(new UserSearchSpec(search, emailSearchAliases));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount)
+        {
+            return (Array.Empty<User>(), totalCount);
+        }
+
+        var items = await query
+            .OrderByDescending(user => user.CreatedAt)
+            .ThenBy(user => user.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<User?> GetLookupByIdAsync(
+        Guid userId,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default)
+    {
+        if (accessibleTenantIds is null || accessibleTenantIds.Count == 0)
+        {
+            return null;
+        }
+
+        return await AsNoTrackingIgnoreFilters()
+            .Where(user => accessibleTenantIds.Contains(user.TenantId))
+            .FirstOrDefaultAsync(user => user.Id == userId, ct);
+    }
+
     public async Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid>? ids,
         bool isActive,

@@ -509,6 +509,7 @@ public static class EditionSeeder
         values["Venue.OnlinePayments.Enabled"] = "false";
         values["Venue.SplitBilling.Enabled"] = "false";
         values["Venue.CustomForms.Enabled"] = "false";
+        values["Venue.GuestExperience.Enabled"] = "true";
         values["Venue.MaxFacilities"] = "1";
         values["Venue.MaxBookableResources"] = "3";
         values["Venue.MaxReservationsPerMonth"] = "50";
@@ -519,6 +520,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "1";
         values["OrganizationCore.Departments.MaxPerTenant"] = "2";
         values["OrganizationCore.Teams.MaxPerTenant"] = "2";
+        values["PartyKernel.Access"] = "true";
+        values["PartyKernel.Enabled"] = "true";
+        values["PartyKernel.Parties.MaxPerTenant"] = "50";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "false";
         values["CatalogPricing.Enabled"] = "true";
@@ -548,6 +552,7 @@ public static class EditionSeeder
         values["Venue.OnlinePayments.Enabled"] = "true";
         values["Venue.SplitBilling.Enabled"] = "false";
         values["Venue.CustomForms.Enabled"] = "true";
+        values["Venue.GuestExperience.Enabled"] = "true";
         values["Venue.MaxFacilities"] = "3";
         values["Venue.MaxBookableResources"] = "15";
         values["Venue.MaxReservationsPerMonth"] = "500";
@@ -558,6 +563,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "3";
         values["OrganizationCore.Departments.MaxPerTenant"] = "10";
         values["OrganizationCore.Teams.MaxPerTenant"] = "10";
+        values["PartyKernel.Access"] = "true";
+        values["PartyKernel.Enabled"] = "true";
+        values["PartyKernel.Parties.MaxPerTenant"] = "500";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -587,6 +595,7 @@ public static class EditionSeeder
         values["Venue.OnlinePayments.Enabled"] = "true";
         values["Venue.SplitBilling.Enabled"] = "true";
         values["Venue.CustomForms.Enabled"] = "true";
+        values["Venue.GuestExperience.Enabled"] = "true";
         values["Venue.MaxFacilities"] = "10";
         values["Venue.MaxBookableResources"] = "50";
         values["Venue.MaxReservationsPerMonth"] = "2500";
@@ -597,6 +606,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "10";
         values["OrganizationCore.Departments.MaxPerTenant"] = "25";
         values["OrganizationCore.Teams.MaxPerTenant"] = "25";
+        values["PartyKernel.Access"] = "true";
+        values["PartyKernel.Enabled"] = "true";
+        values["PartyKernel.Parties.MaxPerTenant"] = "2500";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -626,6 +638,7 @@ public static class EditionSeeder
         values["Venue.OnlinePayments.Enabled"] = "true";
         values["Venue.SplitBilling.Enabled"] = "true";
         values["Venue.CustomForms.Enabled"] = "true";
+        values["Venue.GuestExperience.Enabled"] = "true";
         values["Venue.MaxFacilities"] = "-1";
         values["Venue.MaxBookableResources"] = "-1";
         values["Venue.MaxReservationsPerMonth"] = "-1";
@@ -636,6 +649,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "-1";
         values["OrganizationCore.Departments.MaxPerTenant"] = "-1";
         values["OrganizationCore.Teams.MaxPerTenant"] = "-1";
+        values["PartyKernel.Access"] = "true";
+        values["PartyKernel.Enabled"] = "true";
+        values["PartyKernel.Parties.MaxPerTenant"] = "-1";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";

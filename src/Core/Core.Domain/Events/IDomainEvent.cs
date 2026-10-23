@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using System.Text.Json.Serialization;
 
 namespace Core.Domain.Events;
 
@@ -45,8 +46,11 @@ public interface IDomainEvent : INotification
 /// </summary>
 public abstract record DomainEvent : IDomainEvent
 {
-    public DateTime OccurredOn { get; } = DateTime.UtcNow;
-    public Guid EventId { get; } = Guid.NewGuid();
+    [JsonInclude]
+    public DateTime OccurredOn { get; private set; } = DateTime.UtcNow;
+
+    [JsonInclude]
+    public Guid EventId { get; private set; } = Guid.NewGuid();
 }
 
 /// <summary>

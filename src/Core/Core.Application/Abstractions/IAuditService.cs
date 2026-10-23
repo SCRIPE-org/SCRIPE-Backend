@@ -45,6 +45,19 @@ public interface IAuditService
     );
 
     /// <summary>
+    /// Persists a committed entity-change audit event from a module outbox. Implementations must
+    /// treat a repeated audit ID as successful delivery and propagate failures so the outbox retries.
+    /// The default fails closed to preserve source compatibility without silently using a
+    /// non-idempotent legacy write path.
+    /// </summary>
+    /// <param name="auditLog">The committed and redacted entity-change snapshot.</param>
+    /// <param name="ct">Cancellation token for persistence.</param>
+    /// <returns>A task that completes after the central audit write is durable.</returns>
+    Task WriteCommittedEntityChangeAsync(AuditLog auditLog, CancellationToken ct = default) =>
+        Task.FromException(new NotSupportedException(
+            "This audit service does not support committed entity audit delivery."));
+
+    /// <summary>
     /// Log a security event (access denied, account locked, etc.)
     /// </summary>
     Task LogSecurityEventAsync(

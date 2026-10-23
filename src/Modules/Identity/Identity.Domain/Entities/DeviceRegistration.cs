@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Identity.Domain.Entities;
@@ -18,15 +19,18 @@ public class DeviceRegistration : AuditableEntity<Guid>
     public Guid? UserId { get; set; }
 
     [Required]
+    [AuditRedacted]
     [MaxLength(200)]
     public string DeviceIdentifier { get; set; } = null!;
 
+    [AuditRedacted]
     [MaxLength(100)]
     public string? DeviceName { get; set; }
 
     [MaxLength(20)]
     public string? Platform { get; set; }
 
+    [AuditRedacted]
     [MaxLength(1000)]
     public string? PushToken { get; set; }
 

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -16,7 +16,7 @@ public sealed class DeleteFacilityResourceProfileCommandHandlerTests
 {
     private readonly IFacilityResourceProfileRepository _repository = Substitute.For<IFacilityResourceProfileRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IFacilityOperationsUnitOfWork _unitOfWork = Substitute.For<IFacilityOperationsUnitOfWork>();
+    private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeleteFacilityResourceProfileCommandHandler _handler;
 

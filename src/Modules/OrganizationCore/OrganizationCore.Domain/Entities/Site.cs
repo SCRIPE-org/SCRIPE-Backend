@@ -14,6 +14,7 @@ public class Site : AuditableEntity<Guid>, ITenantAwareEntity
     null!;
     public Guid BranchId { get; set; }
     public virtual Branch BranchNavigation { get; set; } = null!;
+    [AuditRedacted]
     public string? Address { get; set; }
     public string? TimeZone { get; set; }
 }

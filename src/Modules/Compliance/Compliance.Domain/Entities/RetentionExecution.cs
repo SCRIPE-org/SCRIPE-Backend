@@ -21,6 +21,7 @@ public class RetentionExecution : AuditableEntity<Guid>
 
     public bool IsSuccessful { get; set; }
 
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? ErrorMessage { get; set; }
 

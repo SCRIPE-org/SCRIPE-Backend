@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 
@@ -12,7 +12,9 @@ public sealed record CreateVenueProfileCommand(
     string SiteId,
     string Code,
     string Name,
-    string? Description
+    string? Description,
+    bool? EnableGuestExperience = null,
+    bool? ExposeCancellationToGuests = null
 ) : ICommand<string>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";
@@ -28,7 +30,9 @@ public sealed record UpdateVenueProfileCommand(
     string Code,
     string Name,
     string? Description,
-    bool IsActive
+    bool IsActive,
+    bool? EnableGuestExperience = null,
+    bool? ExposeCancellationToGuests = null
 ) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
 {
     /// <summary>

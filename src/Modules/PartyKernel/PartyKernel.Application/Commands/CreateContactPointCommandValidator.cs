@@ -10,6 +10,11 @@ public sealed class CreateContactPointCommandValidator : AbstractValidator<Creat
     public CreateContactPointCommandValidator()
     {
         RuleFor(v => v.PartyId).NotEmpty();
-        RuleFor(v => v.Value).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Type).IsInEnum();
+        RuleFor(v => v.Value).NotEmpty().MaximumLength(300);
+        When(v => !string.IsNullOrWhiteSpace(v.IdempotencyKey), () =>
+            RuleFor(v => v.IdempotencyKey)
+                .NotEmpty()
+                .MaximumLength(200));
     }
 }

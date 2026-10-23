@@ -8,6 +8,9 @@ namespace PartyKernel.Domain.Interfaces;
 /// </summary>
 public interface IPartyPersonRepository : IRepository<PartyPerson, Guid>
 {
+    Task<PartyPerson?> GetByPartyIdAsync(Guid partyId, CancellationToken ct = default);
+    /// <summary>Returns the active profile tracked for a canonical identity update.</summary>
+    Task<PartyPerson?> GetByPartyIdForUpdateAsync(Guid partyId, CancellationToken ct = default);
     /// <summary>
     /// Get paginated list of partyPeople with optional search
     /// </summary>
@@ -17,11 +20,22 @@ public interface IPartyPersonRepository : IRepository<PartyPerson, Guid>
           string? search = null,
           CancellationToken ct = default);
 
+    Task<(IReadOnlyList<PartyPerson> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search,
+          Guid? partyId,
+          CancellationToken ct = default) =>
+        GetPagedAsync(page, pageSize, search, ct);
+
     /// <summary>
-    /// Whether a PartyPerson already exists for this PartyId, optionally excluding one row
-    /// (for Update). Matches the DB's own unfiltered unique index on PartyId exactly
-    /// (PartyPersonConfiguration.cs) -- deliberately not scoped to non-deleted rows only, see
-    /// the implementation for why.
+    /// Whether a PartyPerson row exists for this tenant and PartyId, optionally excluding one
+    /// row for Update. Includes soft-deleted rows because the database's unique PartyId index
+    /// also reserves them until purge.
     /// </summary>
-    Task<bool> PartyIdExistsAsync(Guid partyId, Guid? excludeId = null, CancellationToken ct = default);
+    Task<bool> PartyIdExistsAsync(
+        Guid partyId,
+        Guid tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default);
 }

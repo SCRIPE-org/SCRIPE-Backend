@@ -1,3 +1,5 @@
+using Core.Domain.Abstractions;
+
 namespace Marketplace.Domain.Entities;
 
 /// <summary>
@@ -20,9 +22,11 @@ public class AppReview : AuditableEntity<Guid>
     public int Rating { get; set; }
 
     /// <summary>Headline/title of the review (e.g., "Great plugin!").</summary>
+    [AuditRedacted]
     public string Title { get; set; } = string.Empty;
 
     /// <summary>Detailed review text body.</summary>
+    [AuditRedacted]
     public string Content { get; set; } = string.Empty;
 
     // ── Navigation Properties ──

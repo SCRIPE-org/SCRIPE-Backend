@@ -17,6 +17,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("IDENTITY")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -147,7 +148,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Timestamp");
 
-                    b.ToTable("AUDIT_LOGS");
+                    b.ToTable("AUDIT_LOGS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
@@ -190,7 +191,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("UserId", "Channel", "Category")
                         .IsUnique();
 
-                    b.ToTable("NOTIFICATION_PREFERENCES");
+                    b.ToTable("NOTIFICATION_PREFERENCES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.UserNotification", b =>
@@ -259,7 +260,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("UserId", "IsRead", "CreatedAt");
 
-                    b.ToTable("USER_NOTIFICATIONS");
+                    b.ToTable("USER_NOTIFICATIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -280,9 +281,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_IDENTITY_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES");
+                    b.ToTable("INBOX_MESSAGES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -322,9 +323,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_IDENTITY_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES");
+                    b.ToTable("OUTBOX_MESSAGES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Admin", b =>
@@ -546,7 +547,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");
 
-                    b.ToTable("ADMINS");
+                    b.ToTable("ADMINS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminPasskey", b =>
@@ -650,7 +651,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("CredentialId")
                         .IsUnique();
 
-                    b.ToTable("ADMIN_PASSKEYS");
+                    b.ToTable("ADMIN_PASSKEYS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminRole", b =>
@@ -737,7 +738,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("ADMIN_ROLES");
+                    b.ToTable("ADMIN_ROLES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminUserGroup", b =>
@@ -803,7 +804,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("AdminId", "UserGroupId")
                         .IsUnique();
 
-                    b.ToTable("ADMIN_USER_GROUPS");
+                    b.ToTable("ADMIN_USER_GROUPS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminWorkspacePin", b =>
@@ -880,7 +881,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("ADMIN_WORKSPACE_PINS");
+                    b.ToTable("ADMIN_WORKSPACE_PINS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.DashboardPreset", b =>
@@ -1000,7 +1001,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "IsDeleted", "IsActive");
 
-                    b.ToTable("DASHBOARD_PRESETS");
+                    b.ToTable("DASHBOARD_PRESETS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.DeviceRegistration", b =>
@@ -1103,7 +1104,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("DEVICE_REGISTRATIONS");
+                    b.ToTable("DEVICE_REGISTRATIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.ExternalLogin", b =>
@@ -1202,7 +1203,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ProviderName", "ProviderKey");
 
-                    b.ToTable("EXTERNAL_LOGINS");
+                    b.ToTable("EXTERNAL_LOGINS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.IdentityProvider", b =>
@@ -1369,7 +1370,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("IDENTITY_PROVIDERS");
+                    b.ToTable("IDENTITY_PROVIDERS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.LoginTheme", b =>
@@ -1611,7 +1612,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsActive", "UsageCount");
 
-                    b.ToTable("LOGIN_THEMES");
+                    b.ToTable("LOGIN_THEMES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.LoginThemePurchase", b =>
@@ -1707,7 +1708,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "LoginThemeId")
                         .IsUnique();
 
-                    b.ToTable("LOGIN_THEME_PURCHASES");
+                    b.ToTable("LOGIN_THEME_PURCHASES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>
@@ -1836,7 +1837,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("WorkspaceId");
 
-                    b.ToTable("MENU_ITEMS");
+                    b.ToTable("MENU_ITEMS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OAuthApplication", b =>
@@ -1987,7 +1988,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("O_AUTH_APPLICATIONS");
+                    b.ToTable("O_AUTH_APPLICATIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OperationalScopeGrant", b =>
@@ -2091,7 +2092,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AdminId", "TenantId", "TargetKind", "TargetId", "IsRevoked");
 
-                    b.ToTable("OPERATIONAL_SCOPE_GRANTS");
+                    b.ToTable("OPERATIONAL_SCOPE_GRANTS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OtpCode", b =>
@@ -2188,7 +2189,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Email", "Purpose", "ExpiresAt");
 
-                    b.ToTable("OTP_CODES");
+                    b.ToTable("OTP_CODES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Permission", b =>
@@ -2311,7 +2312,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("Resource", "Action")
                         .IsUnique();
 
-                    b.ToTable("PERMISSIONS");
+                    b.ToTable("PERMISSIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.QrLoginSession", b =>
@@ -2419,7 +2420,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Status");
 
-                    b.ToTable("QR_LOGIN_SESSIONS");
+                    b.ToTable("QR_LOGIN_SESSIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RefreshToken", b =>
@@ -2527,7 +2528,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("REFRESH_TOKENS");
+                    b.ToTable("REFRESH_TOKENS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Role", b =>
@@ -2642,7 +2643,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "IsDeleted");
 
-                    b.ToTable("ROLES");
+                    b.ToTable("ROLES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RoleMenuItem", b =>
@@ -2710,7 +2711,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("RoleId", "MenuItemId")
                         .IsUnique();
 
-                    b.ToTable("ROLE_MENU_ITEMS");
+                    b.ToTable("ROLE_MENU_ITEMS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RolePermission", b =>
@@ -2784,7 +2785,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("RoleId", "PermissionId")
                         .IsUnique();
 
-                    b.ToTable("ROLE_PERMISSIONS");
+                    b.ToTable("ROLE_PERMISSIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.ScopeGrant", b =>
@@ -2886,7 +2887,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AdminId", "PermissionId", "IsRevoked");
 
-                    b.ToTable("SCOPE_GRANTS");
+                    b.ToTable("SCOPE_GRANTS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.SettingsAuditLog", b =>
@@ -2973,7 +2974,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "VersionNumber");
 
-                    b.ToTable("SETTINGS_AUDIT_LOGS");
+                    b.ToTable("SETTINGS_AUDIT_LOGS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.SignupSession", b =>
@@ -3081,7 +3082,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Status", "ExpiresAt");
 
-                    b.ToTable("SIGNUP_SESSIONS");
+                    b.ToTable("SIGNUP_SESSIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.SystemSettings", b =>
@@ -3219,7 +3220,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.ToTable("SYSTEM_SETTINGS");
+                    b.ToTable("SYSTEM_SETTINGS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Tenant", b =>
@@ -3350,7 +3351,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsDeleted", "ParentTenantId");
 
-                    b.ToTable("TENANTS");
+                    b.ToTable("TENANTS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantDomain", b =>
@@ -3448,7 +3449,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "IsPrimary");
 
-                    b.ToTable("TENANT_DOMAIN");
+                    b.ToTable("TENANT_DOMAIN", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantMembership", b =>
@@ -3533,7 +3534,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("AdminId", "MemberTenantId")
                         .IsUnique();
 
-                    b.ToTable("TENANT_MEMBERSHIPS");
+                    b.ToTable("TENANT_MEMBERSHIPS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>
@@ -3632,7 +3633,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"ADMIN_ID\" IS NOT NULL");
 
-                    b.ToTable("TENANT_MENU_OVERRIDES");
+                    b.ToTable("TENANT_MENU_OVERRIDES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantPermission", b =>
@@ -3704,7 +3705,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "PermissionId")
                         .IsUnique();
 
-                    b.ToTable("TENANT_PERMISSIONS");
+                    b.ToTable("TENANT_PERMISSIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantSettings", b =>
@@ -3934,7 +3935,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TENANT_SETTINGS");
+                    b.ToTable("TENANT_SETTINGS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantThemeFavorite", b =>
@@ -3992,7 +3993,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("AdminId", "LoginThemeId")
                         .IsUnique();
 
-                    b.ToTable("TENANT_THEME_FAVORITES");
+                    b.ToTable("TENANT_THEME_FAVORITES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.ThemeApplyLog", b =>
@@ -4086,7 +4087,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "AppliedAt");
 
-                    b.ToTable("THEME_APPLY_LOGS");
+                    b.ToTable("THEME_APPLY_LOGS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.User", b =>
@@ -4277,7 +4278,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");
 
-                    b.ToTable("USERS");
+                    b.ToTable("USERS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroup", b =>
@@ -4368,7 +4369,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("USER_GROUPS");
+                    b.ToTable("USER_GROUPS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroupRestriction", b =>
@@ -4437,7 +4438,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("UserGroupId");
 
-                    b.ToTable("USER_GROUP_RESTRICTIONS");
+                    b.ToTable("USER_GROUP_RESTRICTIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroupRole", b =>
@@ -4503,7 +4504,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("UserGroupId", "RoleId")
                         .IsUnique();
 
-                    b.ToTable("USER_GROUP_ROLES");
+                    b.ToTable("USER_GROUP_ROLES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.WebAuthnChallenge", b =>
@@ -4585,7 +4586,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AdminId", "CeremonyType");
 
-                    b.ToTable("WEB_AUTHN_CHALLENGES");
+                    b.ToTable("WEB_AUTHN_CHALLENGES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Workspace", b =>
@@ -4726,7 +4727,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("WORKSPACES");
+                    b.ToTable("WORKSPACES", "IDENTITY");
                 });
 
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication", b =>
@@ -4792,7 +4793,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"ClientId\" IS NOT NULL");
 
-                    b.ToTable("OpenIddictApplications", (string)null);
+                    b.ToTable("OpenIddictApplications", "IDENTITY");
                 });
 
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization", b =>
@@ -4834,7 +4835,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ApplicationId", "Status", "Subject", "Type");
 
-                    b.ToTable("OpenIddictAuthorizations", (string)null);
+                    b.ToTable("OpenIddictAuthorizations", "IDENTITY");
                 });
 
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreScope", b =>
@@ -4876,7 +4877,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"Name\" IS NOT NULL");
 
-                    b.ToTable("OpenIddictScopes", (string)null);
+                    b.ToTable("OpenIddictScopes", "IDENTITY");
                 });
 
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreToken", b =>
@@ -4937,7 +4938,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ApplicationId", "Status", "Subject", "Type");
 
-                    b.ToTable("OpenIddictTokens", (string)null);
+                    b.ToTable("OpenIddictTokens", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Admin", b =>

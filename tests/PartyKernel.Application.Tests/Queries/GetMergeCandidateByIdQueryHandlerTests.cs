@@ -17,25 +17,23 @@ using Entity = PartyKernel.Domain.Entities.MergeCandidate;
 public sealed class GetMergeCandidateByIdQueryHandlerTests
 {
     private readonly IMergeCandidateRepository _repository = Substitute.For<IMergeCandidateRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetMergeCandidateByIdQueryHandler _handler;
 
     public GetMergeCandidateByIdQueryHandlerTests()
     {
-        _handler = new GetMergeCandidateByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetMergeCandidateByIdQueryHandler(_repository, _mapper, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnResponse_WhenEntityExists()
     {
-        var query = new GetMergeCandidateByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var query = new GetMergeCandidateByIdQuery(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid };
-        var expectedResponse = new MergeCandidateResponse(query.Id, Guid.NewGuid(), Guid.NewGuid(), "Pending", 87.4m, "Matching phone and DOB", DateTime.UtcNow, null);
+        var expectedResponse = new MergeCandidateResponse("encrypted-id", "encrypted-primary-party-id", "encrypted-duplicate-party-id", "Pending", 87.4m, "Matching phone and DOB", DateTime.UtcNow, null);
 
-        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<MergeCandidateResponse>(existingEntity).Returns(expectedResponse);
 
@@ -48,8 +46,7 @@ public sealed class GetMergeCandidateByIdQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
-        var query = new GetMergeCandidateByIdQuery("invalid-id");
-        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
+        var query = new GetMergeCandidateByIdQuery(Guid.Empty);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -60,10 +57,9 @@ public sealed class GetMergeCandidateByIdQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
-        var query = new GetMergeCandidateByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var query = new GetMergeCandidateByIdQuery(decryptedGuid);
 
-        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

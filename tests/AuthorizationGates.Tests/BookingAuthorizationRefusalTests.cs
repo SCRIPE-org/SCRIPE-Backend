@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
@@ -280,11 +280,12 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IBookingStatusHistoryRepository>(),
             Substitute.For<IPartyReader>(),
             _enc,
-            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            Substitute.For<IVenueUnitOfWork>(),
             _l,
             caller,
             ScopeGuard(),
-            Substitute.For<IFeatureChecker>());
+            Substitute.For<IFeatureChecker>(),
+            Substitute.For<IBookingIdempotencyRecordRepository>());
 
     private RequestBookingCommandHandler BuildRequestHandler(ICurrentUser caller) =>
         new(
@@ -292,7 +293,7 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IBookingRequestRepository>(),
             Substitute.For<IBookingStatusHistoryRepository>(),
             _enc,
-            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            Substitute.For<IVenueUnitOfWork>(),
             _l,
             caller,
             Substitute.For<ISchedulableResourceRepository>(),
@@ -311,7 +312,7 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<ICapacityBucketAllocator>(),
             Substitute.For<IQuotaCounterService>(),
             _enc,
-            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            Substitute.For<IVenueUnitOfWork>(),
             _l,
             caller,
             NullLogger<CreateHoldCommandHandler>.Instance,
@@ -327,7 +328,7 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<ICapacityLedgerEntryRepository>(),
             Substitute.For<IQuotaCounterService>(),
             _enc,
-            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            Substitute.For<IVenueUnitOfWork>(),
             _l,
             caller,
             Substitute.For<IDateTimeProvider>(),
@@ -346,7 +347,7 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IBookingHoldRepository>(),
             Substitute.For<IQuotaCounterService>(),
             _enc,
-            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            Substitute.For<IVenueUnitOfWork>(),
             _l,
             caller,
             NullLogger<CancelReservationCommandHandler>.Instance,

@@ -39,11 +39,11 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
 {
     private readonly IMergeCandidateRepository _repository = Substitute.For<IMergeCandidateRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private readonly UpdateMergeCandidateCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<UpdateMergeCandidateCommand, Result> _behavior;
@@ -52,19 +52,20 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
     private readonly Guid _entityId = Guid.NewGuid();
     private readonly Guid _primaryPartyId = Guid.NewGuid();
     private readonly Guid _duplicatePartyId = Guid.NewGuid();
-    private const string EncryptedId = "encrypted-merge-candidate-id";
+    private readonly Guid _tenantId = Guid.NewGuid();
     private const string OriginalReason = "Matching surname";
 
     public UpdateMergeCandidateFieldRestrictionTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_entityId);
 
         _entity = new Entity
         {
             Id = _entityId,
+            TenantId = _tenantId,
             PrimaryPartyId = _primaryPartyId,
             DuplicatePartyId = _duplicatePartyId,
             Status = MergeCandidateStatus.Pending,
@@ -74,17 +75,17 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
         _repository.GetByIdAsync(_entityId, Arg.Any<CancellationToken>()).Returns(_entity);
         _partyRepository
             .GetByIdAsync(_primaryPartyId, Arg.Any<CancellationToken>())
-            .Returns(new Party { Id = _primaryPartyId });
+            .Returns(new Party { Id = _primaryPartyId, TenantId = _tenantId });
         _partyRepository
             .GetByIdAsync(_duplicatePartyId, Arg.Any<CancellationToken>())
-            .Returns(new Party { Id = _duplicatePartyId });
+            .Returns(new Party { Id = _duplicatePartyId, TenantId = _tenantId });
 
         _handler = new UpdateMergeCandidateCommandHandler(
             _repository,
             _partyRepository,
-            _idEncryption,
             _unitOfWork,
-            _l
+            _l,
+            _currentUser
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateMergeCandidateCommand, Result>(
@@ -103,7 +104,7 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
 
     private UpdateMergeCandidateCommand BuildCommand(string? reason) =>
         new(
-            EncryptedId,
+            _entityId,
             _primaryPartyId,
             _duplicatePartyId,
             MergeCandidateStatus.Confirmed,

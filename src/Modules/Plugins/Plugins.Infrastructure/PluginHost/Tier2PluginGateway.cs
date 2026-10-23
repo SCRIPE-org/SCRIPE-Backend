@@ -97,7 +97,7 @@ public sealed class Tier2PluginGateway(
         catch (Exception ex)
         {
             var durationMs = (int)(DateTime.UtcNow - startTime).TotalMilliseconds;
-            logger.LogError(ex, "Plugin gateway error for {InstallationId} → {Path}", request.InstallationId, request.Path);
+            logger.LogWarning("Plugin gateway request failed for {InstallationId} → {Path}: {Reason}", request.InstallationId, request.Path, ex.Message);
 
             await LogExecutionAsync(request.InstallationId, request.TenantId,
                 request.Path, request.HttpMethod, 0, durationMs, false, ex.Message, ct);

@@ -14,38 +14,54 @@ namespace PartyKernel.Application.Commands;
 public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyCommand, Result>
 {
     private readonly IPartyRepository _repository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly IPartyTenantUsageStore _partyUsage;
+    private readonly ICurrentUser _currentUser;
 
     public DeletePartyCommandHandler(
         IPartyRepository repository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IPartyTenantUsageStore partyUsage,
+        ICurrentUser currentUser)
     {
         _repository = repository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _partyUsage = partyUsage;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeletePartyCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("party") }]);
         }
-        var id = decrypted.Value;
+
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
+
+        if (!entity.TenantId.HasValue || entity.TenantId.Value != tenantId.Value)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
+        await _partyUsage.ReleaseAsync(tenantId.Value, ct);
 
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);

@@ -64,14 +64,18 @@ public sealed class AssignPermissionsToRoleCommandHandler
         CancellationToken ct
     )
     {
-        var roleId = _idEncryption.TryDecrypt(request.RoleId);
+        Guid? roleId = Guid.TryParse(request.RoleId, out var directRoleId)
+            ? directRoleId
+            : _idEncryption.TryDecrypt(request.RoleId);
+
         if (!roleId.HasValue)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
-        // 1. Get Role (Validation only)
-        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
+        // 1. Get Role (Validation only) - tries scoped lookup first, falls back to ignoring filters for cross-tenant platform admin operations
+        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct)
+            ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
         if (role == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
@@ -95,7 +99,10 @@ public sealed class AssignPermissionsToRoleCommandHandler
 
         foreach (var assignment in request.Permissions)
         {
-            var permissionId = _idEncryption.TryDecrypt(assignment.PermissionId);
+            var permissionId = Guid.TryParse(assignment.PermissionId, out var directPermId)
+                ? directPermId
+                : _idEncryption.TryDecrypt(assignment.PermissionId);
+
             if (!permissionId.HasValue)
                 continue;
 

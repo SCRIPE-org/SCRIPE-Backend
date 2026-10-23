@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Npgsql;
 
 namespace Analytics.Application.Tests.Recording;
 
@@ -31,13 +32,12 @@ public sealed class AnalyticsRecorderTests
     }
 
     /// <summary>
-    /// Builds a <see cref="DbUpdateException"/> whose <see cref="Exception.InnerException"/>
-    /// message matches <c>AnalyticsRecorder</c>'s cross-provider unique-violation heuristic,
-    /// so the "when" catch filter on <see cref="AnalyticsRecorder.RecordAsync"/> actually
-    /// triggers, the same way a real SqlException/PostgresException/OracleException would.
+    /// Builds a PostgreSQL unique violation for one of the explicitly expected Analytics indexes.
     /// </summary>
-    private static DbUpdateException UniqueViolation(string message = "Violation of UNIQUE KEY constraint") =>
-        new(message, new InvalidOperationException(message));
+    private static DbUpdateException UniqueViolation(string constraintName) =>
+        new("Provider rejected the duplicate Analytics key.", new PostgresException(
+            "duplicate key value violates unique constraint", "ERROR", "ERROR",
+            PostgresErrorCodes.UniqueViolation, constraintName: constraintName));
 
     private static RecordAnalyticsEvent ValidEvent(
         string name = "booking.created",
@@ -365,7 +365,8 @@ public sealed class AnalyticsRecorderTests
         // Post-failure recovery lookup: the concurrent winner is now visible.
         _events.GetByIdempotencyKeyAsync("k-race", Arg.Any<CancellationToken>())
             .Returns((AnalyticsEvent?)null, winner);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(UniqueViolation());
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(
+            UniqueViolation("IX_analytics_events_tenant_id_idempotency_key"));
 
         var result = await _recorder.RecordAsync(ValidEvent(idempotencyKey: "k-race"), CancellationToken.None);
 
@@ -382,7 +383,8 @@ public sealed class AnalyticsRecorderTests
         // no correctness or tenant-isolation consequence"), this must degrade
         // gracefully -- never fail or propagate into the caller's own operation.
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(UniqueViolation());
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(
+            UniqueViolation("IX_analytics_daily_metrics_tenant_id_event_name_bucket_date_utc"));
 
         var result = await _recorder.RecordAsync(ValidEvent(), CancellationToken.None);
 
@@ -401,7 +403,8 @@ public sealed class AnalyticsRecorderTests
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
         _events.GetByIdempotencyKeyAsync("k-other", Arg.Any<CancellationToken>())
             .Returns((AnalyticsEvent?)null);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(UniqueViolation());
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(
+            UniqueViolation("IX_analytics_daily_metrics_tenant_id_event_name_bucket_date_utc"));
 
         var result = await _recorder.RecordAsync(ValidEvent(idempotencyKey: "k-other"), CancellationToken.None);
 
@@ -410,16 +413,15 @@ public sealed class AnalyticsRecorderTests
     }
 
     [Fact]
-    public async Task RecordAsync_DoesNotSwallowUnrelatedDbUpdateExceptions()
+    public async Task RecordAsync_DoesNotSwallowUnrelatedUniqueConstraintViolations()
     {
-        // Only a genuine unique/duplicate-key violation may be treated as a benign
-        // race. Any other DbUpdateException (e.g. a real connectivity failure unrelated
-        // to either unique index) must still propagate -- silently swallowing it here
-        // would hide a real operational problem instead of surfacing it.
+        // The provider confirmed a unique violation, but it is not one of the two
+        // documented concurrency boundaries; it must propagate instead of disappearing.
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
         var unrelatedFailure = new DbUpdateException(
             "An error occurred while saving the entity changes.",
-            new Exception("A network-related or instance-specific error occurred while establishing a connection to SQL Server."));
+            new PostgresException("duplicate key", "ERROR", "ERROR",
+                PostgresErrorCodes.UniqueViolation, constraintName: "IX_analytics_events_unrelated_unique"));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(unrelatedFailure);
 
         var act = async () => await _recorder.RecordAsync(ValidEvent(), CancellationToken.None);

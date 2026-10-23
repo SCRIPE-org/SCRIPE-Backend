@@ -1,5 +1,6 @@
 using API.Extensions;
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Authorization;
 using AstraFlow.Mediator;
@@ -22,13 +23,16 @@ namespace API.Controllers;
 [BelongsToModule("PartyKernel")]
 [Authorize]
 [EnableRateLimiting("per-user")]
+[API.Filters.Resource("party-organizations")]
 public class PartyOrganizationsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public PartyOrganizationsController(ISender mediator)
+    public PartyOrganizationsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -40,12 +44,23 @@ public class PartyOrganizationsController : ControllerBase
           [FromQuery] int page = 1,
           [FromQuery] int pageSize = 20,
           [FromQuery] string? search = null,
+          [FromQuery] string? partyId = null,
           CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetPartyOrganizationsQuery(page, pageSize, search);
+        Guid? decryptedPartyId = null;
+        if (!string.IsNullOrWhiteSpace(partyId))
+        {
+            if (!TryDecryptRouteId(partyId, out var pid))
+            {
+                return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+            }
+            decryptedPartyId = pid;
+        }
+
+        var query = new GetPartyOrganizationsQuery(page, pageSize, search, decryptedPartyId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -58,7 +73,12 @@ public class PartyOrganizationsController : ControllerBase
     [PermissionRequired("party-organizations.view")]
     public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
-        var query = new GetPartyOrganizationByIdQuery(id);
+        if (!TryDecryptRouteId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Organization ID is invalid."));
+        }
+
+        var query = new GetPartyOrganizationByIdQuery(entityId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -73,8 +93,13 @@ public class PartyOrganizationsController : ControllerBase
           [FromBody] CreatePartyOrganizationRequest request,
           CancellationToken ct = default)
     {
+        if (!TryDecryptPartyId(request.PartyId, out var partyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+        }
+
         var command = new CreatePartyOrganizationCommand(
-        request.PartyId,
+        partyId,
         request.LegalName,
         request.TaxId
         );
@@ -85,7 +110,8 @@ public class PartyOrganizationsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        var encryptedId = _idEncryption.Encrypt(result.Value);
+        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
     }
 
     /// <summary>
@@ -98,12 +124,25 @@ public class PartyOrganizationsController : ControllerBase
           [FromBody] UpdatePartyOrganizationRequest request,
           CancellationToken ct = default)
     {
+        if (!TryDecryptRouteId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Organization ID is invalid."));
+        }
+
+        if (!TryDecryptPartyId(request.PartyId, out var partyId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+        }
+
         var command = new UpdatePartyOrganizationCommand(
-        id,
-        request.PartyId,
+        entityId,
+        partyId,
         request.LegalName,
         request.TaxId
-        );
+        )
+        {
+            RowVersion = request.RowVersion
+        };
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -121,9 +160,35 @@ public class PartyOrganizationsController : ControllerBase
     [PermissionRequired("party-organizations.delete")]
     public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
     {
-        var command = new DeletePartyOrganizationCommand(id);
+        if (!TryDecryptRouteId(id, out var entityId))
+        {
+            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Organization ID is invalid."));
+        }
+
+        var command = new DeletePartyOrganizationCommand(entityId);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+    private bool TryDecryptRouteId(string? token, out Guid id)
+    {
+        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > 128
+            ? null
+            : _idEncryption.TryDecrypt(token);
+        id = decrypted.GetValueOrDefault();
+        return decrypted.HasValue && id != Guid.Empty;
+    }
+
+    private bool TryDecryptPartyId(string? token, out Guid partyId)
+    {
+        var decrypted = string.IsNullOrWhiteSpace(token) ? null : _idEncryption.TryDecrypt(token);
+        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+        {
+            partyId = decrypted.Value;
+            return true;
+        }
+
+        partyId = Guid.Empty;
+        return false;
     }
 }

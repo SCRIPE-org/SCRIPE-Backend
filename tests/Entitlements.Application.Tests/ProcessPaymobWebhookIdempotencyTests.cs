@@ -69,6 +69,13 @@ public sealed class ProcessPaymobWebhookIdempotencyTests
         stale.ProcessedAt = DateTime.UtcNow.AddMinutes(-6);
         stale.AttemptCount = 1;
         var context = CreateContext(stale);
+        context.EventLogs.TryClaimForRetryAsync(
+                EventKey,
+                Arg.Any<DateTime>(),
+                Arg.Any<string>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
         context.Orchestrator.RecordTenantRecurringPaymentAsync(
                 Arg.Any<string>(),
                 PaymentGatewayType.Paymob,
@@ -86,7 +93,40 @@ public sealed class ProcessPaymobWebhookIdempotencyTests
         stale.AttemptCount.Should().Be(2);
         stale.Status.Should().Be("Completed");
         stale.ErrorMessage.Should().BeNull();
-        await context.UnitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await context.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_StaleProcessingClaimLost_ReturnsRetryableResultWithoutPaymentEffects()
+    {
+        var stale = CreateEventLog("Processing");
+        stale.ProcessedAt = DateTime.UtcNow.AddMinutes(-6);
+        var context = CreateContext(stale);
+        context.EventLogs.TryClaimForRetryAsync(
+                EventKey,
+                Arg.Any<DateTime>(),
+                Arg.Any<string>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var result = await context.Handler.Handle(
+            new ProcessPaymobWebhookCommand("{}", "valid-hmac"),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Webhook.EventAlreadyProcessing");
+        await context.Orchestrator.DidNotReceive().IsTransactionAlreadyProcessedAsync(
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
+        await context.Orchestrator.DidNotReceive().RecordTenantRecurringPaymentAsync(
+            Arg.Any<string>(),
+            Arg.Any<PaymentGatewayType>(),
+            Arg.Any<string>(),
+            Arg.Any<decimal>(),
+            Arg.Any<Currency>(),
+            Arg.Any<CancellationToken>());
+        await context.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

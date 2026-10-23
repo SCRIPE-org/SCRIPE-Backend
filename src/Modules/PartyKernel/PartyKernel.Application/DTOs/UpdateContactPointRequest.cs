@@ -9,7 +9,8 @@ public sealed class UpdateContactPointRequest
 {
     [Required]
 
-    public Guid PartyId { get; set; }
+    /// <summary>Opaque encrypted canonical Party ID returned by the Party API.</summary>
+    public string PartyId { get; set; } = string.Empty;
 
     [Required]
 

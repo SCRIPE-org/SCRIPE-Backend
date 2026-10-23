@@ -17,7 +17,8 @@ namespace Media.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("MEDIA")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -40,12 +41,9 @@ namespace Media.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_MEDIA_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "MEDIA");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace Media.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_MEDIA_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "MEDIA");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaAccessGrant", b =>
@@ -161,7 +156,7 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("GrantedToUserId", "MediaFileId");
 
-                    b.ToTable("MEDIA_ACCESS_GRANTS");
+                    b.ToTable("MEDIA_ACCESS_GRANTS", "MEDIA");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaFile", b =>
@@ -267,7 +262,7 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("OwnerEntityTypeKey", "OwnerEntityId");
 
-                    b.ToTable("MEDIA_FILES");
+                    b.ToTable("MEDIA_FILES", "MEDIA");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaFolder", b =>
@@ -334,7 +329,7 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MEDIA_FOLDERS");
+                    b.ToTable("MEDIA_FOLDERS", "MEDIA");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.Medias", b =>
@@ -400,7 +395,7 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MEDIAS");
+                    b.ToTable("MEDIAS", "MEDIA");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaAccessGrant", b =>

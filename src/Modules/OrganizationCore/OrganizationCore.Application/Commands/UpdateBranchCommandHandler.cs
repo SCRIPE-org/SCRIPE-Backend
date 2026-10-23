@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Search;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
@@ -38,6 +39,11 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
 
     public async Task<Result> Handle(UpdateBranchCommand request, CancellationToken ct)
     {
+        if (!MultilingualSearchNormalizer.TryNormalize(request.Name, out var normalizedName))
+        {
+            return Error.Validation(ErrorCodes.ValidationFailed, "Branch name is outside the supported search-text bounds.");
+        }
+
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
@@ -87,6 +93,8 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
         }
 
         entity.Name = request.Name;
+        entity.NormalizedSearchName = normalizedName.Value;
+        entity.SearchProfileVersion = normalizedName.ProfileVersion;
         entity.BusinessUnitId = businessUnitId.Value;
         entity.TimeZone = request.TimeZone;
 

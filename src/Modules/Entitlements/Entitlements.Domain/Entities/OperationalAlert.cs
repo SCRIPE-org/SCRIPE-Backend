@@ -40,6 +40,7 @@ public class OperationalAlert : AuditableEntity<Guid>
     public string Title { get; set; } = string.Empty;
 
     /// <summary>Detailed description of what happened (context, identifiers, etc.).</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(2000)]
     public string? Detail { get; set; }
 
@@ -47,6 +48,7 @@ public class OperationalAlert : AuditableEntity<Guid>
     /// Runbook action shown inline in the admin panel (U17).
     /// Should be actionable: "Review tenant X; promo Y was redeemed before by this email."
     /// </summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(1000)]
     public string? RecommendedAction { get; set; }
 
@@ -54,6 +56,7 @@ public class OperationalAlert : AuditableEntity<Guid>
     /// Raw JSON payload for debugging — e.g., the full Stripe event body.
     /// Null when not applicable.
     /// </summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? PayloadJson { get; set; }
 
     // â”€â”€ Lifecycle â”€â”€
@@ -65,6 +68,7 @@ public class OperationalAlert : AuditableEntity<Guid>
     public DateTime? ResolvedAt { get; set; }
 
     /// <summary>Username or admin ID of who resolved the alert. Null = not yet resolved.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(256)]
     public string? ResolvedBy { get; set; }
 }

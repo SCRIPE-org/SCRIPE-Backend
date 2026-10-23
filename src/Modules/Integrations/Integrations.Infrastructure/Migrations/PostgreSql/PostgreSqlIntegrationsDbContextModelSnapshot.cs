@@ -17,6 +17,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("integrations")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -118,7 +119,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
-                    b.ToTable("webhook_delivery_logs");
+                    b.ToTable("webhook_delivery_logs", "integrations");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookSubscription", b =>
@@ -246,7 +247,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("IsActive", "TenantId");
 
-                    b.ToTable("webhook_subscriptions");
+                    b.ToTable("webhook_subscriptions", "integrations");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -267,12 +268,9 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_integrations_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "integrations");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -312,12 +310,9 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_integrations_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "integrations");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKey", b =>
@@ -459,7 +454,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Prefix");
 
-                    b.ToTable("api_keys");
+                    b.ToTable("api_keys", "integrations");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
@@ -526,7 +521,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ApiKeyId", "Date")
                         .IsUnique();
 
-                    b.ToTable("api_key_daily_stats");
+                    b.ToTable("api_key_daily_stats", "integrations");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
@@ -591,7 +586,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ApiKeyId", "ChangedAt");
 
-                    b.ToTable("api_key_scope_change_logs");
+                    b.ToTable("api_key_scope_change_logs", "integrations");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
@@ -661,7 +656,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ApiKeyId", "RequestedAt");
 
-                    b.ToTable("api_key_usage_logs");
+                    b.ToTable("api_key_usage_logs", "integrations");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.Integration", b =>
@@ -721,7 +716,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.ToTable("integrations");
+                    b.ToTable("integrations", "integrations");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>

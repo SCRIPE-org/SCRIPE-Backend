@@ -17,7 +17,6 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
 {
     private readonly IPartyRelationshipRepository _repository = Substitute.For<IPartyRelationshipRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -33,25 +32,31 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         // Default: any queried party resolves as a valid, same-tenant party so existing
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
         _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>() });
-        _handler = new CreatePartyRelationshipCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l, _currentUser);
+            .Returns(callInfo => new Party
+            {
+                Id = callInfo.Arg<Guid>(),
+                TenantId = _currentUser.TenantId
+            });
+        _handler = new CreatePartyRelationshipCommandHandler(_repository, _partyRepository, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnEncryptedId_WhenEntityIsCreatedSuccessfully()
+    public async Task Handle_ShouldReturnInternalId_WhenEntityIsCreatedSuccessfully()
     {
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(entity => captured = entity), Arg.Any<CancellationToken>());
         var command = new CreatePartyRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             PartyRelationshipType.Guardian,
             DateTime.UtcNow,
             null);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be("encrypted-id");
+        result.Value.Should().NotBeEmpty();
+        result.Value.Should().Be(captured!.Id);
         await _repository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -61,7 +66,6 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         var command = new CreatePartyRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -196,4 +200,66 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserTenantIsEmpty()
+    {
+        _currentUser.TenantId.Returns(Guid.Empty);
+        var command = new CreatePartyRelationshipCommand(
+            Guid.NewGuid(), Guid.NewGuid(), PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenGuardianRelationshipHasOrganizationSource()
+    {
+        var tenantId = _currentUser.TenantId;
+        var sourcePartyId = Guid.NewGuid();
+        var targetPartyId = Guid.NewGuid();
+        var sourceParty = new Party { Id = sourcePartyId, TenantId = tenantId, Type = PartyType.Organization };
+        var targetParty = new Party { Id = targetPartyId, TenantId = tenantId, Type = PartyType.Person };
+        _partyRepository.GetByIdAsync(sourcePartyId, Arg.Any<CancellationToken>()).Returns(sourceParty);
+        _partyRepository.GetByIdAsync(targetPartyId, Arg.Any<CancellationToken>()).Returns(targetParty);
+
+        var command = new CreatePartyRelationshipCommand(sourcePartyId, targetPartyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        result.Error.Message.Should().Contain("requires both parties to be of type Person");
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenGuardianRelationshipHasOrganizationTarget()
+    {
+        var tenantId = _currentUser.TenantId;
+        var sourcePartyId = Guid.NewGuid();
+        var targetPartyId = Guid.NewGuid();
+        var sourceParty = new Party { Id = sourcePartyId, TenantId = tenantId, Type = PartyType.Person };
+        var targetParty = new Party { Id = targetPartyId, TenantId = tenantId, Type = PartyType.Organization };
+        _partyRepository.GetByIdAsync(sourcePartyId, Arg.Any<CancellationToken>()).Returns(sourceParty);
+        _partyRepository.GetByIdAsync(targetPartyId, Arg.Any<CancellationToken>()).Returns(targetParty);
+
+        var command = new CreatePartyRelationshipCommand(sourcePartyId, targetPartyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        result.Error.Message.Should().Contain("requires both parties to be of type Person");
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }
+
+

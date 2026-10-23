@@ -1,4 +1,4 @@
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Media.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -103,11 +103,13 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
 
         var candidates = new[]
         {
-                  Path.Combine(current, "src", "Host", "API"),
-                  Path.Combine(current, "..", "Host", "API"),
-                  Path.Combine(current, "..", "..", "Host", "API"),
-                  Path.Combine(current, "..", "..", "..", "Host", "API"),
-                  };
+            Path.Combine(current, "src", "Host", "API"),
+            Path.Combine(current, "SCRIPE-Backend", "src", "Host", "API"),
+            Path.Combine(current, "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "..", "..", "Host", "API"),
+        };
 
         foreach (var candidate in candidates)
         {

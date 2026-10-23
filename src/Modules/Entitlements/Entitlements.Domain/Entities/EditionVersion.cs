@@ -17,6 +17,7 @@ public class EditionVersion : AuditableEntity<Guid>
 
     /// <summary>Admin-provided notes about what changed in this version.</summary>
     [MaxLength(2000)]
+    [Core.Domain.Abstractions.AuditRedacted]
     public string? ChangeNotes { get; set; }
 
     /// <summary>How this version should be deployed to tenants.</summary>

@@ -57,9 +57,15 @@ public class ComplianceStartupSeeder(
         }
     }
 
-    public Task SeedDevAsync(IServiceProvider sp, CancellationToken ct = default)
+    public async Task SeedDevAsync(IServiceProvider sp, CancellationToken ct = default)
     {
-        return SeedAsync(sp, ct);
+        await SeedAsync(sp, ct);
+        var devSeeder = sp.GetServices<IModuleDevDataSeeder>()
+            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+        if (devSeeder != null)
+        {
+            await devSeeder.SeedDevAsync(sp, ct);
+        }
     }
 
     public async Task StartAsync(CancellationToken ct)

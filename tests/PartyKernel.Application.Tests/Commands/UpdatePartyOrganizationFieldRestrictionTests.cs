@@ -28,19 +28,13 @@ using Entity = PartyKernel.Domain.Entities.PartyOrganization;
 /// handler's own infra dependencies are mocked, so a rejection here means the handler genuinely
 /// never ran.
 ///
-/// <see cref="Handle_TaxIdRestricted_NullSent_PassesThrough_ButClearsTaxId"/> exercises the
-/// documented accepted limitation on <see cref="UpdatePartyOrganizationCommand.RestrictableResource"/>:
-/// unlike <c>UpdateAdminCommand</c>'s patch semantics, this handler assigns <c>TaxId</c>
-/// unconditionally (no <c>!= null</c> guard), so a restricted caller sending an explicit
-/// <c>null</c> is indistinguishable from "not sent" to the behavior and the write is NOT
-/// rejected -- the field is silently cleared instead. This is a known, accepted trade-off, not a
-/// bug this test is asserting should be fixed.
+/// This is a full-replacement command, so any configured restriction for this resource blocks the
+/// entire write. That protects nullable TaxId clears as well as default-valued fields.
 /// </summary>
 public sealed class UpdatePartyOrganizationFieldRestrictionTests
 {
     private readonly IPartyOrganizationRepository _repository = Substitute.For<IPartyOrganizationRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -52,7 +46,6 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
 
     private readonly Guid _id = Guid.NewGuid();
     private readonly Guid _partyId = Guid.NewGuid();
-    private const string EncryptedId = "enc-partyorg-id";
     private const string OriginalLegalName = "Old Legal Name";
     private const string OriginalTaxId = "EG-0000000";
 
@@ -61,7 +54,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_id);
+
 
         _entity = new Entity
         {
@@ -78,7 +71,6 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         _handler = new UpdatePartyOrganizationCommandHandler(
             _repository,
             _partyRepository,
-            _idEncryption,
             _unitOfWork,
             _localizer
         );
@@ -110,13 +102,13 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("partyorganizations"); // nothing restricted
 
-        var command = new UpdatePartyOrganizationCommand(EncryptedId, _partyId, "New Legal Name", OriginalTaxId);
+        var command = new UpdatePartyOrganizationCommand(_id, _partyId, "New Legal Name", OriginalTaxId);
 
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
         _entity.LegalName.Should().Be("New Legal Name");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (a) LegalName restricted, real value sent -> Forbidden, entity left unchanged.
@@ -125,7 +117,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("partyorganizations", "LegalName");
 
-        var command = new UpdatePartyOrganizationCommand(EncryptedId, _partyId, "Attacker LLC", OriginalTaxId);
+        var command = new UpdatePartyOrganizationCommand(_id, _partyId, "Attacker LLC", OriginalTaxId);
 
         var result = await RunThroughBehavior(command);
 
@@ -136,7 +128,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         _entity.LegalName.Should().Be(OriginalLegalName);
         _entity.TaxId.Should().Be(OriginalTaxId);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) LegalName restricted, but the resolver's restriction is keyed on a DIFFERENT resource
@@ -151,13 +143,13 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
             .GetRestrictedFieldsAsync("partyorganizations", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdatePartyOrganizationCommand(EncryptedId, _partyId, "New Legal Name", OriginalTaxId);
+        var command = new UpdatePartyOrganizationCommand(_id, _partyId, "New Legal Name", OriginalTaxId);
 
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
         _entity.LegalName.Should().Be("New Legal Name");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // TaxId restricted, real (non-default) value sent -> Forbidden, entity left unchanged.
@@ -167,7 +159,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("partyorganizations", "TaxId");
 
-        var command = new UpdatePartyOrganizationCommand(EncryptedId, _partyId, OriginalLegalName, "EG-9999999");
+        var command = new UpdatePartyOrganizationCommand(_id, _partyId, OriginalLegalName, "EG-9999999");
 
         var result = await RunThroughBehavior(command);
 
@@ -175,24 +167,22 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.TaxId.Should().Be(OriginalTaxId);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // Known, accepted limitation (documented on RestrictableResource): TaxId is nullable and
-    // the handler assigns it unconditionally, so an explicit null is indistinguishable from
-    // "not sent" -- the behavior does not block it, and the handler then clears TaxId to null.
-    // This test documents the gap; it is not asserting the gap should be closed here.
+    // A restricted nullable TaxId sent as null must not be cleared through the CLR-default gap.
     [Fact]
-    public async Task Handle_TaxIdRestricted_NullSent_PassesThrough_ButClearsTaxId()
+    public async Task Handle_TaxIdRestricted_NullSent_ReturnsForbidden_AndLeavesTaxIdUnchanged()
     {
         SetRestrictedFields("partyorganizations", "TaxId");
 
-        var command = new UpdatePartyOrganizationCommand(EncryptedId, _partyId, OriginalLegalName, null);
+        var command = new UpdatePartyOrganizationCommand(_id, _partyId, OriginalLegalName, null);
 
         var result = await RunThroughBehavior(command);
 
-        result.ShouldBeSuccess();
-        _entity.TaxId.Should().BeNull();
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        error.Type.Should().Be(ErrorType.Forbidden);
+        _entity.TaxId.Should().Be(OriginalTaxId);
+        await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

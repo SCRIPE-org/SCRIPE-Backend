@@ -17,7 +17,6 @@ public sealed class CreatePartyRoleCommandHandlerTests
 {
     private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
-    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -34,19 +33,21 @@ public sealed class CreatePartyRoleCommandHandlerTests
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
         _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>() });
-        _handler = new CreatePartyRoleCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _handler = new CreatePartyRoleCommandHandler(_repository, _partyRepository, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnEncryptedId_WhenEntityIsCreatedSuccessfully()
+    public async Task Handle_ShouldReturnInternalId_WhenEntityIsCreatedSuccessfully()
     {
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(entity => captured = entity), Arg.Any<CancellationToken>());
         var command = new CreatePartyRoleCommand(Guid.NewGuid(), PartyRoleType.Payer, DateTime.UtcNow, null);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be("encrypted-id");
+        result.Value.Should().NotBeEmpty();
+        result.Value.Should().Be(captured!.Id);
         await _repository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -56,7 +57,6 @@ public sealed class CreatePartyRoleCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         var command = new CreatePartyRoleCommand(Guid.NewGuid(), PartyRoleType.AcademyOrganization, DateTime.UtcNow, DateTime.UtcNow.AddYears(1));
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -111,6 +111,21 @@ public sealed class CreatePartyRoleCommandHandlerTests
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
         _currentUser.TenantId.Returns((Guid?)null);
+        var command = new CreatePartyRoleCommand(Guid.NewGuid(), PartyRoleType.Payer, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserTenantIsEmpty()
+    {
+        _currentUser.TenantId.Returns(Guid.Empty);
         var command = new CreatePartyRoleCommand(Guid.NewGuid(), PartyRoleType.Payer, DateTime.UtcNow, null);
 
         var result = await _handler.Handle(command, CancellationToken.None);

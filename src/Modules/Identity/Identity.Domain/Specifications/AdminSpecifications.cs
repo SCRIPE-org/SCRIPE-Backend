@@ -37,20 +37,36 @@ public sealed class AdminByTenantScopeSpec : Specification<Admin>
 // ─── Search ─────────────────────────────────────────────────────
 
 /// <summary>
-/// Search admins by username, first name, last name, or email.
+/// Search admins by username, first name, last name, or email without depending on the database's
+/// default collation for case-insensitive matching. Optional email aliases support equivalent
+/// Unicode and ASCII IDNA domain forms for a complete email query.
 /// </summary>
 public sealed class AdminSearchSpec : Specification<Admin>
 {
     private readonly string _search;
+    private readonly string? _emailSearchAlias1;
+    private readonly string? _emailSearchAlias2;
 
-    public AdminSearchSpec(string search) => _search = search.ToLowerInvariant();
+    public AdminSearchSpec(string search, IReadOnlyList<string>? emailSearchAliases = null)
+    {
+        _search = search.ToLowerInvariant();
+        var aliases = emailSearchAliases?
+            .Where(alias => !string.IsNullOrWhiteSpace(alias))
+            .Take(2)
+            .Select(alias => alias.ToLowerInvariant())
+            .ToArray() ?? [];
+        _emailSearchAlias1 = aliases.ElementAtOrDefault(0);
+        _emailSearchAlias2 = aliases.ElementAtOrDefault(1);
+    }
 
     public override Expression<Func<Admin, bool>> ToExpression() =>
         a =>
-            a.Username.Contains(_search)
-            || (a.FirstName != null && a.FirstName.Contains(_search))
-            || (a.LastName != null && a.LastName.Contains(_search))
-            || (a.Email != null && a.Email.Contains(_search));
+            a.Username.ToLower().Contains(_search)
+            || (a.FirstName != null && a.FirstName.ToLower().Contains(_search))
+            || (a.LastName != null && a.LastName.ToLower().Contains(_search))
+            || a.Email.ToLower().Contains(_search)
+            || (_emailSearchAlias1 != null && a.Email.ToLower() == _emailSearchAlias1)
+            || (_emailSearchAlias2 != null && a.Email.ToLower() == _emailSearchAlias2);
 }
 
 // ─── Status ─────────────────────────────────────────────────────

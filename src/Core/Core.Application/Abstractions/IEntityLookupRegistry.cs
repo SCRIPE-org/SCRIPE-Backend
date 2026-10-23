@@ -69,22 +69,29 @@ public sealed record EntityLookupRow(EntityLookupItem Item, Guid? TenantId);
 /// A page request against one registered entity type.
 /// </summary>
 /// <param name="EntityTypeKey">A key registered in <see cref="IEntityTypeRegistry"/>, e.g. "hrms.staff-member".</param>
-/// <param name="Search">Free-text filter, provider-defined which columns it matches. Null or blank means unfiltered.</param>
-/// <param name="Page">1-based. Values below 1 are clamped by <see cref="PagedResult{T}"/>.</param>
-/// <param name="PageSize">Clamped to <see cref="PagedResult{T}.MaxPageSize"/> by <see cref="PagedResult{T}"/>.</param>
+/// <param name="Search">Free-text filter, provider-defined which columns it matches. Null or blank means unfiltered; values over <see cref="MaxSearchLength"/> characters are rejected.</param>
+/// <param name="Page">1-based. Values below 1 are normalized before the provider query.</param>
+/// <param name="PageSize">Normalized to 1 through <see cref="PagedResult{T}.MaxPageSize"/> before the provider query.</param>
 /// <summary>
 /// Represents the EntityLookupRequest type.
 /// </summary>
-public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, int Page, int PageSize);
+public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, int Page, int PageSize)
+{
+    /// <summary>Maximum raw search length accepted by the shared entity-lookup boundary.</summary>
+    public const int MaxSearchLength = 256;
+}
 
 /// <summary>
 /// Implemented by each module to make its own entity types selectable from another module's picker.
 ///
-/// The implementing module MUST read through its own ordinary repository, so the ambient tenant
-/// query filter and the soft-delete filter apply exactly as they do on that module's own list
-/// endpoint. A provider that reaches around its repository — raw SQL, <c>IgnoreQueryFilters</c>, a
-/// second DbContext — silently makes the picker broader than the screen it mirrors, which is the one
-/// failure this seam exists to prevent.
+/// The implementing module MUST use its own persistence boundary and apply the resolved tenant and
+/// row-visibility scope inside the owning query before matching, counting, ranking, paging, or
+/// resolving by ID. Ordinary repositories and ambient query filters are preferred. An ambient tenant
+/// filter can, however, be narrower than an authorized hierarchy scope; in that case a module-owned
+/// query may bypass that narrower filter only if it reapplies the exact registry-resolved tenant list
+/// and every other relevant visibility predicate, including soft-delete, in SQL. Never use
+/// <c>IgnoreQueryFilters</c> without restoring those predicates. A second DbContext or unscoped raw SQL
+/// must not broaden the picker beyond the resolved scope.
 ///
 /// A provider does NOT check permissions. <see cref="IEntityLookupRegistry"/> enforces the entity
 /// type's own permission resource once, centrally, before it dispatches here — so a provider cannot
@@ -94,19 +101,19 @@ public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, i
 /// NOR DOES A PROVIDER GET THE FINAL SAY ON TENANCY. Every method receives the
 /// <see cref="EntityLookupScope"/> the registry resolved from the target type's view permission, and
 /// every row a provider returns is re-checked against that scope by the registry before the caller
-/// sees it. The two halves do different jobs and both are needed:
+/// sees it. Paged search also requires the owning provider to apply scope before count and pagination;
+/// a row-level recheck cannot repair an over-broad count. The two halves do different jobs and both
+/// are needed:
 /// </para>
 ///
 /// <list type="number">
-///   <item><b>Push down where you can.</b> A provider whose repository accepts a tenant list should
-///         pass <see cref="EntityLookupScope.TenantIds"/> into it, so the page and the total count are
-///         computed in SQL over the right set. A provider whose repository takes no such parameter
-///         cannot, and should say so in a comment rather than leave a reader wondering.</item>
-///   <item><b>The registry enforces regardless.</b> Rows outside the scope are dropped centrally, so a
-///         provider that pushes nothing down is still SAFE — it is only less accurate about
-///         <c>TotalCount</c>, which can then over-report by the number of out-of-scope rows the
-///         module's own filters admitted. Over-reporting is the harmless direction: a paginator offers
-///         a page that comes back short, rather than hiding rows.</item>
+///   <item><b>Apply scope inside the owning query.</b> Tenant and row-visibility predicates must be
+///         applied before search matching, candidate ranking, count, ordering and pagination. The
+///         provider must set <see cref="EnforcesScopeInSearchQuery"/> only when that is true.</item>
+///   <item><b>The registry fails closed.</b> Providers that have not opted into query-level scope are
+///         not queried. If a provider claims scope enforcement but returns an out-of-scope row, the
+///         registry rejects the whole page so neither those rows nor a potentially over-broad count
+///         reaches the caller.</item>
 /// </list>
 ///
 /// Registered per module as <c>AddScoped&lt;IEntityLookupProvider, XLookupProvider&gt;()</c>, the same
@@ -116,6 +123,23 @@ public interface IEntityLookupProvider
 {
     /// <summary>The entity-type key(s) this provider can answer for. Must be keys registered via <see cref="IEntityTypeCatalog"/>.</summary>
     IReadOnlyList<string> HandledKeys { get; }
+
+    /// <summary>
+    /// Declares that every search predicate derived from the resolved caller scope is applied by the
+    /// owning query before matching, count, ranking, ordering and pagination. The secure default is
+    /// false: a provider must opt in only after its repository path and tests prove this contract.
+    /// This property applies to paged search; single-record resolution is independently checked by
+    /// the registry and does not expose aggregate counts.
+    /// </summary>
+    bool EnforcesScopeInSearchQuery => false;
+
+    /// <summary>
+    /// Declares that the projection returned by <see cref="ResolveAsync"/> contains only fields the
+    /// target module permits this caller to see. The secure default is false; providers that expose
+    /// caller-restricted fields must remain unavailable until they enforce those restrictions.
+    /// Tenant scope is still checked centrally on the returned row.
+    /// </summary>
+    bool EnforcesFieldVisibilityForResolution => false;
 
     /// <summary>
     /// One page of selectable rows. Ordering must be stable across calls — an unstable order makes

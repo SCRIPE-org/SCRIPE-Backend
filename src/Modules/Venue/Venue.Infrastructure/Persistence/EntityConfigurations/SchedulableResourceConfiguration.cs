@@ -36,6 +36,7 @@ public class SchedulableResourceConfiguration : IEntityTypeConfiguration<Schedul
         builder.OwnsOne(e => e.Capacity, cap =>
         {
             cap.WithOwner().HasForeignKey("Id");
+            cap.HasKey("Id");
             cap.Property(x => x.AllocationMode).HasColumnName("Capacity_AllocationMode");
             cap.Property(x => x.MaxConcurrentUsage).HasColumnName("Capacity_MaxConcurrentUsage");
             cap.Property(x => x.OverbookingAllowed).HasColumnName("Capacity_OverbookingAllowed");
@@ -44,10 +45,13 @@ public class SchedulableResourceConfiguration : IEntityTypeConfiguration<Schedul
         builder.OwnsOne(e => e.SlotPolicy, sp =>
         {
             sp.WithOwner().HasForeignKey("Id");
+            sp.HasKey("Id");
             sp.Property(x => x.SlotDurationMinutes).HasColumnName("SlotPolicy_SlotDurationMinutes");
             sp.Property(x => x.StartIncrementMinutes).HasColumnName("SlotPolicy_StartIncrementMinutes");
             sp.Property(x => x.TimeZoneId).HasColumnName("SlotPolicy_TimeZoneId").HasMaxLength(100);
             sp.Property(x => x.AllowMultiSlot).HasColumnName("SlotPolicy_AllowMultiSlot");
         });
+
+        builder.Property(e => e.RowVersion);
     }
 }

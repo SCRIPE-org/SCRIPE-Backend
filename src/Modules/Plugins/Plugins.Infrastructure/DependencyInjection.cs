@@ -74,6 +74,10 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.Add("User-Agent", "SCRIPE-PluginGateway/1.0");
         });
 
+        // Register HealthCheck Options
+        services.AddOptions<PluginHealthCheckOptions>()
+            .BindConfiguration(PluginHealthCheckOptions.SectionName);
+
         // Short-timeout, low-retry client used by the staggered health-check job (G9)
         services.AddHttpClient("PluginHealthCheck", client =>
         {
@@ -101,10 +105,10 @@ public static class DependencyInjection
 
         // services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
 
-        // Register startup seeder (applies migrations) (Commented out — business-deferred module)
-        // services.AddSingleton<PluginsStartupSeeder>();
-        // services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
-        // services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
+        // Register startup seeder (applies migrations)
+        services.AddSingleton<PluginsStartupSeeder>();
+        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
+        services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.PluginsDevDataSeeder>();
 
         return services;
     }

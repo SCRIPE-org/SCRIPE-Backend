@@ -13,6 +13,7 @@ using CustomFields.Infrastructure.BackgroundJobs;
 using CustomFields.Infrastructure.Providers;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
+using CustomFields.Infrastructure.Persistence.Seeding;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -118,6 +119,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, CustomFieldsModuleSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, CustomFieldsDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and

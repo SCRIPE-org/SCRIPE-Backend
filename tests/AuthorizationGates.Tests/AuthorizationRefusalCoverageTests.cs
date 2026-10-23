@@ -365,6 +365,9 @@ public sealed class AuthorizationRefusalCoverageTests
 
         [typeof(CustomFields.Application.Commands.StartClusterRewrapMigrationCommandHandler)] =
             "Platform super admin only rewrap migration command.",
+
+        [typeof(API.Controllers.PartiesController)] =
+            "Dispatches to person or organization create permission based on party type and returns Forbid if caller lacks it.",
     };
 
     /// <summary>
@@ -685,6 +688,9 @@ public sealed class AuthorizationRefusalCoverageTests
 
         [typeof(Venue.Application.Queries.VenueAttentionQueryHandler)] =
             "HasPermission checks scope and filters attention signals for the caller.",
+
+        [typeof(PartyKernel.Application.Queries.GetPartiesQueryHandler)] =
+            "HasPermission decides whether people, organizations, contact points, and roles sub-entities are projected.",
     };
 
     [Fact]
@@ -733,7 +739,7 @@ public sealed class AuthorizationRefusalCoverageTests
     private static string FindBackendRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.sln")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.sln")) && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx")))
         {
             directory = directory.Parent;
         }

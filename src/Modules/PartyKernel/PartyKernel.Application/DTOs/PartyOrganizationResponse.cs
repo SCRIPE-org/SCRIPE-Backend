@@ -5,7 +5,7 @@ namespace PartyKernel.Application.DTOs;
 /// </summary>
 public sealed record PartyOrganizationResponse(
 string Id,
-Guid PartyId,
+string PartyId,
 string LegalName,
 string? TaxId,
 DateTime CreatedAt,

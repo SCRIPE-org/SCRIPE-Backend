@@ -82,7 +82,8 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 CommercialReadinessNote,
                 entity.CreatedAt,
                 entity.ModifiedAt,
-                slotPolicy);
+                slotPolicy,
+                entity.RowVersion);
         }
 
         throw new InvalidOperationException(

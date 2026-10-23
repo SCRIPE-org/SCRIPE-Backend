@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Search;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Services;
@@ -49,7 +50,7 @@ namespace Identity.Application.Services;
 /// </para>
 ///
 /// <para>
-/// THIS PROVIDER PUSHES THE SCOPE DOWN, unlike the Hrms and PartyKernel ones, because
+/// THIS PROVIDER PUSHES THE SCOPE DOWN because
 /// <see cref="IUserRepository.GetPagedAsync"/> already takes an <c>accessibleTenantIds</c> list — the
 /// same parameter <c>GetUsersQueryHandler</c> fills from <c>IDataScopeService</c>. Passing
 /// <see cref="EntityLookupScope.TenantIds"/> there costs nothing and buys an exact
@@ -57,18 +58,31 @@ namespace Identity.Application.Services;
 /// rather than on the page afterwards. It cannot widen anything: that method does not call
 /// <c>IgnoreQueryFilters</c>, so the ambient tenant filter still caps the result and an explicit list
 /// can only narrow within it. The registry re-checks every row regardless — this is the accuracy half
-/// of the contract, not the security half.
+/// of the contract. The registry rejects a contradictory out-of-scope page, while query-level scope
+/// protects count and page boundaries.
 /// </para>
 /// </summary>
-public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityLookupProvider
+public sealed class IdentityUserLookupProvider(
+    IUserRepository users,
+    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
 {
     public const string UserKey = "identity.user";
 
     public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
+    public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
+        if (restricted.Overlaps(UserSearchOrProjectionFields))
+        {
+            // The repository predicate reads Email as well as the displayed name and username.
+            // Any protected search/projection field therefore suppresses candidates and counts.
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         if (!string.Equals(request.EntityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
@@ -86,13 +100,24 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
         // referenced by, and hiding them would make an existing reference unresolvable rather than
         // merely dormant. IsActive on the projection carries that state instead, which is what it is
         // for.
-        var (items, totalCount) = await users.GetPagedAsync(
+        IReadOnlyList<string>? emailSearchAliases = null;
+        if (ContactSearchNormalizer.TryNormalizeEmail(request.Search, out var normalizedEmail))
+        {
+            emailSearchAliases = string.Equals(
+                    normalizedEmail.SearchKey,
+                    normalizedEmail.UnicodeSearchKey,
+                    StringComparison.OrdinalIgnoreCase)
+                ? [normalizedEmail.SearchKey]
+                : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
+        }
+
+        var (items, totalCount) = await users.GetLookupPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            isActive: null,
             accessibleTenantIds: scope.TenantIds,
-            ct);
+            ct,
+            emailSearchAliases);
 
         var projected = items
             .Select(Project)
@@ -109,17 +134,21 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
     public async Task<EntityLookupRow?> ResolveAsync(
         string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
+        if (restricted.Overlaps(UserProjectionFields))
+        {
+            return null;
+        }
+
         if (!string.Equals(entityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        var user = await users.GetByIdAsync(entityId, ct);
+        var user = await users.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
 
-        // GetByIdAsync takes no tenant list, so unlike the paged path this one cannot push the scope
-        // down: the row comes back subject to the ambient filter only, and the registry applies the
-        // scope to it. Null still covers deleted, soft-deleted and another tenant's row
-        // indistinguishably, which is what IEntityLookupRegistry.ResolveAsync's contract requires.
+        // The owning repository applies the same exact tenant set as paged search while restoring
+        // the soft-delete predicate after bypassing the narrower ambient home-tenant filter.
         return user is null ? null : Project(user);
     }
 
@@ -152,6 +181,20 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
         // row's REAL owner against the caller's tenant list -- "not platform-owned" is a weaker claim
         // and would stop being true the moment this provider grew a second key.
         user.TenantId);
+
+    private static readonly HashSet<string> UserProjectionFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(Domain.Entities.User.FirstName),
+        nameof(Domain.Entities.User.LastName),
+        nameof(Domain.Entities.User.Username),
+        nameof(Domain.Entities.User.IsActive),
+    };
+
+    private static readonly HashSet<string> UserSearchOrProjectionFields =
+        new(UserProjectionFields, StringComparer.OrdinalIgnoreCase)
+        {
+            nameof(Domain.Entities.User.Email),
+        };
 
     /// <summary>
     /// Never returns blank. Falls back through username before the id, unlike the staff/party

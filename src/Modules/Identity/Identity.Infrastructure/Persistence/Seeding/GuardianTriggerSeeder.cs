@@ -53,10 +53,14 @@ public static class GuardianTriggerSeeder
 
     private static async Task EnsurePostgreSqlAsync(IdentityDbContext context, CancellationToken ct)
     {
+        var schema = context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema() ?? "identity";
+        var tablePrefix = string.IsNullOrWhiteSpace(schema) ? "" : $"\"{schema}\".";
+        var funcPrefix = string.IsNullOrWhiteSpace(schema) ? "" : $"\"{schema}\".";
+
         // PostgreSQL triggers (PostgreSQL uses snake_case table and column names)
         await context.Database.ExecuteSqlRawAsync(
-            @"
-CREATE OR REPLACE FUNCTION tr_guardian_admin_delete_fn() RETURNS trigger AS $$
+            $@"
+CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_admin_delete_fn() RETURNS trigger AS $$
 BEGIN
     IF OLD.is_protected = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete protected super admin';
@@ -68,17 +72,17 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON admins;
+DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON {tablePrefix}admins;
 CREATE TRIGGER tr_guardian_admin_delete
-BEFORE DELETE ON admins
-FOR EACH ROW EXECUTE FUNCTION tr_guardian_admin_delete_fn();
+BEFORE DELETE ON {tablePrefix}admins
+FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_admin_delete_fn();
 ",
             ct
         );
 
         await context.Database.ExecuteSqlRawAsync(
-            @"
-CREATE OR REPLACE FUNCTION tr_guardian_role_delete_fn() RETURNS trigger AS $$
+            $@"
+CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_role_delete_fn() RETURNS trigger AS $$
 BEGIN
     IF OLD.is_deletable = false THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: This role is marked as non-deletable';
@@ -93,20 +97,20 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS tr_guardian_role_delete ON roles;
+DROP TRIGGER IF EXISTS tr_guardian_role_delete ON {tablePrefix}roles;
 CREATE TRIGGER tr_guardian_role_delete
-BEFORE DELETE ON roles
-FOR EACH ROW EXECUTE FUNCTION tr_guardian_role_delete_fn();
+BEFORE DELETE ON {tablePrefix}roles
+FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_role_delete_fn();
 ",
             ct
         );
 
         await context.Database.ExecuteSqlRawAsync(
-            @"
-CREATE OR REPLACE FUNCTION tr_guardian_roleperm_insert_fn() RETURNS trigger AS $$
+            $@"
+CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_roleperm_insert_fn() RETURNS trigger AS $$
 DECLARE v_is_locked boolean;
 BEGIN
-    SELECT is_permission_locked INTO v_is_locked FROM roles WHERE id = NEW.role_id;
+    SELECT is_permission_locked INTO v_is_locked FROM {tablePrefix}roles WHERE id = NEW.role_id;
     IF v_is_locked = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot add permissions to locked role';
     END IF;
@@ -114,20 +118,20 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS tr_guardian_roleperm_insert ON role_permissions;
+DROP TRIGGER IF EXISTS tr_guardian_roleperm_insert ON {tablePrefix}role_permissions;
 CREATE TRIGGER tr_guardian_roleperm_insert
-BEFORE INSERT ON role_permissions
-FOR EACH ROW EXECUTE FUNCTION tr_guardian_roleperm_insert_fn();
+BEFORE INSERT ON {tablePrefix}role_permissions
+FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_roleperm_insert_fn();
 ",
             ct
         );
 
         await context.Database.ExecuteSqlRawAsync(
-            @"
-CREATE OR REPLACE FUNCTION tr_guardian_roleperm_delete_fn() RETURNS trigger AS $$
+            $@"
+CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_roleperm_delete_fn() RETURNS trigger AS $$
 DECLARE v_is_locked boolean;
 BEGIN
-    SELECT is_permission_locked INTO v_is_locked FROM roles WHERE id = OLD.role_id;
+    SELECT is_permission_locked INTO v_is_locked FROM {tablePrefix}roles WHERE id = OLD.role_id;
     IF v_is_locked = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot remove permissions from locked role';
     END IF;
@@ -135,10 +139,10 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS tr_guardian_roleperm_delete ON role_permissions;
+DROP TRIGGER IF EXISTS tr_guardian_roleperm_delete ON {tablePrefix}role_permissions;
 CREATE TRIGGER tr_guardian_roleperm_delete
-BEFORE DELETE ON role_permissions
-FOR EACH ROW EXECUTE FUNCTION tr_guardian_roleperm_delete_fn();
+BEFORE DELETE ON {tablePrefix}role_permissions
+FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_roleperm_delete_fn();
 ",
             ct
         );
@@ -371,13 +375,16 @@ END;",
 
     private static async Task EnsureSqlServerAsync(IdentityDbContext context, CancellationToken ct)
     {
+        var schema = context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema();
+        var prefix = string.IsNullOrWhiteSpace(schema) ? "" : $"[{schema}].";
+
         // SQL Server triggers
 
         // Trigger 1: Prevent deletion of protected admins or last super admin
         await context.Database.ExecuteSqlRawAsync(
-            @"
+            $@"
 CREATE OR ALTER TRIGGER TR_GUARDIAN_ADMIN_DELETE
-ON Admins
+ON {prefix}Admins
 AFTER DELETE
 AS
 BEGIN
@@ -401,9 +408,9 @@ END;",
 
         // Trigger 2: Prevent deletion of protected roles (super admin, default)
         await context.Database.ExecuteSqlRawAsync(
-            @"
+            $@"
 CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLE_DELETE
-ON Roles
+ON {prefix}Roles
 AFTER DELETE
 AS
 BEGIN
@@ -434,9 +441,9 @@ END;",
 
         // Trigger 3: Prevent permission changes on locked roles (INSERT)
         await context.Database.ExecuteSqlRawAsync(
-            @"
+            $@"
 CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLEPERM_INSERT
-ON RolePermissions
+ON {prefix}RolePermissions
 AFTER INSERT
 AS
 BEGIN
@@ -444,7 +451,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 
         FROM inserted i
-        JOIN Roles r ON i.RoleId = r.Id
+        JOIN {prefix}Roles r ON i.RoleId = r.Id
         WHERE r.IsPermissionLocked = 1
     )
     BEGIN
@@ -458,9 +465,9 @@ END;",
 
         // Trigger 4: Prevent permission changes on locked roles (DELETE)
         await context.Database.ExecuteSqlRawAsync(
-            @"
+            $@"
 CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLEPERM_DELETE
-ON RolePermissions
+ON {prefix}RolePermissions
 AFTER DELETE
 AS
 BEGIN
@@ -468,7 +475,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 
         FROM deleted d
-        JOIN Roles r ON d.RoleId = r.Id
+        JOIN {prefix}Roles r ON d.RoleId = r.Id
         WHERE r.IsPermissionLocked = 1
     )
     BEGIN

@@ -1,10 +1,11 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 using NSubstitute.ExceptionExtensions;
 using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
 using Venue.Application.Commands;
 using Venue.Application.Services;
 using Venue.Domain.Entities;
@@ -311,6 +312,64 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
     }
 
     [Fact]
+    public async Task RepeatedNoShowAction_WithChangedReasonConflictsWithoutRepeatingEffects()
+    {
+        var fixture = new Fixture(ReservationStatus.Confirmed);
+        BookingIdempotencyRecord? persisted = null;
+        fixture.Idempotency.AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                persisted = call.Arg<BookingIdempotencyRecord>();
+                return Task.FromResult(persisted);
+            });
+
+        var first = await fixture.HandleAsync(Operation.NoShow, NoShowReason);
+        persisted.Should().NotBeNull();
+        fixture.Idempotency.GetAsync(OperationName(Operation.NoShow), IdempotencyKey, Arg.Any<CancellationToken>())
+            .Returns(persisted);
+
+        var retry = await fixture.HandleAsync(Operation.NoShow, "A different reason");
+
+        first.IsSuccess.Should().BeTrue();
+        retry.IsSuccess.Should().BeFalse();
+        retry.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await fixture.Reservations.Received(1).TryTransitionStatusAsync(
+            fixture.ReservationId,
+            ReservationStatus.Confirmed,
+            ReservationStatus.NoShow,
+            Arg.Any<CancellationToken>());
+        await fixture.History.Received(1).AddAsync(
+            Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(Operation.CheckIn)]
+    [InlineData(Operation.Complete)]
+    [InlineData(Operation.NoShow)]
+    public async Task RepeatedAction_DeniesCachedReplay_WhenCurrentScopeWasRevoked(Operation operation)
+    {
+        var fixture = new Fixture(SourceFor(operation), allowScope: false);
+        var cached = BookingIdempotencyRecordMapper.ToRecord(
+            fixture.TenantId,
+            OperationName(operation),
+            IdempotencyKey,
+            Result.Success(new ReservationLifecycleActionResult(
+                EncryptedReservationId,
+                TargetFor(operation).ToString())));
+        fixture.Idempotency.GetAsync(OperationName(operation), IdempotencyKey, Arg.Any<CancellationToken>())
+            .Returns(cached);
+
+        var result = await fixture.HandleAsync(operation);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await fixture.Idempotency.DidNotReceive().GetAsync(
+            OperationName(operation), IdempotencyKey, Arg.Any<CancellationToken>());
+        await fixture.Reservations.DidNotReceive().TryTransitionStatusAsync(
+            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task PostCasFailure_RollsBackInsteadOfCommittingPartialHistory()
     {
         var fixture = new Fixture(ReservationStatus.Confirmed);
@@ -377,13 +436,15 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         public ICapacityLedgerEntryRepository Ledger { get; } = Substitute.For<ICapacityLedgerEntryRepository>();
         public IResourceCapacityBucketRepository Buckets { get; } = Substitute.For<IResourceCapacityBucketRepository>();
         public IIdEncryptionService IdEncryption { get; } = Substitute.For<IIdEncryptionService>();
-        public IResourceSchedulingBookingUnitOfWork UnitOfWork { get; } = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
+        public IVenueUnitOfWork UnitOfWork { get; } = Substitute.For<IVenueUnitOfWork>();
         public ILocalizer Localizer { get; } = Substitute.For<ILocalizer>();
         public ICurrentUser CurrentUser { get; } = Substitute.For<ICurrentUser>();
         public ISchedulableResourceRepository Resources { get; } = Substitute.For<ISchedulableResourceRepository>();
+        public VenueOperationalScopeGuard Scope { get; }
 
-        public Fixture(ReservationStatus source)
+        public Fixture(ReservationStatus source, bool allowScope = true)
         {
+            Scope = allowScope ? VenueOperationalScopeGuardTestDouble.Allow() : VenueOperationalScopeGuardTestDouble.Deny();
             CurrentUser.EffectiveTenantId.Returns(TenantId);
             CurrentUser.Id.Returns(ActorId);
             CurrentUser.HasPermission(Arg.Any<string>()).Returns(true);
@@ -440,17 +501,17 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
                 Operation.CheckIn => new CheckInReservationCommandHandler(
                         Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
                         Localizer, CurrentUser, Substitute.For<ILogger<CheckInReservationCommandHandler>>(),
-                        Resources, VenueOperationalScopeGuardTestDouble.Allow())
+                        Resources, Scope)
                     .Handle(new CheckInReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
                 Operation.Complete => new CompleteReservationCommandHandler(
                         Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
                         Localizer, CurrentUser, Substitute.For<ILogger<CompleteReservationCommandHandler>>(),
-                        Resources, VenueOperationalScopeGuardTestDouble.Allow())
+                        Resources, Scope)
                     .Handle(new CompleteReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
                 Operation.NoShow => new MarkReservationNoShowCommandHandler(
                         Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
                         Localizer, CurrentUser, Substitute.For<ILogger<MarkReservationNoShowCommandHandler>>(),
-                        Resources, VenueOperationalScopeGuardTestDouble.Allow())
+                        Resources, Scope)
                     .Handle(new MarkReservationNoShowCommand(EncryptedReservationId, IdempotencyKey, reason), ct),
                 _ => throw new ArgumentOutOfRangeException(nameof(operation)),
             };

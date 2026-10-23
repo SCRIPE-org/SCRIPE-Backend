@@ -15,43 +15,48 @@ public sealed class UpdatePartyRoleCommandHandler : IRequestHandler<UpdatePartyR
 {
     private readonly IPartyRoleRepository _repository;
     private readonly IPartyRepository _partyRepository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public UpdatePartyRoleCommandHandler(
         IPartyRoleRepository repository,
         IPartyRepository partyRepository,
-        IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _partyRepository = partyRepository;
-        _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdatePartyRoleCommand request, CancellationToken ct)
     {
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("partyRole") }]);
         }
-        var id = decrypted.Value;
+        var id = request.Id;
 
         var entity = await _repository.GetByIdAsync(id, ct);
-        if (entity == null || entity.IsDeleted)
+        if (entity == null || entity.IsDeleted || entity.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyRole"));
         }
 
         var party = await _partyRepository.GetByIdAsync(request.PartyId, ct);
-        if (party == null || party.IsDeleted)
+        if (party == null || party.IsDeleted || party.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }

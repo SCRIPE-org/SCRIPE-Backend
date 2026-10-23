@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
@@ -5,7 +6,7 @@ using StackExchange.Redis;
 namespace Core.Infrastructure.Locking;
 
 /// <summary>
-/// Redis-based distributed lock using StackExchange.Redis LockTake/LockRelease.
+/// Redis-backed lease lock using StackExchange.Redis LockTake/LockRelease.
 /// Use for multi-instance deployments where in-memory locks won't work.
 /// <para>
 /// Configuration: <c>"DistributedLock": { "Provider": "Redis" }</c>
@@ -33,7 +34,7 @@ public class RedisDistributedLock : IDistributedLock
         var lockKey = $"lock:{resource}";
         var lockValue = Guid.NewGuid().ToString(); // Unique value to prevent accidental release by another instance
 
-        if (await db.LockTakeAsync(lockKey, lockValue, expiry))
+        if (await TryTakeAsync(db, lockKey, lockValue, expiry, ct))
         {
             _logger.LogDebug("Acquired Redis lock {Resource} (expiry: {Expiry})", resource, expiry);
             return new RedisLockHandle(db, lockKey, lockValue, _logger);
@@ -54,15 +55,21 @@ public class RedisDistributedLock : IDistributedLock
         var lockKey = $"lock:{resource}";
         var lockValue = Guid.NewGuid().ToString();
 
-        var deadline = DateTime.UtcNow.Add(waitTimeout);
+        var elapsed = Stopwatch.StartNew();
         var retryDelay = TimeSpan.FromMilliseconds(50);
 
-        while (DateTime.UtcNow < deadline)
+        while (elapsed.Elapsed < waitTimeout)
         {
             ct.ThrowIfCancellationRequested();
 
-            if (await db.LockTakeAsync(lockKey, lockValue, expiry))
+            if (await TryTakeAsync(db, lockKey, lockValue, expiry, ct))
             {
+                if (elapsed.Elapsed >= waitTimeout)
+                {
+                    await db.LockReleaseAsync(lockKey, lockValue);
+                    throw CreateAcquireTimeout(resource, waitTimeout);
+                }
+
                 _logger.LogDebug(
                     "Acquired Redis lock {Resource} (expiry: {Expiry})",
                     resource,
@@ -71,15 +78,44 @@ public class RedisDistributedLock : IDistributedLock
                 return new RedisLockHandle(db, lockKey, lockValue, _logger);
             }
 
-            await Task.Delay(retryDelay, ct);
+            var remaining = waitTimeout - elapsed.Elapsed;
+            if (remaining <= TimeSpan.Zero)
+                break;
+
+            await Task.Delay(retryDelay < remaining ? retryDelay : remaining, ct);
 
             // Exponential backoff capped at 500ms
             retryDelay = TimeSpan.FromMilliseconds(Math.Min(retryDelay.TotalMilliseconds * 2, 500));
         }
 
-        throw new TimeoutException(
-            $"Could not acquire Redis lock on '{resource}' within {waitTimeout.TotalSeconds}s"
-        );
+        throw CreateAcquireTimeout(resource, waitTimeout);
+    }
+
+    private static TimeoutException CreateAcquireTimeout(string resource, TimeSpan waitTimeout) =>
+        new($"Could not acquire Redis lock on '{resource}' within {waitTimeout.TotalSeconds}s");
+
+    private static async Task<bool> TryTakeAsync(
+        IDatabase db,
+        RedisKey lockKey,
+        RedisValue lockValue,
+        TimeSpan expiry,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // StackExchange.Redis does not accept a cancellation token for LockTakeAsync. Observe
+        // cancellation immediately after the command completes, and release any lease that was
+        // acquired while the caller was waiting so cancellation cannot orphan a live lock.
+        var acquired = await db.LockTakeAsync(lockKey, lockValue, expiry);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            if (acquired)
+                await db.LockReleaseAsync(lockKey, lockValue);
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        return acquired;
     }
 
     /// <summary>

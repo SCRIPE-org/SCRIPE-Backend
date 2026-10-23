@@ -47,6 +47,7 @@ public class CustomFieldMigrationSession : AuditableEntity<Guid>, ITenantAwareEn
     public DateTime? CompletedAt { get; set; }
 
     /// <summary>Diagnostic error message if the migration session failed.</summary>
+    [AuditRedacted]
     public string? ErrorMessage { get; set; }
 
     /// <summary>Concurrency control token for optimistic locking.</summary>

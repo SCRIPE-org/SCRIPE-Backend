@@ -20,10 +20,20 @@ public abstract class CommunicationDbContext : BaseDbContext
     }
 
     /// <summary>
-    /// Override schema - null means use provider default (dbo for SQL Server).
-    /// Set to a specific value if this module uses a custom schema.
+    /// The logical module name used for schema and connection resolution.
     /// </summary>
-    protected override string? Schema => null;
+    protected override string? ModuleName => "Communication";
+
+    /// <summary>
+    /// Dedicated schema for the Communication module (default: "communication").
+    /// </summary>
+    protected override string? Schema => base.Schema ?? "communication";
+
+    /// <summary>
+    /// Communication owns outbox and inbox schema through its provider migrations.
+    /// Core's startup initializer must not act as this module's schema owner.
+    /// </summary>
+    protected override bool IncludeOutboxInMigrations => true;
 
     public DbSet<Core.Domain.Entities.MessageTemplate> MessageTemplates => Set<Core.Domain.Entities.MessageTemplate>();
     public DbSet<Communication.Domain.Entities.MessageTemplateVersion> MessageTemplateVersions => Set<Communication.Domain.Entities.MessageTemplateVersion>();

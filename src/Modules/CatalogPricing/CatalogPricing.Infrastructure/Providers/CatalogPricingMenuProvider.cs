@@ -36,16 +36,5 @@ public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
     );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
-        new List<MenuItemDefinition>
-        {
-            new(
-                Slug: "venue-resource-pricing",
-                NameEn: "Resource Pricing",
-                NameAr: "تسعير الموارد",
-                Icon: "BadgeDollarSign",
-                Route: "/venue/pricing",
-                Resource: "catalog-pricing.view-commercials",
-                FeatureFlag: "CatalogPricing.Enabled",
-                SortOrder: 70),
-        }.AsReadOnly();
+        Array.Empty<MenuItemDefinition>();
 }

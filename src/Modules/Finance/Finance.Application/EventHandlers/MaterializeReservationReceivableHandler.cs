@@ -14,9 +14,10 @@ namespace Finance.Application.EventHandlers;
 /// RSB has durably completed T06. The handler consumes RSB's transactional outbox event; it never
 /// receives an RSB DbContext, repository, or entity.
 ///
-/// Delivery is at least once. The tenant/reservation unique index and the explicit preflight
-/// lookup make a replay a no-op. A temporarily unavailable or not-yet-bound Catalog snapshot is
-/// deliberately rethrown so the outbox retries instead of creating invented commercial data.
+/// Delivery is at least once. The event receipt is persisted in the Finance context with the
+/// invoice and lines; the tenant/reservation unique index remains a separate business invariant.
+/// A temporarily unavailable or not-yet-bound Catalog snapshot is deliberately rethrown so the
+/// outbox retries instead of creating invented commercial data.
 /// </summary>
 public sealed class MaterializeReservationReceivableHandler(
     ICustomerInvoiceRepository invoices,
@@ -26,11 +27,19 @@ public sealed class MaterializeReservationReceivableHandler(
     ILogger<MaterializeReservationReceivableHandler> logger)
     : IDomainEventHandler<ReservationCommercialSnapshotBoundEvent>
 {
+    private const string ConsumerName = "finance.reservation-receivable.v1";
+
     public async Task Handle(
         DomainEventNotification<ReservationCommercialSnapshotBoundEvent> notification,
         CancellationToken ct)
     {
         var @event = notification.Event;
+        if (await unitOfWork.HasConsumedEventAsync(@event.EventId, ConsumerName, ct))
+        {
+            logger.LogDebug("Reservation receivable event receipt already exists; skipping delivery.");
+            return;
+        }
+
         var existing = await invoices.GetByReservationIdForTenantAsync(
             @event.TenantId, @event.ReservationId, ct);
         if (existing is not null)
@@ -43,6 +52,11 @@ public sealed class MaterializeReservationReceivableHandler(
                 throw new InvalidOperationException(
                     $"Existing Finance invoice {existing.Id} conflicts with the commercial snapshot event for reservation {@event.ReservationId}.");
             }
+
+            // Preserve event-level dedup for deliveries whose business effect predates the inbox
+            // receipt (for example, events committed before this consumer receipt was introduced).
+            unitOfWork.RecordConsumedEvent(@event.EventId, ConsumerName);
+            await unitOfWork.SaveChangesAsync(ct);
 
             logger.LogInformation(
                 "Finance receivable materialization replay ignored. TenantId={TenantId} ReservationId={ReservationId} InvoiceId={InvoiceId}",
@@ -100,9 +114,11 @@ public sealed class MaterializeReservationReceivableHandler(
             await lines.AddAsync(line, ct);
         }
 
+        // The Inbox receipt and receivable share this Finance DbContext and SaveChanges transaction.
         // No catch here: a unique-index collision or temporary provider failure must leave the
-        // outbox message unprocessed for retry. A fresh retry scope observes the committed invoice
-        // through GetByReservationIdForTenantAsync and becomes a no-op.
+        // source outbox message unprocessed for retry; a fresh delivery observes the committed
+        // receipt and becomes a no-op.
+        unitOfWork.RecordConsumedEvent(@event.EventId, ConsumerName);
         await unitOfWork.SaveChangesAsync(ct);
 
         logger.LogInformation(

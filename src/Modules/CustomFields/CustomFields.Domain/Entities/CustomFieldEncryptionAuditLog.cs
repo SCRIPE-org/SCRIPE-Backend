@@ -34,9 +34,11 @@ public class CustomFieldEncryptionAuditLog : AuditableEntity<Guid>, ITenantAware
     public string ActorId { get; set; } = string.Empty;
 
     /// <summary>Client IP address of the caller.</summary>
+    [AuditRedacted]
     public string IpAddress { get; set; } = string.Empty;
 
     /// <summary>Client user agent string.</summary>
+    [AuditRedacted]
     public string UserAgent { get; set; } = string.Empty;
 
     /// <summary>UTC timestamp when the cryptographic operation occurred.</summary>

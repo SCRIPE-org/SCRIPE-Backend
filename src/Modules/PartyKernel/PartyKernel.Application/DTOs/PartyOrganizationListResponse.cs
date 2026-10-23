@@ -4,7 +4,9 @@ namespace PartyKernel.Application.DTOs;
 /// PartyOrganization list response DTO (used in paginated lists)
 /// </summary>
 public sealed record PartyOrganizationListResponse(
-string Id,
-string LegalName,
-string? TaxId
+    string Id,
+    string PartyId,
+    string LegalName,
+    string? TaxId,
+    DateTime CreatedAt
 );

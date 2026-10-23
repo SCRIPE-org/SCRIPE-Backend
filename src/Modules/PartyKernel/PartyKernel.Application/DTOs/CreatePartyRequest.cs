@@ -7,9 +7,10 @@ namespace PartyKernel.Application.DTOs;
 /// </summary>
 public sealed class CreatePartyRequest
 {
-    [Required]
-
-    public PartyType Type { get; set; }
+    // Nullable so an omitted JSON property cannot silently bind to Person (enum value 0).
+    // PartiesController validates that a supported type was explicitly supplied and returns
+    // the standard Result validation error for both missing and unsupported values.
+    public PartyType? Type { get; set; }
 
     [Required]
 
@@ -18,9 +19,13 @@ public sealed class CreatePartyRequest
     public string DisplayName { get; set; } = null!;
 
 
-    public Guid? LinkedAdminId { get; set; }
+    /// <summary>Opaque encrypted identifier of the linked Admin, when assigned.</summary>
+    [MaxLength(128)]
+    public string? LinkedAdminId { get; set; }
 
 
-    public Guid? LinkedUserId { get; set; }
+    /// <summary>Opaque encrypted identifier of the linked User, when assigned.</summary>
+    [MaxLength(128)]
+    public string? LinkedUserId { get; set; }
 
 }

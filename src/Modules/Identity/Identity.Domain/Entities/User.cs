@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -7,44 +8,57 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class User : AggregateRoot<Guid>
 {
+    [AuditRedacted]
     [MaxLength(100)]
     public string? FirstName { get; set; }
 
+    [AuditRedacted]
     [MaxLength(100)]
     public string? LastName { get; set; }
 
+    [AuditRedacted]
     [MaxLength(100)]
     public string? MiddleName { get; set; }
 
+    [AuditRedacted]
     public DateTime? BirthDate { get; set; }
 
+    [AuditRedacted]
     [MaxLength(100)]
     public string? Email { get; set; }
 
+    [AuditRedacted]
     [MaxLength(50)]
     public string? NationalId { get; set; }
 
     public int? Gender { get; set; }
 
+    [AuditRedacted]
     [MaxLength(500)]
     public string? ImagePath { get; set; }
 
+    [AuditRedacted]
     [MaxLength(100)]
     public string? Country { get; set; }
 
+    [AuditRedacted]
     [MaxLength(100)]
     public string? Government { get; set; }
 
+    [AuditRedacted]
     [MaxLength(100)]
     public string? City { get; set; }
 
+    [AuditRedacted]
     [MaxLength(20)]
     public string? PhoneNumber { get; set; }
 
+    [AuditRedacted]
     [Required]
     [MaxLength(100)]
     public string Username { get; set; } = null!;
 
+    [AuditRedacted]
     [Required]
     [MaxLength(200)]
     public string PasswordHash { get; set; } = null!;
@@ -60,13 +74,16 @@ public class User : AggregateRoot<Guid>
     public Guid TenantId { get; set; }
 
     // 2FA Fields
+    [AuditRedacted]
     [MaxLength(100)]
     public string? TwoFactorSecret { get; set; }
     public bool IsTwoFactorEnabled { get; set; }
 
+    [AuditRedacted]
     [MaxLength(2000)]
     public string? BackupCodesJson { get; set; }
 
+    [AuditRedacted]
     [MaxLength(100)]
     public string? LastTwoFactorCodeUsed { get; set; }
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }

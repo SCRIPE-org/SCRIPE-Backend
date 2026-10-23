@@ -39,13 +39,11 @@ public sealed class GetMyWorkspacesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExcludesTenantOnlyWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_LocksTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
     {
-        // Regression test: Gate 2's context-scope filter used to read
-        // "isSuperAdmin || (hasTenantContext && ContextScope == TenantOnly) || ...", so a
-        // SuperAdmin saw TenantOnly-scoped workspaces (e.g. HRMS, PartyKernel) even at the
-        // platform level with no tenant selected. A platform admin must actually drill into
-        // a tenant before a TenantOnly workspace is visible at all -- not merely locked.
+        // When SuperAdmin is in platform context (no tenant), TenantOnly module workspaces
+        // (e.g. Venue, Academy, Football) must be returned in WorkspaceStubs with IsLocked = true
+        // and LockReason = TenantContextRequired so NexusAppLauncher displays them and allows clicking to select a tenant.
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
@@ -59,6 +57,35 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle(w => w.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should().BeTrue();
+        result.Value.First().LockReason.Should().Be("TenantContextRequired");
+    }
+
+    [Fact]
+    public async Task Handle_ExcludesTenantOnlyModuleWorkspace_WhenCallerCannotManageSubscriptions_AndHasNoTenantContext()
+    {
+        // When a non-superadmin operator lacks subscription management permissions and has no tenant context,
+        // TenantOnly module workspaces must NOT be shown.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "hrms",
+            NameEn = "HRMS",
+            NameAr = "HRMS",
+            Type = WorkspaceType.Module,
+            ContextScope = WorkspaceContextScope.TenantOnly,
+            SortOrder = 0,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(new[] { "some.other.permission" });
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
@@ -113,7 +140,9 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.TenantId.Returns(Guid.NewGuid());
+        var tenantId = Guid.NewGuid();
+        _currentUser.ContextTenantId.Returns(tenantId);
+        _currentUser.TenantId.Returns(tenantId);
 
         var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
 

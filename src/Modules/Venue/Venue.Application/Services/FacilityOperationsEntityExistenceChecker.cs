@@ -17,6 +17,9 @@ public sealed class FacilityOperationsEntityExistenceChecker(
 {
     public IReadOnlyList<string> HandledKeys { get; } =
     [
+        "venue.venue-profile",
+        "venue.facility",
+        "venue.facility-resource-profile",
         "facilityoperations.venue-profile",
         "facilityoperations.facility",
         "facilityoperations.facility-resource-profile",
@@ -26,6 +29,9 @@ public sealed class FacilityOperationsEntityExistenceChecker(
     {
         return entityTypeKey switch
         {
+            "venue.venue-profile" => await venueProfiles.GetByIdAsync(entityId, ct) is not null,
+            "venue.facility" => await facilities.GetByIdAsync(entityId, ct) is not null,
+            "venue.facility-resource-profile" => await facilityResourceProfiles.GetByIdAsync(entityId, ct) is not null,
             "facilityoperations.venue-profile" => await venueProfiles.GetByIdAsync(entityId, ct) is not null,
             "facilityoperations.facility" => await facilities.GetByIdAsync(entityId, ct) is not null,
             "facilityoperations.facility-resource-profile" => await facilityResourceProfiles.GetByIdAsync(entityId, ct) is not null,
@@ -43,6 +49,13 @@ public sealed class FacilityOperationsEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
+            "venue.venue-profile" => (await venueProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "venue.facility" => (await facilities.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "venue.facility-resource-profile" =>
+                (await facilityResourceProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
             "facilityoperations.venue-profile" => (await venueProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
                 .Select(e => e.Id).ToList(),
             "facilityoperations.facility" => (await facilities.FindAsync(e => entityIds.Contains(e.Id), ct))

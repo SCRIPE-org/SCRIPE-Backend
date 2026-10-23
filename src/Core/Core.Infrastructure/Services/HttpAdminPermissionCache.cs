@@ -129,9 +129,32 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
-    // Mutations are no-ops in non-Identity services (Identity manages the local cache itself)
     public void PrimeCache(Guid adminId, IReadOnlyList<string> roles, IReadOnlyList<string> permissions, IReadOnlyDictionary<string, List<string>>? restrictedFields = null, IReadOnlyDictionary<string, string>? permissionScopes = null, bool isSystemProtectedAdmin = false) { }
     public void InvalidateAdmin(Guid adminId) { }
     public void InvalidateByRole(Guid roleId) { }
     public void InvalidateAll() { }
+
+    public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+    {
+        permissions = null;
+        return false;
+    }
+
+    public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+    {
+        roles = null;
+        return false;
+    }
+
+    public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+    {
+        isSystemProtected = false;
+        return false;
+    }
+
+    public bool TryGetCachedDefaultTenantId(out Guid? tenantId)
+    {
+        tenantId = null;
+        return false;
+    }
 }

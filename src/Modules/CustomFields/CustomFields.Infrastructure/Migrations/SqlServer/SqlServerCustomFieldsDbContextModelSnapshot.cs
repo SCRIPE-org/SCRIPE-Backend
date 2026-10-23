@@ -17,6 +17,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("customfields")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -40,12 +41,9 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_customfields_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("InboxMessages", "customfields");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_customfields_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OutboxMessages", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomField", b =>
@@ -236,7 +231,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("CustomFields", t =>
+                    b.ToTable("CustomFields", "customfields", t =>
                         {
                             t.HasCheckConstraint("CK_CustomFields_TenantScope", "[TenantId] IS NULL OR [IsGloballyAvailable] = 0");
                         });
@@ -348,7 +343,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "FieldDefinitionId", "Timestamp");
 
-                    b.ToTable("CustomFieldEncryptionAuditLogs");
+                    b.ToTable("CustomFieldEncryptionAuditLogs", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldMigrationSession", b =>
@@ -465,7 +460,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CustomFieldMigrationSessions");
+                    b.ToTable("CustomFieldMigrationSessions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldTenantEncryptionKey", b =>
@@ -568,7 +563,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CustomFieldTenantEncryptionKeys");
+                    b.ToTable("CustomFieldTenantEncryptionKeys", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>
@@ -690,7 +685,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("CustomFieldValues");
+                    b.ToTable("CustomFieldValues", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValue", b =>
@@ -829,7 +824,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("EntityFieldValues");
+                    b.ToTable("EntityFieldValues", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
@@ -910,7 +905,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasDatabaseName("IX_EntityFieldValueOptions_EntityFieldValueId_FieldOptionId");
 
-                    b.ToTable("EntityFieldValueOptions");
+                    b.ToTable("EntityFieldValueOptions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.ExtensibleEntityType", b =>
@@ -1001,7 +996,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("ExtensibleEntityTypes");
+                    b.ToTable("ExtensibleEntityTypes", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldDefinition", b =>
@@ -1129,7 +1124,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("FieldDefinitions");
+                    b.ToTable("FieldDefinitions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldGroup", b =>
@@ -1220,7 +1215,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("FieldGroups");
+                    b.ToTable("FieldGroups", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldOption", b =>
@@ -1332,7 +1327,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[OptionSetItemId] IS NOT NULL");
 
-                    b.ToTable("FieldOptions");
+                    b.ToTable("FieldOptions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldValueSnapshot", b =>
@@ -1400,7 +1395,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("FieldValueSnapshots");
+                    b.ToTable("FieldValueSnapshots", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldVersion", b =>
@@ -1522,7 +1517,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasIndex("FieldDefinitionId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("FieldVersions");
+                    b.ToTable("FieldVersions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldVisibilityRule", b =>
@@ -1601,7 +1596,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("FieldVersionId", "Priority");
 
-                    b.ToTable("FieldVisibilityRules");
+                    b.ToTable("FieldVisibilityRules", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSet", b =>
@@ -1691,7 +1686,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("OptionSets");
+                    b.ToTable("OptionSets", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetItem", b =>
@@ -1793,7 +1788,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasIndex("OptionSetVersionId", "Key")
                         .IsUnique();
 
-                    b.ToTable("OptionSetItems");
+                    b.ToTable("OptionSetItems", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetVersion", b =>
@@ -1878,7 +1873,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasIndex("OptionSetId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("OptionSetVersions");
+                    b.ToTable("OptionSetVersions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>

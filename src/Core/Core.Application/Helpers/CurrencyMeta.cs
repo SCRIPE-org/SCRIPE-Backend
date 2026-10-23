@@ -1,4 +1,4 @@
-﻿using Core.Domain.Enums;
+using Core.Domain.Enums;
 
 namespace Core.Application.Helpers;
 
@@ -21,21 +21,21 @@ public static class CurrencyMeta
 
     public static readonly IReadOnlyList<SupportedCurrencyInfo> All =
     [
-        new("USD", "$",  "US Dollar",        "Ø¯ÙˆÙ„Ø§Ø± Ø£Ù…Ø±ÙŠÙƒÙŠ"),
-        new("EUR", "â‚¬",  "Euro",             "ÙŠÙˆØ±Ùˆ"),
-        new("EGP", "Â£",  "Egyptian Pound",   "Ø¬Ù†ÙŠÙ‡ Ù…ØµØ±ÙŠ"),
-        new("SAR", "ï·¼",  "Saudi Riyal",      "Ø±ÙŠØ§Ù„ Ø³Ø¹ÙˆØ¯ÙŠ"),
-        new("AED", "Ø¯.Ø¥","UAE Dirham",       "Ø¯Ø±Ù‡Ù… Ø¥Ù…Ø§Ø±Ø§ØªÙŠ"),
-        new("GBP", "Â£",  "British Pound",    "Ø¬Ù†ÙŠÙ‡ Ø¥Ø³ØªØ±Ù„ÙŠÙ†ÙŠ"),
-        new("JPY", "Â¥",  "Japanese Yen",     "ÙŠÙ† ÙŠØ§Ø¨Ø§Ù†ÙŠ"),
-        new("CNY", "Â¥",  "Chinese Yuan",     "ÙŠÙˆØ§Ù† ØµÙŠÙ†ÙŠ"),
-        new("TRY", "â‚º",  "Turkish Lira",     "Ù„ÙŠØ±Ø© ØªØ±ÙƒÙŠØ©"),
-        new("INR", "â‚¹",  "Indian Rupee",     "Ø±ÙˆØ¨ÙŠØ© Ù‡Ù†Ø¯ÙŠØ©"),
-        new("BRL", "R$", "Brazilian Real",   "Ø±ÙŠØ§Ù„ Ø¨Ø±Ø§Ø²ÙŠÙ„ÙŠ"),
-        new("KWD", "Ø¯.Ùƒ","Kuwaiti Dinar",    "Ø¯ÙŠÙ†Ø§Ø± ÙƒÙˆÙŠØªÙŠ"),
-        new("QAR", "ï·¼",  "Qatari Riyal",     "Ø±ÙŠØ§Ù„ Ù‚Ø·Ø±ÙŠ"),
-        new("BHD", ".Ø¯.Ø¨","Bahraini Dinar",  "Ø¯ÙŠÙ†Ø§Ø± Ø¨Ø­Ø±ÙŠÙ†ÙŠ"),
-        new("OMR", "ï·¼",  "Omani Rial",       "Ø±ÙŠØ§Ù„ Ø¹ÙÙ…Ø§Ù†ÙŠ"),
+        new("USD", "$",  "US Dollar",        "دولار أمريكي"),
+        new("EUR", "€",  "Euro",             "يورو"),
+        new("EGP", "£",  "Egyptian Pound",   "جنيه مصري"),
+        new("SAR", "﷼",  "Saudi Riyal",      "ريال سعودي"),
+        new("AED", "د.إ","UAE Dirham",       "درهم إماراتي"),
+        new("GBP", "£",  "British Pound",    "جنيه إسترليني"),
+        new("JPY", "¥",  "Japanese Yen",     "ين ياباني"),
+        new("CNY", "¥",  "Chinese Yuan",     "يوان صيني"),
+        new("TRY", "₺",  "Turkish Lira",     "ليرة تركية"),
+        new("INR", "₹",  "Indian Rupee",     "روبية هندية"),
+        new("BRL", "R$", "Brazilian Real",   "ريال برازيلي"),
+        new("KWD", "د.ك","Kuwaiti Dinar",    "دينار كويتي"),
+        new("QAR", "﷼",  "Qatari Riyal",     "ريال قطري"),
+        new("BHD", ".د.ب","Bahraini Dinar",  "دينار بحريني"),
+        new("OMR", "﷼",  "Omani Rial",       "ريال عُماني"),
     ];
 
     /// <summary>Returns symbol for a Currency enum value.</summary>

@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -110,7 +110,8 @@ public class ReservationsController : ControllerBase
         request.PayerPartyId,
         request.RequestedStartUtc,
         request.RequestedEndUtc,
-        request.Quantity
+        request.Quantity,
+        request.IdempotencyKey
         );
 
         var result = await _mediator.Send(command, ct);
@@ -249,6 +250,46 @@ public class ReservationsController : ControllerBase
     {
         var result = await _mediator.Send(new ChangeReservationResourceCommand(
             id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey, request.PriceQuoteId), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>Generate or re-issue a secure guest link for this reservation.</summary>
+    [HttpPost("{id}/guest-access")]
+    [PermissionRequired("reservations.cancel")]
+    [ProducesResponseType(typeof(GenerateGuestAccessResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GenerateGuestAccess(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GenerateGuestAccessCommand(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>Inspect current guest access metadata for this reservation.</summary>
+    [HttpGet("{id}/guest-access")]
+    [PermissionRequired("reservations.view")]
+    [ProducesResponseType(typeof(GuestAccessStatusResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetGuestAccessStatus(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetGuestAccessStatusQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>Revoke active guest link for this reservation.</summary>
+    [HttpDelete("{id}/guest-access")]
+    [PermissionRequired("reservations.cancel")]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RevokeGuestAccess(string id, [FromQuery] string? reason = null, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new RevokeGuestAccessCommand(id, reason), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>Dispatch guest link via email communication channel to customer.</summary>
+    [HttpPost("{id}/send-guest-link")]
+    [PermissionRequired("reservations.cancel")]
+    [ProducesResponseType(typeof(SendGuestLinkResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendGuestLink(string id, [FromBody] SendGuestLinkRequest? request, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new SendGuestLinkCommand(id, request?.RecipientEmail), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

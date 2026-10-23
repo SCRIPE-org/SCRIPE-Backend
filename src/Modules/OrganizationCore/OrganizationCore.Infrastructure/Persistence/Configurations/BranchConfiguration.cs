@@ -24,6 +24,11 @@ public class BranchConfiguration : IEntityTypeConfiguration<Branch>
         builder.Property(e => e.Name)
             .IsRequired()
             .HasMaxLength(200);
+        builder.Property(e => e.NormalizedSearchName)
+            .HasMaxLength(256);
+        builder.HasIndex(e => new { e.TenantId, e.SearchProfileVersion, e.NormalizedSearchName });
+        builder.Property<int?>("CandidateIndexVersion");
+        builder.HasIndex("TenantId", "CandidateIndexVersion");
         builder.Property(e => e.BusinessUnitId)
             .IsRequired();
         builder.HasOne(e => e.BusinessUnitNavigation)

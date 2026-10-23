@@ -5,7 +5,7 @@ namespace PartyKernel.Application.DTOs;
 /// </summary>
 public sealed record PartyRoleResponse(
 string Id,
-Guid PartyId,
+string PartyId,
 string RoleType,
 DateTime ValidFrom,
 DateTime? ValidTo,

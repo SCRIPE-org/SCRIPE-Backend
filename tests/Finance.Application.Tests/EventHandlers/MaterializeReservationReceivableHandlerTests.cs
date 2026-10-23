@@ -54,6 +54,9 @@ public sealed class MaterializeReservationReceivableHandlerTests
             Substitute.For<ILogger<MaterializeReservationReceivableHandler>>());
         var @event = new ReservationCommercialSnapshotBoundEvent(
             tenantId, reservationId, snapshotId, resourceId, profileId, customerId, payerId);
+        unitOfWork.HasConsumedEventAsync(
+                @event.EventId, "finance.reservation-receivable.v1", Arg.Any<CancellationToken>())
+            .Returns(false);
 
         await handler.Handle(new DomainEventNotification<ReservationCommercialSnapshotBoundEvent>(@event), CancellationToken.None);
 
@@ -65,6 +68,7 @@ public sealed class MaterializeReservationReceivableHandlerTests
         capturedInvoice.TotalAmount.Should().Be(108m);
         capturedLines.Select(line => line.TotalAmount).Sum().Should().Be(108m);
         capturedLines.Select(line => line.PriceSnapshotLineId).Should().OnlyHaveUniqueItems();
+        unitOfWork.Received(1).RecordConsumedEvent(@event.EventId, "finance.reservation-receivable.v1");
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -100,11 +104,45 @@ public sealed class MaterializeReservationReceivableHandlerTests
         var handler = new MaterializeReservationReceivableHandler(
             invoices, lines, unitOfWork, snapshots,
             Substitute.For<ILogger<MaterializeReservationReceivableHandler>>());
+        unitOfWork.HasConsumedEventAsync(
+                @event.EventId, "finance.reservation-receivable.v1", Arg.Any<CancellationToken>())
+            .Returns(false);
 
         await handler.Handle(new DomainEventNotification<ReservationCommercialSnapshotBoundEvent>(@event), CancellationToken.None);
 
         await snapshots.DidNotReceive().GetConfirmedDetailAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+        unitOfWork.Received(1).RecordConsumedEvent(@event.EventId, "finance.reservation-receivable.v1");
+        await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ConsumedEventReceiptSkipsBusinessWork()
+    {
+        var tenantId = Guid.NewGuid();
+        var reservationId = Guid.NewGuid();
+        var snapshotId = Guid.NewGuid();
+        var invoices = Substitute.For<ICustomerInvoiceRepository>();
+        var lines = Substitute.For<ICustomerInvoiceLineRepository>();
+        var unitOfWork = Substitute.For<IFinanceUnitOfWork>();
+        var snapshots = Substitute.For<IPriceSnapshotFinanceReader>();
+        var @event = new ReservationCommercialSnapshotBoundEvent(
+            tenantId, reservationId, snapshotId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        unitOfWork.HasConsumedEventAsync(
+                @event.EventId, "finance.reservation-receivable.v1", Arg.Any<CancellationToken>())
+            .Returns(true);
+        var handler = new MaterializeReservationReceivableHandler(
+            invoices, lines, unitOfWork, snapshots,
+            Substitute.For<ILogger<MaterializeReservationReceivableHandler>>());
+
+        await handler.Handle(new DomainEventNotification<ReservationCommercialSnapshotBoundEvent>(@event), CancellationToken.None);
+
+        await invoices.DidNotReceive().GetByReservationIdForTenantAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await snapshots.DidNotReceive().GetConfirmedDetailAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+        unitOfWork.DidNotReceive().RecordConsumedEvent(Arg.Any<Guid>(), Arg.Any<string>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

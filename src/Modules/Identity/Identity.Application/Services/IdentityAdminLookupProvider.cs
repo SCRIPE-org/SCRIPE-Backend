@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Search;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Services;
@@ -39,11 +40,10 @@ namespace Identity.Application.Services;
 /// accuracy optimisation it is for <see cref="IdentityUserLookupProvider"/>, it is the only tenant
 /// predicate the paged query has. Passing null where a tenant list belongs would hand the SQL every
 /// admin in every tenant. That would still not LEAK — every row carries its real <c>TenantId</c> and
-/// <see cref="IEntityLookupRegistry"/> drops the ones the caller's scope forbids, which is precisely
-/// why the seam re-checks centrally instead of trusting providers — but it would produce a wildly
-/// over-reported <c>TotalCount</c> and a picker that renders one row per page. The push-down is
-/// therefore pinned by a test, and so is the registry's independent refusal, because a guarantee that
-/// rests on one of the two is worth less than one that rests on either.
+/// <see cref="IEntityLookupProvider.EnforcesScopeInSearchQuery"/> is enabled only because this
+/// repository receives the resolved tenant ids before counting and paging. The registry also rejects
+/// an out-of-scope returned row as defense in depth, but that post-query check cannot repair an
+/// over-broad aggregate count.
 /// </para>
 ///
 /// <para>
@@ -100,15 +100,27 @@ namespace Identity.Application.Services;
 /// enumerate, and neither is needed in order to grey out a row.
 /// </para>
 /// </summary>
-public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEntityLookupProvider
+public sealed class IdentityAdminLookupProvider(
+    IAdminRepository admins,
+    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
 {
     public const string AdminKey = "identity.admin";
 
     public IReadOnlyList<string> HandledKeys { get; } = [AdminKey];
+    public bool EnforcesScopeInSearchQuery => true;
+    public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        if (restricted.Overlaps(AdminSearchOrProjectionFields))
+        {
+            // Admin search also matches Email, even though Email is intentionally not projected.
+            // A protected predicate field must not influence candidates or TotalCount.
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         if (!string.Equals(request.EntityTypeKey, AdminKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
@@ -128,6 +140,17 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
         //
         // systemAdminsOnly: false, explicitly rather than by default -- see the class comment for what
         // true actually does, which is not what its name suggests.
+        IReadOnlyList<string>? emailSearchAliases = null;
+        if (ContactSearchNormalizer.TryNormalizeEmail(request.Search, out var normalizedEmail))
+        {
+            emailSearchAliases = string.Equals(
+                    normalizedEmail.SearchKey,
+                    normalizedEmail.UnicodeSearchKey,
+                    StringComparison.OrdinalIgnoreCase)
+                ? [normalizedEmail.SearchKey]
+                : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
+        }
+
         var (items, totalCount) = await admins.GetPagedAsync(
             request.Page,
             request.PageSize,
@@ -135,7 +158,8 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
             isActive: null,
             accessibleTenantIds: scope.TenantIds,
             systemAdminsOnly: false,
-            ct);
+            ct,
+            emailSearchAliases);
 
         var projected = items.Select(Project).ToList();
 
@@ -168,17 +192,22 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
     public async Task<EntityLookupRow?> ResolveAsync(
         string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        if (restricted.Overlaps(AdminProjectionFields))
+        {
+            return null;
+        }
+
         if (!string.Equals(entityTypeKey, AdminKey, StringComparison.OrdinalIgnoreCase))
         {
             // Same fail-closed guard as SearchAsync's, for the same reason.
             return null;
         }
 
-        var admin = await admins.GetByIdAsync(entityId, ct);
+        var admin = await admins.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
 
-        // Null covers deleted, soft-deleted and another tenant's row indistinguishably, which is what
-        // IEntityLookupRegistry.ResolveAsync's contract requires. GetByIdAsync takes no tenant list, so
-        // this path cannot push the scope down; the registry applies it to the row instead.
+        // Resolution uses the exact registry scope and soft-delete predicate, matching the paged path
+        // even when authorized hierarchy tenants extend beyond the ambient home-tenant filter.
         return admin is null ? null : Project(admin);
     }
 
@@ -206,6 +235,20 @@ public sealed class IdentityAdminLookupProvider(IAdminRepository admins) : IEnti
         // here substitutes the caller's own tenant for a missing one, which is the only way a row
         // could be smuggled past EntityLookupScope.Permits.
         admin.TenantId);
+
+    private static readonly HashSet<string> AdminProjectionFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(Domain.Entities.Admin.FirstName),
+        nameof(Domain.Entities.Admin.LastName),
+        nameof(Domain.Entities.Admin.Username),
+        nameof(Domain.Entities.Admin.IsActive),
+    };
+
+    private static readonly HashSet<string> AdminSearchOrProjectionFields =
+        new(AdminProjectionFields, StringComparer.OrdinalIgnoreCase)
+        {
+            nameof(Domain.Entities.Admin.Email),
+        };
 
     /// <summary>
     /// Never returns blank. Falls back through the username before the id, like

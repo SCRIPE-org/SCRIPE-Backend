@@ -242,6 +242,10 @@ public async Task Handle(OrderCreatedEvent evt, CancellationToken ct)
 }
 ```
 
+### PostgreSQL Identity Schema Upgrade
+
+Identity's PostgreSQL outbox and inbox are owned by the `identity` schema. The schema-partitioning migration moves the historical `public` tables into that schema so pending outbox events and inbox deduplication keys remain visible after the upgrade. If an earlier startup has already created destination tables, the migration merges source rows; conflicting outbox rows with the same ID and different contents fail the migration for operator reconciliation. The migration does not silently discard conflicting history.
+
 ### Key Files
 
 | File | Purpose |

@@ -131,6 +131,62 @@ public class AuditService : IAuditService
         await WriteLogAsync(log, ct);
     }
 
+    /// <summary>
+    /// Writes an entity-change audit event delivered from a module outbox. The stable audit ID makes
+    /// repeated delivery safe; persistence errors escape so the owning outbox message is retried.
+    /// </summary>
+    /// <param name="auditLog">The committed and redacted entity-change snapshot.</param>
+    /// <param name="ct">Cancellation token for persistence.</param>
+    /// <returns>A task that completes after the central audit write is durable.</returns>
+    public async Task WriteCommittedEntityChangeAsync(AuditLog auditLog, CancellationToken ct = default)
+    {
+        auditLog.ModuleTag ??= DetectModuleFromEntityType(auditLog.EntityType);
+
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetService<IAuditDbContext>()
+                ?? throw new InvalidOperationException(
+                    "Committed entity audit delivery requires an audit database context.");
+
+            // Outbox workers run without a tenant context. Ignore the tenant query filter only
+            // for this exact ID lookup so a redelivery can find its prior write regardless of
+            // whether TenantId is populated or null (system/platform seed events).
+            if (await context.AuditLogs
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .AnyAsync(log => log.Id == auditLog.Id, ct))
+                return;
+
+            context.AuditLogs.Add(auditLog);
+            try
+            {
+                await context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                // Two outbox workers may deliver the same event concurrently. A fresh context is
+                // required because a failed provider transaction cannot safely issue this check.
+                using var verifyScope = _scopeFactory.CreateScope();
+                var verificationContext = verifyScope.ServiceProvider.GetService<IAuditDbContext>()
+                    ?? throw new InvalidOperationException(
+                        "Committed entity audit delivery requires an audit database context.");
+
+                if (await verificationContext.AuditLogs
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(log => log.Id == auditLog.Id, ct))
+                {
+                    return;
+                }
+
+                throw;
+            }
+        }
+
+        if (auditLog.EventType != AuditEventTypes.Request)
+            _ = BroadcastAuditEventAsync(auditLog);
+    }
+
     public async Task LogSecurityEventAsync(
         string eventType,
         string? details = null,
@@ -201,6 +257,16 @@ public class AuditService : IAuditService
                 return;
             }
 
+            if (context is DbContext dbContext &&
+                dbContext.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                log.Timestamp = log.Timestamp.Kind == DateTimeKind.Utc
+                    ? log.Timestamp
+                    : DateTime.SpecifyKind(log.Timestamp, DateTimeKind.Utc);
+            }
+
+            // Persist through the owning Identity context so its configured schema and provider
+            // mappings are authoritative. A hard-coded PostgreSQL schema bypassed both.
             context.AuditLogs.Add(log);
             await context.SaveChangesAsync(ct);
 

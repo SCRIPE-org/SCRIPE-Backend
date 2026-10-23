@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
@@ -30,5 +30,7 @@ public class FacilityConfiguration : IEntityTypeConfiguration<Facility>
             .WithMany(v => v.Facilities)
             .HasForeignKey(e => e.VenueProfileId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.RowVersion);
     }
 }

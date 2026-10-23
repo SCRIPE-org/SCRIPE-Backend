@@ -28,10 +28,12 @@ public class ConsentRecord : AuditableEntity<Guid>
     public string ConsentVersion { get; set; } = "v1.0";
 
     /// <summary>IP address at time of consent (may be null for system-recorded events).</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(100)]
     public string? IpAddress { get; set; }
 
     /// <summary>User-agent string at time of consent.</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(500)]
     public string? UserAgent { get; set; }
 

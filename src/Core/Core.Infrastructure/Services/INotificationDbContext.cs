@@ -15,9 +15,24 @@ public interface INotificationDbContext
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Resolve user IDs that have the specified role.
+    /// Resolve recipient IDs assigned to a role and within the explicit tenant scope. A null
+    /// tenant ID represents platform-level recipients only.
     /// </summary>
-    Task<List<Guid>> GetUserIdsByRoleAsync(Guid roleId, CancellationToken ct = default);
+    Task<List<Guid>> GetUserIdsByRoleAsync(
+        Guid roleId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Determine whether an active notification recipient is in the requested tenant scope. A
+    /// null tenant means platform-level recipients, not an unrestricted cross-tenant lookup.
+    /// </summary>
+    Task<bool> IsRecipientInTenantScopeAsync(
+        Guid recipientId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Resolve user IDs that belong to the specified tenant.

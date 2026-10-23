@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -56,7 +56,7 @@ public sealed partial class CreateHoldCommandHandler
     private readonly ICapacityBucketAllocator _capacityAllocator;
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<CreateHoldCommandHandler> _logger;
@@ -101,7 +101,7 @@ public sealed partial class CreateHoldCommandHandler
         ICapacityBucketAllocator capacityAllocator,
         IQuotaCounterService quotaCounterService,
         IIdEncryptionService idEncryption,
-        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger<CreateHoldCommandHandler> logger,
@@ -170,17 +170,6 @@ public sealed partial class CreateHoldCommandHandler
             return Result.Failure<CreateHoldResult>(idempotencyKeyResult.Error);
         }
 
-        // Return prior result if the command was already processed under this idempotency key.
-        var existingRecord = await _idempotencyRepository.GetAsync(
-            OperationName,
-            request.IdempotencyKey,
-            ct
-        );
-        if (existingRecord is not null)
-        {
-            return BookingIdempotencyRecordMapper.Deserialize<CreateHoldResult>(existingRecord);
-        }
-
         var reservationId = _idEncryption.TryDecrypt(request.ReservationId);
         if (!reservationId.HasValue)
         {
@@ -191,18 +180,9 @@ public sealed partial class CreateHoldCommandHandler
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
-        if (reservation == null || reservation.IsDeleted)
+        if (reservation == null || reservation.IsDeleted || reservation.TenantId != tenantId.Value)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
-        }
-
-        // T03 (from Requested) and T04 (walk-in fast path, from Draft) are the only valid sources —
-        // VEN-05: read that from the lifecycle matrix rather than restating it, so this stays in
-        // agreement with D-01 by construction. Still only an early-out, not an interlock; the
-        // transition itself is linearized by the CAS further down.
-        if (!reservation.CanTransitionTo(ReservationStatus.Held))
-        {
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForHold"]);
         }
 
         var resource = await _resourceRepository.GetByIdAsync(reservation.ResourceId, ct);
@@ -214,6 +194,34 @@ public sealed partial class CreateHoldCommandHandler
         var scopeResult = await _scope.EnsureCanAccessAsync(resource, ct);
         if (!scopeResult.IsSuccess)
             return Result.Failure<CreateHoldResult>(scopeResult.Error);
+
+        // A durable receipt cannot preserve authority after the reservation leaves this actor's
+        // current operational scope. Resolve the owning target before returning any cached result.
+        var existingRecord = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
+        if (existingRecord is not null)
+        {
+            var replay = BookingIdempotencyRecordMapper.Deserialize<CreateHoldResult>(existingRecord);
+            if (replay.IsSuccess)
+            {
+                var replayReservationId = _idEncryption.TryDecrypt(replay.Value.ReservationId);
+                if (!replayReservationId.HasValue || replayReservationId.Value != reservationId.Value)
+                {
+                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+                }
+            }
+
+            return replay;
+        }
+
+        // T03 (from Requested) and T04 (walk-in fast path, from Draft) are the only valid sources —
+        // VEN-05: read that from the lifecycle matrix rather than restating it, so this stays in
+        // agreement with D-01 by construction. Check after receipt lookup so a successful request
+        // can replay when its reservation is already Held; the transition CAS remains the write
+        // linearization point for requests without a prior successful receipt.
+        if (!reservation.CanTransitionTo(ReservationStatus.Held))
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForHold"]);
+        }
 
         if (resource.IsComposite || resource.Capacity is null)
         {

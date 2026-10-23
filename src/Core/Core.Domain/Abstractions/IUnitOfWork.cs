@@ -28,13 +28,13 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
     /// </summary>
     Task CommitTransactionAsync(CancellationToken ct = default);
 
-    /// <summary>
-    /// Rollback the current transaction
-    /// </summary>
+    /// <summary>Roll back the current transaction; cleanup completes even if the request was cancelled.</summary>
+    /// <param name="ct">The request token is ignored for rollback cleanup.</param>
     Task RollbackTransactionAsync(CancellationToken ct = default);
 
     /// <summary>
     /// Execute an operation inside a database transaction, compatible with retrying execution strategies.
+    /// A failed or cancelled operation is rolled back without honoring request cancellation during cleanup.
     /// When EnableRetryOnFailure is configured, direct BeginTransaction calls are not supported;
     /// this method wraps the entire operation as a retriable unit using the execution strategy.
     /// </summary>
@@ -42,7 +42,8 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
 
     /// <summary>
     /// Execute an operation inside a database transaction that returns a result,
-    /// compatible with retrying execution strategies.
+    /// compatible with retrying execution strategies. A failed or cancelled operation is rolled back
+    /// without honoring request cancellation during cleanup.
     /// </summary>
     Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct = default);
 }

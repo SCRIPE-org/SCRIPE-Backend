@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Integrations.Domain.Entities;
@@ -17,10 +18,12 @@ public class ApiKey : AuditableEntity<Guid>
     public string Description { get; set; } = string.Empty;
 
     [Required]
+    [AuditRedacted]
     [MaxLength(10)]
     public string Prefix { get; set; } = string.Empty;
 
     [Required]
+    [AuditRedacted]
     [MaxLength(100)]
     public string KeyHash { get; set; } = string.Empty;
 
@@ -51,6 +54,7 @@ public class ApiKey : AuditableEntity<Guid>
     public string? LastUsedFromIp { get; set; }
 
     // --- Security ---
+    [AuditRedacted]
     public string? IpWhitelist { get; set; }          // Comma-separated IPs/CIDRs; null = allow all
 
     // --- Computed ---

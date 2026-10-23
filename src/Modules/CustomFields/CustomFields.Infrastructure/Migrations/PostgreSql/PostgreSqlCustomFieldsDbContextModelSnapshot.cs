@@ -17,6 +17,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("customfields")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -40,12 +41,9 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_customfields_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "customfields");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_customfields_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomField", b =>
@@ -235,7 +230,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EntityTypeKey", "Key")
                         .IsUnique();
 
-                    b.ToTable("custom_fields", t =>
+                    b.ToTable("custom_fields", "customfields", t =>
                         {
                             t.HasCheckConstraint("CK_custom_fields_tenant_scope", "\"tenant_id\" IS NULL OR \"is_globally_available\" = FALSE");
                         });
@@ -347,7 +342,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "FieldDefinitionId", "Timestamp");
 
-                    b.ToTable("custom_field_encryption_audit_logs");
+                    b.ToTable("custom_field_encryption_audit_logs", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldMigrationSession", b =>
@@ -422,7 +417,6 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasColumnName("row_version");
 
@@ -464,7 +458,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("custom_field_migration_sessions");
+                    b.ToTable("custom_field_migration_sessions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldTenantEncryptionKey", b =>
@@ -541,7 +535,6 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasColumnName("row_version");
 
@@ -567,7 +560,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("custom_field_tenant_encryption_keys");
+                    b.ToTable("custom_field_tenant_encryption_keys", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>
@@ -688,7 +681,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "CustomFieldId")
                         .IsUnique();
 
-                    b.ToTable("custom_field_values");
+                    b.ToTable("custom_field_values", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValue", b =>
@@ -826,7 +819,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "FieldDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("entity_field_values");
+                    b.ToTable("entity_field_values", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
@@ -907,7 +900,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .IsUnique()
                         .HasDatabaseName("IX_EntityFieldValueOptions_EntityFieldValueId_FieldOptionId");
 
-                    b.ToTable("entity_field_value_options");
+                    b.ToTable("entity_field_value_options", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.ExtensibleEntityType", b =>
@@ -998,7 +991,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("extensible_entity_types");
+                    b.ToTable("extensible_entity_types", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldDefinition", b =>
@@ -1125,7 +1118,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EntityTypeKey", "StableKey")
                         .IsUnique();
 
-                    b.ToTable("field_definitions");
+                    b.ToTable("field_definitions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldGroup", b =>
@@ -1215,7 +1208,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EntityTypeKey", "StableKey")
                         .IsUnique();
 
-                    b.ToTable("field_groups");
+                    b.ToTable("field_groups", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldOption", b =>
@@ -1326,7 +1319,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("FieldVersionId", "OptionSetItemId")
                         .IsUnique();
 
-                    b.ToTable("field_options");
+                    b.ToTable("field_options", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldValueSnapshot", b =>
@@ -1394,7 +1387,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("field_value_snapshots");
+                    b.ToTable("field_value_snapshots", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldVersion", b =>
@@ -1516,7 +1509,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("FieldDefinitionId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("field_versions");
+                    b.ToTable("field_versions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldVisibilityRule", b =>
@@ -1595,7 +1588,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("FieldVersionId", "Priority");
 
-                    b.ToTable("field_visibility_rules");
+                    b.ToTable("field_visibility_rules", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSet", b =>
@@ -1684,7 +1677,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "StableKey")
                         .IsUnique();
 
-                    b.ToTable("option_sets");
+                    b.ToTable("option_sets", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetItem", b =>
@@ -1786,7 +1779,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("OptionSetVersionId", "Key")
                         .IsUnique();
 
-                    b.ToTable("option_set_items");
+                    b.ToTable("option_set_items", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetVersion", b =>
@@ -1871,7 +1864,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("OptionSetId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("option_set_versions");
+                    b.ToTable("option_set_versions", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>

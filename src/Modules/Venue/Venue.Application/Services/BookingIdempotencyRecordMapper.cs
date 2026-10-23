@@ -5,11 +5,10 @@ using Venue.Domain.Entities;
 namespace Venue.Application.Services;
 
 /// <summary>
-/// Shared <see cref="BookingIdempotencyRecord"/> &lt;-&gt; <see cref="Result{TValue}"/> mapping,
-/// used both by <c>PersistentBookingIdempotencyStore</c> (the general-purpose D-09
-/// <c>IIdempotencyStore</c>) and by <c>CreateHoldCommandHandler</c>'s own direct repository use
-/// (see that handler for why it does not go through the generic store). Kept in Application so
-/// Infrastructure can depend on it without inverting the dependency direction.
+/// Shared <see cref="BookingIdempotencyRecord"/> &lt;-&gt; <see cref="Result{TValue}"/> mapping
+/// for Venue's module-owned lifecycle handlers. Each handler owns the transaction that couples its
+/// booking effects to this receipt; this mapper does not provide a generic store or transaction.
+/// Kept in Application so Infrastructure can depend on it without inverting the dependency direction.
 /// </summary>
 public static class BookingIdempotencyRecordMapper
 {
