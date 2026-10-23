@@ -13,7 +13,7 @@ internal static class RepoSourceLocator
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (
             dir is not null
-            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.sln"))
+            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
             && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
         )
         {
@@ -23,7 +23,7 @@ internal static class RepoSourceLocator
         if (dir is null)
         {
             throw new InvalidOperationException(
-                "Could not locate SCRIPE-Backend.sln or SCRIPE-Backend.slnx by walking up from the test assembly's base "
+                "Could not locate SCRIPE-Backend.slnx or SCRIPE-Backend.slnx by walking up from the test assembly's base "
                     + $"directory ({AppContext.BaseDirectory})."
             );
         }

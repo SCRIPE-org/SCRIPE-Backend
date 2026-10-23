@@ -739,7 +739,7 @@ public sealed class AuthorizationRefusalCoverageTests
     private static string FindBackendRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.sln")) && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx")) && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx")))
         {
             directory = directory.Parent;
         }
