@@ -70,7 +70,9 @@ public sealed record VenueOverviewResourceActivityItemDto(
     string StatusLabel,
     DateTime? CurrentOrNextEndUtc,
     DateTime? CurrentOrNextStartUtc,
-    string? ActiveReservationId
+    string? ActiveReservationId,
+    string? ReservationNumber = null,
+    string? CustomerDisplayName = null
 );
 
 public sealed record CalendarResourceDto(

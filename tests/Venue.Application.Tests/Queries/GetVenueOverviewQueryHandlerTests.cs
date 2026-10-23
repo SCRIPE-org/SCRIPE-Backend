@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
 using Venue.Application.DTOs;
@@ -198,6 +199,54 @@ public sealed class GetVenueOverviewQueryHandlerTests
         dto.ResourceActivity.Should().HaveCount(1);
         dto.ResourceActivity[0].StatusLabel.Should().Be("checkedIn");
         dto.ResourceActivity[0].CurrentOrNextEndUtc.Should().Be(activeRes.RequestedEndUtc);
+        dto.ResourceActivity[0].ReservationNumber.Should().Be("RES-ACTIVE-01");
+        dto.ResourceActivity[0].ActiveReservationId.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_WhenPartyReaderConfigured_EnrichesResourceActivityWithCustomerName()
+    {
+        var partyReader = Substitute.For<IPartyReader>();
+        var customerId = Guid.NewGuid();
+        partyReader.GetByIdAsync(Arg.Any<Guid>(), customerId, Arg.Any<CancellationToken>())
+            .Returns(Result<PartySummary>.Success(new PartySummary(customerId, Guid.NewGuid(), "Mohamed Salah")));
+
+        var handlerWithParty = new GetVenueOverviewQueryHandler(
+            _facilities,
+            _profiles,
+            _resources,
+            _reservations,
+            _ids,
+            _currentUser,
+            _clock,
+            _localizer,
+            FacilityOperationalScopeGuardTestDouble.Allow(),
+            partyReader);
+
+        var activeRes = new Reservation
+        {
+            Id = Guid.NewGuid(),
+            ReservationNumber = "RES-ACTIVE-SALAH",
+            ResourceId = _resourceId,
+            RequestedStartUtc = new DateTime(2026, 9, 12, 9, 30, 0, DateTimeKind.Utc),
+            RequestedEndUtc = new DateTime(2026, 9, 12, 11, 0, 0, DateTimeKind.Utc),
+            CustomerPartyId = customerId
+        };
+        activeRes.TransitionTo(ReservationStatus.Held);
+        activeRes.TransitionTo(ReservationStatus.Confirmed);
+
+        var allocation = new OperationsCalendarAllocation(activeRes, null);
+        _reservations.GetOperationsCalendarAllocationsAsync(
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new OperationsCalendarAllocationPage([allocation], false));
+
+        var result = await handlerWithParty.Handle(new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var dto = result.Value;
+        dto.ResourceActivity.Should().HaveCount(1);
+        dto.ResourceActivity[0].CustomerDisplayName.Should().Be("Mohamed Salah");
+        dto.ResourceActivity[0].ReservationNumber.Should().Be("RES-ACTIVE-SALAH");
     }
 }
 

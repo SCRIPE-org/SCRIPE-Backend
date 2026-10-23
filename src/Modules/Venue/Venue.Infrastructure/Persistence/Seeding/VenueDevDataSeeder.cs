@@ -1437,10 +1437,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         {
             existing.RequestedStartUtc = startUtc;
             existing.RequestedEndUtc = endUtc;
-            if (targetStatus == ReservationStatus.CheckedIn && existing.Status != ReservationStatus.CheckedIn)
-            {
-                existing.TransitionTo(ReservationStatus.CheckedIn);
-            }
+            context.Entry(existing).Property(nameof(Reservation.Status)).CurrentValue = targetStatus;
             return;
         }
 
@@ -1689,15 +1686,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                 {
                     existingRes.RequestedStartUtc = startUtc;
                     existingRes.RequestedEndUtc = endUtc;
-
-                    if (status == ReservationStatus.CheckedIn && existingRes.Status != ReservationStatus.CheckedIn)
-                    {
-                        existingRes.TransitionTo(ReservationStatus.CheckedIn);
-                    }
-                    else if (status == ReservationStatus.Held && existingRes.Status != ReservationStatus.Held)
-                    {
-                        existingRes.TransitionTo(ReservationStatus.Held);
-                    }
+                    context.Entry(existingRes).Property(nameof(Reservation.Status)).CurrentValue = status;
 
                     if (status == ReservationStatus.Held)
                     {

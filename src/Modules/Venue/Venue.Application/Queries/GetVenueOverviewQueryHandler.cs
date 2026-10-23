@@ -275,6 +275,27 @@ public sealed class GetVenueOverviewQueryHandler
             .Take(8)
             .ToList();
 
+        var partyNameCache = new Dictionary<Guid, string>();
+        async Task<string?> GetPartyNameAsync(Guid partyId)
+        {
+            if (partyId == Guid.Empty || _partyReader == null) return null;
+            if (partyNameCache.TryGetValue(partyId, out var cached)) return cached;
+            try
+            {
+                var partyResult = await _partyReader.GetByIdAsync(tenantId, partyId, ct);
+                if (partyResult.IsSuccess)
+                {
+                    partyNameCache[partyId] = partyResult.Value.DisplayName;
+                    return partyResult.Value.DisplayName;
+                }
+            }
+            catch
+            {
+                // Graceful degradation on cross-module customer enrichment
+            }
+            return null;
+        }
+
         var upNextList = new List<VenueOverviewUpNextItemDto>(upcomingAllocations.Count);
         foreach (var alloc in upcomingAllocations)
         {
@@ -283,22 +304,7 @@ public sealed class GetVenueOverviewQueryHandler
                 ? resourceObj.Name
                 : $"Resource {res.ResourceId.ToString()[..6]}";
 
-            string? customerDisplayName = null;
-            if (_partyReader != null && res.CustomerPartyId != Guid.Empty)
-            {
-                try
-                {
-                    var partyResult = await _partyReader.GetByIdAsync(tenantId, res.CustomerPartyId, ct);
-                    if (partyResult.IsSuccess)
-                    {
-                        customerDisplayName = partyResult.Value.DisplayName;
-                    }
-                }
-                catch
-                {
-                    // Graceful degradation on cross-module customer enrichment
-                }
-            }
+            var customerDisplayName = await GetPartyNameAsync(res.CustomerPartyId);
 
             var startLocal = zone.ToLocal(res.RequestedStartUtc).ToString("yyyy-MM-ddTHH:mm:ss");
             var endLocal = zone.ToLocal(res.RequestedEndUtc).ToString("yyyy-MM-ddTHH:mm:ss");
@@ -332,6 +338,7 @@ public sealed class GetVenueOverviewQueryHandler
 
             if (activeNow != null)
             {
+                var customerDisplayName = await GetPartyNameAsync(activeNow.Reservation.CustomerPartyId);
                 resourceActivityList.Add(new VenueOverviewResourceActivityItemDto(
                     ResourceId: _ids.Encrypt(res.Id),
                     ResourceName: res.Name,
@@ -339,7 +346,9 @@ public sealed class GetVenueOverviewQueryHandler
                     StatusLabel: "checkedIn",
                     CurrentOrNextEndUtc: activeNow.Reservation.RequestedEndUtc,
                     CurrentOrNextStartUtc: activeNow.Reservation.RequestedStartUtc,
-                    ActiveReservationId: _ids.Encrypt(activeNow.Reservation.Id)));
+                    ActiveReservationId: _ids.Encrypt(activeNow.Reservation.Id),
+                    ReservationNumber: activeNow.Reservation.ReservationNumber,
+                    CustomerDisplayName: customerDisplayName));
                 continue;
             }
 
@@ -352,6 +361,7 @@ public sealed class GetVenueOverviewQueryHandler
 
             if (nextUpcoming != null)
             {
+                var customerDisplayName = await GetPartyNameAsync(nextUpcoming.Reservation.CustomerPartyId);
                 resourceActivityList.Add(new VenueOverviewResourceActivityItemDto(
                     ResourceId: _ids.Encrypt(res.Id),
                     ResourceName: res.Name,
@@ -359,7 +369,9 @@ public sealed class GetVenueOverviewQueryHandler
                     StatusLabel: "nextBooking",
                     CurrentOrNextEndUtc: nextUpcoming.Reservation.RequestedEndUtc,
                     CurrentOrNextStartUtc: nextUpcoming.Reservation.RequestedStartUtc,
-                    ActiveReservationId: _ids.Encrypt(nextUpcoming.Reservation.Id)));
+                    ActiveReservationId: _ids.Encrypt(nextUpcoming.Reservation.Id),
+                    ReservationNumber: nextUpcoming.Reservation.ReservationNumber,
+                    CustomerDisplayName: customerDisplayName));
                 continue;
             }
 
@@ -370,7 +382,9 @@ public sealed class GetVenueOverviewQueryHandler
                 StatusLabel: "noActiveBooking",
                 CurrentOrNextEndUtc: null,
                 CurrentOrNextStartUtc: null,
-                ActiveReservationId: null));
+                ActiveReservationId: null,
+                ReservationNumber: null,
+                CustomerDisplayName: null));
         }
 
         var stage = allocationsPage.IsTruncated ? "limited" : "ready";
