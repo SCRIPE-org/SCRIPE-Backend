@@ -610,14 +610,14 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         await context.SaveChangesAsync(ct);
 
         // ═════════════════════════════════════════════════════════════════════
-        // 8. MERGE CANDIDATES (Duplicate detection demonstration)
-        // ═════════════════════════════════════════════════════════════════════
-        await SeedMergeCandidatesAsync(context, logger, ct);
-
-        // ═════════════════════════════════════════════════════════════════════
-        // 8.5. EXPANDED MULTI-TENANT DIRECTORY (Hundreds of Contacts per Tenant)
+        // 8. EXPANDED MULTI-TENANT DIRECTORY (Hundreds of Contacts per Tenant)
         // ═════════════════════════════════════════════════════════════════════
         await SeedExpandedTenantContactsAsync(context, logger, ct);
+
+        // ═════════════════════════════════════════════════════════════════════
+        // 8.5. MERGE CANDIDATES (Duplicate detection demonstration)
+        // ═════════════════════════════════════════════════════════════════════
+        await SeedMergeCandidatesAsync(context, logger, ct);
 
         // ═════════════════════════════════════════════════════════════════════
         // 9. RECOMPUTE & INITIALIZE PARTY TENANT USAGE COUNTERS
@@ -818,6 +818,11 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
             .ToListAsync(ct))
             .ToHashSet();
 
+
+        var existingPartyIds = (await context.Parties.IgnoreQueryFilters()
+            .Select(p => p.Id)
+            .ToListAsync(ct))
+            .ToHashSet();
         var duplicateConfigs = new[]
         {
             // Ahly Pair 1 (Omar Farouk duplicate)
@@ -986,6 +991,12 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         {
             if (existingCandidateIds.Contains(dup.DuplicatePartyId))
                 continue;
+
+            if (!existingPartyIds.Contains(dup.PrimaryPartyId))
+            {
+                logger.LogWarning("Skipping MergeCandidate for PrimaryPartyId {Id} because it does not exist in Parties.", dup.PrimaryPartyId);
+                continue;
+            }
 
             var dupParty = new Party
             {

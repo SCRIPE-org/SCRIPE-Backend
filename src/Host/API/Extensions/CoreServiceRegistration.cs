@@ -18,7 +18,14 @@ public static class CoreServiceRegistration
     /// </summary>
     public static void RegisterCoreServices(this WebApplicationBuilder builder)
     {
+        var args = Environment.GetCommandLineArgs();
+        var isCliSeedMode = Array.Exists(
+            args,
+            arg => arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
+        );
+
         if (builder.Environment.IsProduction() &&
+            !isCliSeedMode &&
             !string.Equals(
                 builder.Configuration["Cache:Mode"],
                 "Redis",
