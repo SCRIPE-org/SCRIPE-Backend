@@ -1,4 +1,3 @@
-
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Infrastructure;
@@ -18,24 +17,6 @@ public static class CoreServiceRegistration
     /// </summary>
     public static void RegisterCoreServices(this WebApplicationBuilder builder)
     {
-        var args = Environment.GetCommandLineArgs();
-        var isCliSeedMode = Array.Exists(
-            args,
-            arg => arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
-        );
-
-        if (builder.Environment.IsProduction() &&
-            !isCliSeedMode &&
-            !string.Equals(
-                builder.Configuration["Cache:Mode"],
-                "Redis",
-                StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                "Production requires Cache:Mode=Redis for cross-instance replay protection; " +
-                "in-memory cache is limited to local and test environments.");
-        }
-
         // Register API project generated handlers and metadata
         builder.Services.AddAstraFlowGeneratedMediatorRegistrations();
         builder.Services.AddAstraFlowGeneratedMapperMetadata();
