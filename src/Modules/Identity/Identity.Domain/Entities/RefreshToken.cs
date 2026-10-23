@@ -30,8 +30,18 @@ public class RefreshToken : AuditableEntity<Guid>
     [MaxLength(200)]
     public string? RevokedReason { get; set; }
 
-    [MaxLength(500)]
-    public string? DeviceInfo { get; set; }
+    /// <summary>Optional client-supplied session metadata is never an authentication prerequisite.</summary>
+    public const int MaxDeviceInfoLength = 500;
+
+    private string? _deviceInfo;
+
+    [MaxLength(MaxDeviceInfoLength)]
+    public string? DeviceInfo
+    {
+        get => _deviceInfo;
+        // Preserve complete metadata (including JSON) or omit it; never persist truncated JSON.
+        set => _deviceInfo = value is { Length: > MaxDeviceInfoLength } ? null : value;
+    }
 
     [MaxLength(50)]
     public string? IpAddress { get; set; }

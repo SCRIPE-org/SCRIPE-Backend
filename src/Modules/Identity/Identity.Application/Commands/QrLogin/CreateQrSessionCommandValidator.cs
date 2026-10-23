@@ -10,6 +10,5 @@ public sealed class CreateQrSessionCommandValidator : AbstractValidator<CreateQr
     public CreateQrSessionCommandValidator()
     {
         RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
-        RuleFor(v => v.UserAgent).MaximumLength(200).When(v => v.UserAgent != null);
     }
 }
