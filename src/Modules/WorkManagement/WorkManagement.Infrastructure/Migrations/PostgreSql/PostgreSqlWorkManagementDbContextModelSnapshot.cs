@@ -43,10 +43,7 @@ namespace WorkManagement.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_workmanagement_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "workmanagement", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "workmanagement");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -88,10 +85,7 @@ namespace WorkManagement.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_workmanagement_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "workmanagement", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "workmanagement");
                 });
 
             modelBuilder.Entity("WorkManagement.Domain.Entities.WorkItem", b =>

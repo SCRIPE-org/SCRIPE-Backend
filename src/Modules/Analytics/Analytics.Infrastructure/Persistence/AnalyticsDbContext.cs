@@ -12,6 +12,8 @@ namespace Analytics.Infrastructure.Persistence;
 /// /// </summary>
 public abstract class AnalyticsDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public AnalyticsDbContext(
     DbContextOptions options,
     DatabaseOptions databaseOptions,

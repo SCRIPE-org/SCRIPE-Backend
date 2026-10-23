@@ -252,10 +252,7 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_analytics_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "analytics", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "analytics");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -297,10 +294,7 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_analytics_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "analytics", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "analytics");
                 });
 #pragma warning restore 612, 618
         }

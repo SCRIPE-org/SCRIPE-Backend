@@ -560,6 +560,11 @@ namespace Communication.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("RECIPIENT_TYPE");
 
+                    b.Property<DateTime?>("RetryClaimedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("RETRY_CLAIMED_AT");
+
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("RETRY_COUNT");
@@ -606,6 +611,9 @@ namespace Communication.Infrastructure.Migrations.Oracle
                         .HasColumnName("TO");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Status", "RetryClaimedAt", "CreatedAt", "Id")
+                        .HasDatabaseName("IX_CommEmail_RetryLease");
 
                     b.ToTable("SENT_EMAIL_LOGS", "COMMUNICATION");
                 });

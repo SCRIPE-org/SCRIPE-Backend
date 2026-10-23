@@ -43,10 +43,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_entitlements_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "entitlements", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "entitlements");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -88,10 +85,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_entitlements_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "entitlements", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "entitlements");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsReportPreference", b =>

@@ -17,6 +17,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("INTEGRATIONS")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -118,7 +119,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
-                    b.ToTable("WEBHOOK_DELIVERY_LOGS");
+                    b.ToTable("WEBHOOK_DELIVERY_LOGS", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookSubscription", b =>
@@ -246,7 +247,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsActive", "TenantId");
 
-                    b.ToTable("WEBHOOK_SUBSCRIPTIONS");
+                    b.ToTable("WEBHOOK_SUBSCRIPTIONS", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -267,12 +268,9 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_INTEGRATIONS_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -312,12 +310,9 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_INTEGRATIONS_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKey", b =>
@@ -431,8 +426,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("SCOPES");
 
                     b.Property<Guid>("TenantId")
@@ -460,7 +454,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Prefix");
 
-                    b.ToTable("API_KEYS");
+                    b.ToTable("API_KEYS", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
@@ -527,7 +521,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.HasIndex("ApiKeyId", "Date")
                         .IsUnique();
 
-                    b.ToTable("API_KEY_DAILY_STATS");
+                    b.ToTable("API_KEY_DAILY_STATS", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
@@ -575,8 +569,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("NewScopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("NEW_SCOPES");
 
                     b.Property<string>("Notes")
@@ -586,15 +579,14 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("PreviousScopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("PREVIOUS_SCOPES");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ApiKeyId", "ChangedAt");
 
-                    b.ToTable("API_KEY_SCOPE_CHANGE_LOGS");
+                    b.ToTable("API_KEY_SCOPE_CHANGE_LOGS", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
@@ -664,7 +656,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ApiKeyId", "RequestedAt");
 
-                    b.ToTable("API_KEY_USAGE_LOGS");
+                    b.ToTable("API_KEY_USAGE_LOGS", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.Integration", b =>
@@ -724,7 +716,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.ToTable("INTEGRATIONS");
+                    b.ToTable("INTEGRATIONS", "INTEGRATIONS");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>

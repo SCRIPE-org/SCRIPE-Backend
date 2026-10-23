@@ -9,6 +9,8 @@ namespace OrganizationCore.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqlServerOrganizationCoreDbContext : OrganizationCoreDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public SqlServerOrganizationCoreDbContext(
         DbContextOptions<SqlServerOrganizationCoreDbContext> options,
         DatabaseOptions databaseOptions,
@@ -23,6 +25,8 @@ public sealed class SqlServerOrganizationCoreDbContext : OrganizationCoreDbConte
 /// </summary>
 public sealed class OracleOrganizationCoreDbContext : OrganizationCoreDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public OracleOrganizationCoreDbContext(
         DbContextOptions<OracleOrganizationCoreDbContext> options,
         DatabaseOptions databaseOptions,

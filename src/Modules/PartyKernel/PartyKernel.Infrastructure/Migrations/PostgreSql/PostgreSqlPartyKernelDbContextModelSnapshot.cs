@@ -43,10 +43,7 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_partykernel_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "partykernel", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "partykernel");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -88,10 +85,7 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_partykernel_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "partykernel", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.ContactPoint", b =>

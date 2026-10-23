@@ -12,6 +12,8 @@ namespace Compliance.Infrastructure.Persistence;
 /// </summary>
 public abstract class ComplianceDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public ComplianceDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,

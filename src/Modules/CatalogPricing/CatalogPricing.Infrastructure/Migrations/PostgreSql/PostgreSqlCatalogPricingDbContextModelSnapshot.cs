@@ -1536,10 +1536,7 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_catalogpricing_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "catalogpricing", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "catalogpricing");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -1581,10 +1578,7 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_catalogpricing_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "catalogpricing", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "catalogpricing");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.CustomerAgreementRate", b =>

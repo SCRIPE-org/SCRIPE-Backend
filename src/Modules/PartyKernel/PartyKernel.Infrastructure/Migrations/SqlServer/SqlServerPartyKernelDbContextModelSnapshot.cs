@@ -17,6 +17,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("partykernel")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -40,12 +41,9 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_partykernel_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("InboxMessages", "partykernel");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_partykernel_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OutboxMessages", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.ContactPoint", b =>
@@ -165,7 +160,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("ContactPoints");
+                    b.ToTable("ContactPoints", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.ContactPointCreateReceipt", b =>
@@ -240,7 +235,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "KeyHash")
                         .IsUnique();
 
-                    b.ToTable("ContactPointCreateReceipts");
+                    b.ToTable("ContactPointCreateReceipts", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.MergeCandidate", b =>
@@ -321,7 +316,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MergeCandidates");
+                    b.ToTable("MergeCandidates", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.Party", b =>
@@ -401,7 +396,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Parties");
+                    b.ToTable("Parties", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyOrganization", b =>
@@ -474,7 +469,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PartyOrganizations");
+                    b.ToTable("PartyOrganizations", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyOrganizationCreateReceipt", b =>
@@ -549,7 +544,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "KeyHash")
                         .IsUnique();
 
-                    b.ToTable("PartyOrganizationCreateReceipts");
+                    b.ToTable("PartyOrganizationCreateReceipts", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyPerson", b =>
@@ -649,7 +644,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PartyPeople");
+                    b.ToTable("PartyPeople", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyPersonCreateReceipt", b =>
@@ -724,7 +719,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "KeyHash")
                         .IsUnique();
 
-                    b.ToTable("PartyPersonCreateReceipts");
+                    b.ToTable("PartyPersonCreateReceipts", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyRelationship", b =>
@@ -803,7 +798,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PartyRelationships");
+                    b.ToTable("PartyRelationships", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyRole", b =>
@@ -876,7 +871,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PartyRoles");
+                    b.ToTable("PartyRoles", "partykernel");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyTenantUsage", b =>
@@ -941,7 +936,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("PartyTenantUsages", t =>
+                    b.ToTable("PartyTenantUsages", "partykernel", t =>
                         {
                             t.HasCheckConstraint("CK_party_tenant_usages_used_nonnegative", "used >= 0");
                         });

@@ -17,7 +17,8 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasDefaultSchema("WORKMANAGEMENT")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -40,12 +41,9 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_WORKMANAGEMENT_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "WORKMANAGEMENT");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -85,12 +83,9 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_WORKMANAGEMENT_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "WORKMANAGEMENT");
                 });
 
             modelBuilder.Entity("WorkManagement.Domain.Entities.WorkItem", b =>
@@ -187,7 +182,7 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("OwnerEntityTypeKey", "OwnerEntityId");
 
-                    b.ToTable("WORK_ITEMS");
+                    b.ToTable("WORK_ITEMS", "WORKMANAGEMENT");
                 });
 #pragma warning restore 612, 618
         }

@@ -45,8 +45,8 @@ public sealed class HrmsPostgreSqlMigrationAcceptanceTests
         await context.Database.MigrateAsync();
 
         var appliedMigrations = await context.Database.GetAppliedMigrationsAsync();
-        Assert.Contains("20261022161106_RemoveExcludedOutboxFromHrmsSnapshot", appliedMigrations);
-        Assert.Contains("20261022161318_CreateHrmsOutboxInboxTables", appliedMigrations);
+        Assert.Contains(appliedMigrations, migration =>
+            migration.EndsWith("_Initial", StringComparison.Ordinal));
         Assert.Equal(0, await context.OutboxMessages.AsNoTracking().CountAsync());
         Assert.Equal(0, await context.InboxMessages.AsNoTracking().CountAsync());
 

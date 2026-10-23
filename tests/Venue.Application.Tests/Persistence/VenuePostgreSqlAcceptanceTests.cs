@@ -1093,9 +1093,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
             {
                 context.SchedulableResources.Add(resource);
                 await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
-                Assert.Empty(await context.OutboxMessages.AsNoTracking()
-                    .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
-                    .ToListAsync());
+                Assert.Empty(await AuditMessagesForEntity(context, resourceId).ToListAsync());
                 var failedAttemptMessage = Assert.Single(context.OutboxMessages.Local);
                 var failedAttemptEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
                     failedAttemptMessage.Content,
@@ -1110,10 +1108,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
             await using var verification = CreateContext(connectionString, tenantId, actorId);
             Assert.Equal("synthetic retry final value", (await verification.SchedulableResources.AsNoTracking()
                 .SingleAsync(row => row.Id == resourceId)).Name);
-            var message = await verification.OutboxMessages.AsNoTracking()
-                .SingleAsync(row =>
-                    row.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                    row.Content.Contains(resourceId.ToString()));
+            var message = await AuditMessagesForEntity(verification, resourceId).SingleAsync();
             var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions);
             Assert.NotNull(auditEvent);
             Assert.Equal(failedAttemptEventId, message.Id);
@@ -1188,7 +1183,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .AnyAsync(row => row.TenantId == tenantId && row.Id == retriedResource.Id));
 
             var messages = await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                    (message.Content.Contains($"\"entityId\":\"{committedResource.Id:D}\"") ||
+                     message.Content.Contains($"\"entityId\":\"{retriedResource.Id:D}\"")))
                 .ToListAsync();
             Assert.Equal(2, messages.Count);
             var payloads = messages
@@ -1236,14 +1233,11 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 {
                     context.SchedulableResources.Add(committedResource);
                     await context.SaveChangesAsync();
-                    Assert.Single(await context.OutboxMessages.AsNoTracking()
-                        .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
-                        .ToListAsync());
+                    Assert.Single(await AuditMessagesForEntity(context, committedResource.Id).ToListAsync());
 
                     committedResource.Name = "Synthetic transaction audit committed update";
                     await context.SaveChangesAsync();
-                    Assert.Equal(2, await context.OutboxMessages.AsNoTracking()
-                        .CountAsync(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName));
+                    Assert.Equal(2, await AuditMessagesForEntity(context, committedResource.Id).CountAsync());
 
                     await transaction.CommitAsync();
                 }
@@ -1261,9 +1255,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
             Assert.False(await verification.SchedulableResources.IgnoreQueryFilters()
                 .AnyAsync(row => row.TenantId == tenantId && row.Id == rolledBackResource.Id));
-            var committedAuditMessages = await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+            var committedAuditMessages = await AuditMessagesForEntity(verification, committedResource.Id)
                 .ToListAsync();
+            Assert.Empty(await AuditMessagesForEntity(verification, rolledBackResource.Id).ToListAsync());
             Assert.Equal(2, committedAuditMessages.Count);
             var auditPayloads = committedAuditMessages
                 .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
@@ -1469,6 +1463,12 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .ExecuteDeleteAsync();
         }
     }
+
+    private static IQueryable<OutboxMessage> AuditMessagesForEntity(VenueDbContext context, Guid entityId) =>
+        context.OutboxMessages.AsNoTracking()
+            .Where(message =>
+                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
+                message.Content.Contains($"\"entityId\":\"{entityId:D}\""));
 
     private static SchedulableResource NewResource(Guid tenantId) => new()
     {

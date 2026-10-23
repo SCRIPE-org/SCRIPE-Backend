@@ -32,6 +32,7 @@ public sealed class VenuePostgreSqlReservationChangeAcceptanceTests
     private const string ConnectionVariable = "SCRIPE_VENUE_POSTGRESQL_TEST";
     private const string ApprovedDevelopmentHostVariable = "SCRIPE_VENUE_POSTGRESQL_APPROVED_TEST_HOST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_VENUE_TEST";
+    private const string ApprovedAllModulesDatabase = "SCRIPE_SHARED_SF_ALLMODULES_20261023_TEST";
     private const string ReservationToken = "venue-postgresql-reschedule-reservation";
     private const string ResourceToken = "venue-postgresql-reschedule-resource";
     private const string OperationName = "ResourceSchedulingBooking.RescheduleReservation";
@@ -218,7 +219,7 @@ public sealed class VenuePostgreSqlReservationChangeAcceptanceTests
 
             var reservationAudit = await verification.OutboxMessages.IgnoreQueryFilters().AsNoTracking()
                 .Where(row => row.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                              row.Content.Contains(reservationId.ToString("D")))
+                              row.Content.Contains($"\"entityId\":\"{reservationId:D}\""))
                 .ToListAsync();
             Assert.Single(reservationAudit);
         }
@@ -267,7 +268,9 @@ public sealed class VenuePostgreSqlReservationChangeAcceptanceTests
         var approvedHost = Environment.GetEnvironmentVariable(ApprovedDevelopmentHostVariable);
         var isAllowlistedHost = !string.IsNullOrWhiteSpace(approvedHost) &&
             string.Equals(builder.Host, approvedHost, StringComparison.OrdinalIgnoreCase);
-        if ((!isLoopback && !isAllowlistedHost) || !string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal))
+        var isApprovedScratch = string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal)
+            || string.Equals(builder.Database, ApprovedAllModulesDatabase, StringComparison.Ordinal);
+        if ((!isLoopback && !isAllowlistedHost) || !isApprovedScratch)
             throw new InvalidOperationException("Venue acceptance requires the exact approved scratch database on loopback or an explicitly allowlisted development host.");
 
         return connectionString;

@@ -43,10 +43,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_customfields_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "customfields", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "customfields");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -88,10 +85,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_customfields_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "customfields", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "customfields");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomField", b =>

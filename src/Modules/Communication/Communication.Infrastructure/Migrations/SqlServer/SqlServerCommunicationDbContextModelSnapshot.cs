@@ -560,6 +560,11 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("RecipientType");
 
+                    b.Property<DateTime?>("RetryClaimedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("RetryClaimedAt");
+
                     b.Property<int>("RetryCount")
                         .HasColumnType("int")
                         .HasColumnName("RetryCount");
@@ -606,6 +611,9 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                         .HasColumnName("To");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Status", "RetryClaimedAt", "CreatedAt", "Id")
+                        .HasDatabaseName("IX_CommEmail_RetryLease");
 
                     b.ToTable("SentEmailLogs", "communication");
                 });

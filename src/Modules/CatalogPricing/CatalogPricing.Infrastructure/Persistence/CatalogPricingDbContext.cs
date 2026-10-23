@@ -12,6 +12,8 @@ namespace CatalogPricing.Infrastructure.Persistence;
 /// </summary>
 public abstract class CatalogPricingDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public CatalogPricingDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,

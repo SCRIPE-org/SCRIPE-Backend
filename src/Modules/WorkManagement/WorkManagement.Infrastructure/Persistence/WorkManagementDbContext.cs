@@ -12,6 +12,8 @@ namespace WorkManagement.Infrastructure.Persistence;
 /// /// </summary>
 public abstract class WorkManagementDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public WorkManagementDbContext(
     DbContextOptions options,
     DatabaseOptions databaseOptions,

@@ -12,6 +12,8 @@ namespace CustomFields.Infrastructure.Persistence;
 /// /// </summary>
 public abstract class CustomFieldsDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public CustomFieldsDbContext(
     DbContextOptions options,
     DatabaseOptions databaseOptions,

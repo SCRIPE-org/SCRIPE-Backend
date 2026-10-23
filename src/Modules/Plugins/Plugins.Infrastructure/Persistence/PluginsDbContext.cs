@@ -11,6 +11,8 @@ namespace Plugins.Infrastructure.Persistence;
 /// </summary>
 public abstract class PluginsDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     protected PluginsDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,

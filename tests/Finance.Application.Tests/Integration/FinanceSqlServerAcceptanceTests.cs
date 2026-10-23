@@ -37,6 +37,7 @@ public sealed class FinanceSqlServerAcceptanceTests
     [
         "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_STAGE227_TEST",
         "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_STAGE231_TEST",
+        "SCRIPE_SHARED_SF_FINANCE_SQLSERVER_ACCEPTANCE_20261023_TEST",
     ];
 
     [SqlServerScratchFact]

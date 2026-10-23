@@ -43,10 +43,7 @@ namespace Marketplace.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_marketplace_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "marketplace", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "marketplace");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -88,10 +85,7 @@ namespace Marketplace.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_marketplace_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "marketplace", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "marketplace");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppCategory", b =>
@@ -1049,7 +1043,9 @@ namespace Marketplace.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DeveloperProfileId");
+                    b.HasIndex("DeveloperProfileId", "PeriodStart", "PeriodEnd", "Currency")
+                        .IsUnique()
+                        .HasDatabaseName("IX_DeveloperPayouts_Profile_Period_Currency");
 
                     b.ToTable("developer_payouts", "marketplace");
                 });

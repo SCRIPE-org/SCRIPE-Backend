@@ -12,6 +12,8 @@ namespace Marketplace.Infrastructure.Persistence;
 /// </summary>
 public abstract class MarketplaceDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     /// <summary>
     /// Initializes the Marketplace DbContext with provider-specific options,
     /// database configuration, and optional current user for audit fields.

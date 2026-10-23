@@ -12,6 +12,8 @@ namespace Media.Infrastructure.Persistence;
 /// </summary>
 public abstract class MediaDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     protected MediaDbContext(
         DbContextOptions options,
         DbContextOptions<MediaDbContext> genericOptions,

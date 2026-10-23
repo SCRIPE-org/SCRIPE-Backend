@@ -43,10 +43,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_media_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "media", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "media");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -88,10 +85,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_media_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "media", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "media");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaAccessGrant", b =>

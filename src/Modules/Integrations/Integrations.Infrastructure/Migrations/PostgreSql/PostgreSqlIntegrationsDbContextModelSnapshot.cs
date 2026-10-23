@@ -270,10 +270,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_integrations_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "integrations", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "integrations");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -315,10 +312,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_integrations_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "integrations", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "integrations");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKey", b =>
@@ -432,8 +426,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
+                        .HasColumnType("text")
                         .HasColumnName("scopes");
 
                     b.Property<Guid>("TenantId")
@@ -576,8 +569,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("NewScopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
+                        .HasColumnType("text")
                         .HasColumnName("new_scopes");
 
                     b.Property<string>("Notes")
@@ -587,8 +579,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("PreviousScopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
+                        .HasColumnType("text")
                         .HasColumnName("previous_scopes");
 
                     b.HasKey("Id");

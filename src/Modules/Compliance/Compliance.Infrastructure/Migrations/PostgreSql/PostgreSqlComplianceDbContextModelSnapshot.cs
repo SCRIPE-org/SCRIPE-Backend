@@ -1097,10 +1097,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_compliance_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", "compliance", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("inbox_messages", "compliance");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -1142,10 +1139,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_compliance_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", "compliance", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("outbox_messages", "compliance");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ComplianceReport", b =>

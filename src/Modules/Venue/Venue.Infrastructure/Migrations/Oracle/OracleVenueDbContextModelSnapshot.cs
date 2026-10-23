@@ -147,8 +147,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<int>("Status")
@@ -250,8 +249,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<int>("Source")
@@ -351,8 +349,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<string>("StartLocal")
@@ -440,8 +437,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<DateTime>("StartUtc")
@@ -541,8 +537,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<int>("Status")
@@ -648,8 +643,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<Guid?>("TenantId")
@@ -727,8 +721,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<Guid?>("TenantId")
@@ -821,8 +814,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<Guid?>("TenantId")
@@ -919,8 +911,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<Guid?>("TenantId")
@@ -1286,8 +1277,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<DateTime>("StartUtc")
@@ -1407,8 +1397,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<int>("Status")
@@ -1495,8 +1484,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
+                        .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                     b.Property<Guid?>("TenantId")
@@ -1879,8 +1867,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                             b1.Property<byte[]>("RowVersion")
                                 .IsConcurrencyToken()
                                 .IsRequired()
-                                .ValueGeneratedOnAddOrUpdate()
-                                .HasColumnType("RAW(8)")
+                                .HasColumnType("RAW(2000)")
                                 .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                             b1.HasKey("Id");
@@ -1921,8 +1908,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
                             b1.Property<byte[]>("RowVersion")
                                 .IsConcurrencyToken()
                                 .IsRequired()
-                                .ValueGeneratedOnAddOrUpdate()
-                                .HasColumnType("RAW(8)")
+                                .HasColumnType("RAW(2000)")
                                 .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                             b1.Property<int>("SetupBufferMinutes")

@@ -484,14 +484,43 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     // ─── INotificationDbContext Query Methods ───────────────────
 
     /// <inheritdoc />
-    public async Task<List<Guid>> GetUserIdsByRoleAsync(Guid roleId, CancellationToken ct = default)
+    public async Task<List<Guid>> GetUserIdsByRoleAsync(
+        Guid roleId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        return await AdminRoles
-            .Where(ar => ar.RoleId == roleId)
-            .Select(ar => ar.AdminId)
+        return await (
+            from assignment in AdminRoles.IgnoreQueryFilters().AsNoTracking()
+            join admin in Admins.IgnoreQueryFilters().AsNoTracking()
+                on assignment.AdminId equals admin.Id
+            join role in Roles.IgnoreQueryFilters().AsNoTracking()
+                on assignment.RoleId equals role.Id
+            where assignment.RoleId == roleId
+                && !assignment.IsDeleted
+                && !admin.IsDeleted
+                && admin.TenantId == tenantId
+                && !role.IsDeleted
+                && (role.TenantId == null || role.TenantId == tenantId)
+                && (assignment.TenantId == null || assignment.TenantId == tenantId)
+            select admin.Id
+        )
             .Distinct()
             .ToListAsync(ct);
     }
+
+    /// <inheritdoc />
+    public Task<bool> IsRecipientInTenantScopeAsync(
+        Guid recipientId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    ) => Admins
+        .IgnoreQueryFilters()
+        .AsNoTracking()
+        .AnyAsync(
+            admin => admin.Id == recipientId && !admin.IsDeleted && admin.TenantId == tenantId,
+            ct
+        );
 
     /// <inheritdoc />
     public async Task<List<Guid>> GetUserIdsByTenantAsync(
@@ -500,6 +529,8 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     )
     {
         return await Admins
+            .IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(a => a.TenantId == tenantId && !a.IsDeleted)
             .Select(a => a.Id)
             .ToListAsync(ct);
@@ -508,7 +539,12 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     /// <inheritdoc />
     public async Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default)
     {
-        return await Admins.Where(a => !a.IsDeleted).Select(a => a.Id).ToListAsync(ct);
+        return await Admins
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => !a.IsDeleted)
+            .Select(a => a.Id)
+            .ToListAsync(ct);
     }
 
     private void ApplyProviderSpecificIndexFilters(ModelBuilder modelBuilder)

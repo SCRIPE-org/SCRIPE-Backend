@@ -13,6 +13,8 @@ namespace Entitlements.Infrastructure.Persistence;
 /// </summary>
 public abstract class EntitlementsDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public EntitlementsDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,

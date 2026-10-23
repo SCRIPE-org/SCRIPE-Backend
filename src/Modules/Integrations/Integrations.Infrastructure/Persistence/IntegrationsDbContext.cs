@@ -12,6 +12,8 @@ namespace Integrations.Infrastructure.Persistence;
 /// </summary>
 public abstract class IntegrationsDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     protected IntegrationsDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,

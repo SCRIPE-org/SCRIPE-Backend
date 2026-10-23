@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<Core.Domain.Abstractions.IMessageTemplateRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateRepository>();
         services.AddScoped<Communication.Domain.Interfaces.IMessageTemplateVersionRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateVersionRepository>();
         services.AddScoped<Core.Domain.Abstractions.ISentEmailLogRepository, Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository>();
+        services.AddScoped<Communication.Domain.Interfaces.ICommunicationEmailRetryRepository, Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository>();
         services.AddScoped<Communication.Domain.Interfaces.ISentSmsLogRepository, Communication.Infrastructure.Persistence.Repositories.SentSmsLogRepository>();
         services.AddScoped<Communication.Domain.Interfaces.IChannelConfigurationRepository, Communication.Infrastructure.Persistence.Repositories.ChannelConfigurationRepository>();
         services.AddScoped<Communication.Domain.Interfaces.IDeliveryAttemptRepository, Communication.Infrastructure.Persistence.Repositories.DeliveryAttemptRepository>();

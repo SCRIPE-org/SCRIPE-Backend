@@ -154,7 +154,7 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
                 CreateVenueContext(venueConnectionString, tenantId, actorId, interceptors));
     }
 
-    [ApiPostgreSqlScratchFact]
+    [VenueSqlServerScratchFact]
     public async Task Venue_change_flows_through_its_sqlserver_outbox_to_central_audit_and_redelivers_once()
     {
         var venueConnectionString = RequireVenueSqlServerScratchConnection();
@@ -227,7 +227,10 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
 
             await using var apiPublisherScope = Factory.Services.CreateAsyncScope();
             var apiPublisher = apiPublisherScope.ServiceProvider.GetRequiredService<IDomainEventPublisher>();
-            var failOnceAfterCommitPublisher = new FailOnceAfterCommitDomainEventPublisher(apiPublisher, sensitiveSentinel);
+            var failOnceAfterCommitPublisher = new FailOnceAfterCommitDomainEventPublisher(
+                apiPublisher,
+                auditEventId,
+                sensitiveSentinel);
             var processorServices = new ServiceCollection();
             processorServices.AddSingleton<IDistributedLock>(
                 new Core.Infrastructure.Locking.InMemoryDistributedLock(
@@ -403,12 +406,8 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
         Guid actorId,
         params IInterceptor[] interceptors)
     {
-        var venueConnectionString = new NpgsqlConnectionStringBuilder(connectionString)
-        {
-            SearchPath = "venue,public",
-        }.ConnectionString;
         var options = new DbContextOptionsBuilder<PostgreSqlVenueDbContext>()
-            .UseNpgsql(venueConnectionString, provider =>
+            .UseNpgsql(connectionString, provider =>
                 provider.MigrationsAssembly(typeof(PostgreSqlVenueDbContext).Assembly.GetName().Name));
         if (interceptors.Length > 0)
         {
@@ -423,7 +422,7 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
         {
             Mode = "Multi",
             Provider = "PostgreSql",
-            ConnectionString = venueConnectionString,
+            ConnectionString = connectionString,
             EnableRetryOnFailure = false,
         }, currentUser);
     }
@@ -655,12 +654,8 @@ public sealed class IdentityPostgreSqlOutboxMigrationCollection;
 [Collection("Identity PostgreSQL outbox migration")]
 public sealed class IdentityPostgreSqlOutboxMigrationTests
 {
-    private const string PreviousMigration = "20261016142645_AddSchemaPartitioning";
-    private const string OutboxEventType = "Synthetic.LegacyEvent";
-    private const string InboxHandlerName = "Synthetic.LegacyHandler";
-
     [ApiPostgreSqlScratchFact]
-    public async Task Schema_partitioning_preserves_legacy_outbox_and_inbox_rows()
+    public async Task Initial_migration_creates_identity_owned_outbox_and_inbox_tables()
     {
         var connectionString = RequireApprovedScratchConnection();
         var outboxId = Guid.NewGuid();
@@ -668,76 +663,52 @@ public sealed class IdentityPostgreSqlOutboxMigrationTests
         var occurredOn = DateTime.UtcNow;
 
         await using var context = CreateContext(connectionString);
-        var migrator = context.Database.GetService<IMigrator>();
+        await context.Database.MigrateAsync();
 
-        // Rewind only the latest additive migration in the explicitly guarded local scratch database.
-        // This recreates the historical public-schema state without dropping the database or data.
-        await migrator.MigrateAsync(PreviousMigration);
+        Assert.Equal("identity", context.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema());
+        Assert.Equal("identity", context.Model.FindEntityType(typeof(InboxMessage))?.GetSchema());
 
         try
         {
-            // Simulate an earlier application start that provisioned empty destination tables before
-            // the migration ran. The upgrade must merge into these tables instead of hiding history.
-            await context.Database.ExecuteSqlRawAsync("""
-                CREATE TABLE identity.outbox_messages (
-                    id uuid NOT NULL PRIMARY KEY,
-                    type character varying(500) NOT NULL,
-                    content text NOT NULL,
-                    occurred_on timestamp with time zone NOT NULL,
-                    processed_on timestamp with time zone NULL,
-                    retry_count integer NOT NULL DEFAULT 0,
-                    error text NULL);
-                CREATE INDEX "IX_identity_OutboxMessages_ProcessedOn"
-                    ON identity.outbox_messages (processed_on);
-                CREATE TABLE identity.inbox_messages (
-                    event_id uuid NOT NULL,
-                    handler_name character varying(500) NOT NULL,
-                    processed_on timestamp with time zone NOT NULL,
-                    CONSTRAINT "PK_identity_InboxMessages" PRIMARY KEY (event_id, handler_name));
-                CREATE INDEX "IX_identity_InboxMessages_ProcessedOn"
-                    ON identity.inbox_messages (processed_on);
-                """);
-
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO public.outbox_messages
-                    (id, type, content, occurred_on, processed_on, retry_count, error)
-                VALUES ({outboxId}, {OutboxEventType}, {"{}"}, {occurredOn}, {(DateTime?)null}, {0}, {(string?)null});
-                """);
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO public.inbox_messages (event_id, handler_name, processed_on)
-                VALUES ({inboxEventId}, {InboxHandlerName}, {occurredOn});
-                """);
-
-            await migrator.MigrateAsync();
+            context.OutboxMessages.Add(new OutboxMessage
+            {
+                Id = outboxId,
+                Type = "Synthetic.InitialMigrationAcceptance",
+                Content = "{}",
+                OccurredOn = occurredOn,
+            });
+            context.InboxMessages.Add(new InboxMessage
+            {
+                EventId = inboxEventId,
+                HandlerName = "Synthetic.InitialMigrationAcceptance",
+                ProcessedOn = occurredOn,
+            });
+            await context.SaveChangesAsync();
 
             var outbox = await context.OutboxMessages.AsNoTracking().SingleAsync(message => message.Id == outboxId);
             var inbox = await context.InboxMessages.AsNoTracking().SingleAsync(message =>
-                message.EventId == inboxEventId && message.HandlerName == InboxHandlerName);
-            Assert.Equal(OutboxEventType, outbox.Type);
+                message.EventId == inboxEventId && message.HandlerName == "Synthetic.InitialMigrationAcceptance");
+            Assert.Equal("Synthetic.InitialMigrationAcceptance", outbox.Type);
             Assert.Null(outbox.ProcessedOn);
             Assert.Equal(inboxEventId, inbox.EventId);
-
-            var legacyTablesRemain = await context.Database.SqlQueryRaw<bool>("""
-                SELECT to_regclass('public.outbox_messages') IS NOT NULL
-                    OR to_regclass('public.inbox_messages') IS NOT NULL AS "Value"
-                """).SingleAsync();
-            Assert.False(legacyTablesRemain);
         }
         finally
         {
-            // Return the shared scratch schema to the current migration and remove only this fact's rows.
-            await migrator.MigrateAsync();
-            await context.Database.ExecuteSqlInterpolatedAsync(
-                $"DELETE FROM identity.outbox_messages WHERE id = {outboxId};");
-            await context.Database.ExecuteSqlInterpolatedAsync(
-                $"DELETE FROM identity.inbox_messages WHERE event_id = {inboxEventId} AND handler_name = {InboxHandlerName};");
+            await context.OutboxMessages.Where(message => message.Id == outboxId).ExecuteDeleteAsync();
+            await context.InboxMessages.Where(message =>
+                message.EventId == inboxEventId && message.HandlerName == "Synthetic.InitialMigrationAcceptance")
+                .ExecuteDeleteAsync();
         }
     }
 
     internal static PostgreSqlIdentityDbContext CreateContext(string connectionString, string mode = "Multi")
     {
+        var moduleConnectionString = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            SearchPath = "identity,public",
+        }.ConnectionString;
         var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
-            .UseNpgsql(connectionString, provider =>
+            .UseNpgsql(moduleConnectionString, provider =>
                 provider.MigrationsAssembly(typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name))
             .Options;
 
@@ -946,9 +917,21 @@ public sealed class ApiPostgreSqlScratchFactAttribute : FactAttribute
     }
 }
 
+public sealed class VenueSqlServerScratchFactAttribute : FactAttribute
+{
+    public VenueSqlServerScratchFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SCRIPE_VENUE_SQLSERVER_TEST")))
+        {
+            Skip = "Requires the explicitly configured disposable Venue SQL Server LocalDB scratch database.";
+        }
+    }
+}
+
 /// <summary>Simulates a lost publish acknowledgment after the receiver's database commit.</summary>
 internal sealed class FailOnceAfterCommitDomainEventPublisher(
     IDomainEventPublisher inner,
+    Guid targetEventId,
     string sensitiveSentinel)
     : IDomainEventPublisher
 {
@@ -958,7 +941,9 @@ internal sealed class FailOnceAfterCommitDomainEventPublisher(
         where TEvent : IDomainEvent
     {
         await inner.PublishAsync(domainEvent, ct);
-        if (Interlocked.Exchange(ref _shouldFail, 0) == 1)
+        if (domainEvent is EntityChangeAuditCommittedEvent auditEvent &&
+            auditEvent.EventId == targetEventId &&
+            Interlocked.Exchange(ref _shouldFail, 0) == 1)
         {
             throw new TimeoutException($"Synthetic acknowledgment loss {sensitiveSentinel} after central audit commit.");
         }

@@ -12,6 +12,8 @@ namespace PartyKernel.Infrastructure.Persistence;
 /// /// </summary>
 public abstract class PartyKernelDbContext : BaseDbContext
 {
+    protected override bool IncludeOutboxInMigrations => true;
+
     public PartyKernelDbContext(
     DbContextOptions options,
     DatabaseOptions databaseOptions,

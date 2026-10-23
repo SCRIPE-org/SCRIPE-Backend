@@ -17,6 +17,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("CATALOGPRICING")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -106,7 +107,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CATALOG_ITEMS");
+                    b.ToTable("CATALOG_ITEMS", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.CustomerAgreementRate", b =>
@@ -201,7 +202,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "PartyId", "OfferingId");
 
-                    b.ToTable("CUSTOMER_AGREEMENT_RATES");
+                    b.ToTable("CUSTOMER_AGREEMENT_RATES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.DiscountRule", b =>
@@ -301,7 +302,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "OfferingId", "Priority");
 
-                    b.ToTable("DISCOUNT_RULES");
+                    b.ToTable("DISCOUNT_RULES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.Offering", b =>
@@ -408,7 +409,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "TaxCategoryId");
 
-                    b.ToTable("OFFERINGS");
+                    b.ToTable("OFFERINGS", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceBook", b =>
@@ -497,7 +498,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("PRICE_BOOKS");
+                    b.ToTable("PRICE_BOOKS", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceBookVersion", b =>
@@ -591,7 +592,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PriceBookId", "Status", "EffectiveFromUtc", "EffectiveToUtc");
 
-                    b.ToTable("PRICE_BOOK_VERSIONS");
+                    b.ToTable("PRICE_BOOK_VERSIONS", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceEntry", b =>
@@ -678,7 +679,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("PRICE_ENTRIES");
+                    b.ToTable("PRICE_ENTRIES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuote", b =>
@@ -824,7 +825,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
-                    b.ToTable("PRICE_QUOTES");
+                    b.ToTable("PRICE_QUOTES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuoteLine", b =>
@@ -904,7 +905,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PriceQuoteId", "SortOrder");
 
-                    b.ToTable("PRICE_QUOTE_LINES");
+                    b.ToTable("PRICE_QUOTE_LINES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuoteOverride", b =>
@@ -1008,7 +1009,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("PRICE_QUOTE_OVERRIDES");
+                    b.ToTable("PRICE_QUOTE_OVERRIDES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshot", b =>
@@ -1159,7 +1160,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ReservationId", "Status");
 
-                    b.ToTable("PRICE_SNAPSHOTS");
+                    b.ToTable("PRICE_SNAPSHOTS", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshotLine", b =>
@@ -1240,7 +1241,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.HasIndex("PriceSnapshotId", "SortOrder")
                         .IsUnique();
 
-                    b.ToTable("PRICE_SNAPSHOT_LINES");
+                    b.ToTable("PRICE_SNAPSHOT_LINES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PricingRule", b =>
@@ -1342,7 +1343,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "OfferingId", "Priority");
 
-                    b.ToTable("PRICING_RULES");
+                    b.ToTable("PRICING_RULES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.ResourceRentalOffering", b =>
@@ -1440,7 +1441,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "PriceBookId");
 
-                    b.ToTable("RESOURCE_RENTAL_OFFERINGS");
+                    b.ToTable("RESOURCE_RENTAL_OFFERINGS", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.TaxCategory", b =>
@@ -1524,7 +1525,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("TAX_CATEGORIES");
+                    b.ToTable("TAX_CATEGORIES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -1545,12 +1546,9 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_CATALOGPRICING_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("INBOX_MESSAGES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
@@ -1590,12 +1588,9 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_CATALOGPRICING_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.ToTable("OUTBOX_MESSAGES", "CATALOGPRICING");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.CustomerAgreementRate", b =>

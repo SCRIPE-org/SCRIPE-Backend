@@ -559,6 +559,11 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("recipient_type");
 
+                    b.Property<DateTime?>("RetryClaimedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retry_claimed_at");
+
                     b.Property<int>("RetryCount")
                         .HasColumnType("integer")
                         .HasColumnName("retry_count");
@@ -605,6 +610,9 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("to");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Status", "RetryClaimedAt", "CreatedAt", "Id")
+                        .HasDatabaseName("IX_CommEmail_RetryLease");
 
                     b.ToTable("sent_email_logs", "communication");
                 });
