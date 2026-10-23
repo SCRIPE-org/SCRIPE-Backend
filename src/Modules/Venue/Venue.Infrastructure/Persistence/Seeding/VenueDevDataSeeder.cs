@@ -1049,7 +1049,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             // 1. Live Active In-Progress Match (CheckedIn right now!)
             await SeedReservationAsync(
                 context, DevSeedConstants.AhlyTenantId, "RES-AHLY-1001",
-                ahlyPitch.Id, today.AddHours(now.Hour - 1), today.AddHours(now.Hour + 1),
+                ahlyPitch.Id, now.AddMinutes(-35), now.AddMinutes(55),
                 DevSeedConstants.CoachTarekPartyId, DevSeedConstants.CoachTarekPartyId, DevSeedConstants.CoachTarekPartyId,
                 ReservationStatus.CheckedIn, ct
             );
@@ -1152,6 +1152,16 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         // ─────────────────────────────────────────────────────────────────────
         if (resources.TryGetValue("CITY-P1", out var cityPitch))
         {
+            // 9a. Live Active Match (CheckedIn right now!)
+            await SeedReservationAsync(
+                context, DevSeedConstants.CityTenantId, "RES-CITY-2000",
+                cityPitch.Id, now.AddMinutes(-35), now.AddMinutes(55),
+                new Guid("7b8c9d0e-1f26-4122-9334-f2a3b4c5d6e7"), // Haaland
+                new Guid("8c9d0e1f-2a37-4233-8445-a3b4c5d6e7f8"), // Pep
+                new Guid("1f2a3b4c-5d60-4566-9778-d6e7f8a9b0c1"), // Etihad
+                ReservationStatus.CheckedIn, ct
+            );
+
             // 9. Confirmed First Team Tactical Training
             await SeedReservationAsync(
                 context, DevSeedConstants.CityTenantId, "RES-CITY-2001",
@@ -1227,7 +1237,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             // 13. Live In-Progress Exhibition Match (CheckedIn right now!)
             await SeedReservationAsync(
                 context, DevSeedConstants.FalconTenantId, "RES-FALCON-3001",
-                falconCenterCourt.Id, today.AddHours(now.Hour - 1), today.AddHours(now.Hour + 1),
+                falconCenterCourt.Id, now.AddMinutes(-35), now.AddMinutes(55),
                 new Guid("3b4c5d6e-7f82-4788-9990-f8a9b0c1d2e3"), // Belasteguín
                 new Guid("2a3b4c5d-6e71-4677-8889-e7f8a9b0c1d2"), // Rashid Al-Nuaimi
                 new Guid("2a3b4c5d-6e71-4677-8889-e7f8a9b0c1d2"),
@@ -1306,7 +1316,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             // 18. Live Morning Swim (CheckedIn right now!)
             await SeedReservationAsync(
                 context, DevSeedConstants.ApexTenantId, "RES-APEX-4001",
-                apexLanes.Id, today.AddHours(now.Hour - 1), today.AddHours(now.Hour + 1),
+                apexLanes.Id, now.AddMinutes(-35), now.AddMinutes(55),
                 new Guid("9b0c1d2e-3f48-4344-9556-f4a5b6c7d8e9"), // Michael Foster
                 new Guid("8a9b0c1d-2e37-4233-8445-e3f4a5b6c7d8"), // Coach Bob
                 new Guid("3f4a5b6c-7d82-4788-9990-d8e9f0a1b2c3"), // Speedo
@@ -1337,6 +1347,16 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         // ─────────────────────────────────────────────────────────────────────
         if (resources.TryGetValue("COMM-PITCH", out var commPitch))
         {
+            // 21a. Live Community Championship Match (CheckedIn right now!)
+            await SeedReservationAsync(
+                context, DevSeedConstants.CommunityTenantId, "RES-COMM-5000",
+                commPitch.Id, now.AddMinutes(-35), now.AddMinutes(55),
+                new Guid("5b6c7d8e-9f04-4900-9112-f0a1b2c3d4e5"), // Mostafa Gamal
+                new Guid("4a5b6c7d-8e93-4899-8001-e9f0a1b2c3d4"), // El-Hadary
+                new Guid("8e9f0a1b-2c37-4233-8445-c3d4e5f6a7b8"), // Foundation
+                ReservationStatus.CheckedIn, ct
+            );
+
             // 21. Confirmed Community Match
             await SeedReservationAsync(
                 context, DevSeedConstants.CommunityTenantId, "RES-COMM-5001",
@@ -1412,8 +1432,15 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        if (await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == resNumber, ct))
+        var existing = await context.Reservations.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.ReservationNumber == resNumber, ct);
+        if (existing != null)
         {
+            existing.RequestedStartUtc = startUtc;
+            existing.RequestedEndUtc = endUtc;
+            if (targetStatus == ReservationStatus.CheckedIn && existing.Status != ReservationStatus.CheckedIn)
+            {
+                existing.TransitionTo(ReservationStatus.CheckedIn);
+            }
             return;
         }
 
@@ -1479,10 +1506,13 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        var existingNumbers = (await context.Reservations.IgnoreQueryFilters()
-            .Select(r => r.ReservationNumber)
-            .ToListAsync(ct))
-            .ToHashSet();
+        var existingReservations = await context.Reservations.IgnoreQueryFilters()
+            .Where(r => r.ReservationNumber.StartsWith("RES-"))
+            .ToDictionaryAsync(r => r.ReservationNumber, ct);
+
+        var existingHolds = await context.BookingHolds.IgnoreQueryFilters()
+            .Where(h => h.IdempotencyKey != null && h.IdempotencyKey.StartsWith("hold-"))
+            .ToDictionaryAsync(h => h.IdempotencyKey!, ct);
 
         var now = DateTime.UtcNow;
         var today = now.Date;
@@ -1495,22 +1525,23 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         {
             resourceIndex++;
             var tenantId = resource.TenantId ?? DevSeedConstants.AhlyTenantId;
+            bool isLiveInUse = (resourceIndex % 5) != 0;
 
             // Generate 50 slots per resource across lifecycles:
             // 0..24: Past Completed (25 slots)
             // 25..28: Past Cancelled (4 slots)
             // 29..30: Past Rejected (2 slots)
-            // 31..32: Today live in-progress / CheckedIn (2 slots)
-            // 33..36: Today Confirmed upcoming (4 slots)
-            // 37..38: Today Held with 15-min countdown (2 slots)
+            // 31: Today live in-progress (CheckedIn on ~80% of courts) or active hold (Held)
+            // 32..34: Today Confirmed upcoming non-overlapping
+            // 35..36: Today Past completed earlier today
+            // 37: Today Held with 15-min countdown
+            // 38: Today Late night Confirmed
             // 39..45: Future Confirmed days 1-7 (7 slots)
             // 46..49: Future Requested days 8-12 (4 slots)
 
             for (int slot = 0; slot < 50; slot++)
             {
                 var resNumber = $"RES-{resCode}-{slot + 1:D3}";
-                if (existingNumbers.Contains(resNumber))
-                    continue;
 
                 DateTime startUtc;
                 DateTime endUtc;
@@ -1540,33 +1571,64 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                 }
                 else if (slot == 31)
                 {
-                    startUtc = today.AddHours(now.Hour > 0 ? now.Hour - 1 : 0);
-                    endUtc = startUtc.AddHours(2);
-                    status = ReservationStatus.CheckedIn;
+                    if (isLiveInUse)
+                    {
+                        startUtc = now.AddMinutes(-35);
+                        endUtc = now.AddMinutes(55);
+                        status = ReservationStatus.CheckedIn;
+                    }
+                    else
+                    {
+                        startUtc = now.AddMinutes(10);
+                        endUtc = now.AddMinutes(100);
+                        status = ReservationStatus.Held;
+                    }
                 }
                 else if (slot == 32)
                 {
-                    startUtc = today.AddHours(now.Hour).AddMinutes(-30);
-                    endUtc = startUtc.AddHours(1.5);
-                    status = ReservationStatus.CheckedIn;
-                }
-                else if (slot >= 33 && slot <= 36)
-                {
-                    int offset = (slot - 32) * 2;
-                    startUtc = today.AddHours(Math.Min(22, now.Hour + offset));
-                    endUtc = startUtc.AddHours(1.5);
+                    startUtc = now.AddMinutes(60);
+                    endUtc = now.AddMinutes(150);
                     status = ReservationStatus.Confirmed;
                 }
-                else if (slot == 37 || slot == 38)
+                else if (slot == 33)
                 {
-                    int offset = 2 + (slot - 37) * 2;
-                    startUtc = today.AddHours(Math.Min(23, now.Hour + offset));
-                    endUtc = startUtc.AddHours(1);
+                    startUtc = now.AddMinutes(155);
+                    endUtc = now.AddMinutes(245);
+                    status = ReservationStatus.Confirmed;
+                }
+                else if (slot == 34)
+                {
+                    startUtc = now.AddMinutes(250);
+                    endUtc = now.AddMinutes(340);
+                    status = ReservationStatus.Confirmed;
+                }
+                else if (slot == 35)
+                {
+                    startUtc = now.AddMinutes(-180);
+                    endUtc = now.AddMinutes(-90);
+                    status = ReservationStatus.Completed;
+                }
+                else if (slot == 36)
+                {
+                    startUtc = now.AddMinutes(-300);
+                    endUtc = now.AddMinutes(-200);
+                    status = ReservationStatus.Completed;
+                }
+                else if (slot == 37)
+                {
+                    startUtc = now.AddMinutes(345);
+                    endUtc = now.AddMinutes(435);
                     status = ReservationStatus.Held;
+                }
+                else if (slot == 38)
+                {
+                    startUtc = now.AddMinutes(440);
+                    endUtc = now.AddMinutes(530);
+                    status = ReservationStatus.Confirmed;
                 }
                 else if (slot >= 39 && slot <= 45)
                 {
-                    int dayOffset = (slot - 39) + 1;
+                    int dayOffset = (slot - 38);
                     int startHour = 9 + ((slot * 2) % 11);
                     startUtc = today.AddDays(dayOffset).AddHours(startHour);
                     endUtc = startUtc.AddHours(2);
@@ -1574,7 +1636,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                 }
                 else
                 {
-                    int dayOffset = (slot - 46) + 8;
+                    int dayOffset = (slot - 45 + 7);
                     int startHour = 16 + (slot % 4);
                     startUtc = today.AddDays(dayOffset).AddHours(startHour);
                     endUtc = startUtc.AddHours(1.5);
@@ -1619,6 +1681,47 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                     custId = DevSeedConstants.CreateDeterministicGuid(tenantId, "org", orgIdx);
                     bookerId = custId;
                     payerId = custId;
+                }
+
+                var holdKey = $"hold-{tenantId:N}-{resNumber}";
+
+                if (existingReservations.TryGetValue(resNumber, out var existingRes))
+                {
+                    existingRes.RequestedStartUtc = startUtc;
+                    existingRes.RequestedEndUtc = endUtc;
+
+                    if (status == ReservationStatus.CheckedIn && existingRes.Status != ReservationStatus.CheckedIn)
+                    {
+                        existingRes.TransitionTo(ReservationStatus.CheckedIn);
+                    }
+                    else if (status == ReservationStatus.Held && existingRes.Status != ReservationStatus.Held)
+                    {
+                        existingRes.TransitionTo(ReservationStatus.Held);
+                    }
+
+                    if (status == ReservationStatus.Held)
+                    {
+                        if (existingHolds.TryGetValue(holdKey, out var existingHold))
+                        {
+                            existingHold.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15);
+                            existingHold.Status = BookingHoldStatus.Active;
+                        }
+                        else
+                        {
+                            newHolds.Add(new BookingHold
+                            {
+                                Id = Guid.NewGuid(),
+                                TenantId = tenantId,
+                                ReservationId = existingRes.Id,
+                                BookingRequestId = null,
+                                IdempotencyKey = holdKey,
+                                Status = BookingHoldStatus.Active,
+                                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
+                                CreatedAt = DateTime.UtcNow
+                            });
+                        }
+                    }
+                    continue;
                 }
 
                 var res = new Reservation
@@ -1671,7 +1774,6 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                 }
 
                 newReservations.Add(res);
-                existingNumbers.Add(resNumber);
 
                 if (status == ReservationStatus.Held)
                 {
@@ -1681,7 +1783,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                         TenantId = tenantId,
                         ReservationId = res.Id,
                         BookingRequestId = null,
-                        IdempotencyKey = $"hold-{tenantId:N}-{res.ReservationNumber}",
+                        IdempotencyKey = holdKey,
                         Status = BookingHoldStatus.Active,
                         ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
                         CreatedAt = DateTime.UtcNow

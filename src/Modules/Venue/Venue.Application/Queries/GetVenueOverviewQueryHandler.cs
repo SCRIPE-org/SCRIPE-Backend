@@ -196,7 +196,7 @@ public sealed class GetVenueOverviewQueryHandler
             .FirstOrDefault()?.HoldExpiresAtUtc;
 
         var checkedInNowCount = allocations.Count(a =>
-            a.Reservation.Status == ReservationStatus.CheckedIn &&
+            (a.Reservation.Status == ReservationStatus.CheckedIn || a.Reservation.Status == ReservationStatus.Confirmed) &&
             a.Reservation.RequestedStartUtc <= asOfUtc &&
             a.Reservation.RequestedEndUtc >= asOfUtc);
 
@@ -328,7 +328,7 @@ public sealed class GetVenueOverviewQueryHandler
             var activeNow = resAllocations.FirstOrDefault(a =>
                 a.Reservation.RequestedStartUtc <= asOfUtc &&
                 a.Reservation.RequestedEndUtc >= asOfUtc &&
-                a.Reservation.Status == ReservationStatus.CheckedIn);
+                (a.Reservation.Status == ReservationStatus.CheckedIn || a.Reservation.Status == ReservationStatus.Confirmed));
 
             if (activeNow != null)
             {

@@ -169,4 +169,35 @@ public sealed class GetVenueOverviewQueryHandlerTests
         result.Value.FacilityId.Should().BeEmpty();
         result.Value.Kpis.TodayReservationsCount.Should().Be(0);
     }
+
+    [Fact]
+    public async Task Handle_WhenReservationSpansAsOfUtc_IdentifiesCourtAsCheckedIn()
+    {
+        var activeRes = new Reservation
+        {
+            Id = Guid.NewGuid(),
+            ReservationNumber = "RES-ACTIVE-01",
+            ResourceId = _resourceId,
+            RequestedStartUtc = new DateTime(2026, 9, 12, 9, 30, 0, DateTimeKind.Utc),
+            RequestedEndUtc = new DateTime(2026, 9, 12, 11, 0, 0, DateTimeKind.Utc),
+            CustomerPartyId = Guid.NewGuid()
+        };
+        activeRes.TransitionTo(ReservationStatus.Held);
+        activeRes.TransitionTo(ReservationStatus.Confirmed);
+
+        var allocation = new OperationsCalendarAllocation(activeRes, null);
+        _reservations.GetOperationsCalendarAllocationsAsync(
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new OperationsCalendarAllocationPage([allocation], false));
+
+        var result = await _handler.Handle(new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var dto = result.Value;
+        dto.Kpis.CheckedInNowCount.Should().Be(1);
+        dto.ResourceActivity.Should().HaveCount(1);
+        dto.ResourceActivity[0].StatusLabel.Should().Be("checkedIn");
+        dto.ResourceActivity[0].CurrentOrNextEndUtc.Should().Be(activeRes.RequestedEndUtc);
+    }
 }
+
