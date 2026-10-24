@@ -1,6 +1,7 @@
 using System.Reflection;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -113,6 +114,25 @@ public sealed class BackgroundJobLifecycleExecutionTests
 
         BookingStatusHistory? capturedHistoryEntry = null;
         await _historyRepository.AddAsync(Arg.Do<BookingStatusHistory>(h => capturedHistoryEntry = h), Arg.Any<CancellationToken>());
+
+        _unitOfWork.ExecuteInTransactionAsync(
+            Arg.Any<Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>>(),
+            Arg.Any<CancellationToken>())
+            .Returns(async callInfo =>
+            {
+                var op = callInfo.Arg<Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>>();
+                var ct = callInfo.Arg<CancellationToken>();
+                var result = await op(ct);
+                if (result.IsSuccess)
+                {
+                    await _unitOfWork.CommitTransactionAsync(ct);
+                }
+                else
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                }
+                return result;
+            });
 
         var job = new BookingHoldExpiryJob(
             _holdRepository,

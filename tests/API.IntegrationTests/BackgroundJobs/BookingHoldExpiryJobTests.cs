@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -37,6 +38,38 @@ public sealed class BookingHoldExpiryJobTests
 
     public BookingHoldExpiryJobTests()
     {
+        _unitOfWork.ExecuteInTransactionAsync(
+            Arg.Any<Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>>(),
+            Arg.Any<CancellationToken>())
+            .Returns(async callInfo =>
+            {
+                var op = callInfo.Arg<Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>>();
+                var ct = callInfo.Arg<CancellationToken>();
+                try
+                {
+                    var result = await op(ct);
+                    if (result.IsFailure)
+                    {
+                        await _unitOfWork.RollbackTransactionAsync(ct);
+                    }
+                    else
+                    {
+                        await _unitOfWork.CommitTransactionAsync(ct);
+                    }
+                    return result;
+                }
+                catch (OperationCanceledException)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                    throw;
+                }
+                catch
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    throw;
+                }
+            });
+
         _sut = new BookingHoldExpiryJob(
             _bookingHoldRepository,
             _bucketRepository,
@@ -105,7 +138,9 @@ public sealed class BookingHoldExpiryJobTests
 
         await _bookingHoldRepository.DidNotReceive().GetExpiredActiveHoldsForTenantAsync(
             Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().BeginTransactionAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().ExecuteInTransactionAsync(
+            Arg.Any<Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

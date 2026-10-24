@@ -1095,37 +1095,14 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             );
 
             // 6. Active Checkout Hold with 15-minute countdown!
-            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-AHLY-1006", ct))
-            {
-                var heldResId = Guid.NewGuid();
-                var reservation = new Reservation
-                {
-                    Id = heldResId,
-                    TenantId = DevSeedConstants.AhlyTenantId,
-                    ReservationNumber = "RES-AHLY-1006",
-                    ResourceId = ahlySquash.Id,
-                    RequestedStartUtc = today.AddDays(3).AddHours(20),
-                    RequestedEndUtc = today.AddDays(3).AddHours(21).AddMinutes(30),
-                    Quantity = 1,
-                    CustomerPartyId = new Guid("2c3d4e5f-6a71-4677-8889-a7b8c9d0e1f2"), // Youssef Soliman
-                    BookerPartyId = new Guid("1b2c3d4e-5f60-4566-9778-f6a7b8c9d0e1"),
-                    PayerPartyId = new Guid("1b2c3d4e-5f60-4566-9778-f6a7b8c9d0e1"),
-                    CreatedAt = DateTime.UtcNow
-                };
-                reservation.TransitionTo(ReservationStatus.Held);
-                await context.Reservations.AddAsync(reservation, ct);
-
-                await context.BookingHolds.AddAsync(new BookingHold
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = DevSeedConstants.AhlyTenantId,
-                    ReservationId = heldResId,
-                    IdempotencyKey = "dev_hold_ahly_1006",
-                    Status = BookingHoldStatus.Active,
-                    ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
-                    CreatedAt = DateTime.UtcNow
-                }, ct);
-            }
+            await SeedHeldReservationWithHoldAsync(
+                context, DevSeedConstants.AhlyTenantId, "RES-AHLY-1006",
+                ahlySquash.Id, today.AddDays(3).AddHours(20), today.AddDays(3).AddHours(21).AddMinutes(30),
+                new Guid("2c3d4e5f-6a71-4677-8889-a7b8c9d0e1f2"), // Youssef Soliman
+                new Guid("1b2c3d4e-5f60-4566-9778-f6a7b8c9d0e1"),
+                new Guid("1b2c3d4e-5f60-4566-9778-f6a7b8c9d0e1"),
+                "dev_hold_ahly_1006", ct
+            );
         }
 
         if (resources.TryGetValue("PADEL-ZAYED-1", out var zayedPadel))
@@ -1241,37 +1218,14 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             );
 
             // 12. Active Checkout Hold for City Grounds
-            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-CITY-2004", ct))
-            {
-                var heldResId = Guid.NewGuid();
-                var reservation = new Reservation
-                {
-                    Id = heldResId,
-                    TenantId = DevSeedConstants.CityTenantId,
-                    ReservationNumber = "RES-CITY-2004",
-                    ResourceId = cityIndoor.Id,
-                    RequestedStartUtc = today.AddDays(3).AddHours(18),
-                    RequestedEndUtc = today.AddDays(3).AddHours(20),
-                    Quantity = 1,
-                    CustomerPartyId = DevSeedConstants.CoachTarekPartyId,
-                    BookerPartyId = DevSeedConstants.CoachTarekPartyId,
-                    PayerPartyId = DevSeedConstants.CoachTarekPartyId,
-                    CreatedAt = DateTime.UtcNow
-                };
-                reservation.TransitionTo(ReservationStatus.Held);
-                await context.Reservations.AddAsync(reservation, ct);
-
-                await context.BookingHolds.AddAsync(new BookingHold
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = DevSeedConstants.CityTenantId,
-                    ReservationId = heldResId,
-                    IdempotencyKey = "dev_hold_city_2004",
-                    Status = BookingHoldStatus.Active,
-                    ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
-                    CreatedAt = DateTime.UtcNow
-                }, ct);
-            }
+            await SeedHeldReservationWithHoldAsync(
+                context, DevSeedConstants.CityTenantId, "RES-CITY-2004",
+                cityIndoor.Id, today.AddDays(3).AddHours(18), today.AddDays(3).AddHours(20),
+                DevSeedConstants.CoachTarekPartyId,
+                DevSeedConstants.CoachTarekPartyId,
+                DevSeedConstants.CoachTarekPartyId,
+                "dev_hold_city_2004", ct
+            );
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -1299,37 +1253,14 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             );
 
             // 15. Active Checkout Hold on Center Court
-            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-FALCON-3003", ct))
-            {
-                var heldResId = Guid.NewGuid();
-                var reservation = new Reservation
-                {
-                    Id = heldResId,
-                    TenantId = DevSeedConstants.FalconTenantId,
-                    ReservationNumber = "RES-FALCON-3003",
-                    ResourceId = falconCenterCourt.Id,
-                    RequestedStartUtc = today.AddDays(2).AddHours(20),
-                    RequestedEndUtc = today.AddDays(2).AddHours(21).AddMinutes(30),
-                    Quantity = 1,
-                    CustomerPartyId = DevSeedConstants.AthleteOmarPartyId,
-                    BookerPartyId = DevSeedConstants.ParentFaroukPartyId,
-                    PayerPartyId = DevSeedConstants.ParentFaroukPartyId,
-                    CreatedAt = DateTime.UtcNow
-                };
-                reservation.TransitionTo(ReservationStatus.Held);
-                await context.Reservations.AddAsync(reservation, ct);
-
-                await context.BookingHolds.AddAsync(new BookingHold
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = DevSeedConstants.FalconTenantId,
-                    ReservationId = heldResId,
-                    IdempotencyKey = "dev_hold_falcon_3003",
-                    Status = BookingHoldStatus.Active,
-                    ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
-                    CreatedAt = DateTime.UtcNow
-                }, ct);
-            }
+            await SeedHeldReservationWithHoldAsync(
+                context, DevSeedConstants.FalconTenantId, "RES-FALCON-3003",
+                falconCenterCourt.Id, today.AddDays(2).AddHours(20), today.AddDays(2).AddHours(21).AddMinutes(30),
+                DevSeedConstants.AthleteOmarPartyId,
+                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.ParentFaroukPartyId,
+                "dev_hold_falcon_3003", ct
+            );
         }
 
         if (resources.TryGetValue("TENNIS-CLAY-1", out var falconTennis))
@@ -1426,37 +1357,14 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         if (resources.TryGetValue("COMM-5A-A", out var comm5A))
         {
             // 23. Active Checkout Hold for 5-a-side Pitch
-            if (!await context.Reservations.IgnoreQueryFilters().AnyAsync(r => r.ReservationNumber == "RES-COMM-5003", ct))
-            {
-                var heldResId = Guid.NewGuid();
-                var reservation = new Reservation
-                {
-                    Id = heldResId,
-                    TenantId = DevSeedConstants.CommunityTenantId,
-                    ReservationNumber = "RES-COMM-5003",
-                    ResourceId = comm5A.Id,
-                    RequestedStartUtc = today.AddDays(1).AddHours(20),
-                    RequestedEndUtc = today.AddDays(1).AddHours(21),
-                    Quantity = 1,
-                    CustomerPartyId = new Guid("5b6c7d8e-9f04-4900-9112-f0a1b2c3d4e5"), // Mostafa Gamal
-                    BookerPartyId = new Guid("5b6c7d8e-9f04-4900-9112-f0a1b2c3d4e5"),
-                    PayerPartyId = new Guid("5b6c7d8e-9f04-4900-9112-f0a1b2c3d4e5"),
-                    CreatedAt = DateTime.UtcNow
-                };
-                reservation.TransitionTo(ReservationStatus.Held);
-                await context.Reservations.AddAsync(reservation, ct);
-
-                await context.BookingHolds.AddAsync(new BookingHold
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = DevSeedConstants.CommunityTenantId,
-                    ReservationId = heldResId,
-                    IdempotencyKey = "dev_hold_comm_5003",
-                    Status = BookingHoldStatus.Active,
-                    ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
-                    CreatedAt = DateTime.UtcNow
-                }, ct);
-            }
+            await SeedHeldReservationWithHoldAsync(
+                context, DevSeedConstants.CommunityTenantId, "RES-COMM-5003",
+                comm5A.Id, today.AddDays(1).AddHours(20), today.AddDays(1).AddHours(21),
+                new Guid("5b6c7d8e-9f04-4900-9112-f0a1b2c3d4e5"), // Mostafa Gamal
+                new Guid("5b6c7d8e-9f04-4900-9112-f0a1b2c3d4e5"),
+                new Guid("5b6c7d8e-9f04-4900-9112-f0a1b2c3d4e5"),
+                "dev_hold_comm_5003", ct
+            );
         }
 
         await context.SaveChangesAsync(ct);
@@ -1539,6 +1447,71 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
         }
 
         await context.Reservations.AddAsync(res, ct);
+    }
+
+    private static async Task SeedHeldReservationWithHoldAsync(
+        VenueDbContext context,
+        Guid tenantId,
+        string resNumber,
+        Guid resourceId,
+        DateTime startUtc,
+        DateTime endUtc,
+        Guid customerId,
+        Guid bookerId,
+        Guid payerId,
+        string holdKey,
+        CancellationToken ct
+    )
+    {
+        var existing = await context.Reservations.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.ReservationNumber == resNumber, ct);
+        Guid reservationId;
+        if (existing != null)
+        {
+            existing.RequestedStartUtc = startUtc;
+            existing.RequestedEndUtc = endUtc;
+            context.Entry(existing).Property(nameof(Reservation.Status)).CurrentValue = ReservationStatus.Held;
+            reservationId = existing.Id;
+        }
+        else
+        {
+            reservationId = Guid.NewGuid();
+            var res = new Reservation
+            {
+                Id = reservationId,
+                TenantId = tenantId,
+                ReservationNumber = resNumber,
+                ResourceId = resourceId,
+                RequestedStartUtc = startUtc,
+                RequestedEndUtc = endUtc,
+                Quantity = 1,
+                CustomerPartyId = customerId,
+                BookerPartyId = bookerId,
+                PayerPartyId = payerId,
+                CreatedAt = DateTime.UtcNow
+            };
+            res.TransitionTo(ReservationStatus.Held);
+            await context.Reservations.AddAsync(res, ct);
+        }
+
+        var existingHold = await context.BookingHolds.IgnoreQueryFilters().FirstOrDefaultAsync(h => h.IdempotencyKey == holdKey, ct);
+        if (existingHold != null)
+        {
+            existingHold.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15);
+            existingHold.Status = BookingHoldStatus.Active;
+        }
+        else
+        {
+            await context.BookingHolds.AddAsync(new BookingHold
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ReservationId = reservationId,
+                IdempotencyKey = holdKey,
+                Status = BookingHoldStatus.Active,
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
+                CreatedAt = DateTime.UtcNow
+            }, ct);
+        }
     }
 
     private static async Task SeedExpandedReservationsAsync(
