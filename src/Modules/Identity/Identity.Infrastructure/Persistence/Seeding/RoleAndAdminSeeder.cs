@@ -513,9 +513,17 @@ public static class RoleAndAdminSeeder
             var sub = tenant.Code.Trim().ToLowerInvariant();
             var primaryDomain = $"{sub}.admin.scripe.org";
 
-            var hasPrimary = await context.TenantDomains
+            // Remove any other auto-generated or stray domains for this tenant
+            var extraneousDomains = await context.TenantDomains
                 .IgnoreQueryFilters()
-                .AnyAsync(td => td.TenantId == tenant.Id && td.IsPrimary && !td.IsDeleted, ct);
+                .Where(td => td.TenantId == tenant.Id && td.Domain != primaryDomain)
+                .ToListAsync(ct);
+
+            if (extraneousDomains.Count > 0)
+            {
+                context.TenantDomains.RemoveRange(extraneousDomains);
+                logger.LogInformation("Cleaned {Count} non-standard domain(s) for tenant {Code}", extraneousDomains.Count, tenant.Code);
+            }
 
             var existingAutoDomain = await context.TenantDomains
                 .IgnoreQueryFilters()
@@ -529,13 +537,20 @@ public static class RoleAndAdminSeeder
                     TenantId = tenant.Id,
                     Domain = primaryDomain,
                     Type = "auto",
-                    IsPrimary = !hasPrimary,
+                    IsPrimary = true,
                     IsVerified = true,
                     VerifiedAt = DateTime.UtcNow,
                     CreatedAt = DateTime.UtcNow
                 };
                 await context.TenantDomains.AddAsync(autoDomain, ct);
                 addedCount++;
+            }
+            else
+            {
+                existingAutoDomain.IsPrimary = true;
+                existingAutoDomain.IsVerified = true;
+                existingAutoDomain.IsDeleted = false;
+                existingAutoDomain.DeletedAt = null;
             }
         }
 
