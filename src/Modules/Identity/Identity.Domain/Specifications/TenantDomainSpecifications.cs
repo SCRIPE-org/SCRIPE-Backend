@@ -17,7 +17,7 @@ public sealed class TenantDomainByDomainSpec : Specification<TenantDomain>
     public TenantDomainByDomainSpec(string domain) => _normalized = domain.Trim().ToLowerInvariant();
 
     public override Expression<Func<TenantDomain, bool>> ToExpression() =>
-        d => d.Domain.ToLower() == _normalized;
+        d => d.Domain.ToLower() == _normalized && !d.IsDeleted;
 }
 
 /// <summary>
@@ -31,7 +31,7 @@ public sealed class TenantDomainByTenantSpec : Specification<TenantDomain>
     public TenantDomainByTenantSpec(Guid tenantId) => _tenantId = tenantId;
 
     public override Expression<Func<TenantDomain, bool>> ToExpression() =>
-        d => d.TenantId == _tenantId;
+        d => d.TenantId == _tenantId && !d.IsDeleted;
 }
 
 /// <summary>
@@ -45,7 +45,7 @@ public sealed class TenantDomainByTypeSpec : Specification<TenantDomain>
     public TenantDomainByTypeSpec(string type) => _type = type;
 
     public override Expression<Func<TenantDomain, bool>> ToExpression() =>
-        d => d.Type == _type;
+        d => d.Type == _type && !d.IsDeleted;
 }
 
 /// <summary>
@@ -59,5 +59,5 @@ public sealed class TenantDomainCustomByTenantSpec : Specification<TenantDomain>
     public TenantDomainCustomByTenantSpec(Guid tenantId) => _tenantId = tenantId;
 
     public override Expression<Func<TenantDomain, bool>> ToExpression() =>
-        d => d.TenantId == _tenantId && d.Type == "custom";
+        d => d.TenantId == _tenantId && d.Type == "custom" && !d.IsDeleted;
 }
