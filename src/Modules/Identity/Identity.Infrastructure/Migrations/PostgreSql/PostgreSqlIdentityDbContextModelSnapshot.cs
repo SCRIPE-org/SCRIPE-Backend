@@ -18,7 +18,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("identity")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -3445,7 +3445,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "IsPrimary");
 
-                    b.ToTable("tenant_domain", "identity");
+                    b.ToTable("tenant_domains", "identity");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantMembership", b =>
