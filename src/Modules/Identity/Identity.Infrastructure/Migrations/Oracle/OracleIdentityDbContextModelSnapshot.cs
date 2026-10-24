@@ -18,7 +18,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("IDENTITY")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -3449,7 +3449,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "IsPrimary");
 
-                    b.ToTable("TENANT_DOMAIN", "IDENTITY");
+                    b.ToTable("TENANT_DOMAINS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantMembership", b =>

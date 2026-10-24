@@ -55,6 +55,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<TenantPermission> TenantPermissions => Set<TenantPermission>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
+    public DbSet<TenantDomain> TenantDomains => Set<TenantDomain>();
     public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
     public DbSet<TenantMenuOverride> TenantMenuOverrides => Set<TenantMenuOverride>();
 

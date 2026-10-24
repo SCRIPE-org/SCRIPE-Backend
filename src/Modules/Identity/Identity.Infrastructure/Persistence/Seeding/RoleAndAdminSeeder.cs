@@ -42,6 +42,11 @@ public static class RoleAndAdminSeeder
         await SyncTenantSuperAdminRolesAsync(context, allPermissions, logger, ct);
 
         // ═══════════════════════════════════════════════════
+        //  2c. Ensure auto subdomains for all tenants (self-healing)
+        // ═══════════════════════════════════════════════════
+        await EnsureTenantDomainsAsync(context, logger, ct);
+
+        // ═══════════════════════════════════════════════════
         //  3. Ensure SYSTEM_DEFAULT role
         // ═══════════════════════════════════════════════════
         await EnsureDefaultRoleAsync(context, logger, ct);
@@ -486,6 +491,59 @@ public static class RoleAndAdminSeeder
                 "Assigned {Count} default role permission grant(s) from module permission providers",
                 newAssignments.Count
             );
+        }
+    }
+
+    private static async Task EnsureTenantDomainsAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var tenants = await context.Tenants
+            .IgnoreQueryFilters()
+            .Where(t => !t.IsDeleted && t.IsActive)
+            .ToListAsync(ct);
+
+        if (tenants.Count == 0) return;
+
+        var addedCount = 0;
+        foreach (var tenant in tenants)
+        {
+            var sub = tenant.Code.Trim().ToLowerInvariant();
+            var primaryDomain = $"{sub}.admin.scripe.org";
+
+            var hasPrimary = await context.TenantDomains
+                .IgnoreQueryFilters()
+                .AnyAsync(td => td.TenantId == tenant.Id && td.IsPrimary && !td.IsDeleted, ct);
+
+            var existingAutoDomain = await context.TenantDomains
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(td => td.Domain == primaryDomain, ct);
+
+            if (existingAutoDomain == null)
+            {
+                var autoDomain = new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenant.Id,
+                    Domain = primaryDomain,
+                    Type = "auto",
+                    IsPrimary = !hasPrimary,
+                    IsVerified = true,
+                    VerifiedAt = DateTime.UtcNow,
+                    CreatedAt = DateTime.UtcNow
+                };
+                await context.TenantDomains.AddAsync(autoDomain, ct);
+                addedCount++;
+            }
+        }
+
+        if (addedCount > 0)
+        {
+            await context.SaveChangesAsync(ct);
+            context.ChangeTracker.Clear();
+            logger.LogInformation("Self-healed {Count} missing tenant auto subdomain(s)", addedCount);
         }
     }
 }
