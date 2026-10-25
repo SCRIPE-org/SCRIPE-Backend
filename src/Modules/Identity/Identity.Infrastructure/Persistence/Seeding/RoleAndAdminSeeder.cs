@@ -1,6 +1,7 @@
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Persistence.Seeding;
@@ -23,7 +24,9 @@ public static class RoleAndAdminSeeder
         List<Permission> allPermissions,
         ILogger logger,
         CancellationToken ct,
-        IEnumerable<Core.Application.Abstractions.Seeding.IModulePermissionProvider>? permissionProviders = null
+        IEnumerable<Core.Application.Abstractions.Seeding.IModulePermissionProvider>? permissionProviders = null,
+        Microsoft.Extensions.Configuration.IConfiguration? configuration = null,
+        IHostEnvironment? hostEnvironment = null
     )
     {
         // ═══════════════════════════════════════════════════
@@ -68,7 +71,7 @@ public static class RoleAndAdminSeeder
         // ═══════════════════════════════════════════════════
         //  4. Ensure 'superadmin' user + role assignment
         // ═══════════════════════════════════════════════════
-        await EnsureSuperAdminUserAsync(context, passwordHasher, superAdminRoleId, logger, ct);
+        await EnsureSuperAdminUserAsync(context, passwordHasher, superAdminRoleId, logger, ct, configuration, hostEnvironment);
 
         logger.LogDebug("Role and admin sync complete");
     }
@@ -120,6 +123,8 @@ public static class RoleAndAdminSeeder
         CancellationToken ct
     )
     {
+        var isInMemory = context.Database.ProviderName?.EndsWith("InMemory", StringComparison.OrdinalIgnoreCase) == true;
+
         // Check if role is locked — temporarily unlock if needed
         var isLocked = await context
             .Roles.Where(r => r.Id == roleId)
@@ -128,9 +133,21 @@ public static class RoleAndAdminSeeder
 
         if (isLocked)
         {
-            await context
-                .Roles.Where(r => r.Id == roleId)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, false), ct);
+            if (isInMemory)
+            {
+                var role = await context.Roles.FirstOrDefaultAsync(r => r.Id == roleId, ct);
+                if (role != null)
+                {
+                    role.IsPermissionLocked = false;
+                    await context.SaveChangesAsync(ct);
+                }
+            }
+            else
+            {
+                await context
+                    .Roles.Where(r => r.Id == roleId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, false), ct);
+            }
         }
 
         // Get existing permission IDs for this role
@@ -174,9 +191,21 @@ public static class RoleAndAdminSeeder
         }
 
         // Re-lock the role
-        await context
-            .Roles.Where(r => r.Id == roleId)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, true), ct);
+        if (isInMemory)
+        {
+            var role = await context.Roles.FirstOrDefaultAsync(r => r.Id == roleId, ct);
+            if (role != null)
+            {
+                role.IsPermissionLocked = true;
+                await context.SaveChangesAsync(ct);
+            }
+        }
+        else
+        {
+            await context
+                .Roles.Where(r => r.Id == roleId)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, true), ct);
+        }
     }
 
     private static async Task SyncTenantSuperAdminRolesAsync(
@@ -232,14 +261,22 @@ public static class RoleAndAdminSeeder
                 context.ChangeTracker.Clear();
             }
 
-            // 2. Ensure tenant super admin role has all non-platform permissions
+            var isInMemory = context.Database.ProviderName?.EndsWith("InMemory", StringComparison.OrdinalIgnoreCase) == true;
             var isLocked = role.IsPermissionLocked;
             if (isLocked)
             {
-                await context.Roles
-                    .IgnoreQueryFilters()
-                    .Where(r => r.Id == role.Id)
-                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, false), ct);
+                if (isInMemory)
+                {
+                    role.IsPermissionLocked = false;
+                    await context.SaveChangesAsync(ct);
+                }
+                else
+                {
+                    await context.Roles
+                        .IgnoreQueryFilters()
+                        .Where(r => r.Id == role.Id)
+                        .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, false), ct);
+                }
             }
 
             var existingRolePermIds = await context.Set<RolePermission>()
@@ -281,10 +318,18 @@ public static class RoleAndAdminSeeder
 
             if (isLocked)
             {
-                await context.Roles
-                    .IgnoreQueryFilters()
-                    .Where(r => r.Id == role.Id)
-                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, true), ct);
+                if (isInMemory)
+                {
+                    role.IsPermissionLocked = true;
+                    await context.SaveChangesAsync(ct);
+                }
+                else
+                {
+                    await context.Roles
+                        .IgnoreQueryFilters()
+                        .Where(r => r.Id == role.Id)
+                        .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, true), ct);
+                }
             }
         }
     }
@@ -332,12 +377,19 @@ public static class RoleAndAdminSeeder
         IPasswordHasher passwordHasher,
         Guid superAdminRoleId,
         ILogger logger,
-        CancellationToken ct
+        CancellationToken ct,
+        Microsoft.Extensions.Configuration.IConfiguration? configuration = null,
+        IHostEnvironment? hostEnvironment = null
     )
     {
         var admin = await context
-            .Admins.AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Username == "superadmin", ct);
+            .Admins.IgnoreQueryFilters().AsNoTracking()
+            .FirstOrDefaultAsync(
+                a => a.Id == Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId
+                    || a.Username == "superadmin"
+                    || a.Email == "admin-seif@scripe.org",
+                ct
+            );
 
         Guid adminId;
 
@@ -345,11 +397,33 @@ public static class RoleAndAdminSeeder
         {
             logger.LogWarning("Super admin user 'superadmin' missing — recreating...");
 
+            var initialPassword = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD")
+                ?? configuration?["SCRIPE_SUPERADMIN_INITIAL_PASSWORD"]
+                ?? configuration?["SeedDatabase:SuperAdminInitialPassword"];
+
+            if (string.IsNullOrWhiteSpace(initialPassword))
+            {
+                var isProduction = (hostEnvironment?.IsProduction() == true)
+                    || string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(configuration?["ASPNETCORE_ENVIRONMENT"], "Production", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(configuration?["DOTNET_ENVIRONMENT"], "Production", StringComparison.OrdinalIgnoreCase);
+
+                if (isProduction)
+                {
+                    throw new InvalidOperationException(
+                        "Initial SuperAdmin credentials must be configured via environment variable 'SCRIPE_SUPERADMIN_INITIAL_PASSWORD' or 'SeedDatabase:SuperAdminInitialPassword' when seeding a fresh production environment."
+                    );
+                }
+
+                initialPassword = "P@ssw0rd";
+            }
+
             var newAdmin = new Admin
             {
                 Id = Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId,
                 Username = "superadmin",
-                PasswordHash = passwordHasher.Hash("P@ssw0rd"),
+                PasswordHash = passwordHasher.Hash(initialPassword),
                 FirstName = "Super",
                 LastName = "Admin",
                 IsActive = true,

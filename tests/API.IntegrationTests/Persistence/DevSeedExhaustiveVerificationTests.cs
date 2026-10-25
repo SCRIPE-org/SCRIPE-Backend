@@ -13,7 +13,10 @@ namespace API.IntegrationTests.Persistence;
 
 public class DevSeedExhaustiveVerificationTests
 {
-    private const string ConnectionString = "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=1598741258;";
+    private static string ConnectionString =>
+        Environment.GetEnvironmentVariable("SCRIPE_Database__ConnectionString")
+        ?? Environment.GetEnvironmentVariable("Database__ConnectionString")
+        ?? "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=postgres;";
 
     private IdentityDbContext CreateIdentityContext()
     {

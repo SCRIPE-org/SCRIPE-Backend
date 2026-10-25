@@ -25,7 +25,7 @@ public static class CoreServiceRegistration
         builder.Services.AddInfrastructureServices(builder);
 
         // S0.17: Forwarded Headers — makes RemoteIpAddress return real client IP behind reverse proxies
-        builder.Services.AddForwardedHeadersConfiguration();
+        builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
 
         // Add CORS Configuration (Development vs Production policies)
         builder.Services.AddCorsConfiguration(builder.Configuration);
