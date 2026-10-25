@@ -18,7 +18,7 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("partykernel")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -942,6 +942,41 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                         });
                 });
 
+            modelBuilder.Entity("PartyKernel.Infrastructure.Persistence.Entities.PartyLookupSearchTerm", b =>
+                {
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("FieldKey")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("field_key");
+
+                    b.Property<int>("ProfileVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("profile_version");
+
+                    b.Property<string>("Term")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("term");
+
+                    b.Property<int>("PartyType")
+                        .HasColumnType("integer")
+                        .HasColumnName("party_type");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("PartyId", "FieldKey", "ProfileVersion", "Term");
+
+                    b.HasIndex("TenantId", "PartyType", "ProfileVersion", "FieldKey", "Term", "PartyId");
+
+                    b.ToTable("PartyLookupSearchTerms", "partykernel");
+                });
+
             modelBuilder.Entity("PartyKernel.Domain.Entities.ContactPoint", b =>
                 {
                     b.HasOne("PartyKernel.Domain.Entities.Party", "PartyNavigation")
@@ -1049,6 +1084,15 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                         .IsRequired();
 
                     b.Navigation("PartyNavigation");
+                });
+
+            modelBuilder.Entity("PartyKernel.Infrastructure.Persistence.Entities.PartyLookupSearchTerm", b =>
+                {
+                    b.HasOne("PartyKernel.Domain.Entities.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -123,4 +123,170 @@ public sealed class GetMyRoutesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Routes.Should().NotContain(route);
     }
+
+    [Fact]
+    public async Task Handle_ExcludesTenantsRoute_WhenUserHasOnlyTenantsViewSelf_AndItemRequiresTenantsView()
+    {
+        // WP1 Acceptance: A user holding only `tenants.view_self` must NOT be able to discover
+        // the global `/tenants` route (which requires `tenants.view`).
+        const string tenantsRoute = "/tenants";
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        var menuItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "tenants",
+            NameEn = "Tenants",
+            NameAr = "المستأجرون",
+            Href = tenantsRoute,
+            Order = 6,
+            WorkspaceId = workspace.Id,
+            Resource = "tenants", // Evaluates to "tenants.view"
+            RequiresPlatformContext = true,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { menuItem });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        _currentUser.ClaimTenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Routes.Should().NotContain(tenantsRoute);
+    }
+
+    [Fact]
+    public async Task Handle_IncludesTenantsRoute_WhenUserHasTenantsView_InPlatformContext()
+    {
+        // When user has explicit `tenants.view` and is in platform context, `/tenants` must be discovered.
+        const string tenantsRoute = "/tenants";
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        var menuItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "tenants",
+            NameEn = "Tenants",
+            NameAr = "المستأجرون",
+            Href = tenantsRoute,
+            Order = 6,
+            WorkspaceId = workspace.Id,
+            Resource = "tenants", // Evaluates to "tenants.view"
+            RequiresPlatformContext = true,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { menuItem });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(new[] { "tenants.view" });
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        _currentUser.ClaimTenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Routes.Should().Contain(tenantsRoute);
+    }
+
+    [Fact]
+    public async Task Handle_IncludesRoute_WhenItemHasAlternativeResources_AndUserSatisfiesOne()
+    {
+        // Explicit alternative resource ("tenants.view|tenants.view_self|tenants.view_details")
+        // should permit a user holding only `tenants.view_self`.
+        const string route = "/tenants/details";
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        var menuItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "tenant-details",
+            NameEn = "Tenant Details",
+            NameAr = "تفاصيل المستأجر",
+            Href = route,
+            Order = 1,
+            WorkspaceId = workspace.Id,
+            Resource = "tenants.view|tenants.view_self|tenants.view_details",
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { menuItem });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
+
+        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Routes.Should().Contain(route);
+    }
+
+    [Fact]
+    public async Task Handle_ExcludesRoute_WhenItemHasConjunctionResources_AndUserLacksOneRequired()
+    {
+        // Conjunction resource ("reports.view&analytics.view") requires BOTH permissions.
+        const string route = "/analytics/reports";
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        var menuItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "analytics-reports",
+            NameEn = "Analytics Reports",
+            NameAr = "تقارير التحليلات",
+            Href = route,
+            Order = 1,
+            WorkspaceId = workspace.Id,
+            Resource = "reports.view&analytics.view",
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { menuItem });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(new[] { "analytics.view" }); // Lacks reports.view
+
+        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Routes.Should().NotContain(route);
+    }
 }

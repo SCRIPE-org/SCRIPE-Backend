@@ -66,11 +66,11 @@ public sealed class PartyContactLookupRelationalTests
         }
 
         await using var context = database.CreateContext(tenant);
-        var (items, total) = await new PartyContactLookupReader(context)
+        var page = await new PartyContactLookupReader(context, new PartyEntityLookupReader(context))
             .SearchAsync(tenant, type, 1, 20, null);
 
-        Assert.Equal(1, total);
-        var result = Assert.Single(items);
+        Assert.Equal(1, page.TotalCount);
+        var result = Assert.Single(page.Items);
         Assert.Equal(type, result.Type);
         Assert.Equal(type == PartyType.Person ? "أحمد" : "Northstar", result.DisplayName);
         Assert.Equal(tenant, await context.Parties
@@ -94,7 +94,7 @@ public sealed class PartyContactLookupRelationalTests
         await using var database = new SqliteTestDatabase();
         await using (var seed = database.CreateContext(tenant))
         {
-            foreach (var name in new[] { "مريم", "Élodie", "Prince" })
+            foreach (var name in new[] { "مَرْيَم", "Élodie", "Prince" })
             {
                 var party = Party(tenant, PartyType.Person, name);
                 seed.Parties.Add(party);
@@ -105,13 +105,23 @@ public sealed class PartyContactLookupRelationalTests
         }
 
         await using var context = database.CreateContext(tenant);
-        var reader = new PartyContactLookupReader(context);
-        foreach (var name in new[] { "مريم", "Élodie", "Prince" })
+        var reader = new PartyContactLookupReader(context, new PartyEntityLookupReader(context));
+        foreach (var (name, query) in new[] { ("مَرْيَم", "مريم"), ("Élodie", "élodie"), ("Prince", "Prince") })
         {
-            var page = await reader.SearchAsync(tenant, PartyType.Person, 1, 1, name);
+            var expectedPartyId = await context.Parties
+                .Where(party => party.TenantId == tenant && party.DisplayName == name)
+                .Select(party => party.Id)
+                .SingleAsync();
+            var page = await reader.SearchAsync(tenant, PartyType.Person, 1, 1, query);
             Assert.Equal(1, page.TotalCount);
-            Assert.Equal(name, Assert.Single(page.Items).FullName);
+            var selected = Assert.Single(page.Items);
+            Assert.Equal(name, selected.FullName);
+            Assert.Equal(expectedPartyId, selected.PartyId);
         }
+
+        var typoMatch = await reader.SearchAsync(tenant, PartyType.Person, 1, 20, "Prnce");
+        Assert.Equal(1, typoMatch.TotalCount);
+        Assert.Equal("Prince", Assert.Single(typoMatch.Items).FullName);
 
         var paged = await reader.SearchAsync(tenant, PartyType.Person, 1, 2, null);
         Assert.Equal(3, paged.TotalCount);
@@ -129,8 +139,8 @@ public sealed class PartyContactLookupRelationalTests
         var encryptor = Substitute.For<IIdEncryptionService>();
         currentUser.TenantId.Returns(tenant);
         reader.SearchAsync(tenant, PartyType.Person, 1, 20, null, Arg.Any<CancellationToken>())
-            .Returns(((IReadOnlyList<PartyContactLookupRecord>)[
-                new(partyId, PartyType.Person, "مريم", "مريم", null, DateTime.UtcNow)], 1));
+            .Returns(new PagedResult<PartyContactLookupRecord>([
+                new(partyId, PartyType.Person, "مريم", "مريم", null, DateTime.UtcNow)], 1, 1, 20, mayHaveMoreResults: true));
         encryptor.Encrypt(partyId).Returns("opaque-party-id");
 
         var handler = new GetPartyContactLookupQueryHandler(reader, currentUser, encryptor, EmptyRestrictions());
@@ -138,6 +148,7 @@ public sealed class PartyContactLookupRelationalTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("opaque-party-id", Assert.Single(result.Value.Items).Id);
+        Assert.True(result.Value.MayHaveMoreResults);
         await reader.Received(1).SearchAsync(tenant, PartyType.Person, 1, 20, null, Arg.Any<CancellationToken>());
 
         currentUser.TenantId.Returns((Guid?)null);

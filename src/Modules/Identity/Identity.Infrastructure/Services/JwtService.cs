@@ -14,7 +14,7 @@ namespace Identity.Infrastructure.Services;
 public class JwtOptions
 {
     public const string SectionName = "Jwt";
-    public string Secret { get; set; } = "change-this-to-a-secure-secret-key-min-32-chars";
+    public string Secret { get; set; } = string.Empty;
     public string Issuer { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Issuer
     public string Audience { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Audience
     public int ExpiryMinutes { get; set; } = 60;
@@ -32,10 +32,11 @@ public sealed class JwtService : IJwtService
     public JwtService(IOptions<JwtOptions> options)
     {
         _options = options.Value;
-        var secret = string.IsNullOrWhiteSpace(_options.Secret)
-            ? "change-this-to-a-secure-secret-key-min-32-chars"
-            : _options.Secret;
-        _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
+        if (string.IsNullOrWhiteSpace(_options.Secret))
+        {
+            throw new InvalidOperationException("Jwt:Secret must be configured and cannot be empty.");
+        }
+        _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
     }
 
     /// <summary>

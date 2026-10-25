@@ -43,9 +43,11 @@ public sealed class PartyKernelUnitOfWork : UnitOfWork, IPartyKernelUnitOfWork
             return PartyUpdateSaveOutcome.Saved;
         }
         catch (DbUpdateConcurrencyException exception)
-            when (exception.Entries.Any(entry => entry.Entity is Party))
+            when (exception.Entries.Any(entry =>
+                entry.Entity is Party or PartyPerson or PartyOrganization))
         {
-            // EF's relational save transaction rolls back the Party and subtype changes together.
+            // EF can report the stale token on either the Party row or its Person/Organization
+            // profile row. The relational save transaction rolls the aggregate update back.
             return PartyUpdateSaveOutcome.ConcurrencyConflict;
         }
     }

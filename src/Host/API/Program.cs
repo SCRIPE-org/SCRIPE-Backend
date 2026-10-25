@@ -26,13 +26,10 @@ var app = builder.Build();
 
 app.InitializePostBuild();
 await app.InitializeDatabaseSchemasAsync();
-
 if (await app.ExecuteCliSeedModeAsync(args))
 {
     return;
 }
-
 app.ConfigureMiddlewarePipeline(builder.Configuration);
-
-// Application run
 app.Run();
+return;

@@ -115,6 +115,13 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 Admin = a,
                 // Include Tenant for suspension checks in handlers
                 Tenant = a.Tenant,
+                // Entitlement intersection: load active tenant permissions for fail-closed effective permission calculation
+                TenantPermissions = a.Tenant != null
+                    ? a.Tenant.TenantPermissions
+                        .Where(tp => !tp.IsDeleted && tp.IsActive)
+                        .Select(tp => new { tp.Id, tp.TenantId, tp.PermissionId, tp.IsActive, tp.IsDeleted })
+                        .ToList()
+                    : null,
                 // Mirrors ActiveAdminRoleSpec: IsActive + !IsDeleted + not expired
                 // NOTE: Can't use Specification.ToExpression() inside .Select() —
                 // EF Core requires inline lambdas for subquery translation.
@@ -173,6 +180,21 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         // Re-assemble the entity graph from the flat projection
         var admin = projection.Admin;
         admin.Tenant = projection.Tenant;
+        if (admin.Tenant != null)
+        {
+            admin.Tenant.TenantPermissions = projection.TenantPermissions != null
+                ? projection.TenantPermissions
+                    .Select(tp => new TenantPermission
+                    {
+                        Id = tp.Id,
+                        TenantId = tp.TenantId,
+                        PermissionId = tp.PermissionId,
+                        IsActive = tp.IsActive,
+                        IsDeleted = tp.IsDeleted
+                    })
+                    .ToList()
+                : new List<TenantPermission>();
+        }
         var adminRoles = new List<AdminRole>();
 
         // 1. Direct roles

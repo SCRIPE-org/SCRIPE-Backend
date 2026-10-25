@@ -1,4 +1,3 @@
-﻿
 using System.Net;
 using Core.Application.Abstractions;
 
@@ -62,7 +61,7 @@ public class TenantContextMiddleware
             return;
         }
 
-        // â”€â”€ 1. May this user drill down at all? â”€â”€
+        // ── 1. May this user drill down at all? ──
         if (!currentUser.HasPermission(DrillDownPermission))
         {
             _logger.LogWarning(
@@ -78,13 +77,27 @@ public class TenantContextMiddleware
             return;
         }
 
-        // â”€â”€ 2. May this user drill down INTO THIS tenant? â”€â”€
+        // ── 2. May this user drill down INTO THIS tenant? ──
         // A platform admin whose own ClaimTenantId is null has no hierarchy to be
         // constrained by; the system-protected admin is the deliberate break-glass
         // account. Everyone else must stay inside their own subtree.
         var callerTenantId = currentUser.ClaimTenantId;
-        if (!currentUser.IsSystemProtectedAdmin && callerTenantId.HasValue)
+        if (!currentUser.IsSystemProtectedAdmin)
         {
+            if (!callerTenantId.HasValue)
+            {
+                _logger.LogWarning(
+                    "SECURITY: Tenantless non-protected user {UserId} attempted drill-down into {TenantContext}",
+                    currentUser.Id,
+                    tenantContextHeader);
+
+                await WriteForbiddenAsync(
+                    context,
+                    "TENANT_CONTEXT_FORBIDDEN",
+                    "Tenantless accounts cannot switch tenant context.");
+                return;
+            }
+
             var targetTenantId = idEncryption.TryDecrypt(tenantContextHeader);
             if (targetTenantId is null || targetTenantId == Guid.Empty)
             {

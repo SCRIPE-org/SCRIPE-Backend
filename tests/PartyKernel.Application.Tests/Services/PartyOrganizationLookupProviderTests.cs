@@ -1,78 +1,70 @@
 using Core.Application.Abstractions;
+using Core.Application.Localization;
 using NSubstitute;
+using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Services;
-using PartyKernel.Domain.Entities;
-using PartyKernel.Domain.Interfaces;
+using PartyKernel.Domain.Enums;
 
 namespace PartyKernel.Application.Tests.Services;
 
 public sealed class PartyOrganizationLookupProviderTests
 {
+    private readonly IPartyEntityLookupReader _reader = Substitute.For<IPartyEntityLookupReader>();
+    private readonly IRestrictedFieldsResolver _fls = Substitute.For<IRestrictedFieldsResolver>();
+    private PartyOrganizationLookupProvider Create() => new(_reader, _fls);
+
     [Fact]
-    public async Task Organization_lookup_uses_legal_name_without_returning_tax_id()
+    public void Declares_query_scope_and_resolution_projection_enforcement()
     {
-        var tenant = Guid.NewGuid();
-        var organization = new PartyOrganization
-        {
-            Id = Guid.NewGuid(),
-            PartyId = Guid.NewGuid(),
-            TenantId = tenant,
-            LegalName = "Northstar Holdings LLC",
-            TaxId = "sensitive-tax-id",
-        };
-        var repository = Substitute.For<IPartyOrganizationRepository>();
-        repository.GetLookupPagedAsync(1, 20, null, Arg.Any<CancellationToken>())
-            .Returns(((IReadOnlyList<PartyOrganization>)[organization], 1));
-
-        var provider = new PartyOrganizationLookupProvider(repository);
-        var result = await provider.SearchAsync(
-            new EntityLookupRequest(PartyOrganizationLookupProvider.PartyOrganizationKey, null, 1, 20),
-            EntityLookupScope.ForTenants([tenant]),
-            default);
-
-        var row = Assert.Single(result.Items);
-        Assert.Equal(organization.Id, row.Item.Id);
-        Assert.Equal("Northstar Holdings LLC", row.Item.DisplayName);
-        Assert.Null(row.Item.Secondary);
-        Assert.Equal(tenant, row.TenantId);
+        var provider = Create();
+        Assert.True(provider.EnforcesScopeInSearchQuery);
+        Assert.True(provider.EnforcesFieldVisibilityForResolution);
+        Assert.Equal([PartyOrganizationLookupProvider.PartyOrganizationKey], provider.HandledKeys);
     }
 
     [Fact]
-    public async Task Resolve_declines_other_entity_keys_without_querying_repository()
+    public async Task Search_passes_scope_and_FLS_without_enabling_tax_id_projection()
     {
-        var repository = Substitute.For<IPartyOrganizationRepository>();
-        var provider = new PartyOrganizationLookupProvider(repository);
+        _fls.GetRestrictedFieldsAsync("parties", Arg.Any<CancellationToken>()).Returns(new HashSet<string>(["DisplayName"], StringComparer.OrdinalIgnoreCase));
+        _fls.GetRestrictedFieldsAsync("party-organizations", Arg.Any<CancellationToken>()).Returns(new HashSet<string>(["TaxId"], StringComparer.OrdinalIgnoreCase));
+        var request = new EntityLookupRequest(PartyOrganizationLookupProvider.PartyOrganizationKey, "North", 1, 20);
+        var scope = EntityLookupScope.ForTenants([Guid.NewGuid()]);
 
-        var result = await provider.ResolveAsync(
-            "party.person", Guid.NewGuid(), EntityLookupScope.ForTenants([Guid.NewGuid()]), default);
+        await Create().SearchAsync(request, scope, default);
 
-        Assert.Null(result);
-        await repository.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _reader.Received(1).SearchAsync(
+            PartyType.Organization,
+            request,
+            scope,
+            Arg.Is<PartyLookupFieldVisibility>(visibility =>
+                !visibility.DisplayName && visibility.LegalName && visibility.IsActive),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Organization_without_legal_name_uses_safe_label_without_exposing_internal_id()
+    public async Task Resolve_passes_scope_and_only_visible_name_fields()
     {
-        var tenant = Guid.NewGuid();
-        var organization = new PartyOrganization
-        {
-            Id = Guid.NewGuid(),
-            PartyId = Guid.NewGuid(),
-            TenantId = tenant,
-            LegalName = " ",
-        };
-        var repository = Substitute.For<IPartyOrganizationRepository>();
-        repository.GetLookupPagedAsync(1, 20, null, Arg.Any<CancellationToken>())
-            .Returns(((IReadOnlyList<PartyOrganization>)[organization], 1));
+        _fls.GetRestrictedFieldsAsync("parties", Arg.Any<CancellationToken>()).Returns(new HashSet<string>());
+        _fls.GetRestrictedFieldsAsync("party-organizations", Arg.Any<CancellationToken>()).Returns(new HashSet<string>(["LegalName"], StringComparer.OrdinalIgnoreCase));
+        var id = Guid.NewGuid();
+        var scope = EntityLookupScope.ForTenants([Guid.NewGuid()]);
 
-        var provider = new PartyOrganizationLookupProvider(repository);
-        var result = await provider.SearchAsync(
-            new EntityLookupRequest(PartyOrganizationLookupProvider.PartyOrganizationKey, null, 1, 20),
-            EntityLookupScope.ForTenants([tenant]),
-            default);
+        await Create().ResolveAsync(PartyOrganizationLookupProvider.PartyOrganizationKey, id, scope, default);
 
-        var label = Assert.Single(result.Items).Item.DisplayName;
-        Assert.Equal("Unnamed organization", label);
-        Assert.DoesNotContain(organization.Id.ToString(), label, StringComparison.Ordinal);
+        await _reader.Received(1).ResolveAsync(
+            PartyType.Organization,
+            id,
+            scope,
+            Arg.Is<PartyLookupFieldVisibility>(visibility => visibility.DisplayName && !visibility.LegalName && visibility.IsActive),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Wrong_key_returns_no_row_without_reading_or_authorizing_another_type()
+    {
+        var provider = Create();
+        Assert.Null(await provider.ResolveAsync("party.person", Guid.NewGuid(), EntityLookupScope.ForTenants([Guid.NewGuid()]), default));
+        await _fls.DidNotReceive().GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _reader.DidNotReceiveWithAnyArgs().ResolveAsync(default, default, default!, default!, default);
     }
 }

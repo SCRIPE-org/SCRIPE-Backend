@@ -20,9 +20,12 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using MassTransit;
 using Oracle.EntityFrameworkCore.Infrastructure;
@@ -39,7 +42,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddCoreInfrastructure(
         this IServiceCollection services,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IHostEnvironment? environment = null
     )
     {
         // NOTE: IUnitOfWork is NOT registered here.
@@ -64,7 +68,13 @@ public static class DependencyInjection
 
         // Register CurrentUser service
         services.AddHttpContextAccessor();
-        services.AddScoped<ICurrentUser, CurrentUserService>();
+        services.AddScoped<ICurrentUser>(sp => new CurrentUserService(
+            sp.GetRequiredService<IHttpContextAccessor>(),
+            sp.GetRequiredService<ILogger<CurrentUserService>>(),
+            sp.GetRequiredService<IIdEncryptionService>(),
+            sp.GetRequiredService<IAdminPermissionCache>(),
+            sp
+        ));
 
         // Register HttpContextInfo for audit logging
         services.AddScoped<IHttpContextInfo, HttpContextInfoService>();
@@ -250,6 +260,14 @@ public static class DependencyInjection
         // Register Cache Service (Memory by default, Redis optional)
         services.Configure<CacheSettings>(configuration.GetSection(CacheSettings.SectionName));
         var cacheMode = configuration[$"{CacheSettings.SectionName}:Mode"] ?? "Memory";
+        var isProduction = environment?.IsProduction() == true ||
+            string.Equals(configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"], "Production", StringComparison.OrdinalIgnoreCase);
+
+        if (isProduction && !cacheMode.Equals("Redis", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Production requires Cache:Mode=Redis for distributed replay cache protection.");
+        }
 
         if (cacheMode.Equals("Redis", StringComparison.OrdinalIgnoreCase))
         {
@@ -465,7 +483,7 @@ public static class DependencyInjection
         var jwtSecret = configuration["Jwt:Secret"];
         if (string.IsNullOrWhiteSpace(jwtSecret))
         {
-            jwtSecret = "change-this-to-a-secure-secret-key-min-32-chars";
+            throw new InvalidOperationException("Jwt:Secret configuration is required for JWT authentication.");
         }
         var key = new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(jwtSecret));
 

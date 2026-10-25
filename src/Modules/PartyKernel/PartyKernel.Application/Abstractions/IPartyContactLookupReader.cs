@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using PartyKernel.Domain.Enums;
 
 namespace PartyKernel.Application.Abstractions;
@@ -17,7 +18,7 @@ public sealed record PartyContactLookupRecord(
 /// </summary>
 public interface IPartyContactLookupReader
 {
-    Task<(IReadOnlyList<PartyContactLookupRecord> Items, int TotalCount)> SearchAsync(
+    Task<PagedResult<PartyContactLookupRecord>> SearchAsync(
         Guid tenantId,
         PartyType type,
         int page,

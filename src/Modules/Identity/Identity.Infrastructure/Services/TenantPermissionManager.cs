@@ -17,18 +17,21 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
 {
     private readonly ITenantPermissionRepository _tenantPermRepo;
     private readonly IPermissionRepository _permissionRepo;
+    private readonly IRolePermissionRepository _rolePermissionRepo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<TenantPermissionManager> _logger;
 
     public TenantPermissionManager(
         ITenantPermissionRepository tenantPermRepo,
         IPermissionRepository permissionRepo,
+        IRolePermissionRepository rolePermissionRepo,
         IUnitOfWork unitOfWork,
         ILogger<TenantPermissionManager> logger
     )
     {
         _tenantPermRepo = tenantPermRepo;
         _permissionRepo = permissionRepo;
+        _rolePermissionRepo = rolePermissionRepo;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -135,7 +138,10 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
                 await _tenantPermRepo.AddRangeAsync(newPerms, ct);
         }
 
-        // 8. Remove excess permissions
+        // 8. Remove excess permissions from tenant capability pool.
+        // Role assignments are preserved so tenant-defined custom roles retain their configuration across
+        // downgrades. Ineligible permissions are rendered ineffective at runtime via AdminSecurityService
+        // and AdminPermissionCache (fail-closed intersection).
         if (toRemove.Count > 0)
         {
             await _tenantPermRepo.HardDeletePermissionsFromTenantsAsync([tenantId], toRemove, ct);
@@ -239,7 +245,8 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
                 await _tenantPermRepo.AddRangeAsync(newPerms, ct);
         }
 
-        // 7. Remove denied permissions
+        // 7. Remove denied permissions from tenant capability pool.
+        // Role configurations are preserved; runtime evaluation strictly enforces active tenant entitlements.
         if (toRemove.Count > 0)
         {
             await _tenantPermRepo.HardDeletePermissionsFromTenantsAsync([tenantId], toRemove, ct);

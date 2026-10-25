@@ -38,7 +38,7 @@ public static class CoreServiceRegistration
 
         // OpenTelemetry Observability (tracing, metrics, log correlation)
         builder.Services.AddScripeObservability(builder.Configuration);
-        builder.Services.AddCoreInfrastructure(builder.Configuration);
+        builder.Services.AddCoreInfrastructure(builder.Configuration, builder.Environment);
 
         // Blob Storage Abstraction (Phase 10) — Local, Azure, S3 or MinIO by config
         builder.Services.AddBlobStorage(builder.Configuration);
