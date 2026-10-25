@@ -67,6 +67,7 @@ services:
       - ServiceDiscovery__Services__ResourceSchedulingBooking=http://resource-scheduling-booking:8080
       - ServiceDiscovery__Services__CatalogPricing=http://catalog-pricing:8080
       - ServiceDiscovery__Services__Finance=http://finance:8080
+      - ServiceDiscovery__Services__Academy=http://academy:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -481,6 +482,28 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       - Database__Modules__Finance__ConnectionString=Server=host.docker.internal\SEIF;Database=Finance;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Academy Module -- Port 5021 (uses SQL Server) ──
+  academy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5021:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Academy
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Academy__ConnectionString=Server=host.docker.internal\SEIF;Database=Academy;User Id=sa;Password=15987412;TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

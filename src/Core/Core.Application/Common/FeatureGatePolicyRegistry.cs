@@ -252,6 +252,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateMarketplaceCommissionRateCommand",
         "RetryCommissionInvoiceChargeCommand",
         "WaiveCommissionInvoiceCommand",
+        "BackfillBranchSearchNamesCommand",
         
         // Identity / Role / Group administrative boundaries
         "AssignRoleToAdminCommand",

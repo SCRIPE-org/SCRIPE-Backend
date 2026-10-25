@@ -1,0 +1,71 @@
+using Core.Application.Abstractions;
+using Core.Application.Localization;
+using Academy.Application.DTOs;
+using Academy.Application.Queries;
+using NSubstitute;
+using AwesomeAssertions;
+
+namespace Academy.Application.Tests.Queries;
+
+public class AcademyOverviewTests
+{
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly GetAcademyOverviewQueryHandler _handler;
+
+    public AcademyOverviewTests()
+    {
+        _handler = new GetAcademyOverviewQueryHandler(_currentUser, _localizer);
+    }
+
+    [Fact]
+    public async Task Handle_WithValidTenant_ReturnsSuccessfulOverview()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+
+        var query = new GetAcademyOverviewQuery();
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.IsEnabled.Should().BeTrue();
+        result.Value.TenantId.Should().Be(tenantId.ToString());
+        result.Value.ActiveProgramsCount.Should().Be(0);
+        result.Value.ActiveOfferingsCount.Should().Be(0);
+        result.Value.ActiveEnrollmentsCount.Should().Be(0);
+        result.Value.PendingTrialsCount.Should().Be(0);
+        result.Value.ConfiguredFeatures.Should().Contain("Programs");
+        result.Value.ConfiguredFeatures.Should().Contain("Attendance");
+    }
+
+    [Fact]
+    public async Task Handle_WithoutTenant_ReturnsUnauthorizedFailure()
+    {
+        // Arrange
+        _currentUser.TenantId.Returns((Guid?)null);
+        var query = new GetAcademyOverviewQuery();
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(Core.Application.Common.ErrorType.Unauthorized);
+    }
+
+    [Fact]
+    public void Query_HasRequiredFeature_AcademyEnabled()
+    {
+        // Arrange & Act
+        var query = new GetAcademyOverviewQuery();
+
+        // Assert
+        query.RequiredFeatureName.Should().Be("Academy.Enabled");
+        (query is IRequireFeature).Should().BeTrue();
+    }
+}

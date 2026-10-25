@@ -21,6 +21,7 @@ using Analytics.Infrastructure;
 using Venue.Infrastructure;
 using CatalogPricing.Infrastructure;
 using Finance.Infrastructure;
+using Academy.Infrastructure;
 
 namespace API.Extensions;
 
@@ -74,6 +75,7 @@ public static class ModuleRegistration
         var mediaActive = isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase);
         var financeActive = isMonolith || moduleName.Equals("Finance", StringComparison.OrdinalIgnoreCase);
         var catalogPricingActive = isMonolith || moduleName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase);
+        var academyActive = isMonolith || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase);
 
         if (identityActive != customFieldsActive)
         {
@@ -243,6 +245,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Finance.Application.DependencyInjection));
             builder.Services.AddFinanceModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Academy.Application.DependencyInjection));
+            builder.Services.AddAcademyModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

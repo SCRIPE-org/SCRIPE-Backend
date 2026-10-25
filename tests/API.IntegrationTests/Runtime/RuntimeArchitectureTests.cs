@@ -264,8 +264,13 @@ public sealed class RuntimeArchitectureTests
     {
         {
             null,
-            ["Analytics", "Auth", "CatalogPricing", "Communication", "Compliance", "CustomFields", "Customization", "Entitlements", "Finance", "Hrms", "Identity", "Integrations", "Marketplace", "Media", "OrganizationCore", "PartyKernel", "Plugins", "System", "Venue", "WorkManagement"],
+            ["Academy", "Analytics", "Auth", "CatalogPricing", "Communication", "Compliance", "CustomFields", "Customization", "Entitlements", "Finance", "Hrms", "Identity", "Integrations", "Marketplace", "Media", "OrganizationCore", "PartyKernel", "Plugins", "System", "Venue", "WorkManagement"],
             []
+        },
+        {
+            "Academy",
+            ["Academy"],
+            ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins", "Venue"]
         },
         {
             "Identity",
@@ -335,6 +340,8 @@ public sealed class RuntimeArchitectureTests
             ["Architecture:ServerRoles:Marketplace:Services:0"] = "Marketplace",
             ["Architecture:ServerRoles:Integrations:Controllers:0"] = "Integrations",
             ["Architecture:ServerRoles:Integrations:Services:0"] = "Integrations",
+            ["Architecture:ServerRoles:Academy:Controllers:0"] = "Academy",
+            ["Architecture:ServerRoles:Academy:Services:0"] = "Academy",
         };
 
         if (includeServiceDiscovery)
