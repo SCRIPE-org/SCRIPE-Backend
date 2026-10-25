@@ -36,19 +36,22 @@ public static class YouthSafeguardingPolicy
         // Check if user has explicit restricted fields registered for academy-athletes or party-people
         var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (user.RestrictedFields.TryGetValue(ResourceName, out var athleteRestrictions))
+        if (user.RestrictedFields != null)
         {
-            foreach (var field in athleteRestrictions)
+            if (user.RestrictedFields.TryGetValue(ResourceName, out var athleteRestrictions) && athleteRestrictions != null)
             {
-                restricted.Add(field);
+                foreach (var field in athleteRestrictions)
+                {
+                    restricted.Add(field);
+                }
             }
-        }
 
-        if (user.RestrictedFields.TryGetValue("party-people", out var peopleRestrictions))
-        {
-            foreach (var field in peopleRestrictions)
+            if (user.RestrictedFields.TryGetValue("party-people", out var peopleRestrictions) && peopleRestrictions != null)
             {
-                restricted.Add(field);
+                foreach (var field in peopleRestrictions)
+                {
+                    restricted.Add(field);
+                }
             }
         }
 
@@ -73,12 +76,13 @@ public static class YouthSafeguardingPolicy
     /// </summary>
     public static SanitizedYouthAthleteView SanitizeForRestrictedFields(
         YouthAthleteRecord athlete,
-        IReadOnlyCollection<string> restrictedFields)
+        IReadOnlyCollection<string>? restrictedFields)
     {
-        var isNationalIdRestricted = restrictedFields.Contains("NationalId", StringComparer.OrdinalIgnoreCase);
-        var isMedicalRestricted = restrictedFields.Contains("MedicalNotes", StringComparer.OrdinalIgnoreCase);
-        var isGuardianPhoneRestricted = restrictedFields.Contains("GuardianPhone", StringComparer.OrdinalIgnoreCase);
-        var isGuardianNameRestricted = restrictedFields.Contains("GuardianName", StringComparer.OrdinalIgnoreCase);
+        var fields = restrictedFields ?? Array.Empty<string>();
+        var isNationalIdRestricted = fields.Contains("NationalId", StringComparer.OrdinalIgnoreCase);
+        var isMedicalRestricted = fields.Contains("MedicalNotes", StringComparer.OrdinalIgnoreCase);
+        var isGuardianPhoneRestricted = fields.Contains("GuardianPhone", StringComparer.OrdinalIgnoreCase);
+        var isGuardianNameRestricted = fields.Contains("GuardianName", StringComparer.OrdinalIgnoreCase);
 
         return new SanitizedYouthAthleteView(
             AthleteId: athlete.AthleteId,

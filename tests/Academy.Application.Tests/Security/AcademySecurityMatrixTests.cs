@@ -594,4 +594,69 @@ public class AcademySecurityMatrixTests
             isSupervisorOrDirector: false
         ).Should().BeFalse("Cross-tenant athlete IDOR attempt must fail closed");
     }
+
+    [Fact]
+    public void MultiBranchScopeEvaluator_EmptyGuidIdentifiers_StrictlyFailClosed()
+    {
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(tenantId);
+        user.CanAccessTenant(tenantId).Returns(true);
+        user.CanAccessTenant(Guid.Empty).Returns(false);
+        user.IsSystemProtectedAdmin.Returns(false);
+
+        // Target branch is empty
+        MultiBranchScopeEvaluator.CanAccessBranch(user, branchId, null, tenantId, Guid.Empty)
+            .Should().BeFalse("Empty target branch must fail closed");
+
+        // Target tenant is empty
+        MultiBranchScopeEvaluator.CanAccessBranch(user, branchId, null, Guid.Empty, branchId)
+            .Should().BeFalse("Empty target tenant must fail closed");
+
+        // Staff home branch is empty matching empty target branch
+        MultiBranchScopeEvaluator.CanAccessBranch(user, Guid.Empty, null, tenantId, Guid.Empty)
+            .Should().BeFalse("Guid.Empty staff home branch cannot authorize access to Guid.Empty target");
+
+        // Empty target group
+        MultiBranchScopeEvaluator.CanCoachAccessGroup(user, tenantId, new[] { Guid.Empty }, Guid.Empty)
+            .Should().BeFalse("Empty target group must fail closed");
+
+        // Empty target athlete
+        MultiBranchScopeEvaluator.CanCoachAccessAthlete(user, tenantId, new[] { Guid.Empty }, Guid.Empty)
+            .Should().BeFalse("Empty target athlete must fail closed");
+    }
+
+    [Fact]
+    public void YouthSafeguardingPolicy_NullRestrictedFieldsOrNullUserDict_DoesNotThrow()
+    {
+        var athlete = new YouthAthleteRecord(
+            AthleteId: Guid.NewGuid(),
+            FullName: "Test Minor",
+            DateOfBirth: new DateOnly(2014, 1, 1),
+            JerseyNumber: "10",
+            AttendanceStatus: "Present",
+            NationalId: "1234567890",
+            MedicalNotes: "Asthma",
+            GuardianName: "Test Guardian",
+            GuardianPhone: "+966500000000"
+        );
+
+        // Calling SanitizeForRestrictedFields with null collection should default safely without throwing NullReferenceException
+        var sanitized = YouthSafeguardingPolicy.SanitizeForRestrictedFields(athlete, null);
+        sanitized.FullName.Should().Be("Test Minor");
+        sanitized.NationalId.Should().Be("1234567890");
+
+        // User with null RestrictedFields dictionary should not throw
+        var mockUser = Substitute.For<ICurrentUser>();
+        mockUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
+        mockUser.IsSystemProtectedAdmin.Returns(false);
+        mockUser.HasPermission(Arg.Any<string>()).Returns(false);
+
+        var sanitizedUserView = YouthSafeguardingPolicy.SanitizeForUser(athlete, mockUser);
+        sanitizedUserView.NationalId.Should().BeNull("Coach user without intake permissions should be sanitized even if RestrictedFields is null");
+        sanitizedUserView.MedicalNotes.Should().BeNull();
+        sanitizedUserView.GuardianPhone.Should().BeNull();
+    }
 }
+

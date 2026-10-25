@@ -29,6 +29,12 @@ public static class MultiBranchScopeEvaluator
         Guid targetTenantId,
         Guid targetBranchId)
     {
+        // 0. Boundary fail-closed check for empty/uninitialized identifiers
+        if (targetTenantId == Guid.Empty || targetBranchId == Guid.Empty)
+        {
+            return false;
+        }
+
         // 1. Cross-tenant fail-closed check
         if (!user.CanAccessTenant(targetTenantId))
         {
@@ -41,8 +47,8 @@ public static class MultiBranchScopeEvaluator
             return true;
         }
 
-        // 3. Check canonical home employment branch
-        if (staffHomeBranchId.HasValue && staffHomeBranchId.Value == targetBranchId)
+        // 3. Check canonical home employment branch (must not be Guid.Empty)
+        if (staffHomeBranchId.HasValue && staffHomeBranchId.Value != Guid.Empty && staffHomeBranchId.Value == targetBranchId)
         {
             return true;
         }
@@ -52,7 +58,7 @@ public static class MultiBranchScopeEvaluator
         {
             foreach (var grant in explicitBranchGrants)
             {
-                if (grant == targetBranchId)
+                if (grant != Guid.Empty && grant == targetBranchId)
                 {
                     return true;
                 }
@@ -76,6 +82,11 @@ public static class MultiBranchScopeEvaluator
         Guid targetGroupId,
         bool isSupervisorOrDirector = false)
     {
+        if (targetTenantId == Guid.Empty || targetGroupId == Guid.Empty)
+        {
+            return false;
+        }
+
         if (!user.CanAccessTenant(targetTenantId))
         {
             return false;
@@ -90,7 +101,7 @@ public static class MultiBranchScopeEvaluator
         {
             foreach (var groupId in coachAssignedGroupIds)
             {
-                if (groupId == targetGroupId)
+                if (groupId != Guid.Empty && groupId == targetGroupId)
                 {
                     return true;
                 }
@@ -113,6 +124,11 @@ public static class MultiBranchScopeEvaluator
         Guid targetAthleteId,
         bool isSupervisorOrDirector = false)
     {
+        if (targetTenantId == Guid.Empty || targetAthleteId == Guid.Empty)
+        {
+            return false;
+        }
+
         if (!user.CanAccessTenant(targetTenantId))
         {
             return false;
@@ -127,7 +143,7 @@ public static class MultiBranchScopeEvaluator
         {
             foreach (var athleteId in coachAssignedAthleteIds)
             {
-                if (athleteId == targetAthleteId)
+                if (athleteId != Guid.Empty && athleteId == targetAthleteId)
                 {
                     return true;
                 }
