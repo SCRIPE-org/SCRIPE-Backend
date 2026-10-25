@@ -59,7 +59,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Route: "/overview",
                         Icon: "LayoutDashboard",
                         SortOrder: 1,
-                        Resource: "dashboard"
+                        Resource: null
                     ),
                     new(
                         Slug: "platform-health",

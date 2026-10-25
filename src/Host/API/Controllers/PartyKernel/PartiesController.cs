@@ -63,6 +63,21 @@ public class PartiesController : ControllerBase
     }
 
     /// <summary>
+    /// Index one bounded batch of existing Party names for shared entity lookup. Platform-operator
+    /// authorization is enforced by the command handler; repeat until complete is true.
+    /// </summary>
+    [HttpPost("search-index/backfill")]
+    public async Task<IActionResult> BackfillSearchIndex(
+        [FromQuery] int batchSize = 200,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new BackfillPartyLookupSearchTermsCommand(batchSize), ct);
+        return result.IsSuccess
+            ? Ok(new { updated = result.Value, complete = result.Value == 0 })
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Get party by ID
     /// </summary>
     [HttpGet("{id}")]

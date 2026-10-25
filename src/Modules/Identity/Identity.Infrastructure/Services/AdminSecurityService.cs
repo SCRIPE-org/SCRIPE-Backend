@@ -24,10 +24,8 @@ public sealed class AdminSecurityService : IAdminSecurityService
         var roles = activeRoles.Select(ar => ar.Role.Code).Distinct().ToList();
 
         // Extract permissions (RolePermissions already filtered !IsDeleted at DB level)
-        var permissions = activeRoles
+        var rolePermissions = activeRoles
             .SelectMany(ar => ar.Role.RolePermissions)
-            .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
-            .Distinct()
             .ToList();
 
         // Get primary role using Priority (higher = more important)
@@ -39,6 +37,28 @@ public sealed class AdminSecurityService : IAdminSecurityService
         // Primary source: AdminRole.TenantId (role-scoped tenant)
         // Fallback: Admin.TenantId (for admins created before the TenantId fix)
         var tenantId = primaryAdminRole?.TenantId ?? admin.TenantId;
+
+        var isSystemProtectedAdmin = admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null;
+
+        // Defense-in-depth: For tenant-scoped admins, enforce strict tenant entitlement intersection.
+        // A tenant-scoped admin cannot possess permissions beyond what their tenant is entitled to.
+        // If tenant has no permissions (empty or null), effective permissions evaluate to empty (fail closed).
+        if (tenantId.HasValue && !isSystemProtectedAdmin)
+        {
+            var allowedPermissionIds = admin.Tenant?.TenantPermissions?
+                .Where(tp => !tp.IsDeleted && tp.IsActive)
+                .Select(tp => tp.PermissionId)
+                .ToHashSet() ?? [];
+
+            rolePermissions = rolePermissions
+                .Where(rp => allowedPermissionIds.Contains(rp.PermissionId))
+                .ToList();
+        }
+
+        var permissions = rolePermissions
+            .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
+            .Distinct()
+            .ToList();
 
         // For hierarchy path, find highest priority role with InheritToChildren = true
         string? hierarchyPath = null;

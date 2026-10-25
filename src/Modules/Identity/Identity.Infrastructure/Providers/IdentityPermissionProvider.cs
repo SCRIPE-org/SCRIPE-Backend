@@ -248,7 +248,16 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Permission Management",
                 RequiredFeature: "Identity.Roles.Enabled"
             ),
-            // ═══ TENANT MANAGEMENT (12 permissions) ═══
+            // ═══ TENANT MANAGEMENT (13 permissions) ═══
+            new PermissionDefinition(
+                "tenants",
+                "view_self",
+                "View profile and basic statistics for own tenant workspace.",
+                "عرض الملف التعريفي والإحصائيات الأساسية لمساحة عمل المستأجر الخاصة.",
+                "View Own Tenant Profile",
+                "عرض ملف المستأجر الخاص",
+                "Tenant Management"
+            ),
             new PermissionDefinition(
                 "tenants",
                 "view",

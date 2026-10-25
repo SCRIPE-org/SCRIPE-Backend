@@ -139,7 +139,9 @@ public class DatabaseSeeder : IHostedService
                 allPermissions,
                 _logger,
                 cancellationToken,
-                permissionProviders
+                permissionProviders,
+                _configuration,
+                _environment
             );
 
             // ── 4. Workspaces — provider-based smart sync ───────────────────────

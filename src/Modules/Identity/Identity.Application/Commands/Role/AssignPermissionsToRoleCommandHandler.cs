@@ -20,6 +20,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IPermissionRepository _permissionRepository;
     private readonly IRolePermissionRepository _rolePermissionRepository;
+    private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
@@ -34,6 +35,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
         IRoleRepository roleRepository,
         IPermissionRepository permissionRepository,
         IRolePermissionRepository rolePermissionRepository,
+        ITenantPermissionRepository tenantPermissionRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
@@ -48,6 +50,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
         _roleRepository = roleRepository;
         _permissionRepository = permissionRepository;
         _rolePermissionRepository = rolePermissionRepository;
+        _tenantPermissionRepository = tenantPermissionRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
@@ -121,6 +124,13 @@ public sealed class AssignPermissionsToRoleCommandHandler
         var permissionsById = (await _permissionRepository.GetByIdsAsync(seenPermissionIds, ct))
             .ToDictionary(permission => permission.Id);
 
+        HashSet<Guid>? tenantAllowedPermissionIds = null;
+        if (role.TenantId.HasValue)
+        {
+            var tenantPermIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(role.TenantId.Value, ct);
+            tenantAllowedPermissionIds = tenantPermIds.ToHashSet();
+        }
+
         var validAssignments =
             new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
         foreach (var (permissionId, scope, restrictions) in requestedAssignments)
@@ -146,6 +156,15 @@ public sealed class AssignPermissionsToRoleCommandHandler
                 return Error.Forbidden(
                     ErrorCodes.PermissionEscalation,
                     _l["role.platformOnlyPermissionOnTenantRole", new { permission = permissionCode }]
+                );
+            }
+
+            // A tenant role cannot be assigned a capability that the tenant does not possess
+            if (role.TenantId.HasValue && tenantAllowedPermissionIds != null && !tenantAllowedPermissionIds.Contains(permissionId))
+            {
+                return Error.Forbidden(
+                    ErrorCodes.PermissionEscalation,
+                    _l["role.tenantLacksPermission", new { permission = permissionCode }]
                 );
             }
 

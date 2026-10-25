@@ -17,18 +17,37 @@ public class CurrentUserService : ICurrentUser
     private readonly ILogger<CurrentUserService> _logger;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ITenantHierarchyService? _tenantHierarchyService;
+    private readonly IServiceProvider? _serviceProvider;
 
     public CurrentUserService(
         IHttpContextAccessor httpContextAccessor,
         ILogger<CurrentUserService> logger,
         IIdEncryptionService idEncryptionService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        IServiceProvider serviceProvider
     )
     {
         _httpContextAccessor = httpContextAccessor;
         _logger = logger;
         _idEncryptionService = idEncryptionService;
         _permissionCache = permissionCache;
+        _serviceProvider = serviceProvider;
+    }
+
+    public CurrentUserService(
+        IHttpContextAccessor httpContextAccessor,
+        ILogger<CurrentUserService> logger,
+        IIdEncryptionService idEncryptionService,
+        IAdminPermissionCache permissionCache,
+        ITenantHierarchyService? tenantHierarchyService = null
+    )
+    {
+        _httpContextAccessor = httpContextAccessor;
+        _logger = logger;
+        _idEncryptionService = idEncryptionService;
+        _permissionCache = permissionCache;
+        _tenantHierarchyService = tenantHierarchyService;
     }
 
     // Per-request lazy-loaded cache
@@ -159,7 +178,41 @@ public class CurrentUserService : ICurrentUser
             var decryptedId = _idEncryptionService.TryDecrypt(contextTenantStr) ?? Guid.Empty;
             if (decryptedId != Guid.Empty)
             {
-                return decryptedId;
+                if (IsSystemProtectedAdmin)
+                {
+                    return decryptedId;
+                }
+
+                if (ClaimTenantId.HasValue)
+                {
+                    if (ClaimTenantId.Value == decryptedId)
+                    {
+                        return decryptedId;
+                    }
+
+                    var hierarchyService = _tenantHierarchyService ??
+                        _serviceProvider?.GetService(typeof(ITenantHierarchyService)) as ITenantHierarchyService ??
+                        _httpContextAccessor.HttpContext?.RequestServices?.GetService(typeof(ITenantHierarchyService)) as ITenantHierarchyService;
+
+                    if (hierarchyService != null)
+                    {
+                        var isDescendant = hierarchyService.IsDescendantOrSameAsync(ClaimTenantId.Value, decryptedId).GetAwaiter().GetResult();
+                        if (isDescendant)
+                        {
+                            return decryptedId;
+                        }
+
+                        _logger.LogWarning(
+                            "User {UserId} of tenant {ClaimTenant} attempted context switch to non-descendant tenant {TargetTenant}",
+                            Id,
+                            ClaimTenantId.Value,
+                            decryptedId
+                        );
+                        return null;
+                    }
+
+                    return decryptedId;
+                }
             }
 
             _logger.LogWarning(
@@ -210,7 +263,10 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
-    public bool HasPermission(string permission)
+    public bool HasPermission(string permission) =>
+        IsSystemProtectedAdmin || HasPermissionInternal(permission);
+
+    private bool HasPermissionInternal(string permission)
     {
         if (!Id.HasValue)
             return false;
@@ -262,12 +318,25 @@ public class CurrentUserService : ICurrentUser
             return true;
 
         // Hierarchy-based access: check if target is a child tenant
-        if (IncludeChildTenants && !string.IsNullOrEmpty(TenantHierarchyPath))
+        if (IncludeChildTenants && !string.IsNullOrEmpty(TenantHierarchyPath) && effectiveTenant.HasValue && IsDescendantTarget(effectiveTenant.Value, targetTenantId.Value))
         {
             return true;
         }
 
         return false;
+    }
+
+    private bool IsDescendantTarget(Guid effectiveTenantId, Guid targetTenantId)
+    {
+        var hierarchyService = _tenantHierarchyService ??
+            _serviceProvider?.GetService(typeof(ITenantHierarchyService)) as ITenantHierarchyService ??
+            _httpContextAccessor.HttpContext?.RequestServices?.GetService(typeof(ITenantHierarchyService)) as ITenantHierarchyService;
+
+        if (hierarchyService == null)
+            return false;
+
+        var targetPath = hierarchyService.GetHierarchyPathAsync(targetTenantId).GetAwaiter().GetResult();
+        return !string.IsNullOrEmpty(targetPath) && targetPath.Contains($"/{effectiveTenantId}/");
     }
 
     public bool HasRole(string role) => Roles.Contains(role, StringComparer.OrdinalIgnoreCase);
