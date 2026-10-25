@@ -6,6 +6,7 @@ using System.Text.Encodings.Web;
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Core.Infrastructure.Database;
+using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -20,7 +21,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using PartyKernel.Domain.Entities;
+using PartyKernel.Application.Abstractions;
+using PartyKernel.Domain.Enums;
 using PartyKernel.Infrastructure.Persistence;
+using Xunit.Abstractions;
 
 namespace API.IntegrationTests.PartyKernel;
 
@@ -35,10 +39,14 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
     private readonly PostgreSqlPartyApiFactory _factory;
     private readonly HttpClient _client;
     private readonly IIdEncryptionService _ids;
+    private readonly ITestOutputHelper _output;
 
-    public PartyKernelPostgreSqlApiAcceptanceTests(PostgreSqlPartyApiFactory factory)
+    public PartyKernelPostgreSqlApiAcceptanceTests(
+        PostgreSqlPartyApiFactory factory,
+        ITestOutputHelper output)
     {
         _factory = factory;
+        _output = output;
         _client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
@@ -203,6 +211,13 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             using var firstResponse = concurrentResponses[0];
             using var secondResponse = concurrentResponses[1];
             var statuses = new[] { firstResponse.StatusCode, secondResponse.StatusCode };
+            if (statuses.Count(status => status == HttpStatusCode.NoContent) != 1 ||
+                statuses.Count(status => status == HttpStatusCode.Conflict) != 1)
+            {
+                var responseDetails = await Task.WhenAll(concurrentResponses.Select(async response =>
+                    $"{(int)response.StatusCode} {response.StatusCode}: {await response.Content.ReadAsStringAsync()}"));
+                Assert.Fail($"Expected one successful update and one concurrency conflict. Responses: {string.Join(" | ", responseDetails)}");
+            }
             Assert.Single(statuses, status => status == HttpStatusCode.NoContent);
             Assert.Single(statuses, status => status == HttpStatusCode.Conflict);
 
@@ -1026,6 +1041,154 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
     }
 
     [PartyPostgreSqlFact]
+    public async Task PartySearchBackfill_RebuildsLegacyTermsAndMakesThePartySearchable()
+    {
+        var tenantId = Guid.NewGuid();
+        const string fullName = "Legacy Backfill Person";
+        try
+        {
+            using var createRequest = AuthenticatedRequest(
+                HttpMethod.Post,
+                "/api/v1/Parties/people",
+                tenantId,
+                "parties.create",
+                "party-people.create");
+            createRequest.Content = JsonContent.Create(new { fullName });
+            using var createResponse = await _client.SendAsync(createRequest);
+            var createBody = await createResponse.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+            using var createJson = System.Text.Json.JsonDocument.Parse(createBody);
+            var encryptedPartyId = createJson.RootElement.GetProperty("id").GetString()!;
+            var partyId = _ids.TryDecrypt(encryptedPartyId);
+            Assert.NotNull(partyId);
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PartyKernelDbContext>();
+                var removedTerms = await db.PartyLookupSearchTerms.IgnoreQueryFilters()
+                    .Where(term => term.PartyId == partyId.Value)
+                    .ExecuteDeleteAsync();
+                Assert.True(removedTerms > 0);
+
+                var reader = scope.ServiceProvider.GetRequiredService<IPartyEntityLookupReader>();
+                Assert.Equal(1, await reader.BackfillAsync(1));
+                Assert.Equal(0, await reader.BackfillAsync(1));
+
+                Assert.Contains(await db.PartyLookupSearchTerms.IgnoreQueryFilters()
+                    .Where(term => term.PartyId == partyId.Value)
+                    .ToListAsync(), term =>
+                    term.FieldKey == "__indexed" && term.ProfileVersion == 1);
+
+                // Add a bounded synthetic tenant cohort so the common-token plan is not measured
+                // against only the single backfilled Party. SaveChanges uses the same production
+                // index synchronization path as ordinary Party writes.
+                var workloadParties = Enumerable.Range(0, 1_000)
+                    .Select(index => new Party
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        Type = PartyType.Person,
+                        DisplayName = $"Legacy Shared Contact {index:D4}",
+                    })
+                    .ToArray();
+                var workloadPeople = workloadParties.Select(party => new PartyPerson
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PartyId = party.Id,
+                    FullName = party.DisplayName,
+                }).ToArray();
+                db.Parties.AddRange(workloadParties);
+                db.PartyPeople.AddRange(workloadPeople);
+                await db.SaveChangesAsync();
+
+                // Recreate a fully legacy tenant index, including removal of completion markers,
+                // and prove the bounded backfill drains the complete cohort over multiple batches.
+                // Clear tracked terms first because ExecuteDeleteAsync bypasses EF state tracking.
+                db.ChangeTracker.Clear();
+                var deletedLegacyTerms = await db.PartyLookupSearchTerms.IgnoreQueryFilters()
+                    .Where(term => term.TenantId == tenantId)
+                    .ExecuteDeleteAsync();
+                Assert.True(deletedLegacyTerms > 0);
+
+                var backfillBatches = new List<int>();
+                int processed;
+                do
+                {
+                    processed = await reader.BackfillAsync(500);
+                    backfillBatches.Add(processed);
+                } while (processed > 0);
+
+                Assert.Equal(new[] { 500, 500, 1, 0 }, backfillBatches);
+                Assert.Equal(1_001, await db.PartyLookupSearchTerms.IgnoreQueryFilters()
+                    .Where(term => term.TenantId == tenantId &&
+                        term.FieldKey == "__indexed" && term.ProfileVersion == 1)
+                    .Select(term => term.PartyId)
+                    .Distinct()
+                    .CountAsync());
+
+                // Measure the indexed one-token candidate lookup shape against the populated
+                // PostgreSQL acceptance cohort. This is a bounded 1,001-root synthetic workload,
+                // not a production cardinality claim.
+                await db.Database.OpenConnectionAsync();
+                var connection = db.Database.GetDbConnection();
+                await using var planCommand = connection.CreateCommand();
+                planCommand.CommandText = """
+                    EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+                    SELECT party_id, field_key, COUNT(*) AS overlap
+                    FROM partykernel."PartyLookupSearchTerms"
+                    WHERE tenant_id = @tenant_id
+                      AND party_type = @party_type
+                      AND profile_version = @profile_version
+                      AND field_key IN ('display', 'full')
+                      AND term = ANY(@terms)
+                    GROUP BY party_id, field_key
+                    ORDER BY overlap DESC, party_id, field_key
+                    LIMIT 501
+                    """;
+                planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<Guid>("tenant_id", tenantId));
+                planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<int>("party_type", (int)PartyType.Person));
+                planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<int>(
+                    "profile_version",
+                    Core.Application.Search.MultilingualSearchNormalizer.CurrentProfileVersion));
+                planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<string[]>("terms", ["leg", "ega", "gac", "acy"])
+                {
+                    NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Text,
+                });
+                var planLines = new List<string>();
+                await using (var planReader = await planCommand.ExecuteReaderAsync())
+                {
+                    while (await planReader.ReadAsync())
+                        planLines.Add(planReader.GetString(0));
+                }
+
+                Assert.Contains(planLines, line => line.Contains("actual time=", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains(planLines, line => line.Contains("Buffers:", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains(planLines, line => line.Contains("Execution Time:", StringComparison.OrdinalIgnoreCase));
+                _output.WriteLine(string.Join(Environment.NewLine, planLines));
+            }
+
+            using var lookupRequest = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/Parties/people/lookup?page=1&pageSize=20&search={Uri.EscapeDataString(fullName)}",
+                tenantId,
+                "parties.view",
+                "party-people.view");
+            using var lookupResponse = await _client.SendAsync(lookupRequest);
+            var lookupBody = await lookupResponse.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, lookupResponse.StatusCode);
+            using var lookupJson = System.Text.Json.JsonDocument.Parse(lookupBody);
+            var matched = Assert.Single(lookupJson.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(encryptedPartyId, matched.GetProperty("id").GetString());
+            Assert.Equal(fullName, matched.GetProperty("fullName").GetString());
+        }
+        finally
+        {
+            await _factory.DeleteTenantDataAsync(tenantId);
+        }
+    }
+
+    [PartyPostgreSqlFact]
     public async Task PartyRoleAndRelationshipCrud_UsesEncryptedIdsAndEnforcesTenantVisibility()
     {
         var tenantId = Guid.NewGuid();
@@ -1266,6 +1429,12 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                     ["BackgroundJobs:Enabled"] = "false",
                     ["AstraFlow:Diagnostics:FailOnError"] = "false",
                 }));
+            builder.ConfigureLogging(logging =>
+            {
+                logging.ClearProviders();
+                logging.AddConsole();
+                logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Error);
+            });
 
             builder.ConfigureTestServices(services =>
             {
@@ -1275,8 +1444,10 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 services.RemoveAll<DbContextOptions<PostgreSqlPartyKernelDbContext>>();
                 services.AddDbContext<PostgreSqlPartyKernelDbContext>(options =>
                     options.UseNpgsql(
-                        _connectionString,
-                        provider => provider.MigrationsAssembly(typeof(PostgreSqlPartyKernelDbContext).Assembly.GetName().Name)));
+                            _connectionString,
+                            provider => provider.MigrationsAssembly(typeof(PostgreSqlPartyKernelDbContext).Assembly.GetName().Name))
+                        .LogTo(Console.Error.WriteLine, Microsoft.Extensions.Logging.LogLevel.Error)
+                        .EnableDetailedErrors());
                 services.AddScoped<PartyKernelDbContext>(sp =>
                     sp.GetRequiredService<PostgreSqlPartyKernelDbContext>());
                 services.RemoveAll<IAdminPermissionCache>();
@@ -1326,6 +1497,21 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                     "SCRIPE_SHARED loopback opt-in.");
             }
             await db.Database.MigrateAsync();
+
+            // The generic entity-lookup registry checks the target permission through Identity's
+            // persisted permission catalog. Party migrations alone are not enough for this real
+            // HTTP path, even though API startup creates every module schema and outbox table.
+            var identityDb = scope.ServiceProvider.GetRequiredService<PostgreSqlIdentityDbContext>();
+            if (!string.Equals(
+                    identityDb.Database.GetDbConnection().Database,
+                    databaseName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "PartyKernel API acceptance requires Identity and PartyKernel on the same isolated database.");
+            }
+
+            await identityDb.Database.MigrateAsync();
         }
 
         private static bool IsLoopbackHost(string host) =>

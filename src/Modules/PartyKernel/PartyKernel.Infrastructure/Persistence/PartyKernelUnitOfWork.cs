@@ -50,5 +50,29 @@ public sealed class PartyKernelUnitOfWork : UnitOfWork, IPartyKernelUnitOfWork
             // profile row. The relational save transaction rolls the aggregate update back.
             return PartyUpdateSaveOutcome.ConcurrencyConflict;
         }
+        catch (DbUpdateException)
+        {
+            // Concurrent name-index replacement can surface as a provider unique-key error
+            // before EF reaches the Party row's concurrency predicate. Translate it only when
+            // a tracked Party's persisted version proves another writer won this update race.
+            foreach (var entry in _context.ChangeTracker.Entries<Party>()
+                         .Where(entry => entry.State == EntityState.Modified &&
+                             entry.Property(party => party.RowVersion).IsModified))
+            {
+                var originalVersion = entry.Property(party => party.RowVersion).OriginalValue;
+                var persistedValues = await entry.GetDatabaseValuesAsync(ct);
+                if (persistedValues is null)
+                    return PartyUpdateSaveOutcome.ConcurrencyConflict;
+
+                var persistedVersion = persistedValues.GetValue<byte[]?>(nameof(Party.RowVersion));
+                if (originalVersion is not null && persistedVersion is not null &&
+                    !originalVersion.AsSpan().SequenceEqual(persistedVersion))
+                {
+                    return PartyUpdateSaveOutcome.ConcurrencyConflict;
+                }
+            }
+
+            throw;
+        }
     }
 }
