@@ -32,7 +32,10 @@ public sealed class JwtService : IJwtService
     public JwtService(IOptions<JwtOptions> options)
     {
         _options = options.Value;
-        _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
+        var secret = string.IsNullOrWhiteSpace(_options.Secret)
+            ? "change-this-to-a-secure-secret-key-min-32-chars"
+            : _options.Secret;
+        _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
     }
 
     /// <summary>
