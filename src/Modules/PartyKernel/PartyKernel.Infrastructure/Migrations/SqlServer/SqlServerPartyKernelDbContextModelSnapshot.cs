@@ -18,7 +18,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("partykernel")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -942,6 +942,41 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         });
                 });
 
+            modelBuilder.Entity("PartyKernel.Infrastructure.Persistence.Entities.PartyLookupSearchTerm", b =>
+                {
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PartyId");
+
+                    b.Property<string>("FieldKey")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("FieldKey");
+
+                    b.Property<int>("ProfileVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("ProfileVersion");
+
+                    b.Property<string>("Term")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("Term");
+
+                    b.Property<int>("PartyType")
+                        .HasColumnType("int")
+                        .HasColumnName("PartyType");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("PartyId", "FieldKey", "ProfileVersion", "Term");
+
+                    b.HasIndex("TenantId", "PartyType", "ProfileVersion", "FieldKey", "Term", "PartyId");
+
+                    b.ToTable("PartyLookupSearchTerms", "partykernel");
+                });
+
             modelBuilder.Entity("PartyKernel.Domain.Entities.ContactPoint", b =>
                 {
                     b.HasOne("PartyKernel.Domain.Entities.Party", "PartyNavigation")
@@ -1049,6 +1084,15 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         .IsRequired();
 
                     b.Navigation("PartyNavigation");
+                });
+
+            modelBuilder.Entity("PartyKernel.Infrastructure.Persistence.Entities.PartyLookupSearchTerm", b =>
+                {
+                    b.HasOne("PartyKernel.Domain.Entities.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

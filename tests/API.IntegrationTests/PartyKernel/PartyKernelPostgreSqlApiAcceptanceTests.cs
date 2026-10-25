@@ -6,6 +6,7 @@ using System.Text.Encodings.Web;
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Core.Infrastructure.Database;
+using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -18,14 +19,19 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using PartyKernel.Domain.Entities;
+using PartyKernel.Application.Abstractions;
+using PartyKernel.Domain.Enums;
 using PartyKernel.Infrastructure.Persistence;
+using Xunit.Abstractions;
 
 namespace API.IntegrationTests.PartyKernel;
 
 /// <summary>
 /// Runs the real PartyKernel mediator, handlers, repositories, API controllers and PostgreSQL
-/// context. The database comes only from the explicit isolated-test connection variable.
+/// context. The database comes only from the explicit acceptance connection variable and its
+/// configured database-name guard (or the explicit loopback development-database opt-in).
 /// </summary>
 public sealed class PartyKernelPostgreSqlApiAcceptanceTests
     : IClassFixture<PartyKernelPostgreSqlApiAcceptanceTests.PostgreSqlPartyApiFactory>
@@ -33,10 +39,14 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
     private readonly PostgreSqlPartyApiFactory _factory;
     private readonly HttpClient _client;
     private readonly IIdEncryptionService _ids;
+    private readonly ITestOutputHelper _output;
 
-    public PartyKernelPostgreSqlApiAcceptanceTests(PostgreSqlPartyApiFactory factory)
+    public PartyKernelPostgreSqlApiAcceptanceTests(
+        PostgreSqlPartyApiFactory factory,
+        ITestOutputHelper output)
     {
         _factory = factory;
+        _output = output;
         _client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
@@ -201,6 +211,13 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             using var firstResponse = concurrentResponses[0];
             using var secondResponse = concurrentResponses[1];
             var statuses = new[] { firstResponse.StatusCode, secondResponse.StatusCode };
+            if (statuses.Count(status => status == HttpStatusCode.NoContent) != 1 ||
+                statuses.Count(status => status == HttpStatusCode.Conflict) != 1)
+            {
+                var responseDetails = await Task.WhenAll(concurrentResponses.Select(async response =>
+                    $"{(int)response.StatusCode} {response.StatusCode}: {await response.Content.ReadAsStringAsync()}"));
+                Assert.Fail($"Expected one successful update and one concurrency conflict. Responses: {string.Join(" | ", responseDetails)}");
+            }
             Assert.Single(statuses, status => status == HttpStatusCode.NoContent);
             Assert.Single(statuses, status => status == HttpStatusCode.Conflict);
 
@@ -373,7 +390,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 // This PostgreSQL-only acceptance test targets the provider's checked-in
                 // snake_case mapping. It deliberately uses a test-only trigger to fail after
                 // the Party root insert has been issued by EF's ordered SaveChanges batch.
-                const string schema = "public";
+                const string schema = "partykernel";
                 const string table = "party_people";
                 const string fullNameColumn = "full_name";
                 qualifiedTable = $"{QuoteIdentifier(schema)}.{QuoteIdentifier(table)}";
@@ -850,6 +867,8 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             Assert.NotNull(organizationPartyId);
 
             var encryptedPersonPartyId = await CreatePersonAsync(tenantId, personName);
+            const string arabicName = "أَحْمَد عبدالله";
+            var encryptedArabicPersonPartyId = await CreatePersonAsync(tenantId, arabicName);
             // Give the foreign row a different name so the tenant B query specifically proves
             // that tenant A's matching row is invisible, rather than returning tenant B's own row.
             var encryptedForeignPartyId = await CreatePersonAsync(otherTenantId, "Other Tenant Private Name");
@@ -876,6 +895,49 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             Assert.True(new[] { "displayName", "fullName", "id", "legalName", "type" }
                 .ToHashSet(StringComparer.Ordinal).SetEquals(personProperties));
             Assert.False(peopleBody.Contains(personPartyId!.Value.ToString(), StringComparison.OrdinalIgnoreCase));
+
+            using var typoLookup = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/Parties/people/lookup?page=1&pageSize=100&search={Uri.EscapeDataString("Mariam Contact Lookp")}",
+                tenantId,
+                "parties.view",
+                "party-people.view");
+            using var typoResponse = await _client.SendAsync(typoLookup);
+            var typoBody = await typoResponse.Content.ReadAsStringAsync();
+            Assert.True(typoResponse.StatusCode == HttpStatusCode.OK, typoBody);
+            using var typoJson = System.Text.Json.JsonDocument.Parse(typoBody);
+            var typoMatch = Assert.Single(typoJson.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(encryptedPersonPartyId, typoMatch.GetProperty("id").GetString());
+
+            using var arabicLookup = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/Parties/people/lookup?page=1&pageSize=100&search={Uri.EscapeDataString("احمد عبدالله")}",
+                tenantId,
+                "parties.view",
+                "party-people.view");
+            using var arabicResponse = await _client.SendAsync(arabicLookup);
+            var arabicBody = await arabicResponse.Content.ReadAsStringAsync();
+            Assert.True(arabicResponse.StatusCode == HttpStatusCode.OK, arabicBody);
+            using var arabicJson = System.Text.Json.JsonDocument.Parse(arabicBody);
+            var arabicMatch = Assert.Single(arabicJson.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(arabicName, arabicMatch.GetProperty("fullName").GetString());
+            Assert.Equal(encryptedArabicPersonPartyId, arabicMatch.GetProperty("id").GetString());
+
+            using var restrictedNameLookup = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/Parties/people/lookup?page=1&pageSize=100&search={Uri.EscapeDataString(personName)}",
+                tenantId,
+                "parties.view",
+                "party-people.view");
+            restrictedNameLookup.Headers.Add(
+                "X-Test-Restricted-Fields",
+                "parties:DisplayName,party-people:FullName");
+            using var restrictedNameResponse = await _client.SendAsync(restrictedNameLookup);
+            var restrictedNameBody = await restrictedNameResponse.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.Forbidden, restrictedNameResponse.StatusCode);
+            Assert.DoesNotContain(personName, restrictedNameBody, StringComparison.Ordinal);
+            Assert.DoesNotContain(encryptedPersonPartyId, restrictedNameBody, StringComparison.Ordinal);
+            Assert.DoesNotContain("totalCount", restrictedNameBody, StringComparison.OrdinalIgnoreCase);
 
             using var organizationsLookup = AuthenticatedRequest(
                 HttpMethod.Get,
@@ -909,11 +971,220 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             Assert.Equal(0, foreignTenantJson.RootElement.GetProperty("items").GetArrayLength());
             Assert.DoesNotContain(encryptedPersonPartyId, foreignTenantBody, StringComparison.Ordinal);
             Assert.DoesNotContain(encryptedForeignPartyId, peopleBody, StringComparison.Ordinal);
+
+            using var sharedPersonLookup = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/entity-lookup/party.person?page=1&pageSize=100&search={Uri.EscapeDataString(personName)}",
+                tenantId,
+                "party-people.view");
+            using var sharedPersonResponse = await _client.SendAsync(sharedPersonLookup);
+            var sharedPersonBody = await sharedPersonResponse.Content.ReadAsStringAsync();
+            Assert.True(sharedPersonResponse.StatusCode == HttpStatusCode.OK, sharedPersonBody);
+            using var sharedPersonJson = System.Text.Json.JsonDocument.Parse(sharedPersonBody);
+            var sharedPerson = Assert.Single(sharedPersonJson.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(personName, sharedPerson.GetProperty("displayName").GetString());
+            var encryptedProfileId = sharedPerson.GetProperty("id").GetString()!;
+            Assert.NotNull(_ids.TryDecrypt(encryptedProfileId));
+
+            using var sharedPersonResolve = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/entity-lookup/party.person/{Uri.EscapeDataString(encryptedProfileId)}",
+                tenantId,
+                "party-people.view");
+            using var sharedPersonResolveResponse = await _client.SendAsync(sharedPersonResolve);
+            var sharedPersonResolveBody = await sharedPersonResolveResponse.Content.ReadAsStringAsync();
+            Assert.True(sharedPersonResolveResponse.StatusCode == HttpStatusCode.OK, sharedPersonResolveBody);
+            using var sharedPersonResolveJson = System.Text.Json.JsonDocument.Parse(sharedPersonResolveBody);
+            Assert.Equal(encryptedProfileId, sharedPersonResolveJson.RootElement.GetProperty("id").GetString());
+            Assert.Equal(personName, sharedPersonResolveJson.RootElement.GetProperty("displayName").GetString());
+
+            using var foreignSharedPersonResolve = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/entity-lookup/party.person/{Uri.EscapeDataString(encryptedProfileId)}",
+                otherTenantId,
+                "party-people.view");
+            using var foreignSharedPersonResolveResponse = await _client.SendAsync(foreignSharedPersonResolve);
+            Assert.Equal(HttpStatusCode.NotFound, foreignSharedPersonResolveResponse.StatusCode);
+
+            using var sharedFlsDenied = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/entity-lookup/party.person?page=1&pageSize=100&search={Uri.EscapeDataString(personName)}",
+                tenantId,
+                "party-people.view");
+            sharedFlsDenied.Headers.Add(
+                "X-Test-Restricted-Fields",
+                "parties:DisplayName,party-people:FullName");
+            using var sharedFlsDeniedResponse = await _client.SendAsync(sharedFlsDenied);
+            var sharedFlsDeniedBody = await sharedFlsDeniedResponse.Content.ReadAsStringAsync();
+            Assert.True(sharedFlsDeniedResponse.StatusCode == HttpStatusCode.OK, sharedFlsDeniedBody);
+            using var sharedFlsDeniedJson = System.Text.Json.JsonDocument.Parse(sharedFlsDeniedBody);
+            Assert.Empty(sharedFlsDeniedJson.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(0, sharedFlsDeniedJson.RootElement.GetProperty("totalCount").GetInt32());
+
+            using var sharedOrganizationLookup = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/entity-lookup/party.organization?page=1&pageSize=100&search={Uri.EscapeDataString(organizationDisplayName)}",
+                tenantId,
+                "party-organizations.view");
+            using var sharedOrganizationResponse = await _client.SendAsync(sharedOrganizationLookup);
+            var sharedOrganizationBody = await sharedOrganizationResponse.Content.ReadAsStringAsync();
+            Assert.True(sharedOrganizationResponse.StatusCode == HttpStatusCode.OK, sharedOrganizationBody);
+            using var sharedOrganizationJson = System.Text.Json.JsonDocument.Parse(sharedOrganizationBody);
+            var sharedOrganization = Assert.Single(sharedOrganizationJson.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(organizationDisplayName, sharedOrganization.GetProperty("displayName").GetString());
         }
         finally
         {
             await _factory.DeleteTenantDataAsync(tenantId);
             await _factory.DeleteTenantDataAsync(otherTenantId);
+        }
+    }
+
+    [PartyPostgreSqlFact]
+    public async Task PartySearchBackfill_RebuildsLegacyTermsAndMakesThePartySearchable()
+    {
+        var tenantId = Guid.NewGuid();
+        const string fullName = "Legacy Backfill Person";
+        try
+        {
+            using var createRequest = AuthenticatedRequest(
+                HttpMethod.Post,
+                "/api/v1/Parties/people",
+                tenantId,
+                "parties.create",
+                "party-people.create");
+            createRequest.Content = JsonContent.Create(new { fullName });
+            using var createResponse = await _client.SendAsync(createRequest);
+            var createBody = await createResponse.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+            using var createJson = System.Text.Json.JsonDocument.Parse(createBody);
+            var encryptedPartyId = createJson.RootElement.GetProperty("id").GetString()!;
+            var partyId = _ids.TryDecrypt(encryptedPartyId);
+            Assert.NotNull(partyId);
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PartyKernelDbContext>();
+                var removedTerms = await db.PartyLookupSearchTerms.IgnoreQueryFilters()
+                    .Where(term => term.PartyId == partyId.Value)
+                    .ExecuteDeleteAsync();
+                Assert.True(removedTerms > 0);
+
+                var reader = scope.ServiceProvider.GetRequiredService<IPartyEntityLookupReader>();
+                Assert.Equal(1, await reader.BackfillAsync(1));
+                Assert.Equal(0, await reader.BackfillAsync(1));
+
+                Assert.Contains(await db.PartyLookupSearchTerms.IgnoreQueryFilters()
+                    .Where(term => term.PartyId == partyId.Value)
+                    .ToListAsync(), term =>
+                    term.FieldKey == "__indexed" && term.ProfileVersion == 1);
+
+                // Add a bounded synthetic tenant cohort so the common-token plan is not measured
+                // against only the single backfilled Party. SaveChanges uses the same production
+                // index synchronization path as ordinary Party writes.
+                var workloadParties = Enumerable.Range(0, 1_000)
+                    .Select(index => new Party
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        Type = PartyType.Person,
+                        DisplayName = $"Legacy Shared Contact {index:D4}",
+                    })
+                    .ToArray();
+                var workloadPeople = workloadParties.Select(party => new PartyPerson
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PartyId = party.Id,
+                    FullName = party.DisplayName,
+                }).ToArray();
+                db.Parties.AddRange(workloadParties);
+                db.PartyPeople.AddRange(workloadPeople);
+                await db.SaveChangesAsync();
+
+                // Recreate a fully legacy tenant index, including removal of completion markers,
+                // and prove the bounded backfill drains the complete cohort over multiple batches.
+                // Clear tracked terms first because ExecuteDeleteAsync bypasses EF state tracking.
+                db.ChangeTracker.Clear();
+                var deletedLegacyTerms = await db.PartyLookupSearchTerms.IgnoreQueryFilters()
+                    .Where(term => term.TenantId == tenantId)
+                    .ExecuteDeleteAsync();
+                Assert.True(deletedLegacyTerms > 0);
+
+                var backfillBatches = new List<int>();
+                int processed;
+                do
+                {
+                    processed = await reader.BackfillAsync(500);
+                    backfillBatches.Add(processed);
+                } while (processed > 0);
+
+                Assert.Equal(new[] { 500, 500, 1, 0 }, backfillBatches);
+                Assert.Equal(1_001, await db.PartyLookupSearchTerms.IgnoreQueryFilters()
+                    .Where(term => term.TenantId == tenantId &&
+                        term.FieldKey == "__indexed" && term.ProfileVersion == 1)
+                    .Select(term => term.PartyId)
+                    .Distinct()
+                    .CountAsync());
+
+                // Measure the indexed one-token candidate lookup shape against the populated
+                // PostgreSQL acceptance cohort. This is a bounded 1,001-root synthetic workload,
+                // not a production cardinality claim.
+                await db.Database.OpenConnectionAsync();
+                var connection = db.Database.GetDbConnection();
+                await using var planCommand = connection.CreateCommand();
+                planCommand.CommandText = """
+                    EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+                    SELECT party_id, field_key, COUNT(*) AS overlap
+                    FROM partykernel."PartyLookupSearchTerms"
+                    WHERE tenant_id = @tenant_id
+                      AND party_type = @party_type
+                      AND profile_version = @profile_version
+                      AND field_key IN ('display', 'full')
+                      AND term = ANY(@terms)
+                    GROUP BY party_id, field_key
+                    ORDER BY overlap DESC, party_id, field_key
+                    LIMIT 501
+                    """;
+                planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<Guid>("tenant_id", tenantId));
+                planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<int>("party_type", (int)PartyType.Person));
+                planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<int>(
+                    "profile_version",
+                    Core.Application.Search.MultilingualSearchNormalizer.CurrentProfileVersion));
+                planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<string[]>("terms", ["leg", "ega", "gac", "acy"])
+                {
+                    NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Text,
+                });
+                var planLines = new List<string>();
+                await using (var planReader = await planCommand.ExecuteReaderAsync())
+                {
+                    while (await planReader.ReadAsync())
+                        planLines.Add(planReader.GetString(0));
+                }
+
+                Assert.Contains(planLines, line => line.Contains("actual time=", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains(planLines, line => line.Contains("Buffers:", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains(planLines, line => line.Contains("Execution Time:", StringComparison.OrdinalIgnoreCase));
+                _output.WriteLine(string.Join(Environment.NewLine, planLines));
+            }
+
+            using var lookupRequest = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/Parties/people/lookup?page=1&pageSize=20&search={Uri.EscapeDataString(fullName)}",
+                tenantId,
+                "parties.view",
+                "party-people.view");
+            using var lookupResponse = await _client.SendAsync(lookupRequest);
+            var lookupBody = await lookupResponse.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, lookupResponse.StatusCode);
+            using var lookupJson = System.Text.Json.JsonDocument.Parse(lookupBody);
+            var matched = Assert.Single(lookupJson.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(encryptedPartyId, matched.GetProperty("id").GetString());
+            Assert.Equal(fullName, matched.GetProperty("fullName").GetString());
+        }
+        finally
+        {
+            await _factory.DeleteTenantDataAsync(tenantId);
         }
     }
 
@@ -1158,6 +1429,12 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                     ["BackgroundJobs:Enabled"] = "false",
                     ["AstraFlow:Diagnostics:FailOnError"] = "false",
                 }));
+            builder.ConfigureLogging(logging =>
+            {
+                logging.ClearProviders();
+                logging.AddConsole();
+                logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Error);
+            });
 
             builder.ConfigureTestServices(services =>
             {
@@ -1167,8 +1444,10 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 services.RemoveAll<DbContextOptions<PostgreSqlPartyKernelDbContext>>();
                 services.AddDbContext<PostgreSqlPartyKernelDbContext>(options =>
                     options.UseNpgsql(
-                        _connectionString,
-                        provider => provider.MigrationsAssembly(typeof(PostgreSqlPartyKernelDbContext).Assembly.GetName().Name)));
+                            _connectionString,
+                            provider => provider.MigrationsAssembly(typeof(PostgreSqlPartyKernelDbContext).Assembly.GetName().Name))
+                        .LogTo(Console.Error.WriteLine, Microsoft.Extensions.Logging.LogLevel.Error)
+                        .EnableDetailedErrors());
                 services.AddScoped<PartyKernelDbContext>(sp =>
                     sp.GetRequiredService<PostgreSqlPartyKernelDbContext>());
                 services.RemoveAll<IAdminPermissionCache>();
@@ -1198,13 +1477,47 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var scope = Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PartyKernelDbContext>();
-            var databaseName = db.Database.GetDbConnection().Database;
-            if (!databaseName.StartsWith("SCRIPE_PARTY_E2E_", StringComparison.OrdinalIgnoreCase))
+            var connection = db.Database.GetDbConnection();
+            var databaseName = connection.Database;
+            var isIsolatedAcceptanceDatabase = databaseName.StartsWith(
+                "SCRIPE_PARTY_E2E_",
+                StringComparison.OrdinalIgnoreCase);
+            var sharedDevelopmentOptIn = string.Equals(
+                Environment.GetEnvironmentVariable("SCRIPE_PARTYKERNEL_ALLOW_SHARED_DEVELOPMENT_DATABASE"),
+                "1",
+                StringComparison.Ordinal);
+            var isAuthorizedSharedDevelopmentDatabase = sharedDevelopmentOptIn
+                && string.Equals(databaseName, "SCRIPE_SHARED", StringComparison.OrdinalIgnoreCase)
+                && IsLoopbackHost(new NpgsqlConnectionStringBuilder(connection.ConnectionString).Host ?? string.Empty);
+
+            if (!isIsolatedAcceptanceDatabase && !isAuthorizedSharedDevelopmentDatabase)
             {
-                throw new InvalidOperationException("PartyKernel API acceptance tests must target an isolated SCRIPE_PARTY_E2E_ database.");
+                throw new InvalidOperationException(
+                    "PartyKernel API acceptance tests require SCRIPE_PARTY_E2E_ or the explicit " +
+                    "SCRIPE_SHARED loopback opt-in.");
             }
             await db.Database.MigrateAsync();
+
+            // The generic entity-lookup registry checks the target permission through Identity's
+            // persisted permission catalog. Party migrations alone are not enough for this real
+            // HTTP path, even though API startup creates every module schema and outbox table.
+            var identityDb = scope.ServiceProvider.GetRequiredService<PostgreSqlIdentityDbContext>();
+            if (!string.Equals(
+                    identityDb.Database.GetDbConnection().Database,
+                    databaseName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "PartyKernel API acceptance requires Identity and PartyKernel on the same isolated database.");
+            }
+
+            await identityDb.Database.MigrateAsync();
         }
+
+        private static bool IsLoopbackHost(string host) =>
+            string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "127.0.0.1", StringComparison.Ordinal)
+            || string.Equals(host, "::1", StringComparison.Ordinal);
 
         public new async Task DisposeAsync() => await base.DisposeAsync();
 
@@ -1246,11 +1559,28 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
     {
         public Task<HashSet<string>> GetPermissionsAsync(Guid adminId, CancellationToken ct = default)
         {
+            return Task.FromResult(ReadPermissions());
+        }
+
+        public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+        {
+            if (accessor.HttpContext is null)
+            {
+                permissions = null;
+                return false;
+            }
+
+            permissions = ReadPermissions();
+            return true;
+        }
+
+        private HashSet<string> ReadPermissions()
+        {
             var raw = accessor.HttpContext?.Request.Headers["X-Test-Permissions"].ToString();
             var permissions = string.IsNullOrWhiteSpace(raw)
                 ? []
                 : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            return Task.FromResult(permissions.ToHashSet(StringComparer.Ordinal));
+            return permissions.ToHashSet(StringComparer.Ordinal);
         }
 
         public Task<IReadOnlyList<string>> GetRolesAsync(Guid adminId, CancellationToken ct = default) =>
@@ -1258,8 +1588,34 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
         public Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
             Guid adminId,
-            CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyDictionary<string, List<string>>>(new Dictionary<string, List<string>>());
+            CancellationToken ct = default)
+        {
+            var raw = accessor.HttpContext?.Request.Headers["X-Test-Restricted-Fields"].ToString();
+            var restrictions = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                foreach (var entry in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var separator = entry.IndexOf(':');
+                    if (separator <= 0 || separator == entry.Length - 1)
+                    {
+                        continue;
+                    }
+
+                    var entityKey = entry[..separator].Trim();
+                    var fieldName = entry[(separator + 1)..].Trim();
+                    if (!restrictions.TryGetValue(entityKey, out var fields))
+                    {
+                        fields = [];
+                        restrictions.Add(entityKey, fields);
+                    }
+
+                    fields.Add(fieldName);
+                }
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<string, List<string>>>(restrictions);
+        }
 
         public Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
             Guid adminId,
@@ -1366,7 +1722,7 @@ public sealed class PartyPostgreSqlFactAttribute : FactAttribute
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ConnectionVariable)))
         {
-            Skip = $"Set {ConnectionVariable} to an isolated local PostgreSQL test database.";
+            Skip = $"Set {ConnectionVariable} to an approved PostgreSQL acceptance database.";
         }
     }
 }

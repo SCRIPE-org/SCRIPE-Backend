@@ -467,6 +467,14 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Identity.Application.Tests/OperationalScopeGrantCommandHandlerTests.cs::Grant_RejectsDirectDispatchWithoutScopeManagementPermission",
         [typeof(Identity.Application.Commands.IdentityContext.RevokeOperationalScopeCommandHandler)] =
             "tests/Identity.Application.Tests/OperationalScopeGrantCommandHandlerTests.cs::Revoke_RejectsDirectDispatchWithoutScopeManagementPermission",
+
+        // TenantsController self-tenant PBAC boundary refusal.
+        [typeof(API.Controllers.TenantsController)] =
+            "tests/API.UnitTests/Controllers/TenantsControllerAuthorizationTests.cs::GetTenant_WhenOtherTenantAndHasOnlyViewSelfPermission_ReturnsForbid",
+
+        // PartyKernel backfill search terms platform operator refusal.
+        [typeof(PartyKernel.Application.Commands.BackfillPartyLookupSearchTermsCommandHandler)] =
+            "tests/PartyKernel.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
     };
 
     /// <summary>

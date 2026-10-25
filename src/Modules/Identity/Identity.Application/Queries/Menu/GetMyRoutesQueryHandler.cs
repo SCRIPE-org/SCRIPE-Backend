@@ -186,7 +186,7 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         if (!string.IsNullOrEmpty(item.FeatureFlag) && !enabledFeatureFlags.Contains(item.FeatureFlag))
             return false;
 
-        if (!string.IsNullOrEmpty(item.Resource) && !permissions.Contains($"{item.Resource}.view"))
+        if (!string.IsNullOrEmpty(item.Resource) && !MenuPermissionEvaluator.HasResourceViewPermission(item.Resource, permissions))
             return false;
 
         return true;

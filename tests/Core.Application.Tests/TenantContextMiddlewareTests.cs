@@ -151,4 +151,31 @@ public sealed class TenantContextMiddlewareTests
         context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await next.DidNotReceive().Invoke(Arg.Any<HttpContext>());
     }
+
+    [Fact]
+    public async Task InvokeAsync_TenantlessNonProtectedUser_Returns403_NotNext()
+    {
+        var targetTenantId = Guid.NewGuid();
+        var validHeader = _realIdEncryption.Encrypt(targetTenantId);
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.HasPermission("tenants.drill_down").Returns(true);
+        currentUser.ClaimTenantId.Returns((Guid?)null); // Tenantless
+        currentUser.IsSystemProtectedAdmin.Returns(false); // Non-protected
+        currentUser.Id.Returns(Guid.NewGuid());
+
+        var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
+        var next = Substitute.For<Func<HttpContext, Task>>();
+        RequestDelegate nextDelegate = ctx => next(ctx);
+        var middleware = new TenantContextMiddleware(nextDelegate, NullLogger<TenantContextMiddleware>.Instance);
+
+        var context = new DefaultHttpContext();
+        context.Request.Headers[HeaderName] = validHeader;
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context, currentUser, _realIdEncryption, tenantHierarchy);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        await next.DidNotReceive().Invoke(Arg.Any<HttpContext>());
+    }
 }

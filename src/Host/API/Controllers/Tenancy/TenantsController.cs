@@ -32,16 +32,19 @@ public class TenantsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILogger<TenantsController> _logger;
 
     public TenantsController(
         ISender mediator,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILogger<TenantsController> logger
     )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _logger = logger;
     }
 
@@ -287,14 +290,32 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Get tenant by ID
+    /// Get tenant by ID. Allows self-tenant inspection with tenants.view_self, or cross-tenant with tenants.view_details.
     /// </summary>
     [HttpGet("{id}")]
-    [PermissionRequired("tenants.view_details")]
     [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenant(string id)
     {
+        var targetTenantId = _idEncryption.TryDecrypt(id);
+        if (!targetTenantId.HasValue)
+            return NotFound();
+
+        bool isOwnTenant = _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
+        bool hasSelfView = _currentUser.HasPermission("tenants.view_self");
+        bool hasDetailsView = _currentUser.HasPermission("tenants.view_details");
+
+        if (isOwnTenant)
+        {
+            if (!hasSelfView && !hasDetailsView)
+                return Forbid();
+        }
+        else
+        {
+            if (!hasDetailsView || !_currentUser.CanAccessTenant(targetTenantId.Value))
+                return Forbid();
+        }
+
         var query = new GetTenantByIdQuery(id);
         var result = await _mediator.Send(query);
 
@@ -302,14 +323,25 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Get statistics for a specific tenant (dashboard)
+    /// Get statistics for a specific tenant (dashboard). Requires dashboard.view for own tenant, or tenants.view_details for administrative cross-tenant inspection.
     /// </summary>
     [HttpGet("{id}/stats")]
-    [PermissionRequired("tenants.view_details")]
     [ProducesResponseType(typeof(TenantStatsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenantStats(string id)
     {
+        var targetTenantId = _idEncryption.TryDecrypt(id);
+        if (!targetTenantId.HasValue)
+            return NotFound();
+
+        bool isOwnTenant = _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
+        bool hasAccess = isOwnTenant
+            ? (_currentUser.HasPermission("dashboard.view") || _currentUser.HasPermission("tenants.view_details"))
+            : (_currentUser.HasPermission("tenants.view_details") && _currentUser.CanAccessTenant(targetTenantId.Value));
+
+        if (!hasAccess)
+            return Forbid();
+
         var query = new GetTenantStatsQuery(id);
         var result = await _mediator.Send(query);
 
