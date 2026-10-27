@@ -45,7 +45,7 @@ public static class MultiBranchScopeEvaluator
 
         // 2. Tenant-wide Academy leadership authority:
         // Academy Directors / Tenant Admins with tenant-wide operational management authority
-        if (user.HasPermission("academy-programs.manage") && user.HasPermission("academy-overview.view"))
+        if ((user.HasPermission("academy-programs.create") || user.HasPermission("academy-programs.manage")) && user.HasPermission("academy-overview.view"))
         {
             return true;
         }

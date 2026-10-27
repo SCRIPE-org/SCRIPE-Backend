@@ -1,0 +1,17 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Academy.Domain.Entities;
+
+namespace Academy.Infrastructure.Persistence.Configurations;
+
+public sealed class AcademySeasonConfiguration : IEntityTypeConfiguration<AcademySeason>
+{
+    public void Configure(EntityTypeBuilder<AcademySeason> builder)
+    {
+        builder.ToTable("Seasons", "academy");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.NameEn).IsRequired().HasMaxLength(150);
+        builder.Property(e => e.NameAr).IsRequired().HasMaxLength(150);
+        builder.HasIndex(e => new { e.TenantId, e.StartDate, e.EndDate });
+    }
+}

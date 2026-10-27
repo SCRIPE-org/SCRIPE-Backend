@@ -75,6 +75,8 @@
     <ProjectReference Include="..\..\Modules\Finance\Finance.Application\Finance.Application.csproj" />
       <ProjectReference Include="..\..\Modules\Academy\Academy.Infrastructure\Academy.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Academy\Academy.Application\Academy.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\SportsCore\SportsCore.Infrastructure\SportsCore.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\SportsCore\SportsCore.Application\SportsCore.Application.csproj" />
   </ItemGroup>
 
 </Project>

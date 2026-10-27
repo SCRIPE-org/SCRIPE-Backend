@@ -14,6 +14,11 @@
     <Project Path="src/Host/API/API.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/SportsCore/">
+    <Project Path="src/Modules/SportsCore/SportsCore.Application/SportsCore.Application.csproj" />
+    <Project Path="src/Modules/SportsCore/SportsCore.Domain/SportsCore.Domain.csproj" />
+    <Project Path="src/Modules/SportsCore/SportsCore.Infrastructure/SportsCore.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Academy/">
     <Project Path="src/Modules/Academy/Academy.Application/Academy.Application.csproj" />
     <Project Path="src/Modules/Academy/Academy.Domain/Academy.Domain.csproj" />
@@ -105,6 +110,7 @@
     <Project Path="src/Modules/WorkManagement/WorkManagement.Infrastructure/WorkManagement.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SportsCore.Application.Tests/SportsCore.Application.Tests.csproj" />
     <Project Path="tests/Academy.Application.Tests/Academy.Application.Tests.csproj" />
     <Project Path="tests/Analytics.Application.Tests/Analytics.Application.Tests.csproj" />
     <Project Path="tests/API.IntegrationTests/API.IntegrationTests.csproj" />

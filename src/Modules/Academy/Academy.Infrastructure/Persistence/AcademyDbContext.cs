@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Academy.Domain.Entities;
 
 namespace Academy.Infrastructure.Persistence;
 
 /// <summary>
 /// Academy module database context.
-/// NOTE: Audit logs and notifications are centralized in the Identity module.
-/// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
+/// Manages sovereign Academy operational entities under schema "academy".
 /// </summary>
 public abstract class AcademyDbContext : BaseDbContext
 {
@@ -19,18 +19,14 @@ public abstract class AcademyDbContext : BaseDbContext
     {
     }
 
-    /// <summary>
-    /// The logical module name used for schema and connection resolution.
-    /// </summary>
     protected override string? ModuleName => "Academy";
 
-    /// <summary>
-    /// Dedicated schema for the Academy module (default: "academy").
-    /// </summary>
     protected override string? Schema => base.Schema ?? "academy";
 
-    // DbSets will be added here as entities are created
-    // public DbSet<{Entity}> {Entities} => Set<{Entity}>();
+    public DbSet<AcademySeason> Seasons => Set<AcademySeason>();
+    public DbSet<AcademyProgram> Programs => Set<AcademyProgram>();
+    public DbSet<ProgramOffering> Offerings => Set<ProgramOffering>();
+    public DbSet<ExternalLocation> ExternalLocations => Set<ExternalLocation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

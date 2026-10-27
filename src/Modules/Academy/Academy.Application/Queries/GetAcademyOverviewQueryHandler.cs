@@ -2,34 +2,62 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
 
 namespace Academy.Application.Queries;
 
 /// <summary>
 /// Handler for GetAcademyOverviewQuery.
-/// Validates tenant context and returns truthful operational setup state.
+/// Validates tenant context and returns truthful operational setup state queried directly from persistence.
 /// Does not fabricate mock counts or unlimited quota indicators.
 /// </summary>
 public sealed class GetAcademyOverviewQueryHandler
     : IRequestHandler<GetAcademyOverviewQuery, Result<AcademyOverviewResponse>>
 {
+    private readonly IAcademyRepository<AcademyProgram> _programRepository;
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
-    public GetAcademyOverviewQueryHandler(ICurrentUser currentUser, ILocalizer localizer)
+    public GetAcademyOverviewQueryHandler(
+        IAcademyRepository<AcademyProgram> programRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
     {
+        _programRepository = programRepository;
+        _offeringRepository = offeringRepository;
         _currentUser = currentUser;
         _l = localizer;
     }
 
-    public Task<Result<AcademyOverviewResponse>> Handle(GetAcademyOverviewQuery request, CancellationToken ct)
+    public async Task<Result<AcademyOverviewResponse>> Handle(GetAcademyOverviewQuery request, CancellationToken ct)
     {
         if (_currentUser.TenantId == null)
         {
-            return Task.FromResult(Result.Failure<AcademyOverviewResponse>(
-                Error.Unauthorized("A valid tenant context is required.")));
+            return Result.Failure<AcademyOverviewResponse>(
+                Error.Unauthorized("A valid tenant context is required."));
         }
+
+        var activeProgramsCount = await _programRepository.CountAsync(p => p.Status == ProgramStatus.Published, ct);
+        var totalProgramsCount = await _programRepository.CountAsync(ct: ct);
+        var activeOfferingsCount = await _offeringRepository.CountAsync(
+            o => o.Status == OfferingStatus.OpenForEnrollment || o.Status == OfferingStatus.InProgress || o.Status == OfferingStatus.Draft, ct);
+
+        var isConfigured = activeOfferingsCount > 0;
+        var setupStatus = isConfigured
+            ? "Configured"
+            : (totalProgramsCount > 0 ? "PartiallyConfigured" : "NotConfigured");
+
+        var statusMessage = setupStatus switch
+        {
+            "Configured" => "Academy operational. Programs and offerings active.",
+            "PartiallyConfigured" => "Programs configured. Seasonal offerings setup required.",
+            _ => "Academy capability active. Multi-sport programs and offerings setup required."
+        };
 
         var response = new AcademyOverviewResponse(
             IsEnabled: true,
@@ -37,8 +65,8 @@ public sealed class GetAcademyOverviewQueryHandler
             MaxAthletes: null,
             MaxPrograms: null,
             MaxTrainingGroups: null,
-            ActiveProgramsCount: 0,
-            ActiveOfferingsCount: 0,
+            ActiveProgramsCount: activeProgramsCount,
+            ActiveOfferingsCount: activeOfferingsCount,
             ActiveEnrollmentsCount: 0,
             PendingTrialsCount: 0,
             ConfiguredFeatures: new[]
@@ -53,11 +81,11 @@ public sealed class GetAcademyOverviewQueryHandler
                 "Locations",
                 "Assessments"
             },
-            StatusMessage: "Academy capability active. Multi-sport programs and offerings setup required.",
-            SetupStatus: "NotConfigured",
-            IsConfigured: false
+            StatusMessage: statusMessage,
+            SetupStatus: setupStatus,
+            IsConfigured: isConfigured
         );
 
-        return Task.FromResult(Result<AcademyOverviewResponse>.Success(response));
+        return Result<AcademyOverviewResponse>.Success(response);
     }
 }

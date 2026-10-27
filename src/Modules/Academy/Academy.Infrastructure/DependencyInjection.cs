@@ -46,6 +46,8 @@ public static class DependencyInjection
         // Register UnitOfWork for Academy context
         services.AddScoped<IAcademyUnitOfWork, AcademyUnitOfWork>();
 
+        // Register typed Academy repository
+        services.AddScoped(typeof(IAcademyRepository<>), typeof(AcademyRepository<>));
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<AcademySoftDeleteCleanupJob>();

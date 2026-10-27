@@ -14,7 +14,7 @@ using Venue.Application.Queries;
 namespace API.Controllers;
 
 /// <summary>Explicit operational authoring API for RSB blackout truth.</summary>
-[ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/[controller]")]
+[ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/[controller]"), BelongsToModule("Venue")]
 public sealed class BlackoutsController(ISender mediator) : ControllerBase
 {
     [HttpGet]

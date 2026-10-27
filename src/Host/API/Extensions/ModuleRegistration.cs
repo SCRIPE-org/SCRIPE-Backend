@@ -22,6 +22,7 @@ using Venue.Infrastructure;
 using CatalogPricing.Infrastructure;
 using Finance.Infrastructure;
 using Academy.Infrastructure;
+using SportsCore.Infrastructure;
 
 namespace API.Extensions;
 
@@ -251,6 +252,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Academy.Application.DependencyInjection));
             builder.Services.AddAcademyModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("SportsCore", StringComparison.OrdinalIgnoreCase) || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(SportsCore.Application.DependencyInjection));
+            builder.Services.AddSportsCoreModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

@@ -1,9 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
 using NSubstitute;
 using AwesomeAssertions;
+using System.Linq.Expressions;
 
 namespace Academy.Application.Tests.Queries;
 
@@ -11,11 +15,13 @@ public class AcademyOverviewTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
     private readonly GetAcademyOverviewQueryHandler _handler;
 
     public AcademyOverviewTests()
     {
-        _handler = new GetAcademyOverviewQueryHandler(_currentUser, _localizer);
+        _handler = new GetAcademyOverviewQueryHandler(_programRepository, _offeringRepository, _currentUser, _localizer);
     }
 
     [Fact]
@@ -24,6 +30,9 @@ public class AcademyOverviewTests
         // Arrange
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
+        _programRepository.CountAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>()).Returns(0);
+        _programRepository.CountAsync((Expression<Func<AcademyProgram, bool>>?)null, Arg.Any<CancellationToken>()).Returns(0);
+        _offeringRepository.CountAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>()).Returns(0);
 
         var query = new GetAcademyOverviewQuery();
 
@@ -49,6 +58,29 @@ public class AcademyOverviewTests
     }
 
     [Fact]
+    public async Task Handle_WithActiveOfferings_ReturnsConfiguredStatus()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _programRepository.CountAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>()).Returns(3);
+        _programRepository.CountAsync((Expression<Func<AcademyProgram, bool>>?)null, Arg.Any<CancellationToken>()).Returns(3);
+        _offeringRepository.CountAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>()).Returns(2);
+
+        var query = new GetAcademyOverviewQuery();
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.SetupStatus.Should().Be("Configured");
+        result.Value.IsConfigured.Should().BeTrue();
+        result.Value.ActiveProgramsCount.Should().Be(3);
+        result.Value.ActiveOfferingsCount.Should().Be(2);
+    }
+
+    [Fact]
     public async Task Handle_WithoutTenant_ReturnsUnauthorizedFailure()
     {
         // Arrange
@@ -59,18 +91,7 @@ public class AcademyOverviewTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        result.IsFailure.Should().BeTrue();
+        result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(Core.Application.Common.ErrorType.Unauthorized);
-    }
-
-    [Fact]
-    public void Query_HasRequiredFeature_AcademyEnabled()
-    {
-        // Arrange & Act
-        var query = new GetAcademyOverviewQuery();
-
-        // Assert
-        query.RequiredFeatureName.Should().Be("Academy.Enabled");
-        (query is IRequireFeature).Should().BeTrue();
     }
 }

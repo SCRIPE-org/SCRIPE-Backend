@@ -1,10 +1,32 @@
 namespace Academy.Domain.Enums;
 
+public enum SeasonStatus
+{
+    Draft = 1,
+    Active = 2,
+    Closed = 3
+}
+
 public enum ProgramStatus
 {
     Draft = 1,
     Published = 2,
     Archived = 3
+}
+
+public enum ProgramLevel
+{
+    Beginner = 1,
+    Intermediate = 2,
+    Advanced = 3,
+    Elite = 4
+}
+
+public enum GenderCriteria
+{
+    Mixed = 1,
+    BoysOnly = 2,
+    GirlsOnly = 3
 }
 
 public enum OfferingStatus
@@ -30,13 +52,15 @@ public enum TrialStatus
 
 public enum EnrollmentStatus
 {
-    PendingFinance = 1,
-    Active = 2,
-    Paused = 3,
-    Transferred = 4,
-    Completed = 5,
-    Cancelled = 6,
-    Withdrawn = 7
+    Draft = 0,
+    Review = 1,
+    PendingFinance = 2,
+    Active = 3,
+    Paused = 4,
+    Transferred = 5,
+    Completed = 6,
+    Cancelled = 7,
+    Withdrawn = 8
 }
 
 public enum AttendanceStatus
@@ -46,10 +70,4 @@ public enum AttendanceStatus
     AbsentUnexcused = 3,
     AbsentExcused = 4,
     Late = 5
-}
-
-public enum LocationType
-{
-    ExternalManaged = 1,
-    InternalVenueReservation = 2
 }
