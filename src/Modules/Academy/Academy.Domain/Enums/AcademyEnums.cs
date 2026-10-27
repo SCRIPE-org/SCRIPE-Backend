@@ -71,3 +71,12 @@ public enum AttendanceStatus
     AbsentExcused = 4,
     Late = 5
 }
+
+public enum BillingStatus
+{
+    Unbilled = 1,
+    Invoiced = 2,
+    Paid = 3,
+    Overdue = 4,
+    Waived = 5
+}

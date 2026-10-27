@@ -1,0 +1,276 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Academy.Application.Abstractions;
+using Academy.Application.DTOs;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
+
+namespace Academy.Application.Commands;
+
+public sealed record RequestTrialCommand(
+    Guid AthleteId,
+    Guid OfferingId,
+    DateOnly ScheduledDate,
+    string? ScheduledTime
+) : IRequest<Result<TrialDto>>;
+
+public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCommand, Result<TrialDto>>
+{
+    private readonly IAcademyRepository<AcademyTrial> _trialRepository;
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+
+    public RequestTrialCommandHandler(
+        IAcademyRepository<AcademyTrial> trialRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyUnitOfWork unitOfWork,
+        ICurrentUser currentUser)
+    {
+        _trialRepository = trialRepository;
+        _athleteRepository = athleteRepository;
+        _offeringRepository = offeringRepository;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<TrialDto>> Handle(RequestTrialCommand request, CancellationToken ct)
+    {
+        if (_currentUser.TenantId == null)
+        {
+            return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
+        }
+
+        var tenantId = _currentUser.TenantId.Value;
+
+        var athlete = await _athleteRepository.GetByIdAsync(request.AthleteId, ct);
+        if (athlete == null || athlete.TenantId != tenantId)
+        {
+            return Result.Failure<TrialDto>(Error.NotFound("Athlete not found."));
+        }
+
+        var offering = await _offeringRepository.GetByIdAsync(request.OfferingId, ct);
+        if (offering == null || offering.TenantId != tenantId)
+        {
+            return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
+        }
+
+        var trial = new AcademyTrial
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            AthleteId = request.AthleteId,
+            OfferingId = request.OfferingId,
+            ScheduledDate = request.ScheduledDate,
+            ScheduledTime = request.ScheduledTime,
+            Status = TrialStatus.Scheduled
+        };
+
+        await _trialRepository.AddAsync(trial, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var dto = new TrialDto(
+            trial.Id,
+            trial.AthleteId,
+            $"{athlete.FirstNameEn} {athlete.LastNameEn}",
+            $"{athlete.FirstNameAr} {athlete.LastNameAr}",
+            trial.OfferingId,
+            offering.NameEn,
+            offering.NameAr,
+            trial.ScheduledDate,
+            trial.ScheduledTime,
+            trial.Status.ToString(),
+            trial.EvaluatingCoachId,
+            trial.TechnicalRecommendation,
+            trial.RecommendedLevel?.ToString(),
+            trial.TechnicalScore,
+            trial.TechnicalNotes,
+            trial.EvaluatedAt,
+            trial.AdminDecisionNotes,
+            trial.DecidedBy,
+            trial.DecidedAt
+        );
+
+        return Result<TrialDto>.Success(dto);
+    }
+}
+
+public sealed record SubmitTrialEvaluationCommand(
+    Guid TrialId,
+    string TechnicalRecommendation,
+    ProgramLevel? RecommendedLevel,
+    int? TechnicalScore,
+    string? TechnicalNotes
+) : IRequest<Result<TrialDto>>;
+
+public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<SubmitTrialEvaluationCommand, Result<TrialDto>>
+{
+    private readonly IAcademyRepository<AcademyTrial> _trialRepository;
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+
+    public SubmitTrialEvaluationCommandHandler(
+        IAcademyRepository<AcademyTrial> trialRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyUnitOfWork unitOfWork,
+        ICurrentUser currentUser)
+    {
+        _trialRepository = trialRepository;
+        _athleteRepository = athleteRepository;
+        _offeringRepository = offeringRepository;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<TrialDto>> Handle(SubmitTrialEvaluationCommand request, CancellationToken ct)
+    {
+        if (_currentUser.TenantId == null)
+        {
+            return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
+        }
+
+        var tenantId = _currentUser.TenantId.Value;
+        var trial = await _trialRepository.GetByIdAsync(request.TrialId, ct);
+        if (trial == null || trial.TenantId != tenantId)
+        {
+            return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
+        }
+
+        trial.EvaluatingCoachId = _currentUser.Id;
+        trial.TechnicalRecommendation = request.TechnicalRecommendation.Trim();
+        trial.RecommendedLevel = request.RecommendedLevel;
+        trial.TechnicalScore = request.TechnicalScore;
+        trial.TechnicalNotes = request.TechnicalNotes?.Trim();
+        trial.EvaluatedAt = DateTimeOffset.UtcNow;
+        trial.Status = TrialStatus.Evaluated;
+
+        _trialRepository.Update(trial);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var athlete = await _athleteRepository.GetByIdAsync(trial.AthleteId, ct);
+        var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
+
+        var dto = new TrialDto(
+            trial.Id,
+            trial.AthleteId,
+            athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
+            athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
+            trial.OfferingId,
+            offering?.NameEn,
+            offering?.NameAr,
+            trial.ScheduledDate,
+            trial.ScheduledTime,
+            trial.Status.ToString(),
+            trial.EvaluatingCoachId,
+            trial.TechnicalRecommendation,
+            trial.RecommendedLevel?.ToString(),
+            trial.TechnicalScore,
+            trial.TechnicalNotes,
+            trial.EvaluatedAt,
+            trial.AdminDecisionNotes,
+            trial.DecidedBy,
+            trial.DecidedAt
+        );
+
+        return Result<TrialDto>.Success(dto);
+    }
+}
+
+public sealed record DecideTrialCommand(
+    Guid TrialId,
+    bool Approved,
+    bool Waitlisted,
+    string? AdminDecisionNotes
+) : IRequest<Result<TrialDto>>;
+
+public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialCommand, Result<TrialDto>>
+{
+    private readonly IAcademyRepository<AcademyTrial> _trialRepository;
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+
+    public DecideTrialCommandHandler(
+        IAcademyRepository<AcademyTrial> trialRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyUnitOfWork unitOfWork,
+        ICurrentUser currentUser)
+    {
+        _trialRepository = trialRepository;
+        _athleteRepository = athleteRepository;
+        _offeringRepository = offeringRepository;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<TrialDto>> Handle(DecideTrialCommand request, CancellationToken ct)
+    {
+        if (_currentUser.TenantId == null)
+        {
+            return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
+        }
+
+        var tenantId = _currentUser.TenantId.Value;
+        var trial = await _trialRepository.GetByIdAsync(request.TrialId, ct);
+        if (trial == null || trial.TenantId != tenantId)
+        {
+            return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
+        }
+
+        if (request.Approved)
+        {
+            trial.Status = TrialStatus.Accepted;
+        }
+        else if (request.Waitlisted)
+        {
+            trial.Status = TrialStatus.Waitlisted;
+        }
+        else
+        {
+            trial.Status = TrialStatus.Rejected;
+        }
+
+        trial.AdminDecisionNotes = request.AdminDecisionNotes?.Trim();
+        trial.DecidedBy = _currentUser.Id;
+        trial.DecidedAt = DateTimeOffset.UtcNow;
+
+        _trialRepository.Update(trial);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var athlete = await _athleteRepository.GetByIdAsync(trial.AthleteId, ct);
+        var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
+
+        var dto = new TrialDto(
+            trial.Id,
+            trial.AthleteId,
+            athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
+            athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
+            trial.OfferingId,
+            offering?.NameEn,
+            offering?.NameAr,
+            trial.ScheduledDate,
+            trial.ScheduledTime,
+            trial.Status.ToString(),
+            trial.EvaluatingCoachId,
+            trial.TechnicalRecommendation,
+            trial.RecommendedLevel?.ToString(),
+            trial.TechnicalScore,
+            trial.TechnicalNotes,
+            trial.EvaluatedAt,
+            trial.AdminDecisionNotes,
+            trial.DecidedBy,
+            trial.DecidedAt
+        );
+
+        return Result<TrialDto>.Success(dto);
+    }
+}

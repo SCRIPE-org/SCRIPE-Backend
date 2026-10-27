@@ -1,0 +1,43 @@
+using Academy.Domain.Enums;
+
+namespace Academy.Application.DTOs;
+
+public sealed record TrialDto(
+    Guid Id,
+    Guid AthleteId,
+    string? AthleteNameEn,
+    string? AthleteNameAr,
+    Guid OfferingId,
+    string? OfferingNameEn,
+    string? OfferingNameAr,
+    DateOnly ScheduledDate,
+    string? ScheduledTime,
+    string Status,
+    Guid? EvaluatingCoachId,
+    string? TechnicalRecommendation,
+    string? RecommendedLevel,
+    int? TechnicalScore,
+    string? TechnicalNotes,
+    DateTimeOffset? EvaluatedAt,
+    string? AdminDecisionNotes,
+    Guid? DecidedBy,
+    DateTimeOffset? DecidedAt
+);
+
+public sealed record EnrollmentDto(
+    Guid Id,
+    Guid AthleteId,
+    string? AthleteNameEn,
+    string? AthleteNameAr,
+    Guid OfferingId,
+    string? OfferingNameEn,
+    string? OfferingNameAr,
+    DateOnly EnrollmentDate,
+    string Status,
+    Guid? CatalogPriceId,
+    decimal PriceAmount,
+    string PriceCurrency,
+    string BillingStatus,
+    string? FinanceInvoiceReference,
+    string? Notes
+);
