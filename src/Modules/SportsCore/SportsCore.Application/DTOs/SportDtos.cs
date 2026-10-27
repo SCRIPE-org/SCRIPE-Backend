@@ -20,3 +20,25 @@ public sealed record DisciplineDto(
     string? DescriptionAr,
     bool IsActive
 );
+
+public sealed record AthleteProfileDto(
+    Guid Id,
+    Guid PartyId,
+    Guid? TenantId,
+    bool IsActive,
+    IReadOnlyList<AthleteSportParticipationDto> Participations
+);
+
+public sealed record AthleteSportParticipationDto(
+    Guid Id,
+    Guid AthleteProfileId,
+    Guid SportId,
+    string SportNameEn,
+    string SportNameAr,
+    Guid? DisciplineId,
+    string? DisciplineNameEn,
+    string? DisciplineNameAr,
+    string SkillLevel,
+    DateOnly JoinedDate,
+    bool IsActive
+);

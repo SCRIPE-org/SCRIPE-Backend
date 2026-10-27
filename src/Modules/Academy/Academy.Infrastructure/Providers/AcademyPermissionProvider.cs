@@ -44,6 +44,56 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 DefaultRoles: GetRolesForPermission("academy-safeguarding.view")
             ),
 
+            // ── Athletes & Intake ──
+            new(
+                Resource: "academy-athletes",
+                Action: "view",
+                DescriptionEn: "View academy athletes, demographics, and multi-sport profiles under safeguarding rules.",
+                DescriptionAr: "عرض سجلات الرياضيين والملفات الشخصية وتتبع الرياضات المتعددة وفق ضوابط الحماية.",
+                NameEn: "View Athletes",
+                NameAr: "عرض الرياضيين",
+                Category: "Academy Operations",
+                RequiredModule: "Academy",
+                RequiredFeature: "Academy.Enabled",
+                DefaultRoles: GetRolesForPermission("academy-athletes.view")
+            ),
+            new(
+                Resource: "academy-athletes",
+                Action: "create",
+                DescriptionEn: "Register new child or adult athletes, link siblings, and capture intake consents.",
+                DescriptionAr: "تسجيل رياضيين جدد أطفال أو بالغين، وربط الأخوة، وتوثيق موافقات القبول.",
+                NameEn: "Register Athlete",
+                NameAr: "تسجيل رياضي",
+                Category: "Academy Operations",
+                RequiredModule: "Academy",
+                RequiredFeature: "Academy.Enabled",
+                DefaultRoles: GetRolesForPermission("academy-athletes.create")
+            ),
+            new(
+                Resource: "academy-athletes",
+                Action: "update",
+                DescriptionEn: "Update athlete details, contact information, and add sport participations.",
+                DescriptionAr: "تحديث بيانات الرياضي وجهات الاتصال وإضافة مشاركات رياضية.",
+                NameEn: "Update Athlete",
+                NameAr: "تحديث بيانات الرياضي",
+                Category: "Academy Operations",
+                RequiredModule: "Academy",
+                RequiredFeature: "Academy.Enabled",
+                DefaultRoles: GetRolesForPermission("academy-athletes.update")
+            ),
+            new(
+                Resource: "academy-athletes",
+                Action: "delete",
+                DescriptionEn: "Archive or deactivate athlete records.",
+                DescriptionAr: "أرشفة أو إلغاء تفعيل سجلات الرياضيين.",
+                NameEn: "Delete Athlete",
+                NameAr: "حذف أو أرشفة رياضي",
+                Category: "Academy Operations",
+                RequiredModule: "Academy",
+                RequiredFeature: "Academy.Enabled",
+                DefaultRoles: GetRolesForPermission("academy-athletes.delete")
+            ),
+
             // ── Programs ──
             new(
                 Resource: "academy-programs",

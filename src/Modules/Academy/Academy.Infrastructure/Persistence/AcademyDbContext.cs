@@ -27,6 +27,7 @@ public abstract class AcademyDbContext : BaseDbContext
     public DbSet<AcademyProgram> Programs => Set<AcademyProgram>();
     public DbSet<ProgramOffering> Offerings => Set<ProgramOffering>();
     public DbSet<ExternalLocation> ExternalLocations => Set<ExternalLocation>();
+    public DbSet<AcademyAthlete> Athletes => Set<AcademyAthlete>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

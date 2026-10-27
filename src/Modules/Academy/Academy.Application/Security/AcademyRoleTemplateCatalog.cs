@@ -35,6 +35,10 @@ public static class AcademyRoleTemplateCatalog
             [TenantOwner] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "academy-overview.view",
+                "academy-athletes.view",
+                "academy-athletes.create",
+                "academy-athletes.update",
+                "academy-athletes.delete",
                 "academy-programs.view",
                 "academy-programs.create",
                 "academy-programs.update",
@@ -77,6 +81,10 @@ public static class AcademyRoleTemplateCatalog
             [TenantAdmin] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "academy-overview.view",
+                "academy-athletes.view",
+                "academy-athletes.create",
+                "academy-athletes.update",
+                "academy-athletes.delete",
                 "academy-programs.view",
                 "academy-programs.create",
                 "academy-programs.update",
@@ -119,6 +127,10 @@ public static class AcademyRoleTemplateCatalog
             [AcademyDirector] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "academy-overview.view",
+                "academy-athletes.view",
+                "academy-athletes.create",
+                "academy-athletes.update",
+                "academy-athletes.delete",
                 "academy-programs.view",
                 "academy-programs.create",
                 "academy-programs.update",
@@ -161,6 +173,10 @@ public static class AcademyRoleTemplateCatalog
             [AcademyAdmin] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "academy-overview.view",
+                "academy-athletes.view",
+                "academy-athletes.create",
+                "academy-athletes.update",
+                "academy-athletes.delete",
                 "academy-programs.view",
                 "academy-programs.create",
                 "academy-programs.update",
@@ -186,6 +202,8 @@ public static class AcademyRoleTemplateCatalog
             [HeadCoach] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "academy-overview.view",
+                "academy-athletes.view",
+                "academy-athletes.update",
                 "academy-programs.view",
                 "academy-offerings.view",
                 "academy-trials.view",
@@ -210,6 +228,7 @@ public static class AcademyRoleTemplateCatalog
 
             [Coach] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
+                "academy-athletes.view",
                 "academy-programs.view",
                 "academy-offerings.view",
                 "academy-groups.view",
@@ -224,6 +243,8 @@ public static class AcademyRoleTemplateCatalog
 
             [SpecialistStaff] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
+                "academy-athletes.view",
+                "academy-athletes.update",
                 "academy-programs.view",
                 "academy-groups.view",
                 "academy-sessions.view",

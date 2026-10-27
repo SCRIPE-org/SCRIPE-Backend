@@ -3,9 +3,9 @@ using SportsCore.Application.DTOs;
 namespace SportsCore.Application.Contracts;
 
 /// <summary>
-/// Cross-module public contract for querying canonical sports taxonomy.
+/// Cross-module public contract for sports taxonomy and athlete profiles.
 /// Allows modules like Academy and Venue to resolve sport and discipline identities
-/// without direct database access or foreign keys.
+/// and link athlete profiles without direct cross-module database foreign keys.
 /// </summary>
 public interface ISportsCoreContract
 {
@@ -15,4 +15,16 @@ public interface ISportsCoreContract
     Task<DisciplineDto?> GetDisciplineByIdAsync(Guid disciplineId, CancellationToken ct = default);
     Task<bool> IsSportValidAsync(Guid sportId, CancellationToken ct = default);
     Task<bool> IsDisciplineValidAsync(Guid sportId, Guid disciplineId, CancellationToken ct = default);
+
+    // Sprint 2: Sovereign AthleteProfile and Multi-Sport Participations
+    Task<AthleteProfileDto> GetOrCreateAthleteProfileAsync(Guid tenantId, Guid partyId, CancellationToken ct = default);
+    Task<AthleteSportParticipationDto> AddSportParticipationAsync(
+        Guid tenantId,
+        Guid athleteProfileId,
+        Guid sportId,
+        Guid? disciplineId,
+        string skillLevel,
+        DateOnly joinedDate,
+        CancellationToken ct = default);
+    Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, CancellationToken ct = default);
 }
