@@ -1,11 +1,13 @@
 using Core.Application.Abstractions.Seeding;
+using Academy.Application.Security;
 
 namespace Academy.Infrastructure.Providers;
 
 /// <summary>
 /// Sovereign permission provider for the Academy module.
 /// All permissions declare RequiredModule = "Academy" and RequiredFeature = "Academy.Enabled".
-/// Guarantees exact PBAC alignment with SCRIPE Entitlements and frontend gates.
+/// Default roles are mapped accurately according to the 8 standard business personas
+/// defined in AcademyRoleTemplateCatalog.
 /// </summary>
 public sealed class AcademyPermissionProvider : IModulePermissionProvider
 {
@@ -25,7 +27,21 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-overview.view")
+            ),
+
+            // ── Safeguarding & Child Protection ──
+            new(
+                Resource: "academy-safeguarding",
+                Action: "view",
+                DescriptionEn: "Access sensitive youth safeguarding data, medical notes, and emergency contact details.",
+                DescriptionAr: "الوصول إلى بيانات حماية الطفل وسجلات الملاحظات الطبية وجهات اتصال الطوارئ.",
+                NameEn: "View Youth Safeguarding Alerts",
+                NameAr: "عرض تنبيهات حماية الطفل",
+                Category: "Youth Protection",
+                RequiredModule: "Academy",
+                RequiredFeature: "Academy.Enabled",
+                DefaultRoles: GetRolesForPermission("academy-safeguarding.view")
             ),
 
             // ── Programs ──
@@ -39,7 +55,7 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-programs.view")
             ),
             new(
                 Resource: "academy-programs",
@@ -51,7 +67,7 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-programs.create")
             ),
             new(
                 Resource: "academy-programs",
@@ -63,7 +79,7 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-programs.update")
             ),
             new(
                 Resource: "academy-programs",
@@ -75,7 +91,7 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-programs.delete")
             ),
 
             // ── Program Offerings ──
@@ -89,7 +105,7 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-offerings.view")
             ),
             new(
                 Resource: "academy-offerings",
@@ -101,381 +117,394 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-offerings.create")
             ),
             new(
                 Resource: "academy-offerings",
                 Action: "update",
-                DescriptionEn: "Modify offering capacity, schedule parameters, or branch assignment.",
-                DescriptionAr: "تعديل سعة العرض ومواعيده وفرعه.",
+                DescriptionEn: "Update program offering details, term schedules, or capacity limits.",
+                DescriptionAr: "تحديث تفاصيل العرض التدريبي والمواعيد أو حدود السعة.",
                 NameEn: "Update Offering",
                 NameAr: "تحديث العرض",
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-offerings.update")
             ),
             new(
                 Resource: "academy-offerings",
                 Action: "delete",
-                DescriptionEn: "Cancel or decommission an offering.",
-                DescriptionAr: "إلغاء أو إيقاف عرض تدريبي.",
+                DescriptionEn: "Archive or delete a program offering.",
+                DescriptionAr: "أرشفة أو حذف عرض تدريبي.",
                 NameEn: "Delete Offering",
                 NameAr: "حذف العرض",
                 Category: "Academy Management",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-offerings.delete")
             ),
 
-            // ── Trials ──
+            // ── Trials & Assessments ──
             new(
                 Resource: "academy-trials",
                 Action: "view",
-                DescriptionEn: "View trial bookings, applicant history, and evaluation outcomes.",
-                DescriptionAr: "عرض حجوزات الفترات التجريبية وتاريخ المتقدمين ونتائج التقييم.",
+                DescriptionEn: "View trial applications, scheduled tryouts, and assessment queues.",
+                DescriptionAr: "عرض طلبات تجارب الأداء ومواعيد الاختبارات وقوائم التقييم.",
                 NameEn: "View Trials",
-                NameAr: "عرض التجارب",
-                Category: "Academy Management",
+                NameAr: "عرض تجارب الأداء",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-trials.view")
             ),
             new(
                 Resource: "academy-trials",
                 Action: "create",
-                DescriptionEn: "Schedule an athlete trial session.",
-                DescriptionAr: "جدولة حصة تجريبية لرياضي.",
-                NameEn: "Schedule Trial",
-                NameAr: "جدولة تجربة",
-                Category: "Academy Management",
+                DescriptionEn: "Submit or register a new trial applicant.",
+                DescriptionAr: "تقديم أو تسجيل متقدم جديد لتجربة أداء.",
+                NameEn: "Register Trial Applicant",
+                NameAr: "تسجيل طلب تجربة",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-trials.create")
             ),
             new(
                 Resource: "academy-trials",
                 Action: "update",
-                DescriptionEn: "Update trial schedule, attendance, or notes.",
-                DescriptionAr: "تحديث موعد التجربة أو الحضور أو الملاحظات.",
+                DescriptionEn: "Update trial application status, booking date, or assigned evaluator.",
+                DescriptionAr: "تحديث حالة طلب التجربة أو موعد الحجز أو المدرب المقيم.",
                 NameEn: "Update Trial",
-                NameAr: "تحديث التجربة",
-                Category: "Academy Management",
+                NameAr: "تحديث تجربة الأداء",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-trials.update")
             ),
             new(
                 Resource: "academy-trials",
                 Action: "review",
-                DescriptionEn: "Submit technical coach evaluation and admission decision for a trial.",
-                DescriptionAr: "تسجيل التقييم الفني للمدرب وقرار القبول للتجربة.",
-                NameEn: "Review Trial",
-                NameAr: "تقييم التجربة",
-                Category: "Academy Management",
+                DescriptionEn: "Record technical evaluations, trial decisions (accept/reject), and group recommendations.",
+                DescriptionAr: "تسجيل التقييم الفني وقرارات تجارب الأداء وتوصيات المجموعات.",
+                NameEn: "Review Trial Decision",
+                NameAr: "مراجعة واعتماد نتيجة التجربة",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-trials.review")
             ),
             new(
                 Resource: "academy-trials",
                 Action: "delete",
-                DescriptionEn: "Cancel or withdraw a trial registration.",
-                DescriptionAr: "إلغاء أو سحب تسجيل تجربة.",
+                DescriptionEn: "Cancel or purge a trial record.",
+                DescriptionAr: "إلغاء أو حذف سجل تجربة أداء.",
                 NameEn: "Cancel Trial",
-                NameAr: "إلغاء التجربة",
-                Category: "Academy Management",
+                NameAr: "إلغاء تجربة الأداء",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-trials.delete")
             ),
 
             // ── Enrollments ──
             new(
                 Resource: "academy-enrollments",
                 Action: "view",
-                DescriptionEn: "View active, paused, and completed athlete enrollments.",
-                DescriptionAr: "عرض تسجيلات الرياضيين النشطة والمعلقة والمكتملة.",
+                DescriptionEn: "View athlete enrollments, terms, and roster assignments.",
+                DescriptionAr: "عرض اشتراكات وقوائم تسجيل الرياضيين في البرامج.",
                 NameEn: "View Enrollments",
-                NameAr: "عرض التسجيلات",
-                Category: "Academy Management",
+                NameAr: "عرض الاشتراكات",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-enrollments.view")
             ),
             new(
                 Resource: "academy-enrollments",
                 Action: "create",
-                DescriptionEn: "Enroll an athlete into a program offering and initiate commercial quote.",
-                DescriptionAr: "تسجيل رياضي في عرض تدريبي وطلب تسعيرة الاشتراك.",
+                DescriptionEn: "Enroll an athlete into a program offering.",
+                DescriptionAr: "تسجيل رياضي في عرض تدريبي بالأكاديمية.",
                 NameEn: "Create Enrollment",
-                NameAr: "إنشاء تسجيل",
-                Category: "Academy Management",
+                NameAr: "تسجيل اشتراك جديد",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-enrollments.create")
             ),
             new(
                 Resource: "academy-enrollments",
                 Action: "update",
-                DescriptionEn: "Modify enrollment status, pause, resume, or adjust operational dates.",
-                DescriptionAr: "تعديل حالة التسجيل أو التجميد أو الاستئناف أو التواريخ.",
+                DescriptionEn: "Modify enrollment details, billing preferences, or jersey assignments.",
+                DescriptionAr: "تعديل بيانات الاشتراك أو تفضيلات الفوترة.",
                 NameEn: "Update Enrollment",
-                NameAr: "تعديل التسجيل",
-                Category: "Academy Management",
+                NameAr: "تحديث الاشتراك",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-enrollments.update")
             ),
             new(
                 Resource: "academy-enrollments",
                 Action: "cancel",
-                DescriptionEn: "Cancel or withdraw an athlete enrollment.",
-                DescriptionAr: "إلغاء أو سحب تسجيل رياضي.",
+                DescriptionEn: "Terminate or withdraw an athlete enrollment.",
+                DescriptionAr: "إلغاء أو إنهاء اشتراك رياضي.",
                 NameEn: "Cancel Enrollment",
-                NameAr: "إلغاء التسجيل",
-                Category: "Academy Management",
+                NameAr: "إلغاء الاشتراك",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-enrollments.cancel")
             ),
             new(
                 Resource: "academy-enrollments",
                 Action: "transfer",
-                DescriptionEn: "Transfer an enrolled athlete between groups or offerings with audit history.",
-                DescriptionAr: "نقل رياضي مسجل بين المجموعات أو العروض مع حفظ السجل.",
+                DescriptionEn: "Transfer an enrolled athlete between groups, offerings, or branches.",
+                DescriptionAr: "نقل رياضي مسجل بين المجموعات أو العروض أو الفروع.",
                 NameEn: "Transfer Enrollment",
-                NameAr: "نقل التسجيل",
-                Category: "Academy Management",
+                NameAr: "نقل الاشتراك",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-enrollments.transfer")
             ),
 
             // ── Training Groups ──
             new(
                 Resource: "academy-groups",
                 Action: "view",
-                DescriptionEn: "View training groups, cohort rosters, and assigned coaches.",
-                DescriptionAr: "عرض مجموعات التدريب وقوائم اللاعبين والمدربين المعينين.",
-                NameEn: "View Groups",
-                NameAr: "عرض المجموعات",
-                Category: "Academy Management",
+                DescriptionEn: "View training groups, squad rosters, and assigned coaches.",
+                DescriptionAr: "عرض المجموعات التدريبية وقوائم الفرق والمدربين.",
+                NameEn: "View Training Groups",
+                NameAr: "عرض المجموعات التدريبية",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-groups.view")
             ),
             new(
                 Resource: "academy-groups",
                 Action: "create",
-                DescriptionEn: "Create a training group with age, level, and capacity constraints.",
-                DescriptionAr: "إنشاء مجموعة تدريبية مع قيود العمر والمستوى والسعة.",
-                NameEn: "Create Group",
-                NameAr: "إنشاء مجموعة",
-                Category: "Academy Management",
+                DescriptionEn: "Create new squad or developmental training groups.",
+                DescriptionAr: "إنشاء مجموعات تدريبية أو فرق تطويرية جديدة.",
+                NameEn: "Create Training Group",
+                NameAr: "إنشاء مجموعة تدريبية",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-groups.create")
             ),
             new(
                 Resource: "academy-groups",
                 Action: "update",
-                DescriptionEn: "Modify group capacity, assigned coach, or schedule binding.",
-                DescriptionAr: "تعديل سعة المجموعة أو المدرب المعين أو مواعيدها.",
-                NameEn: "Update Group",
-                NameAr: "تحديث المجموعة",
-                Category: "Academy Management",
+                DescriptionEn: "Update training group criteria, maximum capacity, or assigned coaches.",
+                DescriptionAr: "تحديث معايير المجموعة أو السعة أو تعيينات المدربين.",
+                NameEn: "Update Training Group",
+                NameAr: "تحديث المجموعة التدريبية",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-groups.update")
             ),
             new(
                 Resource: "academy-groups",
                 Action: "delete",
-                DescriptionEn: "Disband or archive a training group.",
-                DescriptionAr: "حل أو أرشفة مجموعة تدريبية.",
-                NameEn: "Delete Group",
-                NameAr: "حذف المجموعة",
-                Category: "Academy Management",
+                DescriptionEn: "Disband or delete a training group.",
+                DescriptionAr: "حل أو حذف مجموعة تدريبية.",
+                NameEn: "Delete Training Group",
+                NameAr: "حذف المجموعة التدريبية",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-groups.delete")
             ),
 
             // ── Training Sessions ──
             new(
                 Resource: "academy-sessions",
                 Action: "view",
-                DescriptionEn: "View scheduled training sessions, venues, and assigned coaches.",
-                DescriptionAr: "عرض الحصص التدريبية المجدولة والأماكن والمدربين.",
-                NameEn: "View Sessions",
-                NameAr: "عرض الحصص",
-                Category: "Academy Management",
+                DescriptionEn: "View scheduled training sessions, times, and drill plans.",
+                DescriptionAr: "عرض الحصص التدريبية المجدولة ومواعيدها.",
+                NameEn: "View Training Sessions",
+                NameAr: "عرض الحصص التدريبية",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-sessions.view")
             ),
             new(
                 Resource: "academy-sessions",
                 Action: "create",
-                DescriptionEn: "Schedule training sessions for a training group.",
-                DescriptionAr: "جدولة حصص تدريبية لمجموعة تدريب.",
+                DescriptionEn: "Schedule training sessions and field assignments.",
+                DescriptionAr: "جدولة حصص تدريبية جديدة وتعيين الملاعب.",
                 NameEn: "Schedule Session",
-                NameAr: "جدولة حصة",
-                Category: "Academy Management",
+                NameAr: "جدولة حصة تدريبية",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-sessions.create")
             ),
             new(
                 Resource: "academy-sessions",
                 Action: "update",
-                DescriptionEn: "Modify session time, assign substitute coach, or update location.",
-                DescriptionAr: "تعديل وقت الحصة أو تعيين مدرب بديل أو تعديل الموقع.",
+                DescriptionEn: "Update session timings, field allocations, or lesson notes.",
+                DescriptionAr: "تحديث مواعيد الحصة أو الملاعب أو الملاحظات.",
                 NameEn: "Update Session",
-                NameAr: "تعديل الحصة",
-                Category: "Academy Management",
+                NameAr: "تحديث الحصة التدريبية",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-sessions.update")
             ),
             new(
                 Resource: "academy-sessions",
-                Action: "delete",
-                DescriptionEn: "Cancel a training session.",
-                DescriptionAr: "إلغاء حصة تدريبية.",
+                Action: "cancel",
+                DescriptionEn: "Cancel a scheduled training session.",
+                DescriptionAr: "إلغاء حصة تدريبية مجدولة.",
                 NameEn: "Cancel Session",
-                NameAr: "إلغاء الحصة",
-                Category: "Academy Management",
+                NameAr: "إلغاء الحصة التدريبية",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-sessions.cancel")
             ),
 
             // ── Attendance ──
             new(
                 Resource: "academy-attendance",
                 Action: "view",
-                DescriptionEn: "View attendance records, presence rates, and absence reasons.",
-                DescriptionAr: "عرض سجلات الحضور ونسب الحضور وأسباب الغياب.",
-                NameEn: "View Attendance",
-                NameAr: "عرض الحضور",
-                Category: "Academy Management",
+                DescriptionEn: "View athlete check-in and attendance history.",
+                DescriptionAr: "عرض سجلات الحضور والغياب للرياضيين.",
+                NameEn: "View Attendance Records",
+                NameAr: "عرض سجلات الحضور",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-attendance.view")
             ),
             new(
                 Resource: "academy-attendance",
                 Action: "record",
-                DescriptionEn: "Record athlete attendance for an assigned session.",
-                DescriptionAr: "تسجيل حضور الرياضيين في الحصة المعينة.",
+                DescriptionEn: "Take roll call and record attendance for a session.",
+                DescriptionAr: "تسجيل حضور وغياب اللاعبين في الحصة التدريبية.",
                 NameEn: "Record Attendance",
                 NameAr: "تسجيل الحضور",
-                Category: "Academy Management",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-attendance.record")
             ),
             new(
                 Resource: "academy-attendance",
-                Action: "correct",
-                DescriptionEn: "Submit an audited correction to past attendance records.",
-                DescriptionAr: "تقديم تصحيح مدقق لسجل حضور سابق.",
-                NameEn: "Correct Attendance",
-                NameAr: "تصحيح الحضور",
-                Category: "Academy Management",
+                Action: "override",
+                DescriptionEn: "Override historical attendance marks or excused absences.",
+                DescriptionAr: "تعديل سجلات حضور سابقة أو اعتماد الأعذار الرسمية.",
+                NameEn: "Override Attendance",
+                NameAr: "تعديل الحضور التاريخي",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-attendance.override")
             ),
 
             // ── External Locations ──
             new(
                 Resource: "academy-locations",
                 Action: "view",
-                DescriptionEn: "View external training facilities and non-venue pitch locations.",
-                DescriptionAr: "عرض مواقع التدريب الخارجية والملاعب غير التابعة للمنشأة.",
-                NameEn: "View Locations",
-                NameAr: "عرض المواقع",
-                Category: "Academy Management",
+                DescriptionEn: "View external unmanaged locations, training facilities, and field notes.",
+                DescriptionAr: "عرض المواقع الخارجية والمرافق التدريبية المستأجرة.",
+                NameEn: "View External Locations",
+                NameAr: "عرض المواقع الخارجية",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-locations.view")
             ),
             new(
                 Resource: "academy-locations",
                 Action: "create",
-                DescriptionEn: "Add an external pitch or training site reference.",
-                DescriptionAr: "إضافة موقع ملعب أو تدريب خارجي.",
-                NameEn: "Add Location",
-                NameAr: "إضافة موقع",
-                Category: "Academy Management",
+                DescriptionEn: "Register an external unmanaged training location.",
+                DescriptionAr: "تسجيل موقع تدريب خارجي غير مدار.",
+                NameEn: "Register Location",
+                NameAr: "تسجيل موقع خارجي",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-locations.create")
             ),
             new(
                 Resource: "academy-locations",
                 Action: "update",
-                DescriptionEn: "Update external training location details and site contacts.",
-                DescriptionAr: "تحديث بيانات الموقع الخارجي ومسؤولي الاتصال.",
+                DescriptionEn: "Update external location details, addresses, and access instructions.",
+                DescriptionAr: "تحديث بيانات الموقع الخارجي والعنوان وتعليمات الدخول.",
                 NameEn: "Update Location",
-                NameAr: "تحديث الموقع",
-                Category: "Academy Management",
+                NameAr: "تحديث الموقع الخارجي",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-locations.update")
             ),
             new(
                 Resource: "academy-locations",
                 Action: "delete",
-                DescriptionEn: "Remove an external training location reference.",
-                DescriptionAr: "حذف مرجع موقع تدريب خارجي.",
+                DescriptionEn: "Archive or delete an external location.",
+                DescriptionAr: "أرشفة أو حذف موقع خارجي.",
                 NameEn: "Delete Location",
-                NameAr: "حذف الموقع",
-                Category: "Academy Management",
+                NameAr: "حذف الموقع الخارجي",
+                Category: "Academy Operations",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-locations.delete")
             ),
 
-            // ── Assessments ──
+            // ── Skill & Performance Assessments ──
             new(
                 Resource: "academy-assessments",
                 Action: "view",
-                DescriptionEn: "View sport-neutral athlete developmental assessments and benchmarks.",
-                DescriptionAr: "عرض التقييمات التطورية الرياضية المحايدة ومؤشرات الأداء.",
+                DescriptionEn: "View athlete technical assessments, physical benchmarks, and progression cards.",
+                DescriptionAr: "عرض التقييمات الفنية ومؤشرات الأداء وبطاقات التقدم للرياضيين.",
                 NameEn: "View Assessments",
                 NameAr: "عرض التقييمات",
-                Category: "Academy Management",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-assessments.view")
             ),
             new(
                 Resource: "academy-assessments",
                 Action: "record",
-                DescriptionEn: "Record athlete skill progress and benchmark metrics.",
-                DescriptionAr: "تسجيل تقدم مهارات الرياضي ومؤشرات القياس.",
+                DescriptionEn: "Score athlete skills, conduct periodic skill evaluations, and upload drill metrics.",
+                DescriptionAr: "تسجيل درجات المهارات والتقييمات الدورية ومقاييس التمارين.",
                 NameEn: "Record Assessment",
-                NameAr: "تسجيل تقييم",
-                Category: "Academy Management",
+                NameAr: "تسجيل تقييم مهارات",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
+                DefaultRoles: GetRolesForPermission("academy-assessments.record")
             ),
             new(
                 Resource: "academy-assessments",
                 Action: "update",
-                DescriptionEn: "Update or calibrate benchmark evaluation criteria.",
-                DescriptionAr: "تحديث أو معايرة معايير التقييم المرجعية.",
+                DescriptionEn: "Revise or sign off on athlete technical evaluations.",
+                DescriptionAr: "تعديل أو اعتماد التقييمات الفنية للرياضيين.",
                 NameEn: "Update Assessment",
                 NameAr: "تحديث التقييم",
-                Category: "Academy Management",
+                Category: "Academy Delivery",
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
-                DefaultRoles: new[] { "TENANT_ADMIN" }
-            ),
-        }.AsReadOnly();
+                DefaultRoles: GetRolesForPermission("academy-assessments.update")
+            )
+        };
+
+    private static IReadOnlyList<string> GetRolesForPermission(string permissionKey)
+    {
+        var roles = new List<string>();
+        foreach (var (roleCode, permissions) in AcademyRoleTemplateCatalog.RolePermissions)
+        {
+            if (permissions.Contains(permissionKey))
+            {
+                roles.Add(roleCode);
+            }
+        }
+        return roles;
+    }
 }

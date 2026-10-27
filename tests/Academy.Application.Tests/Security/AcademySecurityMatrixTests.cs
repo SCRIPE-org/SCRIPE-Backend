@@ -12,155 +12,179 @@ public class AcademySecurityMatrixTests
 {
     private readonly AcademyPermissionProvider _permissionProvider = new();
 
-    private HashSet<string> GetAvailablePermissions()
+    private ICurrentUser CreatePersonaUser(string roleCode, Guid tenantId, Guid? homeBranchId = null)
     {
-        return _permissionProvider.GetPermissions()
-            .Select(p => $"{p.Resource}.{p.Action}")
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(tenantId);
+        user.CanAccessTenant(tenantId).Returns(true);
+        user.CanAccessTenant(Arg.Is<Guid>(g => g != tenantId)).Returns(false);
+        user.IsSystemProtectedAdmin.Returns(false);
+        user.Roles.Returns(new List<string> { roleCode });
+        user.RestrictedFields.Returns(new Dictionary<string, List<string>>());
+
+        if (AcademyRoleTemplateCatalog.RolePermissions.TryGetValue(roleCode, out var permissions))
+        {
+            user.HasPermission(Arg.Any<string>()).Returns(callInfo =>
+            {
+                var perm = callInfo.Arg<string>();
+                return permissions.Contains(perm);
+            });
+        }
+        else
+        {
+            user.HasPermission(Arg.Any<string>()).Returns(false);
+        }
+
+        return user;
     }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 1. Persona-based PBAC Authorization Verification
+    // ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Persona_Coach_HasOnlyAssignedDeliveryPermissions_DeniedIntakeAndFinance()
     {
-        // Coach persona template should have:
-        var coachAllowed = new[]
-        {
-            "academy-sessions.view",
-            "academy-attendance.view",
-            "academy-attendance.record",
-            "academy-groups.view"
-        };
+        var tenantId = Guid.NewGuid();
+        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
 
-        var coachDenied = new[]
-        {
-            "academy-programs.create",
-            "academy-programs.delete",
-            "academy-enrollments.create",
-            "academy-enrollments.cancel",
-            "academy-trials.delete",
-            "academy-locations.delete",
-            "finance.receivables.create"
-        };
+        // Positive grants
+        coach.HasPermission("academy-sessions.view").Should().BeTrue();
+        coach.HasPermission("academy-attendance.view").Should().BeTrue();
+        coach.HasPermission("academy-attendance.record").Should().BeTrue();
+        coach.HasPermission("academy-groups.view").Should().BeTrue();
+        coach.HasPermission("academy-assessments.record").Should().BeTrue();
 
-        var available = GetAvailablePermissions();
-
-        // Coach allowed permissions must all be recognized by the permission provider
-        foreach (var perm in coachAllowed)
-        {
-            available.Should().Contain(perm, $"Permission {perm} must exist in the permission catalog");
-        }
-
-        // Coach denied permissions must be distinct from Coach permitted set
-        coachDenied.Should().NotIntersectWith(coachAllowed);
+        // Negative security denials
+        coach.HasPermission("academy-programs.create").Should().BeFalse();
+        coach.HasPermission("academy-programs.delete").Should().BeFalse();
+        coach.HasPermission("academy-enrollments.create").Should().BeFalse();
+        coach.HasPermission("academy-enrollments.cancel").Should().BeFalse();
+        coach.HasPermission("academy-trials.review").Should().BeFalse();
+        coach.HasPermission("academy-locations.delete").Should().BeFalse();
+        coach.HasPermission("academy-safeguarding.view").Should().BeFalse();
     }
 
     [Fact]
     public void Persona_HeadCoach_HasTrialReviewAndAssessment_DeniedPayerFinance()
     {
-        var headCoachAllowed = new[]
-        {
-            "academy-trials.view",
-            "academy-trials.review",
-            "academy-programs.view",
-            "academy-groups.view",
-            "academy-sessions.view",
-            "academy-attendance.view",
-            "academy-assessments.view",
-            "academy-assessments.record",
-            "academy-assessments.update"
-        };
+        var tenantId = Guid.NewGuid();
+        var headCoach = CreatePersonaUser(AcademyRoleTemplateCatalog.HeadCoach, tenantId);
 
-        var headCoachDenied = new[]
-        {
-            "academy-enrollments.cancel",
-            "academy-programs.delete",
-            "finance.receivables.create",
-            "finance.payments.create"
-        };
+        // Positive grants
+        headCoach.HasPermission("academy-trials.view").Should().BeTrue();
+        headCoach.HasPermission("academy-trials.review").Should().BeTrue();
+        headCoach.HasPermission("academy-groups.create").Should().BeTrue();
+        headCoach.HasPermission("academy-groups.update").Should().BeTrue();
+        headCoach.HasPermission("academy-sessions.create").Should().BeTrue();
+        headCoach.HasPermission("academy-attendance.override").Should().BeTrue();
 
-        var available = GetAvailablePermissions();
-
-        foreach (var perm in headCoachAllowed)
-        {
-            available.Should().Contain(perm);
-        }
-
-        headCoachDenied.Should().NotIntersectWith(headCoachAllowed);
+        // Negative security denials
+        headCoach.HasPermission("academy-enrollments.cancel").Should().BeFalse();
+        headCoach.HasPermission("academy-programs.delete").Should().BeFalse();
+        headCoach.HasPermission("academy-locations.delete").Should().BeFalse();
+        headCoach.HasPermission("academy-safeguarding.view").Should().BeFalse();
     }
 
     [Fact]
-    public void Persona_AcademyAdmin_HasIntakeAndEnrollment_DeniedPlatformAdministration()
+    public void Persona_AcademyAdmin_HasIntakeAndEnrollment_DeniedProgramDeletionAndTrialReview()
     {
-        var adminAllowed = new[]
-        {
-            "academy-overview.view",
-            "academy-programs.view",
-            "academy-programs.create",
-            "academy-programs.update",
-            "academy-offerings.view",
-            "academy-offerings.create",
-            "academy-offerings.update",
-            "academy-trials.view",
-            "academy-trials.create",
-            "academy-trials.update",
-            "academy-enrollments.view",
-            "academy-enrollments.create",
-            "academy-enrollments.update",
-            "academy-enrollments.transfer",
-            "academy-groups.view",
-            "academy-groups.create",
-            "academy-locations.view",
-            "academy-locations.create"
-        };
+        var tenantId = Guid.NewGuid();
+        var admin = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyAdmin, tenantId);
 
-        var adminDenied = new[]
-        {
-            "academy-programs.delete",
-            "academy-trials.review" // Technical evaluation reserved for coaching/technical director
-        };
+        // Positive grants
+        admin.HasPermission("academy-overview.view").Should().BeTrue();
+        admin.HasPermission("academy-programs.create").Should().BeTrue();
+        admin.HasPermission("academy-programs.update").Should().BeTrue();
+        admin.HasPermission("academy-enrollments.create").Should().BeTrue();
+        admin.HasPermission("academy-enrollments.update").Should().BeTrue();
+        admin.HasPermission("academy-enrollments.transfer").Should().BeTrue();
 
-        var available = GetAvailablePermissions();
+        // Negative security denials: Technical trial review is reserved for coaches/technical director
+        admin.HasPermission("academy-trials.review").Should().BeFalse();
+        admin.HasPermission("academy-programs.delete").Should().BeFalse();
+        admin.HasPermission("academy-locations.delete").Should().BeFalse();
+        admin.HasPermission("academy-safeguarding.view").Should().BeFalse();
+    }
 
-        foreach (var perm in adminAllowed)
-        {
-            available.Should().Contain(perm);
-        }
+    [Fact]
+    public void Persona_AcademyDirector_HasFullOperationalAuthority_DeniedPlatformAdministration()
+    {
+        var tenantId = Guid.NewGuid();
+        var director = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, tenantId);
 
-        adminDenied.Should().NotIntersectWith(adminAllowed);
+        // Positive grants
+        director.HasPermission("academy-overview.view").Should().BeTrue();
+        director.HasPermission("academy-programs.delete").Should().BeTrue();
+        director.HasPermission("academy-trials.review").Should().BeTrue();
+        director.HasPermission("academy-enrollments.cancel").Should().BeTrue();
+        director.HasPermission("academy-locations.delete").Should().BeTrue();
+        director.HasPermission("academy-safeguarding.view").Should().BeTrue();
+
+        // Negative security denials: Cannot perform platform administration
+        director.HasPermission("tenancy.tenants.create").Should().BeFalse();
+        director.HasPermission("system.maintenance.execute").Should().BeFalse();
     }
 
     [Fact]
     public void Persona_FinanceOperator_HasLedgerAndBilling_DeniedPrivateCoachingAndTrials()
     {
-        var financeAllowed = new[]
-        {
-            "academy-overview.view",
-            "academy-enrollments.view"
-        };
+        var tenantId = Guid.NewGuid();
+        var finance = CreatePersonaUser(AcademyRoleTemplateCatalog.FinanceOperator, tenantId);
 
-        var financeDenied = new[]
-        {
-            "academy-assessments.record",
-            "academy-assessments.update",
-            "academy-trials.review",
-            "academy-sessions.create",
-            "academy-attendance.record"
-        };
+        // Positive grants
+        finance.HasPermission("academy-overview.view").Should().BeTrue();
+        finance.HasPermission("academy-programs.view").Should().BeTrue();
+        finance.HasPermission("academy-offerings.view").Should().BeTrue();
+        finance.HasPermission("academy-enrollments.view").Should().BeTrue();
 
-        var available = GetAvailablePermissions();
-
-        foreach (var perm in financeAllowed)
-        {
-            available.Should().Contain(perm);
-        }
-
-        foreach (var perm in financeDenied)
-        {
-            available.Should().Contain(perm);
-        }
-
-        financeDenied.Should().NotIntersectWith(financeAllowed);
+        // Negative security denials
+        finance.HasPermission("academy-assessments.record").Should().BeFalse();
+        finance.HasPermission("academy-assessments.update").Should().BeFalse();
+        finance.HasPermission("academy-trials.review").Should().BeFalse();
+        finance.HasPermission("academy-sessions.create").Should().BeFalse();
+        finance.HasPermission("academy-attendance.record").Should().BeFalse();
+        finance.HasPermission("academy-safeguarding.view").Should().BeFalse();
     }
+
+    [Fact]
+    public void Persona_SpecialistStaff_HasAssessmentsAndSessions_DeniedIntakeAndPrograms()
+    {
+        var tenantId = Guid.NewGuid();
+        var specialist = CreatePersonaUser(AcademyRoleTemplateCatalog.SpecialistStaff, tenantId);
+
+        // Positive grants
+        specialist.HasPermission("academy-sessions.view").Should().BeTrue();
+        specialist.HasPermission("academy-attendance.view").Should().BeTrue();
+        specialist.HasPermission("academy-assessments.record").Should().BeTrue();
+
+        // Negative security denials
+        specialist.HasPermission("academy-programs.create").Should().BeFalse();
+        specialist.HasPermission("academy-enrollments.create").Should().BeFalse();
+        specialist.HasPermission("academy-trials.review").Should().BeFalse();
+        specialist.HasPermission("academy-safeguarding.view").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Persona_TenantAdmin_HasCompleteAcademyDelegation_DeniedCrossTenantAccess()
+    {
+        var tenantId = Guid.NewGuid();
+        var foreignTenantId = Guid.NewGuid();
+        var admin = CreatePersonaUser(AcademyRoleTemplateCatalog.TenantAdmin, tenantId);
+
+        // Within own tenant: has operational management permissions
+        admin.HasPermission("academy-overview.view").Should().BeTrue();
+        admin.HasPermission("academy-programs.create").Should().BeTrue();
+        admin.HasPermission("academy-safeguarding.view").Should().BeTrue();
+
+        // Cross-tenant access is strictly denied
+        MultiBranchScopeEvaluator.CanAccessBranch(admin, foreignTenantId, Guid.NewGuid())
+            .Should().BeFalse("Tenant Admin cannot access a foreign tenant's branch");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 2. MultiBranchScopeEvaluator Verification
+    // ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void MultiBranchScopeEvaluator_AllowsOnlyHomeOrGrantedBranches()
@@ -171,22 +195,32 @@ public class AcademySecurityMatrixTests
         var unassignedBranchId = Guid.NewGuid();
         var explicitGrants = new[] { grantedBranchId };
 
-        var user = Substitute.For<ICurrentUser>();
-        user.TenantId.Returns(tenantId);
-        user.CanAccessTenant(tenantId).Returns(true);
-        user.IsSystemProtectedAdmin.Returns(false);
+        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
 
-        // Assert: Home employment branch is accessible
-        MultiBranchScopeEvaluator.CanAccessBranch(user, homeBranchId, explicitGrants, tenantId, homeBranchId)
-            .Should().BeTrue("Staff member can always access their canonical home employment branch in HRMS");
+        // Home branch: allowed when user has operational branch permissions (Coach has academy-sessions.view)
+        MultiBranchScopeEvaluator.CanAccessBranch(coach, tenantId, homeBranchId, homeBranchId, explicitGrants)
+            .Should().BeTrue("Coach can access their canonical home employment branch in HRMS");
 
-        // Assert: Explicitly granted branch is accessible
-        MultiBranchScopeEvaluator.CanAccessBranch(user, homeBranchId, explicitGrants, tenantId, grantedBranchId)
-            .Should().BeTrue("Staff member can access explicitly granted branches");
+        // Explicitly granted branch: allowed
+        MultiBranchScopeEvaluator.CanAccessBranch(coach, tenantId, grantedBranchId, homeBranchId, explicitGrants)
+            .Should().BeTrue("Coach can access explicitly granted operational branch");
 
-        // Assert: Branch without grant is rejected fail-closed
-        MultiBranchScopeEvaluator.CanAccessBranch(user, homeBranchId, explicitGrants, tenantId, unassignedBranchId)
-            .Should().BeFalse("Staff member cannot access branches without explicit grant");
+        // Unassigned branch: rejected fail-closed
+        MultiBranchScopeEvaluator.CanAccessBranch(coach, tenantId, unassignedBranchId, homeBranchId, explicitGrants)
+            .Should().BeFalse("Coach cannot access branches without explicit grant or matching home branch");
+    }
+
+    [Fact]
+    public void MultiBranchScopeEvaluator_StaffHomeBranchWithoutAcademyPermissions_IsDenied()
+    {
+        var tenantId = Guid.NewGuid();
+        var homeBranchId = Guid.NewGuid();
+
+        // User without operational branch permissions (e.g. standard finance operator)
+        var finance = CreatePersonaUser(AcademyRoleTemplateCatalog.FinanceOperator, tenantId);
+
+        MultiBranchScopeEvaluator.CanAccessBranch(finance, tenantId, homeBranchId, homeBranchId, null)
+            .Should().BeFalse("Home employment branch alone does NOT grant operational delivery branch access without permissions");
     }
 
     [Fact]
@@ -196,32 +230,93 @@ public class AcademySecurityMatrixTests
         var targetTenantId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
 
-        var user = Substitute.For<ICurrentUser>();
-        user.TenantId.Returns(userTenantId);
-        user.CanAccessTenant(targetTenantId).Returns(false); // Different tenant rejected
-        user.IsSystemProtectedAdmin.Returns(false);
+        var director = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, userTenantId);
 
-        MultiBranchScopeEvaluator.CanAccessBranch(user, branchId, new[] { branchId }, targetTenantId, branchId)
+        MultiBranchScopeEvaluator.CanAccessBranch(director, targetTenantId, branchId, branchId, new[] { branchId })
             .Should().BeFalse("Cross-tenant access must be rejected fail-closed regardless of branch ID matching");
     }
 
     [Fact]
-    public void MultiBranchScopeEvaluator_SystemProtectedAdmin_BypassesBranchRestrictions()
+    public void MultiBranchScopeEvaluator_CoachAccessingUnassignedGroup_IsRejectedFailClosed()
     {
         var tenantId = Guid.NewGuid();
-        var unassignedBranchId = Guid.NewGuid();
+        var assignedGroupId = Guid.NewGuid();
+        var unassignedGroupId = Guid.NewGuid();
 
-        var superAdmin = Substitute.For<ICurrentUser>();
-        superAdmin.CanAccessTenant(tenantId).Returns(true);
-        superAdmin.IsSystemProtectedAdmin.Returns(true);
+        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
 
-        MultiBranchScopeEvaluator.CanAccessBranch(superAdmin, null, null, tenantId, unassignedBranchId)
-            .Should().BeTrue("System protected admin bypasses branch assignment restrictions");
+        // Assigned group -> allowed
+        MultiBranchScopeEvaluator.CanCoachAccessGroup(coach, tenantId, assignedGroupId, new[] { assignedGroupId })
+            .Should().BeTrue("Coach can access assigned training group");
+
+        // Unassigned group -> denied fail-closed
+        MultiBranchScopeEvaluator.CanCoachAccessGroup(coach, tenantId, unassignedGroupId, new[] { assignedGroupId })
+            .Should().BeFalse("Coach cannot access unassigned training group");
     }
 
     [Fact]
-    public void YouthSafeguardingPolicy_SanitizesSensitiveFieldsForCoachUser()
+    public void MultiBranchScopeEvaluator_SupervisorBypassesGroupAssignmentViaPBAC()
     {
+        var tenantId = Guid.NewGuid();
+        var unassignedGroupId = Guid.NewGuid();
+
+        var headCoach = CreatePersonaUser(AcademyRoleTemplateCatalog.HeadCoach, tenantId);
+
+        // Head Coach holds academy-trials.review -> recognized as supervisor server-side
+        MultiBranchScopeEvaluator.CanCoachAccessGroup(headCoach, tenantId, unassignedGroupId, null)
+            .Should().BeTrue("Head Coach / Supervisor bypasses group assignment via server-side PBAC");
+    }
+
+    [Fact]
+    public void MultiBranchScopeEvaluator_CoachAccessingUnassignedAthlete_IsRejectedFailClosed()
+    {
+        var tenantId = Guid.NewGuid();
+        var enrolledAthleteId = Guid.NewGuid();
+        var otherGroupAthleteId = Guid.NewGuid();
+
+        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
+
+        // Athlete in coach's group roster -> allowed
+        MultiBranchScopeEvaluator.CanCoachAccessAthlete(coach, tenantId, enrolledAthleteId, new[] { enrolledAthleteId })
+            .Should().BeTrue("Coach can access athlete in assigned roster");
+
+        // Athlete in different group -> denied fail-closed
+        MultiBranchScopeEvaluator.CanCoachAccessAthlete(coach, tenantId, otherGroupAthleteId, new[] { enrolledAthleteId })
+            .Should().BeFalse("Coach cannot access athlete from unassigned group");
+    }
+
+    [Fact]
+    public void MultiBranchScopeEvaluator_EmptyGuidIdentifiers_StrictlyFailClosed()
+    {
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
+
+        // Empty branch
+        MultiBranchScopeEvaluator.CanAccessBranch(coach, tenantId, Guid.Empty, branchId)
+            .Should().BeFalse("Empty target branch must fail closed");
+
+        // Empty tenant
+        MultiBranchScopeEvaluator.CanAccessBranch(coach, Guid.Empty, branchId, branchId)
+            .Should().BeFalse("Empty target tenant must fail closed");
+
+        // Empty group
+        MultiBranchScopeEvaluator.CanCoachAccessGroup(coach, tenantId, Guid.Empty, new[] { Guid.Empty })
+            .Should().BeFalse("Empty target group must fail closed");
+
+        // Empty athlete
+        MultiBranchScopeEvaluator.CanCoachAccessAthlete(coach, tenantId, Guid.Empty, new[] { Guid.Empty })
+            .Should().BeFalse("Empty target athlete must fail closed");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 3. Youth Safeguarding & Field-Level Security Verification
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void YouthSafeguardingPolicy_CoachWithoutEmergencyOrSafeguarding_IsStrippedOfSensitiveFields()
+    {
+        var tenantId = Guid.NewGuid();
         var athlete = new YouthAthleteRecord(
             AthleteId: Guid.NewGuid(),
             FullName: "Ziad Ahmed",
@@ -234,30 +329,26 @@ public class AcademySecurityMatrixTests
             GuardianPhone: "+966501234567"
         );
 
-        var coachUser = Substitute.For<ICurrentUser>();
-        coachUser.IsSystemProtectedAdmin.Returns(false);
-        coachUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
-        coachUser.HasPermission("academy-enrollments.create").Returns(false);
-        coachUser.HasPermission("academy-enrollments.update").Returns(false);
-        coachUser.HasPermission("compliance.dsr.view").Returns(false);
-        coachUser.HasPermission("academy-overview.view").Returns(false);
-        coachUser.IsAdmin.Returns(false);
+        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
 
-        var sanitizedView = YouthSafeguardingPolicy.SanitizeForUser(athlete, coachUser);
+        // General coaching view (not active session, no emergency)
+        var sanitizedView = YouthSafeguardingPolicy.SanitizeForUser(
+            athlete, coach, tenantId, isAssignedCoachForSession: false, hasEmergencyCarePurpose: false);
 
         sanitizedView.FullName.Should().Be("Ziad Ahmed");
         sanitizedView.JerseyNumber.Should().Be("10");
-        sanitizedView.AttendanceStatus.Should().Be("Present");
 
-        // Sensitive fields MUST be null for Coach
+        // NationalId, MedicalNotes, and GuardianPhone MUST be stripped
         sanitizedView.NationalId.Should().BeNull("National ID must be withheld from basic coaching view");
-        sanitizedView.MedicalNotes.Should().BeNull("Medical notes require explicit medical/safeguarding grant");
-        sanitizedView.GuardianPhone.Should().BeNull("Guardian phone requires intake/contact grant");
+        sanitizedView.MedicalNotes.Should().BeNull("Medical notes require active session or safeguarding grant");
+        sanitizedView.GuardianPhone.Should().BeNull("Guardian phone requires emergency care or intake grant");
+        sanitizedView.GuardianName.Should().Be("Ahmed Hassan", "Guardian name is visible for pickup verification");
     }
 
     [Fact]
-    public void YouthSafeguardingPolicy_SafeguardingOfficerOrAdmin_RetainsFullAuthorizedProfile()
+    public void YouthSafeguardingPolicy_AssignedDeliveryCoachDuringSession_ReceivesMedicalNotesForSafety()
     {
+        var tenantId = Guid.NewGuid();
         var athlete = new YouthAthleteRecord(
             AthleteId: Guid.NewGuid(),
             FullName: "Ziad Ahmed",
@@ -270,23 +361,51 @@ public class AcademySecurityMatrixTests
             GuardianPhone: "+966501234567"
         );
 
-        var adminUser = Substitute.For<ICurrentUser>();
-        adminUser.IsSystemProtectedAdmin.Returns(false);
-        adminUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
-        adminUser.HasPermission("academy-enrollments.create").Returns(true);
-        adminUser.HasPermission("academy-enrollments.update").Returns(true);
-        adminUser.IsAdmin.Returns(true);
+        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
 
-        var fullView = YouthSafeguardingPolicy.SanitizeForUser(athlete, adminUser);
+        // Active delivery session: coach has session role
+        var sessionView = YouthSafeguardingPolicy.SanitizeForUser(
+            athlete, coach, tenantId, isAssignedCoachForSession: true, hasEmergencyCarePurpose: false);
 
-        fullView.NationalId.Should().Be("29801011234567");
-        fullView.MedicalNotes.Should().Be("Asthma - Inhaler in coach bag");
-        fullView.GuardianPhone.Should().Be("+966501234567");
+        // Medical alert is available to ensure child safety on the pitch
+        sessionView.MedicalNotes.Should().Be("Asthma - Inhaler in coach bag", "Coach must see medical alerts during active delivery");
+
+        // NationalId and private phone remain withheld
+        sessionView.NationalId.Should().BeNull("Coach never receives National ID during routine delivery");
+        sessionView.GuardianPhone.Should().BeNull("Routine session does not expose private phone without emergency flag");
     }
 
     [Fact]
-    public void YouthSafeguardingPolicy_SystemProtectedAdmin_ReceivesUnredactedData()
+    public void YouthSafeguardingPolicy_AssignedCoachDuringEmergency_ReceivesGuardianEmergencyPhone()
     {
+        var tenantId = Guid.NewGuid();
+        var athlete = new YouthAthleteRecord(
+            AthleteId: Guid.NewGuid(),
+            FullName: "Ziad Ahmed",
+            DateOfBirth: new DateOnly(2012, 5, 14),
+            JerseyNumber: "10",
+            AttendanceStatus: "Present",
+            NationalId: "29801011234567",
+            MedicalNotes: "Asthma - Inhaler in coach bag",
+            GuardianName: "Ahmed Hassan",
+            GuardianPhone: "+966501234567"
+        );
+
+        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
+
+        // Active session with emergency medical incident
+        var emergencyView = YouthSafeguardingPolicy.SanitizeForUser(
+            athlete, coach, tenantId, isAssignedCoachForSession: true, hasEmergencyCarePurpose: true);
+
+        emergencyView.MedicalNotes.Should().Be("Asthma - Inhaler in coach bag");
+        emergencyView.GuardianPhone.Should().Be("+966501234567", "Emergency incident grants phone access to assigned coach");
+        emergencyView.NationalId.Should().BeNull("Even in emergency, National ID remains withheld");
+    }
+
+    [Fact]
+    public void YouthSafeguardingPolicy_AcademyDirectorAndAdmin_DoNotReceiveNationalIdByDefault()
+    {
+        var tenantId = Guid.NewGuid();
         var athlete = new YouthAthleteRecord(
             AthleteId: Guid.NewGuid(),
             FullName: "Mariam Youssef",
@@ -299,332 +418,116 @@ public class AcademySecurityMatrixTests
             GuardianPhone: "+201012345678"
         );
 
-        var superAdmin = Substitute.For<ICurrentUser>();
-        superAdmin.IsSystemProtectedAdmin.Returns(true);
+        var director = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, tenantId);
+        var admin = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyAdmin, tenantId);
 
-        var fullView = YouthSafeguardingPolicy.SanitizeForUser(athlete, superAdmin);
+        var directorView = YouthSafeguardingPolicy.SanitizeForUser(athlete, director, tenantId);
+        var adminView = YouthSafeguardingPolicy.SanitizeForUser(athlete, admin, tenantId);
 
-        fullView.NationalId.Should().Be("31408201234567");
-        fullView.MedicalNotes.Should().Be("Peanut allergy");
-        fullView.GuardianPhone.Should().Be("+201012345678");
+        // Neither Director nor Admin receives government National ID without explicit compliance/PII grant
+        directorView.NationalId.Should().BeNull("National ID is withheld from Director by default");
+        adminView.NationalId.Should().BeNull("National ID is withheld from Admin by default");
+
+        // Director has academy-safeguarding.view -> receives medical and guardian phone
+        directorView.MedicalNotes.Should().Be("Peanut allergy");
+        directorView.GuardianPhone.Should().Be("+201012345678");
+
+        // Admin has academy-enrollments.manage -> receives guardian phone for intake
+        adminView.GuardianPhone.Should().Be("+201012345678");
     }
 
     [Fact]
-    public void YouthSafeguardingPolicy_ExplicitRestrictedFields_StripsSpecifiedFields()
+    public void YouthSafeguardingPolicy_ComplianceDsrOfficer_ReceivesFullAuthorizedRecord()
     {
+        var tenantId = Guid.NewGuid();
         var athlete = new YouthAthleteRecord(
             AthleteId: Guid.NewGuid(),
-            FullName: "Omar Khaled",
-            DateOfBirth: new DateOnly(2011, 3, 10),
-            JerseyNumber: "9",
+            FullName: "Mariam Youssef",
+            DateOfBirth: new DateOnly(2014, 8, 20),
+            JerseyNumber: "7",
             AttendanceStatus: "Present",
-            NationalId: "29801011234567",
-            MedicalNotes: "No known medical issues",
-            GuardianName: "Khaled Ali",
-            GuardianPhone: "+966509876543"
+            NationalId: "31408201234567",
+            MedicalNotes: "Peanut allergy",
+            GuardianName: "Youssef Ibrahim",
+            GuardianPhone: "+201012345678"
         );
 
-        var restrictedFields = new[] { "NationalId", "GuardianPhone" };
+        var complianceUser = Substitute.For<ICurrentUser>();
+        complianceUser.TenantId.Returns(tenantId);
+        complianceUser.CanAccessTenant(tenantId).Returns(true);
+        complianceUser.HasPermission("compliance.dsr.view").Returns(true);
+        complianceUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
-        var sanitized = YouthSafeguardingPolicy.SanitizeForRestrictedFields(athlete, restrictedFields);
+        var view = YouthSafeguardingPolicy.SanitizeForUser(athlete, complianceUser, tenantId);
 
-        sanitized.NationalId.Should().BeNull();
-        sanitized.GuardianPhone.Should().BeNull();
-        sanitized.MedicalNotes.Should().Be("No known medical issues");
-        sanitized.GuardianName.Should().Be("Khaled Ali");
+        view.NationalId.Should().Be("31408201234567");
+        view.MedicalNotes.Should().Be("Peanut allergy");
+        view.GuardianPhone.Should().Be("+201012345678");
     }
 
     [Fact]
-    public void Persona_AcademyDirector_HasFullOperationalAuthority_DeniedPlatformAdministration()
-    {
-        var directorAllowed = new[]
-        {
-            "academy-overview.view",
-            "academy-programs.view",
-            "academy-programs.create",
-            "academy-programs.update",
-            "academy-programs.delete",
-            "academy-offerings.view",
-            "academy-offerings.create",
-            "academy-offerings.update",
-            "academy-offerings.delete",
-            "academy-trials.view",
-            "academy-trials.create",
-            "academy-trials.update",
-            "academy-trials.review",
-            "academy-trials.delete",
-            "academy-enrollments.view",
-            "academy-enrollments.create",
-            "academy-enrollments.update",
-            "academy-enrollments.cancel",
-            "academy-enrollments.transfer",
-            "academy-groups.view",
-            "academy-groups.create",
-            "academy-groups.update",
-            "academy-groups.delete",
-            "academy-sessions.view",
-            "academy-sessions.create",
-            "academy-sessions.update",
-            "academy-sessions.delete",
-            "academy-attendance.view",
-            "academy-attendance.record",
-            "academy-attendance.correct",
-            "academy-locations.view",
-            "academy-locations.create",
-            "academy-locations.update",
-            "academy-locations.delete",
-            "academy-assessments.view",
-            "academy-assessments.record",
-            "academy-assessments.update"
-        };
-
-        var directorDenied = new[]
-        {
-            "tenancy.tenants.create",
-            "system.maintenance.execute"
-        };
-
-        var available = GetAvailablePermissions();
-
-        foreach (var perm in directorAllowed)
-        {
-            available.Should().Contain(perm, $"Academy Director must have operational permission {perm}");
-        }
-
-        directorDenied.Should().NotIntersectWith(directorAllowed);
-    }
-
-    [Fact]
-    public void Persona_SpecialistStaff_HasAssessmentsAndSessions_DeniedIntakeAndPrograms()
-    {
-        var specialistAllowed = new[]
-        {
-            "academy-sessions.view",
-            "academy-attendance.view",
-            "academy-groups.view",
-            "academy-assessments.view",
-            "academy-assessments.record",
-            "academy-assessments.update"
-        };
-
-        var specialistDenied = new[]
-        {
-            "academy-programs.create",
-            "academy-programs.delete",
-            "academy-offerings.create",
-            "academy-enrollments.create",
-            "academy-enrollments.cancel",
-            "academy-trials.create",
-            "academy-trials.review",
-            "finance.receivables.create"
-        };
-
-        var available = GetAvailablePermissions();
-
-        foreach (var perm in specialistAllowed)
-        {
-            available.Should().Contain(perm);
-        }
-
-        specialistDenied.Should().NotIntersectWith(specialistAllowed);
-    }
-
-    [Fact]
-    public void Persona_TenantAdmin_HasCompleteAcademyDelegation_DeniedCrossTenantAccess()
-    {
-        var tenantId = Guid.NewGuid();
-        var foreignTenantId = Guid.NewGuid();
-
-        var adminUser = Substitute.For<ICurrentUser>();
-        adminUser.TenantId.Returns(tenantId);
-        adminUser.CanAccessTenant(tenantId).Returns(true);
-        adminUser.CanAccessTenant(foreignTenantId).Returns(false);
-        adminUser.IsAdmin.Returns(true);
-        adminUser.IsSystemProtectedAdmin.Returns(false);
-
-        // Tenant admin has access to tenant resources but cross-tenant access is strictly denied
-        MultiBranchScopeEvaluator.CanAccessBranch(adminUser, null, null, tenantId, Guid.NewGuid())
-            .Should().BeFalse("Even Tenant Admin must have a branch assigned or godmode to access specific branches");
-
-        MultiBranchScopeEvaluator.CanAccessBranch(adminUser, null, null, foreignTenantId, Guid.NewGuid())
-            .Should().BeFalse("Tenant Admin cannot access a foreign tenant's branch");
-    }
-
-    [Fact]
-    public void Persona_TenantOwner_HasRootTenantAuthority_DeniedCrossTenantAccess()
-    {
-        var tenantId = Guid.NewGuid();
-        var foreignTenantId = Guid.NewGuid();
-
-        var ownerUser = Substitute.For<ICurrentUser>();
-        ownerUser.TenantId.Returns(tenantId);
-        ownerUser.CanAccessTenant(tenantId).Returns(true);
-        ownerUser.CanAccessTenant(foreignTenantId).Returns(false);
-        ownerUser.IsSystemProtectedAdmin.Returns(false);
-
-        // Tenant Owner cross-tenant attempt fails closed
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(ownerUser, foreignTenantId, null, Guid.NewGuid(), isSupervisorOrDirector: true)
-            .Should().BeFalse("Tenant Owner cross-tenant access must fail closed");
-
-        MultiBranchScopeEvaluator.CanCoachAccessAthlete(ownerUser, foreignTenantId, null, Guid.NewGuid(), isSupervisorOrDirector: true)
-            .Should().BeFalse("Tenant Owner cross-tenant athlete access must fail closed");
-    }
-
-    [Fact]
-    public void PBAC_EnforcesPermissionsNotHardcodedRoleNames()
-    {
-        // Demonstration that authorization semantics depend strictly on permission grants, not role strings
-        var customRoleUser = Substitute.For<ICurrentUser>();
-        customRoleUser.Roles.Returns(new List<string> { "JuniorAssistantCoach" });
-        // Granted permission explicitly through PBAC
-        customRoleUser.HasPermission("academy-overview.view").Returns(true);
-        customRoleUser.HasPermission("academy-programs.create").Returns(false);
-
-        // Assert: Access granted based on permission string, not role title
-        customRoleUser.HasPermission("academy-overview.view").Should().BeTrue();
-        customRoleUser.HasPermission("academy-programs.create").Should().BeFalse();
-
-        // Even with a title containing 'Admin', without permission grant it evaluates false
-        var misleadingRoleUser = Substitute.For<ICurrentUser>();
-        misleadingRoleUser.Roles.Returns(new List<string> { "BranchAdmin" });
-        misleadingRoleUser.HasPermission("academy-programs.delete").Returns(false);
-
-        misleadingRoleUser.HasPermission("academy-programs.delete").Should().BeFalse();
-    }
-
-    [Fact]
-    public void MultiBranchScopeEvaluator_CoachAccessingUnassignedGroup_IsRejectedFailClosed()
-    {
-        var tenantId = Guid.NewGuid();
-        var assignedGroupId = Guid.NewGuid();
-        var unassignedGroupId = Guid.NewGuid();
-
-        var coachUser = Substitute.For<ICurrentUser>();
-        coachUser.TenantId.Returns(tenantId);
-        coachUser.CanAccessTenant(tenantId).Returns(true);
-        coachUser.IsSystemProtectedAdmin.Returns(false);
-
-        // Assigned group -> allowed
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(
-            coachUser,
-            tenantId,
-            new[] { assignedGroupId },
-            assignedGroupId,
-            isSupervisorOrDirector: false
-        ).Should().BeTrue("Coach can access assigned training group");
-
-        // Unassigned group -> denied fail-closed
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(
-            coachUser,
-            tenantId,
-            new[] { assignedGroupId },
-            unassignedGroupId,
-            isSupervisorOrDirector: false
-        ).Should().BeFalse("Coach cannot access unassigned training group");
-
-        // Supervisor/Director -> allowed even if not assigned coach
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(
-            coachUser,
-            tenantId,
-            new[] { assignedGroupId },
-            unassignedGroupId,
-            isSupervisorOrDirector: true
-        ).Should().BeTrue("Head Coach / Director bypasses group assignment");
-    }
-
-    [Fact]
-    public void MultiBranchScopeEvaluator_CoachAccessingUnassignedAthlete_IsRejectedFailClosed()
-    {
-        var tenantId = Guid.NewGuid();
-        var enrolledAthleteId = Guid.NewGuid();
-        var otherGroupAthleteId = Guid.NewGuid();
-
-        var coachUser = Substitute.For<ICurrentUser>();
-        coachUser.TenantId.Returns(tenantId);
-        coachUser.CanAccessTenant(tenantId).Returns(true);
-        coachUser.IsSystemProtectedAdmin.Returns(false);
-
-        // Athlete in coach's group roster -> allowed
-        MultiBranchScopeEvaluator.CanCoachAccessAthlete(
-            coachUser,
-            tenantId,
-            new[] { enrolledAthleteId },
-            enrolledAthleteId,
-            isSupervisorOrDirector: false
-        ).Should().BeTrue("Coach can access athlete in assigned roster");
-
-        // Athlete in different coach's roster -> denied fail-closed
-        MultiBranchScopeEvaluator.CanCoachAccessAthlete(
-            coachUser,
-            tenantId,
-            new[] { enrolledAthleteId },
-            otherGroupAthleteId,
-            isSupervisorOrDirector: false
-        ).Should().BeFalse("Coach cannot access athlete from unassigned group");
-    }
-
-    [Fact]
-    public void MultiBranchScopeEvaluator_CrossTenantIDOR_StrictlyRejected()
+    public void YouthSafeguardingPolicy_CrossTenantCaller_FailsClosedWithRedactedData()
     {
         var userTenantId = Guid.NewGuid();
-        var attackerTargetTenantId = Guid.NewGuid();
-        var targetAthleteId = Guid.NewGuid();
-        var targetGroupId = Guid.NewGuid();
+        var targetTenantId = Guid.NewGuid();
 
-        var user = Substitute.For<ICurrentUser>();
-        user.TenantId.Returns(userTenantId);
-        user.CanAccessTenant(attackerTargetTenantId).Returns(false); // Tenant isolation check fails
-        user.IsSystemProtectedAdmin.Returns(false);
+        var athlete = new YouthAthleteRecord(
+            AthleteId: Guid.NewGuid(),
+            FullName: "Mariam Youssef",
+            DateOfBirth: new DateOnly(2014, 8, 20),
+            JerseyNumber: "7",
+            AttendanceStatus: "Present",
+            NationalId: "31408201234567",
+            MedicalNotes: "Peanut allergy",
+            GuardianName: "Youssef Ibrahim",
+            GuardianPhone: "+201012345678"
+        );
 
-        // Group IDOR
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(
-            user,
-            attackerTargetTenantId,
-            new[] { targetGroupId },
-            targetGroupId,
-            isSupervisorOrDirector: false
-        ).Should().BeFalse("Cross-tenant group IDOR attempt must fail closed");
+        var foreignDirector = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, userTenantId);
 
-        // Athlete IDOR
-        MultiBranchScopeEvaluator.CanCoachAccessAthlete(
-            user,
-            attackerTargetTenantId,
-            new[] { targetAthleteId },
-            targetAthleteId,
-            isSupervisorOrDirector: false
-        ).Should().BeFalse("Cross-tenant athlete IDOR attempt must fail closed");
+        var view = YouthSafeguardingPolicy.SanitizeForUser(athlete, foreignDirector, targetTenantId);
+
+        view.FullName.Should().Be("[REDACTED OUT OF SCOPE]");
+        view.NationalId.Should().BeNull();
+        view.MedicalNotes.Should().BeNull();
+        view.GuardianPhone.Should().BeNull();
+        view.GuardianName.Should().BeNull();
     }
 
     [Fact]
-    public void MultiBranchScopeEvaluator_EmptyGuidIdentifiers_StrictlyFailClosed()
+    public void YouthSafeguardingPolicy_SystemProtectedAdmin_RequiresAuditedOverride()
     {
         var tenantId = Guid.NewGuid();
-        var branchId = Guid.NewGuid();
-        var user = Substitute.For<ICurrentUser>();
-        user.TenantId.Returns(tenantId);
-        user.CanAccessTenant(tenantId).Returns(true);
-        user.CanAccessTenant(Guid.Empty).Returns(false);
-        user.IsSystemProtectedAdmin.Returns(false);
+        var athlete = new YouthAthleteRecord(
+            AthleteId: Guid.NewGuid(),
+            FullName: "Mariam Youssef",
+            DateOfBirth: new DateOnly(2014, 8, 20),
+            JerseyNumber: "7",
+            AttendanceStatus: "Present",
+            NationalId: "31408201234567",
+            MedicalNotes: "Peanut allergy",
+            GuardianName: "Youssef Ibrahim",
+            GuardianPhone: "+201012345678"
+        );
 
-        // Target branch is empty
-        MultiBranchScopeEvaluator.CanAccessBranch(user, branchId, null, tenantId, Guid.Empty)
-            .Should().BeFalse("Empty target branch must fail closed");
+        var platformAdmin = Substitute.For<ICurrentUser>();
+        platformAdmin.TenantId.Returns(tenantId);
+        platformAdmin.CanAccessTenant(tenantId).Returns(true);
+        platformAdmin.IsSystemProtectedAdmin.Returns(true);
+        platformAdmin.HasPermission(Arg.Any<string>()).Returns(false);
+        platformAdmin.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
-        // Target tenant is empty
-        MultiBranchScopeEvaluator.CanAccessBranch(user, branchId, null, Guid.Empty, branchId)
-            .Should().BeFalse("Empty target tenant must fail closed");
+        // Without audited platform override, standard minimization applies
+        var routineView = YouthSafeguardingPolicy.SanitizeForUser(
+            athlete, platformAdmin, tenantId, hasAuditedPlatformOverride: false);
 
-        // Staff home branch is empty matching empty target branch
-        MultiBranchScopeEvaluator.CanAccessBranch(user, Guid.Empty, null, tenantId, Guid.Empty)
-            .Should().BeFalse("Guid.Empty staff home branch cannot authorize access to Guid.Empty target");
+        routineView.NationalId.Should().BeNull("Platform admin without audited override does not receive minor National ID");
 
-        // Empty target group
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(user, tenantId, new[] { Guid.Empty }, Guid.Empty)
-            .Should().BeFalse("Empty target group must fail closed");
+        // With explicit audited platform override contract
+        var auditedView = YouthSafeguardingPolicy.SanitizeForUser(
+            athlete, platformAdmin, tenantId, hasAuditedPlatformOverride: true);
 
-        // Empty target athlete
-        MultiBranchScopeEvaluator.CanCoachAccessAthlete(user, tenantId, new[] { Guid.Empty }, Guid.Empty)
-            .Should().BeFalse("Empty target athlete must fail closed");
+        auditedView.NationalId.Should().Be("31408201234567");
     }
 
     [Fact]
@@ -642,21 +545,19 @@ public class AcademySecurityMatrixTests
             GuardianPhone: "+966500000000"
         );
 
-        // Calling SanitizeForRestrictedFields with null collection should default safely without throwing NullReferenceException
         var sanitized = YouthSafeguardingPolicy.SanitizeForRestrictedFields(athlete, null);
         sanitized.FullName.Should().Be("Test Minor");
         sanitized.NationalId.Should().Be("1234567890");
 
-        // User with null RestrictedFields dictionary should not throw
         var mockUser = Substitute.For<ICurrentUser>();
         mockUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
         mockUser.IsSystemProtectedAdmin.Returns(false);
+        mockUser.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
         mockUser.HasPermission(Arg.Any<string>()).Returns(false);
 
-        var sanitizedUserView = YouthSafeguardingPolicy.SanitizeForUser(athlete, mockUser);
-        sanitizedUserView.NationalId.Should().BeNull("Coach user without intake permissions should be sanitized even if RestrictedFields is null");
+        var sanitizedUserView = YouthSafeguardingPolicy.SanitizeForUser(athlete, mockUser, Guid.NewGuid());
+        sanitizedUserView.NationalId.Should().BeNull();
         sanitizedUserView.MedicalNotes.Should().BeNull();
         sanitizedUserView.GuardianPhone.Should().BeNull();
     }
 }
-

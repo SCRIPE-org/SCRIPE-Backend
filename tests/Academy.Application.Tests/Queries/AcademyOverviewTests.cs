@@ -19,7 +19,7 @@ public class AcademyOverviewTests
     }
 
     [Fact]
-    public async Task Handle_WithValidTenant_ReturnsSuccessfulOverview()
+    public async Task Handle_WithValidTenant_ReturnsTruthfulSetupOverview()
     {
         // Arrange
         var tenantId = Guid.NewGuid();
@@ -35,10 +35,15 @@ public class AcademyOverviewTests
         result.Value.Should().NotBeNull();
         result.Value.IsEnabled.Should().BeTrue();
         result.Value.TenantId.Should().Be(tenantId.ToString());
+        result.Value.MaxAthletes.Should().BeNull("Quotas must not be faked with -1 prior to configuration");
+        result.Value.MaxPrograms.Should().BeNull();
+        result.Value.MaxTrainingGroups.Should().BeNull();
         result.Value.ActiveProgramsCount.Should().Be(0);
         result.Value.ActiveOfferingsCount.Should().Be(0);
         result.Value.ActiveEnrollmentsCount.Should().Be(0);
         result.Value.PendingTrialsCount.Should().Be(0);
+        result.Value.SetupStatus.Should().Be("NotConfigured");
+        result.Value.IsConfigured.Should().BeFalse();
         result.Value.ConfiguredFeatures.Should().Contain("Programs");
         result.Value.ConfiguredFeatures.Should().Contain("Attendance");
     }

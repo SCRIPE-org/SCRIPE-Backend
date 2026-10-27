@@ -8,7 +8,8 @@ namespace Academy.Application.Queries;
 
 /// <summary>
 /// Handler for GetAcademyOverviewQuery.
-/// Validates tenant context and returns operational overview without mock records.
+/// Validates tenant context and returns truthful operational setup state.
+/// Does not fabricate mock counts or unlimited quota indicators.
 /// </summary>
 public sealed class GetAcademyOverviewQueryHandler
     : IRequestHandler<GetAcademyOverviewQuery, Result<AcademyOverviewResponse>>
@@ -33,9 +34,9 @@ public sealed class GetAcademyOverviewQueryHandler
         var response = new AcademyOverviewResponse(
             IsEnabled: true,
             TenantId: _currentUser.TenantId.ToString(),
-            MaxAthletes: -1,
-            MaxPrograms: -1,
-            MaxTrainingGroups: -1,
+            MaxAthletes: null,
+            MaxPrograms: null,
+            MaxTrainingGroups: null,
             ActiveProgramsCount: 0,
             ActiveOfferingsCount: 0,
             ActiveEnrollmentsCount: 0,
@@ -44,13 +45,17 @@ public sealed class GetAcademyOverviewQueryHandler
             {
                 "Programs",
                 "Offerings",
-                "Enrollments",
                 "Trials",
+                "Enrollments",
                 "Groups",
                 "Sessions",
-                "Attendance"
+                "Attendance",
+                "Locations",
+                "Assessments"
             },
-            StatusMessage: "Academy foundation operational. S1 program configuration pending."
+            StatusMessage: "Academy capability active. Multi-sport programs and offerings setup required.",
+            SetupStatus: "NotConfigured",
+            IsConfigured: false
         );
 
         return Task.FromResult(Result<AcademyOverviewResponse>.Success(response));
