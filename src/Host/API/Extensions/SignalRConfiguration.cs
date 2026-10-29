@@ -40,7 +40,12 @@ public static class SignalRConfiguration
     /// </summary>
     public static IEndpointRouteBuilder MapSignalRHubs(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapHub<AuditHub>("/hubs/audit");
+        endpoints.MapHub<AuditHub>("/hubs/audit", options =>
+        {
+            // Hub principals and group membership are cached for the connection lifetime.
+            // Close at token expiry so revoked/changed permissions cannot outlive the access token.
+            options.CloseOnAuthenticationExpiration = true;
+        });
         endpoints.MapHub<NotificationHub>("/hubs/notifications");
 
         // Future hubs can be added here:
