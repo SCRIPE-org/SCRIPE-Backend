@@ -35,9 +35,10 @@ public sealed class AcademyEnrollmentsController : ControllerBase
         [FromQuery] Guid? athleteId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? billingStatus = null,
+        [FromQuery] Guid? branchId = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetEnrollmentsQuery(offeringId, athleteId, status, billingStatus), ct);
+        var result = await _mediator.Send(new GetEnrollmentsQuery(offeringId, athleteId, status, billingStatus, branchId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -64,6 +65,8 @@ public sealed class AcademyEnrollmentsController : ControllerBase
             request.CatalogPriceId,
             request.PriceAmount,
             request.PriceCurrency ?? "SAR",
+            request.PayerPartyId,
+            request.TrialId,
             request.Notes
         );
 
@@ -88,17 +91,42 @@ public sealed class AcademyEnrollmentsController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+
+    [HttpPost("{id:guid}/activate")]
+    [PermissionRequired("academy-enrollments.update")]
+    [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ActivateEnrollment(
+        Guid id,
+        [FromBody] ActivateEnrollmentRequest? request = null,
+        CancellationToken ct = default)
+    {
+        var command = new ActivateEnrollmentCommand(
+            id,
+            request?.Notes
+        );
+
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }
 
 public sealed record CreateEnrollmentRequest(
     Guid AthleteId,
     Guid OfferingId,
-    Guid? CatalogPriceId,
-    decimal PriceAmount,
-    string? PriceCurrency,
-    string? Notes
+    Guid? CatalogPriceId = null,
+    decimal? PriceAmount = null,
+    string? PriceCurrency = null,
+    Guid? PayerPartyId = null,
+    Guid? TrialId = null,
+    string? Notes = null
 );
 
 public sealed record FinanceHandoffRequest(
+    string? Notes
+);
+
+public sealed record ActivateEnrollmentRequest(
     string? Notes
 );

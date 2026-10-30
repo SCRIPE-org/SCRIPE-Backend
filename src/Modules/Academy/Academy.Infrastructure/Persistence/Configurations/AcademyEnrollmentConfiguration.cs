@@ -14,11 +14,14 @@ public sealed class AcademyEnrollmentConfiguration : IEntityTypeConfiguration<Ac
         builder.Property(e => e.PriceCurrency).IsRequired().HasMaxLength(10);
         builder.Property(e => e.PriceAmount).HasPrecision(18, 2);
         builder.Property(e => e.FinanceInvoiceReference).HasMaxLength(100);
+        builder.Property(e => e.PayerPartyId);
+        builder.Property(e => e.TrialId);
         builder.Property(e => e.Notes).HasMaxLength(1000);
 
         builder.HasIndex(e => new { e.TenantId, e.AthleteId, e.OfferingId }).IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.OfferingId });
         builder.HasIndex(e => new { e.TenantId, e.Status });
         builder.HasIndex(e => new { e.TenantId, e.BillingStatus });
+        builder.HasIndex(e => new { e.TenantId, e.PayerPartyId });
     }
 }

@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
+using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 
@@ -12,7 +13,8 @@ public sealed record GetEnrollmentsQuery(
     Guid? OfferingId = null,
     Guid? AthleteId = null,
     string? Status = null,
-    string? BillingStatus = null
+    string? BillingStatus = null,
+    Guid? BranchId = null
 ) : IRequest<Result<IReadOnlyList<EnrollmentDto>>>;
 
 public sealed class GetEnrollmentsQueryHandler : IRequestHandler<GetEnrollmentsQuery, Result<IReadOnlyList<EnrollmentDto>>>
@@ -42,6 +44,12 @@ public sealed class GetEnrollmentsQueryHandler : IRequestHandler<GetEnrollmentsQ
         }
 
         var tenantId = _currentUser.TenantId.Value;
+
+        if (request.BranchId.HasValue && !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, request.BranchId.Value))
+        {
+            return Result.Failure<IReadOnlyList<EnrollmentDto>>(Error.Forbidden("Access to enrollments in this branch is not authorized."));
+        }
+
         var enrollments = await _enrollmentRepository.FindAsync(e => e.TenantId == tenantId, ct);
 
         if (request.OfferingId.HasValue)
@@ -69,12 +77,25 @@ public sealed class GetEnrollmentsQueryHandler : IRequestHandler<GetEnrollmentsQ
         var offerings = (await _offeringRepository.FindAsync(o => o.TenantId == tenantId, ct))
             .ToDictionary(o => o.Id);
 
-        var list = enrollments.Select(e =>
+        var list = new List<EnrollmentDto>();
+
+        foreach (var e in enrollments)
         {
             athletes.TryGetValue(e.AthleteId, out var athlete);
             offerings.TryGetValue(e.OfferingId, out var offering);
 
-            return new EnrollmentDto(
+            // Filter out enrollments belonging to branches caller cannot access (P0-05)
+            if (offering != null && !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+            {
+                continue;
+            }
+
+            if (request.BranchId.HasValue && offering?.BranchId != request.BranchId.Value)
+            {
+                continue;
+            }
+
+            list.Add(new EnrollmentDto(
                 e.Id,
                 e.AthleteId,
                 athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
@@ -89,9 +110,11 @@ public sealed class GetEnrollmentsQueryHandler : IRequestHandler<GetEnrollmentsQ
                 e.PriceCurrency,
                 e.BillingStatus.ToString(),
                 e.FinanceInvoiceReference,
-                e.Notes
-            );
-        }).ToList();
+                e.Notes,
+                e.PayerPartyId,
+                e.TrialId
+            ));
+        }
 
         IReadOnlyList<EnrollmentDto> dtos = list;
         return Result<IReadOnlyList<EnrollmentDto>>.Success(dtos);
@@ -133,8 +156,19 @@ public sealed class GetEnrollmentByIdQueryHandler : IRequestHandler<GetEnrollmen
             return Result.Failure<EnrollmentDto>(Error.NotFound("Enrollment not found."));
         }
 
-        var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
         var offering = await _offeringRepository.GetByIdAsync(enrollment.OfferingId, ct);
+        if (offering == null || offering.TenantId != tenantId)
+        {
+            return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
+        }
+
+        // Branch-level access authorization check (P0-05)
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        {
+            return Result.Failure<EnrollmentDto>(Error.NotFound("Enrollment not found.")); // IDOR-safe
+        }
+
+        var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
 
         var dto = new EnrollmentDto(
             enrollment.Id,
@@ -142,8 +176,8 @@ public sealed class GetEnrollmentByIdQueryHandler : IRequestHandler<GetEnrollmen
             athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
             athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
             enrollment.OfferingId,
-            offering?.NameEn,
-            offering?.NameAr,
+            offering.NameEn,
+            offering.NameAr,
             enrollment.EnrollmentDate,
             enrollment.Status.ToString(),
             enrollment.CatalogPriceId,
@@ -151,7 +185,9 @@ public sealed class GetEnrollmentByIdQueryHandler : IRequestHandler<GetEnrollmen
             enrollment.PriceCurrency,
             enrollment.BillingStatus.ToString(),
             enrollment.FinanceInvoiceReference,
-            enrollment.Notes
+            enrollment.Notes,
+            enrollment.PayerPartyId,
+            enrollment.TrialId
         );
 
         return Result<EnrollmentDto>.Success(dto);

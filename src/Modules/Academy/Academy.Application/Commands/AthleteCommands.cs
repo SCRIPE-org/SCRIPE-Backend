@@ -38,6 +38,7 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
+    private readonly IPartyKernelContract _partyContract;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
@@ -45,12 +46,14 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
+        IPartyKernelContract partyContract,
         ICurrentUser currentUser,
         ILocalizer localizer)
     {
         _athleteRepository = athleteRepository;
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
+        _partyContract = partyContract;
         _currentUser = currentUser;
         _l = localizer;
     }
@@ -84,11 +87,50 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
             return Result.Failure<AthleteDto>(Error.Validation("Consent", "Guardian consent is required for child enrollment."));
         }
 
-        // Generate sovereign Party IDs
-        var childPartyId = Guid.NewGuid();
-        var guardianPartyId = Guid.NewGuid();
+        // 1. Resolve or create genuine canonical child Party in PartyKernel
+        var childPartyResult = await _partyContract.GetOrCreatePersonPartyAsync(
+            tenantId,
+            $"{request.FirstNameEn.Trim()} {request.LastNameEn.Trim()}",
+            request.FirstNameEn.Trim(),
+            request.LastNameEn.Trim(),
+            request.DateOfBirth,
+            isMinor: true,
+            phone: null,
+            idempotencyKey: request.NationalId,
+            ct: ct
+        );
 
-        // Resolve or create sovereign AthleteProfile in SportsCore
+        if (!childPartyResult.IsSuccess)
+        {
+            return Result.Failure<AthleteDto>(childPartyResult.Error);
+        }
+
+        var childPartyId = childPartyResult.Value;
+
+        // 2. Resolve or create genuine canonical guardian Party in PartyKernel
+        var guardianPartyResult = await _partyContract.GetOrCreatePersonPartyAsync(
+            tenantId,
+            request.GuardianName.Trim(),
+            givenName: null,
+            familyName: null,
+            dateOfBirth: null,
+            isMinor: false,
+            phone: request.GuardianPhone.Trim(),
+            idempotencyKey: $"guardian_{request.GuardianPhone.Trim()}",
+            ct: ct
+        );
+
+        if (!guardianPartyResult.IsSuccess)
+        {
+            return Result.Failure<AthleteDto>(guardianPartyResult.Error);
+        }
+
+        var guardianPartyId = guardianPartyResult.Value;
+
+        // 3. Establish genuine canonical Guardian relationship in PartyKernel
+        await _partyContract.EnsureGuardianRelationshipAsync(tenantId, guardianPartyId, childPartyId, ct);
+
+        // 4. Resolve or create sovereign AthleteProfile in SportsCore
         var profile = await _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, childPartyId, ct);
 
         // Add initial sport participation if provided
@@ -209,17 +251,20 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
+    private readonly IPartyKernelContract _partyContract;
     private readonly ICurrentUser _currentUser;
 
     public RegisterAdultAthleteCommandHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
+        IPartyKernelContract partyContract,
         ICurrentUser currentUser)
     {
         _athleteRepository = athleteRepository;
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
+        _partyContract = partyContract;
         _currentUser = currentUser;
     }
 
@@ -242,7 +287,25 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
             return Result.Failure<AthleteDto>(Error.Validation("NameAr", "Arabic full name is required."));
         }
 
-        var partyId = Guid.NewGuid();
+        // 1. Resolve or create genuine canonical adult Party in PartyKernel
+        var partyResult = await _partyContract.GetOrCreatePersonPartyAsync(
+            tenantId,
+            $"{request.FirstNameEn.Trim()} {request.LastNameEn.Trim()}",
+            request.FirstNameEn.Trim(),
+            request.LastNameEn.Trim(),
+            request.DateOfBirth,
+            isMinor: false,
+            phone: null,
+            idempotencyKey: request.NationalId,
+            ct: ct
+        );
+
+        if (!partyResult.IsSuccess)
+        {
+            return Result.Failure<AthleteDto>(partyResult.Error);
+        }
+
+        var partyId = partyResult.Value;
         var profile = await _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, partyId, ct);
 
         var participations = new List<AthleteSportParticipationDto>();
@@ -400,17 +463,20 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
+    private readonly IPartyKernelContract _partyContract;
     private readonly ICurrentUser _currentUser;
 
     public LinkSiblingAthleteCommandHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
+        IPartyKernelContract partyContract,
         ICurrentUser currentUser)
     {
         _athleteRepository = athleteRepository;
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
+        _partyContract = partyContract;
         _currentUser = currentUser;
     }
 
@@ -438,7 +504,37 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
             return Result.Failure<AthleteDto>(Error.Validation("Consent", "Guardian consent is required for sibling registration."));
         }
 
-        var childPartyId = Guid.NewGuid();
+        // 1. Verify existing guardian Party in PartyKernel
+        var guardianPerson = await _partyContract.GetPersonByPartyIdAsync(tenantId, request.GuardianPartyId, ct);
+        if (!guardianPerson.IsSuccess)
+        {
+            return Result.Failure<AthleteDto>(Error.NotFound("Guardian party was not found in PartyKernel."));
+        }
+
+        // 2. Create canonical child Party in PartyKernel
+        var childPartyResult = await _partyContract.GetOrCreatePersonPartyAsync(
+            tenantId,
+            $"{request.FirstNameEn.Trim()} {request.LastNameEn.Trim()}",
+            request.FirstNameEn.Trim(),
+            request.LastNameEn.Trim(),
+            request.DateOfBirth,
+            isMinor: true,
+            phone: null,
+            idempotencyKey: request.NationalId,
+            ct: ct
+        );
+
+        if (!childPartyResult.IsSuccess)
+        {
+            return Result.Failure<AthleteDto>(childPartyResult.Error);
+        }
+
+        var childPartyId = childPartyResult.Value;
+
+        // 3. Link guardian relationship in PartyKernel
+        await _partyContract.EnsureGuardianRelationshipAsync(tenantId, request.GuardianPartyId, childPartyId, ct);
+
+        // 4. Resolve or create sovereign AthleteProfile in SportsCore
         var profile = await _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, childPartyId, ct);
 
         var participations = new List<AthleteSportParticipationDto>();

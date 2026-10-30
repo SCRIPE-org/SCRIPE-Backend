@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
+using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 
@@ -12,9 +13,11 @@ namespace Academy.Application.Commands;
 public sealed record CreateGovernedEnrollmentCommand(
     Guid AthleteId,
     Guid OfferingId,
-    Guid? CatalogPriceId,
-    decimal PriceAmount,
+    Guid? CatalogPriceId = null,
+    decimal? PriceAmount = null,
     string PriceCurrency = "SAR",
+    Guid? PayerPartyId = null,
+    Guid? TrialId = null,
     string? Notes = null
 ) : IRequest<Result<EnrollmentDto>>;
 
@@ -23,6 +26,8 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
     private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyRepository<AcademyTrial> _trialRepository;
+    private readonly ICatalogPricingContract _pricingContract;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
 
@@ -30,12 +35,16 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
         IAcademyRepository<AcademyEnrollment> enrollmentRepository,
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyRepository<AcademyTrial> trialRepository,
+        ICatalogPricingContract pricingContract,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser)
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
         _offeringRepository = offeringRepository;
+        _trialRepository = trialRepository;
+        _pricingContract = pricingContract;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
     }
@@ -49,25 +58,69 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
 
         var tenantId = _currentUser.TenantId.Value;
 
+        // 1. Verify athlete exists and belongs to tenant
         var athlete = await _athleteRepository.GetByIdAsync(request.AthleteId, ct);
         if (athlete == null || athlete.TenantId != tenantId)
         {
             return Result.Failure<EnrollmentDto>(Error.NotFound("Athlete not found."));
         }
 
+        // 2. Verify offering exists and belongs to tenant
         var offering = await _offeringRepository.GetByIdAsync(request.OfferingId, ct);
         if (offering == null || offering.TenantId != tenantId)
         {
             return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
         }
 
-        // Concurrency-safe atomic capacity reservation check
-        if (offering.EnrolledCount >= offering.MaxCapacity)
+        // 3. MultiBranchScopeEvaluator server-side branch authority check (P0-05)
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
         {
-            return Result.Failure<EnrollmentDto>(Error.Validation("Capacity", "Offering has reached maximum capacity."));
+            return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to offerings in this branch is not authorized."));
         }
 
-        // Check for duplicate active enrollment
+        // 4. Verify trial state machine if linked (P1-01)
+        if (request.TrialId.HasValue)
+        {
+            var trial = await _trialRepository.GetByIdAsync(request.TrialId.Value, ct);
+            if (trial == null || trial.TenantId != tenantId)
+            {
+                return Result.Failure<EnrollmentDto>(Error.NotFound("Referenced trial not found."));
+            }
+
+            if (trial.Status != TrialStatus.Accepted)
+            {
+                return Result.Failure<EnrollmentDto>(Error.Validation("TrialNotAccepted", "A trial must be formally Accepted by administration before governed enrollment."));
+            }
+        }
+
+        // 5. Resolve payer party identity
+        var payerPartyId = request.PayerPartyId ?? athlete.GuardianPartyId ?? athlete.PartyId;
+
+        // 6. Validate price authority via CatalogPricing (P0-03)
+        var quoteValidation = await _pricingContract.ValidateOrResolveQuoteAsync(
+            tenantId,
+            request.CatalogPriceId,
+            offering.Id,
+            payerPartyId,
+            request.PriceCurrency,
+            request.PriceAmount,
+            ct
+        );
+
+        if (!quoteValidation.IsSuccess)
+        {
+            return Result.Failure<EnrollmentDto>(quoteValidation.Error);
+        }
+
+        var quote = quoteValidation.Value;
+
+        // 7. Atomic capacity check
+        if (offering.EnrolledCount >= offering.MaxCapacity)
+        {
+            return Result.Failure<EnrollmentDto>(Error.Validation("CapacityExceeded", "Offering has reached maximum capacity."));
+        }
+
+        // 8. Check for duplicate active enrollment
         var existing = await _enrollmentRepository.FindAsync(
             e => e.TenantId == tenantId && e.AthleteId == request.AthleteId && e.OfferingId == request.OfferingId && e.Status != EnrollmentStatus.Cancelled,
             ct
@@ -75,10 +128,10 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
 
         if (existing.Any())
         {
-            return Result.Failure<EnrollmentDto>(Error.Conflict("Athlete is already enrolled in this offering."));
+            return Result.Failure<EnrollmentDto>(Error.Conflict("DuplicateEnrollment", "Athlete is already enrolled in this offering."));
         }
 
-        // Reserve seat atomically
+        // 9. Reserve seat atomically with RowVersion concurrency control (P0-04)
         offering.EnrolledCount += 1;
         _offeringRepository.Update(offering);
 
@@ -88,17 +141,27 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
             TenantId = tenantId,
             AthleteId = request.AthleteId,
             OfferingId = request.OfferingId,
+            PayerPartyId = payerPartyId,
+            TrialId = request.TrialId,
             EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            Status = EnrollmentStatus.Active,
-            CatalogPriceId = request.CatalogPriceId,
-            PriceAmount = request.PriceAmount,
-            PriceCurrency = string.IsNullOrWhiteSpace(request.PriceCurrency) ? "SAR" : request.PriceCurrency.Trim().ToUpperInvariant(),
+            Status = EnrollmentStatus.PendingFinance, // Governed: starts as PendingFinance (P1-01)
+            CatalogPriceId = quote.QuoteId,
+            PriceAmount = quote.GrandTotal,
+            PriceCurrency = quote.CurrencyCode,
             BillingStatus = BillingStatus.Unbilled,
             Notes = request.Notes?.Trim()
         };
 
         await _enrollmentRepository.AddAsync(enrollment, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            return Result.Failure<EnrollmentDto>(Error.Conflict("CapacityConflict", "The offering capacity was updated concurrently by another request. Please retry."));
+        }
 
         var dto = new EnrollmentDto(
             enrollment.Id,
@@ -115,7 +178,9 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
             enrollment.PriceCurrency,
             enrollment.BillingStatus.ToString(),
             enrollment.FinanceInvoiceReference,
-            enrollment.Notes
+            enrollment.Notes,
+            enrollment.PayerPartyId,
+            enrollment.TrialId
         );
 
         return Result<EnrollmentDto>.Success(dto);
@@ -132,6 +197,7 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
     private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IFinanceContract _financeContract;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
 
@@ -139,12 +205,14 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
         IAcademyRepository<AcademyEnrollment> enrollmentRepository,
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
+        IFinanceContract financeContract,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser)
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
         _offeringRepository = offeringRepository;
+        _financeContract = financeContract;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
     }
@@ -163,13 +231,143 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
             return Result.Failure<EnrollmentDto>(Error.NotFound("Enrollment not found."));
         }
 
-        // Idempotent Finance invoice generation reference
-        if (string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
+        var offering = await _offeringRepository.GetByIdAsync(enrollment.OfferingId, ct);
+        if (offering == null || offering.TenantId != tenantId)
         {
-            enrollment.FinanceInvoiceReference = $"INV-{DateTime.UtcNow:yyyyMMdd}-{enrollment.Id.ToString()[..8].ToUpperInvariant()}";
-            enrollment.BillingStatus = BillingStatus.Invoiced;
-            enrollment.InvoicedAt = DateTimeOffset.UtcNow;
+            return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
         }
+
+        // Branch-level access authorization check (P0-05)
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        {
+            return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to enrollments in this branch is not authorized."));
+        }
+
+        var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
+        if (athlete == null || athlete.TenantId != tenantId)
+        {
+            return Result.Failure<EnrollmentDto>(Error.NotFound("Athlete not found."));
+        }
+
+        var payerPartyId = enrollment.PayerPartyId ?? athlete.GuardianPartyId ?? athlete.PartyId;
+        var idempotencyKey = $"enrollment_{enrollment.Id}";
+
+        // Durable obligation creation in Finance module (P0-02)
+        var invoiceResult = await _financeContract.CreateEnrollmentInvoiceAsync(
+            tenantId,
+            enrollment.Id,
+            athlete.PartyId,
+            payerPartyId,
+            enrollment.PriceAmount,
+            enrollment.PriceCurrency,
+            $"Academy Enrollment - {offering.NameEn}",
+            idempotencyKey,
+            ct
+        );
+
+        if (!invoiceResult.IsSuccess)
+        {
+            return Result.Failure<EnrollmentDto>(invoiceResult.Error);
+        }
+
+        var invoice = invoiceResult.Value;
+        enrollment.FinanceInvoiceReference = invoice.InvoiceNumber;
+        enrollment.BillingStatus = BillingStatus.Invoiced;
+        enrollment.InvoicedAt = DateTimeOffset.UtcNow;
+
+        if (!string.IsNullOrWhiteSpace(request.Notes))
+        {
+            enrollment.Notes = string.IsNullOrWhiteSpace(enrollment.Notes)
+                ? request.Notes
+                : $"{enrollment.Notes} | {request.Notes}";
+        }
+
+        _enrollmentRepository.Update(enrollment);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var dto = new EnrollmentDto(
+            enrollment.Id,
+            enrollment.AthleteId,
+            $"{athlete.FirstNameEn} {athlete.LastNameEn}",
+            $"{athlete.FirstNameAr} {athlete.LastNameAr}",
+            enrollment.OfferingId,
+            offering.NameEn,
+            offering.NameAr,
+            enrollment.EnrollmentDate,
+            enrollment.Status.ToString(),
+            enrollment.CatalogPriceId,
+            enrollment.PriceAmount,
+            enrollment.PriceCurrency,
+            enrollment.BillingStatus.ToString(),
+            enrollment.FinanceInvoiceReference,
+            enrollment.Notes,
+            enrollment.PayerPartyId,
+            enrollment.TrialId
+        );
+
+        return Result<EnrollmentDto>.Success(dto);
+    }
+}
+
+public sealed record ActivateEnrollmentCommand(
+    Guid EnrollmentId,
+    string? Notes = null
+) : IRequest<Result<EnrollmentDto>>;
+
+public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateEnrollmentCommand, Result<EnrollmentDto>>
+{
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+
+    public ActivateEnrollmentCommandHandler(
+        IAcademyRepository<AcademyEnrollment> enrollmentRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyUnitOfWork unitOfWork,
+        ICurrentUser currentUser)
+    {
+        _enrollmentRepository = enrollmentRepository;
+        _athleteRepository = athleteRepository;
+        _offeringRepository = offeringRepository;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<EnrollmentDto>> Handle(ActivateEnrollmentCommand request, CancellationToken ct)
+    {
+        if (_currentUser.TenantId == null)
+        {
+            return Result.Failure<EnrollmentDto>(Error.Unauthorized("A valid tenant context is required."));
+        }
+
+        var tenantId = _currentUser.TenantId.Value;
+        var enrollment = await _enrollmentRepository.GetByIdAsync(request.EnrollmentId, ct);
+        if (enrollment == null || enrollment.TenantId != tenantId)
+        {
+            return Result.Failure<EnrollmentDto>(Error.NotFound("Enrollment not found."));
+        }
+
+        var offering = await _offeringRepository.GetByIdAsync(enrollment.OfferingId, ct);
+        if (offering == null || offering.TenantId != tenantId)
+        {
+            return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
+        }
+
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        {
+            return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to enrollments in this branch is not authorized."));
+        }
+
+        // Enrollment activation policy: can activate if Invoiced, Paid, or authorized override
+        if (enrollment.BillingStatus == BillingStatus.Unbilled && !_currentUser.HasPermission("academy-enrollments.update"))
+        {
+            return Result.Failure<EnrollmentDto>(Error.Validation("UnbilledEnrollment", "Cannot activate enrollment without billing handoff or administrative override."));
+        }
+
+        enrollment.Status = EnrollmentStatus.Active;
 
         if (!string.IsNullOrWhiteSpace(request.Notes))
         {
@@ -182,7 +380,6 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
         await _unitOfWork.SaveChangesAsync(ct);
 
         var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
-        var offering = await _offeringRepository.GetByIdAsync(enrollment.OfferingId, ct);
 
         var dto = new EnrollmentDto(
             enrollment.Id,
@@ -190,8 +387,8 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
             athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
             athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
             enrollment.OfferingId,
-            offering?.NameEn,
-            offering?.NameAr,
+            offering.NameEn,
+            offering.NameAr,
             enrollment.EnrollmentDate,
             enrollment.Status.ToString(),
             enrollment.CatalogPriceId,
@@ -199,7 +396,9 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
             enrollment.PriceCurrency,
             enrollment.BillingStatus.ToString(),
             enrollment.FinanceInvoiceReference,
-            enrollment.Notes
+            enrollment.Notes,
+            enrollment.PayerPartyId,
+            enrollment.TrialId
         );
 
         return Result<EnrollmentDto>.Success(dto);

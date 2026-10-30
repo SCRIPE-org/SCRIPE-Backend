@@ -6,7 +6,7 @@ namespace Academy.Domain.Entities;
 
 /// <summary>
 /// Delivery instance of a Program for a specific branch and season/term.
-/// Enforces capacity invariants and operational lifecycle.
+/// Enforces capacity invariants and operational lifecycle with concurrency token protection.
 /// </summary>
 public sealed class ProgramOffering : AuditableEntity<Guid>, ITenantAwareEntity
 {
@@ -43,4 +43,9 @@ public sealed class ProgramOffering : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid? CatalogPriceDefinitionId { get; set; }
 
     public OfferingStatus Status { get; set; } = OfferingStatus.Draft;
+
+    /// <summary>
+    /// Optimistic concurrency token for atomic seat reservation at the database persistence boundary.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

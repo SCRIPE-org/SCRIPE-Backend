@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
+using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 
@@ -57,6 +58,12 @@ public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCom
         if (offering == null || offering.TenantId != tenantId)
         {
             return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
+        }
+
+        // Branch-level access authorization check (P0-05)
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        {
+            return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
         }
 
         var trial = new AcademyTrial
@@ -143,6 +150,18 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
             return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
         }
 
+        var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
+        if (offering == null || offering.TenantId != tenantId)
+        {
+            return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
+        }
+
+        // Branch-level authorization check (P0-05)
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        {
+            return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+        }
+
         trial.EvaluatingCoachId = _currentUser.Id;
         trial.TechnicalRecommendation = request.TechnicalRecommendation.Trim();
         trial.RecommendedLevel = request.RecommendedLevel;
@@ -155,7 +174,6 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
         await _unitOfWork.SaveChangesAsync(ct);
 
         var athlete = await _athleteRepository.GetByIdAsync(trial.AthleteId, ct);
-        var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
 
         var dto = new TrialDto(
             trial.Id,
@@ -163,8 +181,8 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
             athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
             athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
             trial.OfferingId,
-            offering?.NameEn,
-            offering?.NameAr,
+            offering.NameEn,
+            offering.NameAr,
             trial.ScheduledDate,
             trial.ScheduledTime,
             trial.Status.ToString(),
@@ -226,6 +244,24 @@ public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialComma
             return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
         }
 
+        var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
+        if (offering == null || offering.TenantId != tenantId)
+        {
+            return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
+        }
+
+        // Branch-level access authorization check (P0-05)
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        {
+            return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+        }
+
+        // Two-Key State Machine: Administrative approval strictly requires a prior technical evaluation (P1-01)
+        if (request.Approved && (trial.Status != TrialStatus.Evaluated || trial.EvaluatingCoachId == null))
+        {
+            return Result.Failure<TrialDto>(Error.Validation("EvaluationRequired", "Administrative approval requires a prior technical assessment by an authorized coach."));
+        }
+
         if (request.Approved)
         {
             trial.Status = TrialStatus.Accepted;
@@ -247,7 +283,6 @@ public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialComma
         await _unitOfWork.SaveChangesAsync(ct);
 
         var athlete = await _athleteRepository.GetByIdAsync(trial.AthleteId, ct);
-        var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
 
         var dto = new TrialDto(
             trial.Id,
@@ -255,8 +290,8 @@ public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialComma
             athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
             athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
             trial.OfferingId,
-            offering?.NameEn,
-            offering?.NameAr,
+            offering.NameEn,
+            offering.NameAr,
             trial.ScheduledDate,
             trial.ScheduledTime,
             trial.Status.ToString(),

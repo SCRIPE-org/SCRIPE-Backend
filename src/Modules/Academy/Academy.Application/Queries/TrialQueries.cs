@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
+using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 
@@ -11,7 +12,8 @@ namespace Academy.Application.Queries;
 public sealed record GetTrialsQuery(
     Guid? OfferingId = null,
     Guid? AthleteId = null,
-    string? Status = null
+    string? Status = null,
+    Guid? BranchId = null
 ) : IRequest<Result<IReadOnlyList<TrialDto>>>;
 
 public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Result<IReadOnlyList<TrialDto>>>
@@ -41,6 +43,12 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
         }
 
         var tenantId = _currentUser.TenantId.Value;
+
+        if (request.BranchId.HasValue && !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, request.BranchId.Value))
+        {
+            return Result.Failure<IReadOnlyList<TrialDto>>(Error.Forbidden("Access to trials in this branch is not authorized."));
+        }
+
         var trials = await _trialRepository.FindAsync(t => t.TenantId == tenantId, ct);
 
         if (request.OfferingId.HasValue)
@@ -63,12 +71,25 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
         var offerings = (await _offeringRepository.FindAsync(o => o.TenantId == tenantId, ct))
             .ToDictionary(o => o.Id);
 
-        var list = trials.Select(t =>
+        var list = new List<TrialDto>();
+
+        foreach (var t in trials)
         {
             athletes.TryGetValue(t.AthleteId, out var athlete);
             offerings.TryGetValue(t.OfferingId, out var offering);
 
-            return new TrialDto(
+            // Filter out trials belonging to branches caller cannot access (P0-05)
+            if (offering != null && !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+            {
+                continue;
+            }
+
+            if (request.BranchId.HasValue && offering?.BranchId != request.BranchId.Value)
+            {
+                continue;
+            }
+
+            list.Add(new TrialDto(
                 t.Id,
                 t.AthleteId,
                 athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
@@ -88,8 +109,8 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
                 t.AdminDecisionNotes,
                 t.DecidedBy,
                 t.DecidedAt
-            );
-        }).ToList();
+            ));
+        }
 
         IReadOnlyList<TrialDto> dtos = list;
         return Result<IReadOnlyList<TrialDto>>.Success(dtos);
@@ -131,8 +152,19 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
             return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
         }
 
-        var athlete = await _athleteRepository.GetByIdAsync(trial.AthleteId, ct);
         var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
+        if (offering == null || offering.TenantId != tenantId)
+        {
+            return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
+        }
+
+        // Branch-level access authorization check (P0-05)
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        {
+            return Result.Failure<TrialDto>(Error.NotFound("Trial not found.")); // IDOR-safe
+        }
+
+        var athlete = await _athleteRepository.GetByIdAsync(trial.AthleteId, ct);
 
         var dto = new TrialDto(
             trial.Id,
@@ -140,8 +172,8 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
             athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
             athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
             trial.OfferingId,
-            offering?.NameEn,
-            offering?.NameAr,
+            offering.NameEn,
+            offering.NameAr,
             trial.ScheduledDate,
             trial.ScheduledTime,
             trial.Status.ToString(),

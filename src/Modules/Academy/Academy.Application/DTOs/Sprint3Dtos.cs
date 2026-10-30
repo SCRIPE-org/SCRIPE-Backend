@@ -39,5 +39,7 @@ public sealed record EnrollmentDto(
     string PriceCurrency,
     string BillingStatus,
     string? FinanceInvoiceReference,
-    string? Notes
+    string? Notes,
+    Guid? PayerPartyId = null,
+    Guid? TrialId = null
 );

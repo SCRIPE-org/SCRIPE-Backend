@@ -35,9 +35,10 @@ public sealed class AcademyTrialsController : ControllerBase
         [FromQuery] Guid? offeringId = null,
         [FromQuery] Guid? athleteId = null,
         [FromQuery] string? status = null,
+        [FromQuery] Guid? branchId = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetTrialsQuery(offeringId, athleteId, status), ct);
+        var result = await _mediator.Send(new GetTrialsQuery(offeringId, athleteId, status, branchId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
