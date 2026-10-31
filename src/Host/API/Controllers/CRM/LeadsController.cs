@@ -230,4 +230,115 @@ public class LeadsController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+
+    /// <summary>
+    /// Qualifies or disqualifies a CRM Lead.
+    /// </summary>
+    [HttpPost("{id}/qualify")]
+    [PermissionRequired("crm.leads.qualify")]
+    public async Task<IActionResult> QualifyLead(
+        string id,
+        [FromBody] QualifyLeadRequestDto request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
+        CancellationToken ct = default)
+    {
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
+        {
+            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        var command = new QualifyLeadCommand(
+            LeadId: id,
+            Decision: request.Decision,
+            DisqualificationReasonCode: request.DisqualificationReasonCode,
+            DisqualificationReason: request.DisqualificationReason,
+            QualificationNotes: request.QualificationNotes,
+            ExpectedRowVersion: request.ExpectedRowVersion,
+            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+        );
+
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Links a PartyKernel party to a CRM Lead.
+    /// </summary>
+    [HttpPost("{id}/link-party")]
+    [PermissionRequired("crm.leads.qualify")]
+    public async Task<IActionResult> LinkParty(
+        string id,
+        [FromBody] LinkPartyToLeadRequestDto request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
+        CancellationToken ct = default)
+    {
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
+        {
+            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        var command = new LinkPartyToLeadCommand(
+            LeadId: id,
+            OrganizationPartyId: request.OrganizationPartyId,
+            PersonPartyId: request.PersonPartyId,
+            AccountId: request.AccountId,
+            CreateMissingParties: request.CreateMissingParties,
+            ExpectedRowVersion: request.ExpectedRowVersion,
+            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+        );
+
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Converts a qualified CRM Lead into an Opportunity and optional Account.
+    /// </summary>
+    [HttpPost("{id}/convert")]
+    [PermissionRequired("crm.leads.convert")]
+    public async Task<IActionResult> ConvertLead(
+        string id,
+        [FromBody] ConvertLeadRequestDto request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
+        CancellationToken ct = default)
+    {
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
+        {
+            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: id,
+            OpportunityTitle: request.OpportunityTitle,
+            EstimatedAmount: request.EstimatedAmount,
+            CurrencyCode: request.CurrencyCode,
+            TargetStageKey: request.TargetStageKey,
+            TargetCloseDate: request.TargetCloseDate,
+            DealKind: request.DealKind,
+            DirectCreateRationale: request.DirectCreateRationale,
+            ExpectedRowVersion: request.ExpectedRowVersion,
+            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+        );
+
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }
