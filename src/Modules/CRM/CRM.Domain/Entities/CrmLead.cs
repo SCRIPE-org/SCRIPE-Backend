@@ -168,9 +168,33 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
     public DateTime? DisqualifiedAtUtc { get; set; }
 
     /// <summary>
-    /// Linked Account ID upon conversion.
+    /// Explicit decision recorded during qualification.
+    /// </summary>
+    public QualificationDecision? QualificationDecision { get; set; }
+
+    /// <summary>
+    /// Optional linked Organization party from PartyKernel.
+    /// </summary>
+    public Guid? OrganizationPartyId { get; set; }
+
+    /// <summary>
+    /// Optional linked Person party from PartyKernel.
+    /// </summary>
+    public Guid? PersonPartyId { get; set; }
+
+    /// <summary>
+    /// Linked Account ID upon conversion (synced with ConvertedAccountId).
     /// </summary>
     public Guid? ConvertedAccountId { get; set; }
+
+    /// <summary>
+    /// Linked Account ID (alias synced with ConvertedAccountId).
+    /// </summary>
+    public Guid? AccountId
+    {
+        get => ConvertedAccountId;
+        set => ConvertedAccountId = value;
+    }
 
     /// <summary>
     /// Linked Contact ID upon conversion.
@@ -208,6 +232,7 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
             throw new InvalidOperationException($"Cannot qualify lead in terminal state {Status}.");
         }
         Status = LeadStatus.Qualified;
+        QualificationDecision = Enums.QualificationDecision.Qualified;
         QualifiedAtUtc = DateTime.UtcNow;
         QualifiedByUserId = qualifiedByUserId;
         QualificationNotes = notes;
@@ -221,9 +246,42 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
             throw new InvalidOperationException($"Cannot qualify lead in terminal state {Status}.");
         }
         Status = LeadStatus.Disqualified;
+        QualificationDecision = Enums.QualificationDecision.Disqualified;
         DisqualificationReason = reason;
         DisqualificationReasonCode = reasonCode;
         DisqualifiedAtUtc = DateTime.UtcNow;
+        AdvanceRowVersion();
+    }
+
+    public void LinkParty(Guid? organizationPartyId, Guid? personPartyId, Guid? accountId = null)
+    {
+        OrganizationPartyId = organizationPartyId;
+        PersonPartyId = personPartyId;
+        if (accountId.HasValue)
+        {
+            AccountId = accountId;
+        }
+        VerifiedPartyId = organizationPartyId ?? personPartyId ?? VerifiedPartyId;
+        AdvanceRowVersion();
+    }
+
+    public void Convert(Guid opportunityId, Guid? accountId = null, Guid? contactId = null)
+    {
+        if (Status == LeadStatus.Disqualified)
+        {
+            throw new InvalidOperationException("Cannot convert a disqualified lead.");
+        }
+        Status = LeadStatus.Converted;
+        ConvertedOpportunityId = opportunityId;
+        if (accountId.HasValue)
+        {
+            ConvertedAccountId = accountId;
+        }
+        if (contactId.HasValue)
+        {
+            ConvertedContactId = contactId;
+        }
+        ConvertedAtUtc = DateTime.UtcNow;
         AdvanceRowVersion();
     }
 
