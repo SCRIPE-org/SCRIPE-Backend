@@ -49,6 +49,10 @@ public static class DependencyInjection
 
         // Register Repositories & UnitOfWork for CRM context
         services.AddScoped<ICrmLeadRepository, CrmLeadRepository>();
+        services.AddScoped<ICrmOpportunityRepository, CrmOpportunityRepository>();
+        services.AddScoped<ICrmAccountPartyRefRepository, CrmAccountPartyRefRepository>();
+        services.AddScoped<ICrmContactPartyRefRepository, CrmContactPartyRefRepository>();
+        services.AddScoped<ICrmPipelineRepository, CrmPipelineRepository>();
         services.AddScoped<ICRMUnitOfWork, CRMUnitOfWork>();
 
         // Register D4/B Record Visibility Policy and Idempotency Store

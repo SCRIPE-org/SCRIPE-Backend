@@ -277,7 +277,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnName("SOURCE");
 
                     b.Property<string>("SourceCode")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("VARCHAR2(64)")
                         .HasColumnName("SOURCE_CODE");

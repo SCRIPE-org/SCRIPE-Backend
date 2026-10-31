@@ -81,6 +81,15 @@ public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
         builder.Property(e => e.QualificationNotes)
             .HasMaxLength(2000);
 
+        builder.Property(e => e.OrganizationPartyId);
+        builder.Property(e => e.PersonPartyId);
+        builder.Property(e => e.ConvertedAccountId);
+        builder.Property(e => e.QualificationDecision);
+
+        builder.HasIndex(e => new { e.TenantId, e.OrganizationPartyId });
+        builder.HasIndex(e => new { e.TenantId, e.PersonPartyId });
+        builder.HasIndex(e => new { e.TenantId, e.ConvertedAccountId });
+
         builder.Property(e => e.RowVersion)
             .HasMaxLength(16)
             .IsConcurrencyToken();

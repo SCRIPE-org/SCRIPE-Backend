@@ -38,6 +38,10 @@ public abstract class CRMDbContext : BaseDbContext
 
     // Foundation DbSets
     public DbSet<CrmLead> Leads => Set<CrmLead>();
+    public DbSet<CrmOpportunity> Opportunities => Set<CrmOpportunity>();
+    public DbSet<CrmOpportunityStageHistory> OpportunityStageHistory => Set<CrmOpportunityStageHistory>();
+    public DbSet<CrmAccountPartyRef> AccountPartyRefs => Set<CrmAccountPartyRef>();
+    public DbSet<CrmContactPartyRef> ContactPartyRefs => Set<CrmContactPartyRef>();
     public DbSet<CrmPipeline> Pipelines => Set<CrmPipeline>();
     public DbSet<CrmPipelineStage> PipelineStages => Set<CrmPipelineStage>();
     public DbSet<CrmRecordManagerGrant> RecordManagerGrants => Set<CrmRecordManagerGrant>();

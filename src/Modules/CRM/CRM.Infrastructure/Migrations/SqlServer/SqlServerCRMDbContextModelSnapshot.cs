@@ -277,7 +277,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Source");
 
                     b.Property<string>("SourceCode")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)")
                         .HasColumnName("SourceCode");

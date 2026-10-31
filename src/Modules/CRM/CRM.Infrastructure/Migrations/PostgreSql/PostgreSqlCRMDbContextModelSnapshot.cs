@@ -277,7 +277,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("source");
 
                     b.Property<string>("SourceCode")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("source_code");

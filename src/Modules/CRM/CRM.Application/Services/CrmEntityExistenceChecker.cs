@@ -14,11 +14,17 @@ namespace CRM.Application.Services;
 public sealed class CrmEntityExistenceChecker(
     ICurrentUser currentUser,
     ICrmRecordVisibilityPolicy visibilityPolicy,
-    ICrmLeadRepository leadRepository
+    ICrmLeadRepository leadRepository,
+    ICrmOpportunityRepository opportunityRepository,
+    ICrmAccountPartyRefRepository accountRepository,
+    ICrmContactPartyRefRepository contactRepository
 ) : IEntityExistenceChecker
 {
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy = visibilityPolicy;
     private readonly ICrmLeadRepository _leadRepository = leadRepository;
+    private readonly ICrmOpportunityRepository _opportunityRepository = opportunityRepository;
+    private readonly ICrmAccountPartyRefRepository _accountRepository = accountRepository;
+    private readonly ICrmContactPartyRefRepository _contactRepository = contactRepository;
 
     public IReadOnlyList<string> HandledKeys { get; } =
     [
@@ -65,6 +71,78 @@ public sealed class CrmEntityExistenceChecker(
             return true;
         }
 
+        if (entityTypeKey == "crm.opportunity")
+        {
+            var opp = await _opportunityRepository.GetByIdAsync(entityId, ct);
+            if (opp == null || opp.TenantId != effectiveTenantId.Value || opp.IsDeleted)
+            {
+                return false;
+            }
+
+            if (currentUser.Id.HasValue && currentUser.Id.Value != Guid.Empty)
+            {
+                var callerTeamIds = Array.Empty<Guid>();
+                return await _visibilityPolicy.CanViewRecordAsync(
+                    opp,
+                    effectiveTenantId.Value,
+                    currentUser.Id.Value,
+                    callerTeamIds,
+                    DateTime.UtcNow,
+                    CrmGrantEntityType.Opportunity,
+                    ct);
+            }
+
+            return true;
+        }
+
+        if (entityTypeKey == "crm.account")
+        {
+            var acc = await _accountRepository.GetByIdAsync(entityId, ct);
+            if (acc == null || acc.TenantId != effectiveTenantId.Value || acc.IsDeleted)
+            {
+                return false;
+            }
+
+            if (currentUser.Id.HasValue && currentUser.Id.Value != Guid.Empty)
+            {
+                var callerTeamIds = Array.Empty<Guid>();
+                return await _visibilityPolicy.CanViewRecordAsync(
+                    acc,
+                    effectiveTenantId.Value,
+                    currentUser.Id.Value,
+                    callerTeamIds,
+                    DateTime.UtcNow,
+                    CrmGrantEntityType.Account,
+                    ct);
+            }
+
+            return true;
+        }
+
+        if (entityTypeKey == "crm.contact")
+        {
+            var contact = await _contactRepository.GetByIdAsync(entityId, ct);
+            if (contact == null || contact.TenantId != effectiveTenantId.Value || contact.IsDeleted)
+            {
+                return false;
+            }
+
+            if (currentUser.Id.HasValue && currentUser.Id.Value != Guid.Empty)
+            {
+                var callerTeamIds = Array.Empty<Guid>();
+                return await _visibilityPolicy.CanViewRecordAsync(
+                    contact,
+                    effectiveTenantId.Value,
+                    currentUser.Id.Value,
+                    callerTeamIds,
+                    DateTime.UtcNow,
+                    CrmGrantEntityType.Contact,
+                    ct);
+            }
+
+            return true;
+        }
+
         return false;
     }
 
@@ -85,19 +163,14 @@ public sealed class CrmEntityExistenceChecker(
             return new HashSet<Guid>();
         }
 
-        if (entityTypeKey == "crm.lead")
+        var result = new HashSet<Guid>();
+        foreach (var id in entityIds)
         {
-            var result = new HashSet<Guid>();
-            foreach (var id in entityIds)
+            if (await ExistsAsync(entityTypeKey, id, effectiveTenantId, ct))
             {
-                if (await ExistsAsync(entityTypeKey, id, effectiveTenantId, ct))
-                {
-                    result.Add(id);
-                }
+                result.Add(id);
             }
-            return result;
         }
-
-        return new HashSet<Guid>();
+        return result;
     }
 }
