@@ -255,7 +255,7 @@ public class ReservationsController : ControllerBase
 
     /// <summary>Generate or re-issue a secure guest link for this reservation.</summary>
     [HttpPost("{id}/guest-access")]
-    [PermissionRequired("reservations.cancel")]
+    [PermissionRequired("reservations.view")]
     [ProducesResponseType(typeof(GenerateGuestAccessResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GenerateGuestAccess(string id, CancellationToken ct = default)
     {
@@ -285,7 +285,7 @@ public class ReservationsController : ControllerBase
 
     /// <summary>Dispatch guest link via email communication channel to customer.</summary>
     [HttpPost("{id}/send-guest-link")]
-    [PermissionRequired("reservations.cancel")]
+    [PermissionRequired("reservations.view")]
     [ProducesResponseType(typeof(SendGuestLinkResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> SendGuestLink(string id, [FromBody] SendGuestLinkRequest? request, CancellationToken ct = default)
     {

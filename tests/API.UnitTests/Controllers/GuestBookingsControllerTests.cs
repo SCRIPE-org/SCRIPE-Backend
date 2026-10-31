@@ -207,4 +207,28 @@ public sealed class GuestBookingsControllerTests
         setCookieHeader.Should().Contain("scr_guest_session=;");
         setCookieHeader.Should().Contain("httponly");
     }
+
+    [Fact]
+    public async Task CancelBooking_WithViewOnlyGuestCredential_Returns403Forbidden()
+    {
+        var httpContext = new DefaultHttpContext();
+        var validToken = _sessionService.CreateSessionToken(
+            _accessId, _tenantId, _reservationId, DateTime.UtcNow.AddHours(2));
+        httpContext.Request.Headers.Cookie = $"scr_guest_session={validToken}";
+        httpContext.Request.Headers["Idempotency-Key"] = "guest-cancel-view-only";
+
+        var controller = new GuestBookingsController(_mediator, _env, _sessionService)
+        {
+            ControllerContext = new ControllerContext { HttpContext = httpContext }
+        };
+
+        _mediator.Send(Arg.Any<CancelGuestReservationCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<CancelGuestReservationResponse>(
+                Error.Forbidden("Forbidden", "Guest credential does not grant Cancel action.")));
+
+        var result = await controller.CancelBooking(new GuestCancelBookingApiRequest("Attempted cancel with view-only token"));
+
+        var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+    }
 }
