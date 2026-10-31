@@ -266,4 +266,117 @@ public class CrmRelationalDatabaseIntegrationTests
             expiredFetched.Should().BeNull("expired idempotency receipt must not be returned");
         }
     }
+
+    [Fact]
+    public async Task RealDatabase_OpportunitiesAndPartyRefs_ShouldMigrateAndPersistAtomically()
+    {
+        if (!CheckDatabaseAvailability()) return;
+
+        var tenantId = Guid.NewGuid();
+        var leadId = Guid.NewGuid();
+        var opportunityId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var historyId = Guid.NewGuid();
+        var accountPartyRefId = Guid.NewGuid();
+
+        using (var context = CreateContext(tenantId))
+        {
+            await context.Database.MigrateAsync();
+
+            var lead = new CrmLead
+            {
+                Id = leadId,
+                TenantId = tenantId,
+                Title = "Enterprise Football Academy Partnership",
+                CompanyName = "Riyadh Sports Group",
+                Email = "partnerships@riyadhsports.example",
+                Status = LeadStatus.Converted,
+                OrganizationPartyId = partyId,
+                ConvertedOpportunityId = opportunityId,
+                RowVersion = Guid.NewGuid().ToByteArray()
+            };
+
+            var opp = new CrmOpportunity
+            {
+                Id = opportunityId,
+                TenantId = tenantId,
+                Title = "Riyadh Academy Expansion",
+                LeadId = leadId,
+                PartyId = partyId,
+                PipelineId = Guid.NewGuid(),
+                StageId = Guid.NewGuid(),
+                StageKey = "default.qualification",
+                StageLabelEnSnapshot = "Qualification",
+                PipelineVersionSnapshot = 1,
+                OwnerUserId = Guid.NewGuid(),
+                DealKind = DealKind.NewBusiness,
+                EstimatedAmount = 250000m,
+                CurrencyCode = "SAR",
+                Status = OpportunityStatus.Open,
+                RowVersion = Guid.NewGuid().ToByteArray()
+            };
+
+            var history = new CrmOpportunityStageHistory
+            {
+                Id = historyId,
+                TenantId = tenantId,
+                OpportunityId = opportunityId,
+                PipelineId = opp.PipelineId,
+                PipelineVersion = 1,
+                ToStageKey = "default.qualification",
+                ToStageLabelEnSnapshot = "Qualification",
+                FromStatus = OpportunityStatus.Open,
+                ToStatus = OpportunityStatus.Open,
+                TransitionKind = OpportunityStageTransitionKind.Created,
+                ActorUserId = opp.OwnerUserId ?? Guid.NewGuid(),
+                OccurredAtUtc = DateTime.UtcNow
+            };
+
+            var accountRef = new CrmAccountPartyRef
+            {
+                Id = accountPartyRefId,
+                TenantId = tenantId,
+                PartyId = partyId,
+                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                CommercialTierCode = "TIER_1",
+                PreferredCurrencyCode = "SAR",
+                OwnerUserId = opp.OwnerUserId,
+                RowVersion = Guid.NewGuid().ToByteArray()
+            };
+
+            await context.Leads.AddAsync(lead);
+            await context.Opportunities.AddAsync(opp);
+            await context.OpportunityStageHistory.AddAsync(history);
+            await context.AccountPartyRefs.AddAsync(accountRef);
+            await context.SaveChangesAsync();
+        }
+
+        // Verify in isolated read context
+        using (var readContext = CreateContext(tenantId))
+        {
+            var persistedLead = await readContext.Leads.FindAsync(leadId);
+            persistedLead.Should().NotBeNull();
+            persistedLead!.Status.Should().Be(LeadStatus.Converted);
+            persistedLead.OrganizationPartyId.Should().Be(partyId);
+            persistedLead.ConvertedOpportunityId.Should().Be(opportunityId);
+
+            var persistedOpp = await readContext.Opportunities.FindAsync(opportunityId);
+            persistedOpp.Should().NotBeNull();
+            persistedOpp!.Title.Should().Be("Riyadh Academy Expansion");
+            persistedOpp.EstimatedAmount.Should().Be(250000m);
+            persistedOpp.StageKey.Should().Be("default.qualification");
+            persistedOpp.Status.Should().Be(OpportunityStatus.Open);
+
+            var persistedHistories = await readContext.OpportunityStageHistory
+                .Where(h => h.OpportunityId == opportunityId)
+                .ToListAsync();
+            persistedHistories.Should().HaveCount(1);
+            persistedHistories[0].ToStageKey.Should().Be("default.qualification");
+
+            var persistedRef = await readContext.AccountPartyRefs.FindAsync(accountPartyRefId);
+            persistedRef.Should().NotBeNull();
+            persistedRef!.PartyId.Should().Be(partyId);
+            persistedRef.CommercialTierCode.Should().Be("TIER_1");
+        }
+    }
 }

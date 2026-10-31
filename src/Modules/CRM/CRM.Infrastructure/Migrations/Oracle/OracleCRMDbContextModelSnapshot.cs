@@ -23,6 +23,204 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("CRM.Domain.Entities.CrmAccountPartyRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("CommercialNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("COMMERCIAL_NOTES");
+
+                    b.Property<string>("CommercialTierCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("COMMERCIAL_TIER_CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid?>("OwnerTeamId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_TEAM_ID");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_USER_ID");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PARTY_ID");
+
+                    b.Property<int>("PartyTypeSnapshot")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PARTY_TYPE_SNAPSHOT");
+
+                    b.Property<string>("PreferredCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("PREFERRED_CURRENCY_CODE");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "OwnerTeamId");
+
+                    b.HasIndex("TenantId", "OwnerUserId");
+
+                    b.HasIndex("TenantId", "PartyId");
+
+                    b.ToTable("crm_account_party_refs", "crm");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.CrmContactPartyRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("CommercialNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("COMMERCIAL_NOTES");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("DepartmentName")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("DEPARTMENT_NAME");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<string>("JobTitleSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("JOB_TITLE_SNAPSHOT");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid?>("OwnerTeamId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_TEAM_ID");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_USER_ID");
+
+                    b.Property<Guid>("PersonPartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PERSON_PARTY_ID");
+
+                    b.Property<Guid?>("PrimaryAccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PRIMARY_ACCOUNT_ID");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "OwnerTeamId");
+
+                    b.HasIndex("TenantId", "OwnerUserId");
+
+                    b.HasIndex("TenantId", "PersonPartyId");
+
+                    b.HasIndex("TenantId", "PrimaryAccountId");
+
+                    b.ToTable("crm_contact_party_refs", "crm");
+                });
+
             modelBuilder.Entity("CRM.Domain.Entities.CrmIdempotencyReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -135,6 +333,10 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACCOUNT_ID");
+
                     b.Property<string>("CompanyName")
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
@@ -239,6 +441,10 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("NOTES");
 
+                    b.Property<Guid?>("OrganizationPartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ORGANIZATION_PARTY_ID");
+
                     b.Property<Guid?>("OwnerTeamId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OWNER_TEAM_ID");
@@ -247,10 +453,18 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OWNER_USER_ID");
 
+                    b.Property<Guid?>("PersonPartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PERSON_PARTY_ID");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("PHONE");
+
+                    b.Property<int?>("QualificationDecision")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("QUALIFICATION_DECISION");
 
                     b.Property<string>("QualificationNotes")
                         .HasMaxLength(2000)
@@ -332,13 +546,19 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "ConvertedAccountId");
+
                     b.HasIndex("TenantId", "CreatedAt");
 
                     b.HasIndex("TenantId", "Email");
 
+                    b.HasIndex("TenantId", "OrganizationPartyId");
+
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
+
+                    b.HasIndex("TenantId", "PersonPartyId");
 
                     b.HasIndex("TenantId", "Status");
 
@@ -427,6 +647,333 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .IsUnique();
 
                     b.ToTable("crm_legacy_origins", "crm");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.CrmOpportunity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACCOUNT_ID");
+
+                    b.Property<string>("ApprovalEvidenceRef")
+                        .HasMaxLength(512)
+                        .HasColumnType("VARCHAR2(512)")
+                        .HasColumnName("APPROVAL_EVIDENCE_REF");
+
+                    b.Property<string>("CloseNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("CLOSE_NOTES");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CLOSED_AT_UTC");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CLOSED_BY_USER_ID");
+
+                    b.Property<string>("CompetitorName")
+                        .HasMaxLength(160)
+                        .HasColumnType("VARCHAR2(160)")
+                        .HasColumnName("COMPETITOR_NAME");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasDefaultValue("SAR")
+                        .HasColumnName("CURRENCY_CODE");
+
+                    b.Property<int>("DealKind")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("DEAL_KIND");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("DirectCreateRationale")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("DIRECT_CREATE_RATIONALE");
+
+                    b.Property<string>("DirectCreateSource")
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("DIRECT_CREATE_SOURCE");
+
+                    b.Property<decimal>("EstimatedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("ESTIMATED_AMOUNT");
+
+                    b.Property<string>("ExitChecklistJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("EXIT_CHECKLIST_JSON");
+
+                    b.Property<int?>("HqOutcomeKind")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("HQ_OUTCOME_KIND");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<string>("LastActiveStageKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("LAST_ACTIVE_STAGE_KEY");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LEAD_ID");
+
+                    b.Property<string>("LossReasonCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("LOSS_REASON_CODE");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid?>("OwnerTeamId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_TEAM_ID");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_USER_ID");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PARTY_ID");
+
+                    b.Property<Guid>("PipelineId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PIPELINE_ID");
+
+                    b.Property<int>("PipelineVersionSnapshot")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PIPELINE_VERSION_SNAPSHOT");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<Guid>("StageId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("STAGE_ID");
+
+                    b.Property<string>("StageKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("STAGE_KEY");
+
+                    b.Property<string>("StageLabelArSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("STAGE_LABEL_AR_SNAPSHOT");
+
+                    b.Property<string>("StageLabelEnSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("STAGE_LABEL_EN_SNAPSHOT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<DateTime?>("TargetCloseDate")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("TARGET_CLOSE_DATE");
+
+                    b.Property<Guid?>("TargetExistingTenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TARGET_EXISTING_TENANT_ID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("VARCHAR2(240)")
+                        .HasColumnName("TITLE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "AccountId");
+
+                    b.HasIndex("TenantId", "LeadId");
+
+                    b.HasIndex("TenantId", "OwnerTeamId");
+
+                    b.HasIndex("TenantId", "OwnerUserId");
+
+                    b.HasIndex("TenantId", "PartyId");
+
+                    b.HasIndex("TenantId", "CurrencyCode", "Status");
+
+                    b.HasIndex("TenantId", "Status", "StageKey");
+
+                    b.ToTable("crm_opportunities", "crm");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.CrmOpportunityStageHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACTOR_USER_ID");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("FromStageKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("FROM_STAGE_KEY");
+
+                    b.Property<string>("FromStageLabelArSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("FROM_STAGE_LABEL_AR_SNAPSHOT");
+
+                    b.Property<string>("FromStageLabelEnSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("FROM_STAGE_LABEL_EN_SNAPSHOT");
+
+                    b.Property<int>("FromStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("FROM_STATUS");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("OCCURRED_AT_UTC");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OPPORTUNITY_ID");
+
+                    b.Property<Guid>("PipelineId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PIPELINE_ID");
+
+                    b.Property<int>("PipelineVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PIPELINE_VERSION");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("REASON");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<string>("ToStageKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("TO_STAGE_KEY");
+
+                    b.Property<string>("ToStageLabelArSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("TO_STAGE_LABEL_AR_SNAPSHOT");
+
+                    b.Property<string>("ToStageLabelEnSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("TO_STAGE_LABEL_EN_SNAPSHOT");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TO_STATUS");
+
+                    b.Property<int>("TransitionKind")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRANSITION_KIND");
+
+                    b.Property<bool>("UsedStageOverride")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("USED_STAGE_OVERRIDE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "OccurredAtUtc");
+
+                    b.HasIndex("TenantId", "OpportunityId");
+
+                    b.ToTable("crm_opportunity_stage_history", "crm");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmPartyOperationCorrelation", b =>

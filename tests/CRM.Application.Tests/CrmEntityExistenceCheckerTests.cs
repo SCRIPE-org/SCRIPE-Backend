@@ -12,13 +12,22 @@ public class CrmEntityExistenceCheckerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
     private readonly ICrmLeadRepository _leadRepository = Substitute.For<ICrmLeadRepository>();
+    private readonly ICrmOpportunityRepository _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
+    private readonly ICrmAccountPartyRefRepository _accountRepository = Substitute.For<ICrmAccountPartyRefRepository>();
+    private readonly ICrmContactPartyRefRepository _contactRepository = Substitute.For<ICrmContactPartyRefRepository>();
     private readonly CrmEntityExistenceChecker _checker;
 
     public CrmEntityExistenceCheckerTests()
     {
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _currentUser.Id.Returns(Guid.NewGuid());
-        _checker = new CrmEntityExistenceChecker(_currentUser, _visibilityPolicy, _leadRepository);
+        _checker = new CrmEntityExistenceChecker(
+            _currentUser,
+            _visibilityPolicy,
+            _leadRepository,
+            _opportunityRepository,
+            _accountRepository,
+            _contactRepository);
     }
 
     [Fact]
