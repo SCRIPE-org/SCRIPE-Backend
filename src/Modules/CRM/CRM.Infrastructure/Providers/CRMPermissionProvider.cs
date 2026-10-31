@@ -66,17 +66,6 @@ public sealed class CRMPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CRM",
                 DefaultRoles: StandardCrmRoles),
 
-            new(
-                Resource: "crm.leads",
-                Action: "convert",
-                NameEn: "Convert Lead",
-                NameAr: "تحويل عميل محتمل",
-                DescriptionEn: "Convert qualified lead to opportunity and account",
-                DescriptionAr: "تحويل العميل المؤهل إلى صفقة تجارية وحساب",
-                Category: "CRM Leads",
-                RequiredModule: "CRM",
-                DefaultRoles: StandardCrmRoles),
-
             // === 5..7: crm.accounts (HTTP Route/Action) ===
             new(
                 Resource: "crm.accounts",

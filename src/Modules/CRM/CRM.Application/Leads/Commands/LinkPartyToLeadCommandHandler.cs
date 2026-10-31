@@ -17,6 +17,9 @@ namespace CRM.Application.Leads.Commands;
 public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToLeadCommand, Result<CrmLeadDto>>
 {
     private readonly ICrmLeadRepository _leadRepository;
+    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
+    private readonly ICrmContactPartyRefRepository _contactPartyRefRepository;
+    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmIdempotencyStore _idempotencyStore;
     private readonly ICurrentUser _currentUser;
@@ -28,6 +31,9 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
 
     public LinkPartyToLeadCommandHandler(
         ICrmLeadRepository leadRepository,
+        ICrmAccountPartyRefRepository accountPartyRefRepository,
+        ICrmContactPartyRefRepository contactPartyRefRepository,
+        ICrmPartyOperationCorrelationRepository correlationRepository,
         ICRMUnitOfWork unitOfWork,
         ICrmIdempotencyStore idempotencyStore,
         ICurrentUser currentUser,
@@ -38,6 +44,9 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
         ICrmPartyWriteFacade partyWriteFacade)
     {
         _leadRepository = leadRepository;
+        _accountPartyRefRepository = accountPartyRefRepository;
+        _contactPartyRefRepository = contactPartyRefRepository;
+        _correlationRepository = correlationRepository;
         _unitOfWork = unitOfWork;
         _idempotencyStore = idempotencyStore;
         _currentUser = currentUser;
@@ -235,7 +244,106 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
             }
         }
 
-        lead.LinkParty(organizationPartyId, personPartyId, accountId);
+        // If organization party linked, ensure CrmAccountPartyRef exists and record correlation
+        if (organizationPartyId.HasValue)
+        {
+            if (!accountId.HasValue && !lead.AccountId.HasValue)
+            {
+                var existingAccount = await _accountPartyRefRepository.GetByPartyIdAsync(organizationPartyId.Value, ct);
+                if (existingAccount != null)
+                {
+                    accountId = existingAccount.Id;
+                }
+                else
+                {
+                    var newAccount = new CrmAccountPartyRef
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId.Value,
+                        PartyId = organizationPartyId.Value,
+                        PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                        OwnerUserId = lead.OwnerUserId ?? callerUserId.Value,
+                        OwnerTeamId = lead.OwnerTeamId
+                    };
+                    await _accountPartyRefRepository.AddAsync(newAccount, ct);
+                    accountId = newAccount.Id;
+                }
+            }
+
+            var hasOrgCorrelation = await _correlationRepository.ExistsAsync(
+                "crm.lead",
+                lead.Id,
+                organizationPartyId.Value,
+                "OrganizationPartyLink",
+                ct);
+
+            if (!hasOrgCorrelation)
+            {
+                var orgCorrelation = new CrmPartyOperationCorrelation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    CrmEntityType = "crm.lead",
+                    CrmEntityId = lead.Id,
+                    PartyId = organizationPartyId.Value,
+                    CorrelationKind = "OrganizationPartyLink",
+                    CorrelatedAtUtc = DateTime.UtcNow
+                };
+                await _correlationRepository.AddAsync(orgCorrelation, ct);
+            }
+        }
+
+        // If person party linked, ensure CrmContactPartyRef exists and record correlation
+        if (personPartyId.HasValue)
+        {
+            if (!lead.ConvertedContactId.HasValue)
+            {
+                var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(personPartyId.Value, ct);
+                if (existingContact != null)
+                {
+                    lead.ConvertedContactId = existingContact.Id;
+                }
+                else
+                {
+                    var newContact = new CrmContactPartyRef
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId.Value,
+                        PersonPartyId = personPartyId.Value,
+                        PrimaryAccountId = accountId ?? lead.AccountId,
+                        JobTitleSnapshot = null,
+                        OwnerUserId = lead.OwnerUserId ?? callerUserId.Value,
+                        OwnerTeamId = lead.OwnerTeamId
+                    };
+                    await _contactPartyRefRepository.AddAsync(newContact, ct);
+                    lead.ConvertedContactId = newContact.Id;
+                }
+            }
+
+            var hasPersonCorrelation = await _correlationRepository.ExistsAsync(
+                "crm.lead",
+                lead.Id,
+                personPartyId.Value,
+                "PersonPartyLink",
+                ct);
+
+            if (!hasPersonCorrelation)
+            {
+                var personCorrelation = new CrmPartyOperationCorrelation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    CrmEntityType = "crm.lead",
+                    CrmEntityId = lead.Id,
+                    PartyId = personPartyId.Value,
+                    CorrelationKind = "PersonPartyLink",
+                    CorrelatedAtUtc = DateTime.UtcNow
+                };
+                await _correlationRepository.AddAsync(personCorrelation, ct);
+            }
+        }
+
+        lead.LinkParty(organizationPartyId, personPartyId, accountId ?? lead.AccountId);
 
         var receipt = new CrmIdempotencyReceipt
         {

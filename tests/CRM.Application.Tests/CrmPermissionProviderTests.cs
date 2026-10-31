@@ -15,7 +15,7 @@ public class CrmPermissionProviderTests
         var permissions = _provider.GetPermissions();
 
         // Assert
-        permissions.Should().HaveCount(33);
+        permissions.Should().HaveCount(32);
     }
 
     [Fact]
@@ -70,7 +70,6 @@ public class CrmPermissionProviderTests
         codes.Should().Contain("crm.leads.create");
         codes.Should().Contain("crm.leads.update");
         codes.Should().Contain("crm.leads.qualify");
-        codes.Should().Contain("crm.leads.convert");
 
         // Account operations
         codes.Should().Contain("crm.accounts.read");

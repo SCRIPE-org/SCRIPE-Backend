@@ -19,6 +19,9 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmPipelineRepository _pipelineRepository;
+    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
+    private readonly ICrmContactPartyRefRepository _contactPartyRefRepository;
+    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmIdempotencyStore _idempotencyStore;
     private readonly ICurrentUser _currentUser;
@@ -30,6 +33,9 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
         ICrmLeadRepository leadRepository,
         ICrmOpportunityRepository opportunityRepository,
         ICrmPipelineRepository pipelineRepository,
+        ICrmAccountPartyRefRepository accountPartyRefRepository,
+        ICrmContactPartyRefRepository contactPartyRefRepository,
+        ICrmPartyOperationCorrelationRepository correlationRepository,
         ICRMUnitOfWork unitOfWork,
         ICrmIdempotencyStore idempotencyStore,
         ICurrentUser currentUser,
@@ -40,6 +46,9 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
         _leadRepository = leadRepository;
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
+        _accountPartyRefRepository = accountPartyRefRepository;
+        _contactPartyRefRepository = contactPartyRefRepository;
+        _correlationRepository = correlationRepository;
         _unitOfWork = unitOfWork;
         _idempotencyStore = idempotencyStore;
         _currentUser = currentUser;
@@ -60,6 +69,11 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
             return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+        }
+
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.opportunities.create"))
+        {
+            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.opportunities.create.");
         }
 
         var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
@@ -207,6 +221,55 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
             }
         }
 
+        // Resolve or create CrmAccountPartyRef if lead has OrganizationPartyId and no AccountId
+        if (!lead.AccountId.HasValue && lead.OrganizationPartyId.HasValue)
+        {
+            var existingAccount = await _accountPartyRefRepository.GetByPartyIdAsync(lead.OrganizationPartyId.Value, ct);
+            if (existingAccount != null)
+            {
+                lead.AccountId = existingAccount.Id;
+            }
+            else
+            {
+                var newAccount = new CrmAccountPartyRef
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    PartyId = lead.OrganizationPartyId.Value,
+                    PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                    OwnerUserId = lead.OwnerUserId ?? callerUserId.Value,
+                    OwnerTeamId = lead.OwnerTeamId
+                };
+                await _accountPartyRefRepository.AddAsync(newAccount, ct);
+                lead.AccountId = newAccount.Id;
+            }
+        }
+
+        // Resolve or create CrmContactPartyRef if lead has PersonPartyId and no ConvertedContactId
+        if (!lead.ConvertedContactId.HasValue && lead.PersonPartyId.HasValue)
+        {
+            var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(lead.PersonPartyId.Value, ct);
+            if (existingContact != null)
+            {
+                lead.ConvertedContactId = existingContact.Id;
+            }
+            else
+            {
+                var newContact = new CrmContactPartyRef
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    PersonPartyId = lead.PersonPartyId.Value,
+                    PrimaryAccountId = lead.AccountId,
+                    JobTitleSnapshot = null,
+                    OwnerUserId = lead.OwnerUserId ?? callerUserId.Value,
+                    OwnerTeamId = lead.OwnerTeamId
+                };
+                await _contactPartyRefRepository.AddAsync(newContact, ct);
+                lead.ConvertedContactId = newContact.Id;
+            }
+        }
+
         var partyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
         var opportunityId = Guid.NewGuid();
 
@@ -255,6 +318,31 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
             ActorUserId = callerUserId.Value,
             OccurredAtUtc = DateTime.UtcNow
         };
+
+        if (partyId.HasValue)
+        {
+            var hasOppCorrelation = await _correlationRepository.ExistsAsync(
+                "crm.opportunity",
+                opportunity.Id,
+                partyId.Value,
+                "OpportunityPartyLink",
+                ct);
+
+            if (!hasOppCorrelation)
+            {
+                var oppCorrelation = new CrmPartyOperationCorrelation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    CrmEntityType = "crm.opportunity",
+                    CrmEntityId = opportunity.Id,
+                    PartyId = partyId.Value,
+                    CorrelationKind = "OpportunityPartyLink",
+                    CorrelatedAtUtc = DateTime.UtcNow
+                };
+                await _correlationRepository.AddAsync(oppCorrelation, ct);
+            }
+        }
 
         lead.Convert(opportunityId, lead.AccountId, lead.ConvertedContactId);
 

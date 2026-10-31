@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<ICrmAccountPartyRefRepository, CrmAccountPartyRefRepository>();
         services.AddScoped<ICrmContactPartyRefRepository, CrmContactPartyRefRepository>();
         services.AddScoped<ICrmPipelineRepository, CrmPipelineRepository>();
+        services.AddScoped<ICrmPartyOperationCorrelationRepository, CrmPartyOperationCorrelationRepository>();
         services.AddScoped<ICRMUnitOfWork, CRMUnitOfWork>();
 
         // Register D4/B Record Visibility Policy and Idempotency Store

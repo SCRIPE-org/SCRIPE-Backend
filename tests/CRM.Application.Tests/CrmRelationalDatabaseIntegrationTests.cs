@@ -549,4 +549,222 @@ public class CrmRelationalDatabaseIntegrationTests
             await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
         }
     }
+
+    [Fact]
+    public async Task RealDatabase_PartyOperationCorrelation_PartyRefs_AndRetryRecovery_ShouldPersistAtomically()
+    {
+        if (!CheckDatabaseAvailability()) return;
+
+        var tenantId = Guid.NewGuid();
+        var leadId = Guid.NewGuid();
+        var orgPartyId = Guid.NewGuid();
+        var personPartyId = Guid.NewGuid();
+        var accountRefId = Guid.NewGuid();
+        var contactRefId = Guid.NewGuid();
+        var initialRowVersion = Guid.NewGuid().ToByteArray();
+        var idempotencyKeyHash = "hash_" + Guid.NewGuid().ToString("N");
+        var payloadHash = "payload_" + Guid.NewGuid().ToString("N");
+
+        // Step 1: Ensure migrations and insert initial Lead
+        using (var context = CreateContext(tenantId))
+        {
+            await context.Database.MigrateAsync();
+
+            var lead = new CrmLead
+            {
+                Id = leadId,
+                TenantId = tenantId,
+                Title = "Enterprise Football Operations Expansion",
+                CompanyName = "Al-Nassr Sports Club",
+                FirstName = "Majed",
+                LastName = "Abdullah",
+                Email = "majed@alnassr.example",
+                Status = LeadStatus.Working,
+                EstimatedValue = 750000m,
+                Currency = "SAR",
+                RowVersion = initialRowVersion
+            };
+
+            await context.Leads.AddAsync(lead);
+            await context.SaveChangesAsync();
+        }
+
+        // Step 2: Simulate attempt 1 failure in a transaction (simulating partial external facade success, DB rollback)
+        using (var contextAttempt1 = CreateContext(tenantId))
+        {
+            using var tx = await contextAttempt1.Database.BeginTransactionAsync();
+            var lead = await contextAttempt1.Leads.FindAsync(leadId);
+            lead.Should().NotBeNull();
+
+            // Link party in memory
+            lead!.LinkParty(orgPartyId, personPartyId, accountRefId);
+
+            // Add party refs and correlation
+            var accountRef = new CrmAccountPartyRef
+            {
+                Id = accountRefId,
+                TenantId = tenantId,
+                PartyId = orgPartyId,
+                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                OwnerUserId = Guid.NewGuid()
+            };
+            var contactRef = new CrmContactPartyRef
+            {
+                Id = contactRefId,
+                TenantId = tenantId,
+                PersonPartyId = personPartyId,
+                PrimaryAccountId = accountRefId,
+                OwnerUserId = Guid.NewGuid()
+            };
+            var correlation = new CrmPartyOperationCorrelation
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                CrmEntityType = "crm.lead",
+                CrmEntityId = leadId,
+                PartyId = orgPartyId,
+                CorrelationKind = "OrganizationPartyLink",
+                CorrelatedAtUtc = DateTime.UtcNow
+            };
+
+            await contextAttempt1.AccountPartyRefs.AddAsync(accountRef);
+            await contextAttempt1.ContactPartyRefs.AddAsync(contactRef);
+            await contextAttempt1.PartyCorrelations.AddAsync(correlation);
+            await contextAttempt1.SaveChangesAsync();
+
+            // Simulate failure before committing transaction (transient crash / timeout)
+            await tx.RollbackAsync();
+        }
+
+        // Verify that attempt 1 failure resulted in 0 persisted refs, correlations, or idempotency receipts
+        using (var verifyContext = CreateContext(tenantId))
+        {
+            var unlinkedLead = await verifyContext.Leads.FindAsync(leadId);
+            unlinkedLead.Should().NotBeNull();
+            unlinkedLead!.OrganizationPartyId.Should().BeNull();
+            unlinkedLead.PersonPartyId.Should().BeNull();
+
+            var anyAccountRef = await verifyContext.AccountPartyRefs.AnyAsync(a => a.Id == accountRefId);
+            anyAccountRef.Should().BeFalse();
+
+            var anyContactRef = await verifyContext.ContactPartyRefs.AnyAsync(c => c.Id == contactRefId);
+            anyContactRef.Should().BeFalse();
+
+            var anyCorrelation = await verifyContext.PartyCorrelations.AnyAsync(c => c.CrmEntityId == leadId);
+            anyCorrelation.Should().BeFalse();
+
+            var anyReceipt = await verifyContext.IdempotencyReceipts.AnyAsync(r => r.IdempotencyKeyHash == idempotencyKeyHash);
+            anyReceipt.Should().BeFalse();
+        }
+
+        // Step 3: Attempt 2 (Retry recovery with same Idempotency-Key and recovered party IDs)
+        using (var contextAttempt2 = CreateContext(tenantId))
+        {
+            var lead = await contextAttempt2.Leads.FindAsync(leadId);
+            lead.Should().NotBeNull();
+
+            // Apply party linking with the same party IDs
+            lead!.LinkParty(orgPartyId, personPartyId, accountRefId);
+            lead.RowVersion = Guid.NewGuid().ToByteArray();
+
+            var accountRef = new CrmAccountPartyRef
+            {
+                Id = accountRefId,
+                TenantId = tenantId,
+                PartyId = orgPartyId,
+                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                OwnerUserId = Guid.NewGuid()
+            };
+
+            var contactRef = new CrmContactPartyRef
+            {
+                Id = contactRefId,
+                TenantId = tenantId,
+                PersonPartyId = personPartyId,
+                PrimaryAccountId = accountRefId,
+                OwnerUserId = Guid.NewGuid()
+            };
+
+            var orgCorrelation = new CrmPartyOperationCorrelation
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                CrmEntityType = "crm.lead",
+                CrmEntityId = leadId,
+                PartyId = orgPartyId,
+                CorrelationKind = "OrganizationPartyLink",
+                CorrelatedAtUtc = DateTime.UtcNow
+            };
+
+            var personCorrelation = new CrmPartyOperationCorrelation
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                CrmEntityType = "crm.lead",
+                CrmEntityId = leadId,
+                PartyId = personPartyId,
+                CorrelationKind = "PersonPartyLink",
+                CorrelatedAtUtc = DateTime.UtcNow
+            };
+
+            var receipt = new CrmIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                OperationKey = "crm.leads.link-party",
+                IdempotencyKeyHash = idempotencyKeyHash,
+                PayloadHash = payloadHash,
+                TargetEntityId = leadId,
+                StatusCode = 200,
+                ResponsePayloadJson = "{}",
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+            };
+
+            await contextAttempt2.AccountPartyRefs.AddAsync(accountRef);
+            await contextAttempt2.ContactPartyRefs.AddAsync(contactRef);
+            await contextAttempt2.PartyCorrelations.AddAsync(orgCorrelation);
+            await contextAttempt2.PartyCorrelations.AddAsync(personCorrelation);
+            await contextAttempt2.IdempotencyReceipts.AddAsync(receipt);
+
+            await contextAttempt2.SaveChangesAsync();
+        }
+
+        // Step 4: Verify persistence and recovery in a fresh isolated read context
+        using (var readContext = CreateContext(tenantId))
+        {
+            var recoveredLead = await readContext.Leads.FindAsync(leadId);
+            recoveredLead.Should().NotBeNull();
+            recoveredLead!.OrganizationPartyId.Should().Be(orgPartyId);
+            recoveredLead.PersonPartyId.Should().Be(personPartyId);
+            recoveredLead.AccountId.Should().Be(accountRefId);
+
+            var persistedAccountRef = await readContext.AccountPartyRefs.FindAsync(accountRefId);
+            persistedAccountRef.Should().NotBeNull();
+            persistedAccountRef!.PartyId.Should().Be(orgPartyId);
+            persistedAccountRef.PartyTypeSnapshot.Should().Be(PartyTypeSnapshot.Organization);
+
+            var persistedContactRef = await readContext.ContactPartyRefs.FindAsync(contactRefId);
+            persistedContactRef.Should().NotBeNull();
+            persistedContactRef!.PersonPartyId.Should().Be(personPartyId);
+            persistedContactRef.PrimaryAccountId.Should().Be(accountRefId);
+
+            var correlations = await readContext.PartyCorrelations
+                .Where(c => c.CrmEntityId == leadId)
+                .OrderBy(c => c.CorrelationKind)
+                .ToListAsync();
+
+            correlations.Should().HaveCount(2);
+            correlations[0].CorrelationKind.Should().Be("OrganizationPartyLink");
+            correlations[0].PartyId.Should().Be(orgPartyId);
+            correlations[1].CorrelationKind.Should().Be("PersonPartyLink");
+            correlations[1].PartyId.Should().Be(personPartyId);
+
+            var persistedReceipt = await readContext.IdempotencyReceipts
+                .FirstOrDefaultAsync(r => r.IdempotencyKeyHash == idempotencyKeyHash);
+            persistedReceipt.Should().NotBeNull();
+            persistedReceipt!.OperationKey.Should().Be("crm.leads.link-party");
+            persistedReceipt.TargetEntityId.Should().Be(leadId);
+            persistedReceipt.StatusCode.Should().Be(200);
+        }
+    }
 }
