@@ -1410,6 +1410,15 @@ public static class EditionSeeder
             ["Entitlements.Bundles.Enabled"] = "true",
             ["Entitlements.OnboardingEngine.Enabled"] = "true",
             ["Marketplace.Reviews"] = "true",
+
+            // ── CRM Operations (Enterprise tier) ──
+            ["CRM.Enabled"] = "true",
+            ["CRM.Pipelines.Custom"] = "true",
+            ["CRM.ManagerGrants.Enabled"] = "true",
+            ["CRM.Activities.Enabled"] = "true",
+            ["CRM.MaxPipelines"] = "-1",
+            ["CRM.MaxLeads"] = "-1",
+            ["CRM.MaxOpportunities"] = "-1",
         };
     }
 

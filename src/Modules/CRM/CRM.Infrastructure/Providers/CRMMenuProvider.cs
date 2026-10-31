@@ -1,0 +1,64 @@
+using Core.Application.Abstractions.Seeding;
+
+namespace CRM.Infrastructure.Providers;
+
+/// <summary>
+/// CRM module menu provider.
+///
+/// Declares an isolated workspace for CRM in the Nexus primary rail.
+/// Each workspace gets its own secondary-rail navigation, fully isolated from
+/// the admin workspace unless you set Workspace.Key = "admin".
+///
+/// WORKSPACE KEY: "crm"  |  SORT ORDER: 10
+/// </summary>
+public sealed class CRMMenuProvider : IModuleMenuProvider
+{
+    public string ModuleName => "CRM";
+
+    public WorkspaceDefinition Workspace => new(
+        Key: "crm",
+        NameEn: "CRM",
+        NameAr: "إدارة علاقات العملاء",
+        Icon: "LayoutGrid",
+        SortOrder: 10,
+        ColorHue: 249,
+        ColorChroma: 0.18,
+        Type: WorkspaceType.Module,
+        ContextScope: WorkspaceContextScope.TenantOnly,
+        FeatureFlag: "CRM.Enabled",
+        HomeRoute: "/crm"
+    );
+
+    public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
+        new List<MenuItemDefinition>
+        {
+            new(
+                Slug: "crm-group",
+                NameEn: "CRM Operations",
+                NameAr: "عمليات إدارة العملاء",
+                Icon: "LayoutGrid",
+                SortOrder: 1,
+                Children: new List<MenuItemDefinition>
+                {
+                    new(
+                        Slug: "crm-overview",
+                        NameEn: "Overview",
+                        NameAr: "نظرة عامة",
+                        Route: "/crm",
+                        Icon: "LayoutDashboard",
+                        SortOrder: 1,
+                        Resource: "crm.overview"
+                    ),
+                    new(
+                        Slug: "crm-leads",
+                        NameEn: "Leads",
+                        NameAr: "العملاء المحتملون",
+                        Route: "/crm/leads",
+                        Icon: "UserPlus",
+                        SortOrder: 2,
+                        Resource: "crm.leads"
+                    ),
+                }.AsReadOnly()
+            ),
+        }.AsReadOnly();
+}

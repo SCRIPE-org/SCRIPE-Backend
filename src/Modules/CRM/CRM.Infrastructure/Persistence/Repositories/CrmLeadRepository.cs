@@ -1,0 +1,98 @@
+using System.Linq.Expressions;
+using Core.Domain.Specifications;
+using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using CRM.Domain.Entities;
+using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
+
+namespace CRM.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// EF Core implementation of ICrmLeadRepository.
+/// </summary>
+public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
+{
+    private readonly CRMDbContext _context;
+
+    public CrmLeadRepository(CRMDbContext context)
+        : base(context)
+    {
+        _context = context;
+    }
+
+    public async Task<(IReadOnlyList<CrmLead> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmLead, bool>>? visibilityFilter = null,
+        string? search = null,
+        LeadStatus? status = null,
+        bool includeEmailInSearch = true,
+        bool includePhoneInSearch = true,
+        CancellationToken ct = default)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 1;
+        if (pageSize > 100) pageSize = 100;
+
+        var query = AsNoTracking()
+            .Where(new NotDeletedSpec<CrmLead>());
+
+        // Apply D4/B Row-Level Visibility filter
+        if (visibilityFilter != null)
+        {
+            query = query.Where(visibilityFilter);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(x => x.Status == status.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(x =>
+                (x.Title != null && x.Title.ToLower().Contains(term)) ||
+                (x.FirstName != null && x.FirstName.ToLower().Contains(term)) ||
+                (x.LastName != null && x.LastName.ToLower().Contains(term)) ||
+                (x.CompanyName != null && x.CompanyName.ToLower().Contains(term)) ||
+                (includeEmailInSearch && x.Email != null && x.Email.ToLower().Contains(term)) ||
+                (includePhoneInSearch && x.Phone != null && x.Phone.ToLower().Contains(term)));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<CrmLead?> GetByIdWithTrackingAsync(Guid id, CancellationToken ct = default)
+    {
+        return await _context.Leads
+            .Where(new NotDeletedSpec<CrmLead>())
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
+    }
+
+    public async Task<bool> ExistsByEmailAsync(string email, Guid? excludeId = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return false;
+
+        var normalizedEmail = email.Trim().ToLower();
+        var query = AsNoTracking()
+            .Where(new NotDeletedSpec<CrmLead>())
+            .Where(x => x.Email != null && x.Email.ToLower() == normalizedEmail);
+
+        if (excludeId.HasValue)
+        {
+            query = query.Where(x => x.Id != excludeId.Value);
+        }
+
+        return await query.AnyAsync(ct);
+    }
+}

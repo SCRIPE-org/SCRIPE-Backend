@@ -1,0 +1,55 @@
+using Core.Application.Abstractions;
+using Core.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using CRM.Domain.Entities;
+
+namespace CRM.Infrastructure.Persistence;
+
+/// <summary>
+/// CRM module database context.
+/// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
+/// </summary>
+public abstract class CRMDbContext : BaseDbContext
+{
+    public CRMDbContext(
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null)
+        : base(options, databaseOptions, currentUser)
+    {
+    }
+
+    /// <summary>
+    /// The logical module name used for schema and connection resolution.
+    /// </summary>
+    protected override string? ModuleName => "CRM";
+
+    /// <summary>
+    /// Dedicated schema for the CRM module (always lowercase "crm").
+    /// </summary>
+    protected override string? Schema => "crm";
+
+    /// <summary>
+    /// ADR-011 assigns module provider migrations ownership of the shared Outbox/Inbox entities
+    /// mapped by BaseDbContext. Keep this enabled for every generated module context.
+    /// </summary>
+    protected override bool IncludeOutboxInMigrations => true;
+
+    // Foundation DbSets
+    public DbSet<CrmLead> Leads => Set<CrmLead>();
+    public DbSet<CrmPipeline> Pipelines => Set<CrmPipeline>();
+    public DbSet<CrmPipelineStage> PipelineStages => Set<CrmPipelineStage>();
+    public DbSet<CrmRecordManagerGrant> RecordManagerGrants => Set<CrmRecordManagerGrant>();
+    public DbSet<CrmIdempotencyReceipt> IdempotencyReceipts => Set<CrmIdempotencyReceipt>();
+    public DbSet<CrmPartyOperationCorrelation> PartyCorrelations => Set<CrmPartyOperationCorrelation>();
+    public DbSet<CrmLegacyOrigin> LegacyOrigins => Set<CrmLegacyOrigin>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CRMDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
+        ApplyRowSecurityFilters(modelBuilder);
+    }
+}

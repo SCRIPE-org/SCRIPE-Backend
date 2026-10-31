@@ -1,0 +1,38 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using CRM.Domain.Entities;
+
+namespace CRM.Infrastructure.Persistence.EntityConfigurations;
+
+public class CrmPipelineStageConfiguration : IEntityTypeConfiguration<CrmPipelineStage>
+{
+    public void Configure(EntityTypeBuilder<CrmPipelineStage> builder)
+    {
+        builder.ToTable("crm_pipeline_stages");
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.TenantId).IsRequired();
+        builder.HasIndex(e => e.TenantId);
+        builder.HasIndex(e => new { e.PipelineId, e.StageKey }).IsUnique();
+        builder.HasIndex(e => new { e.PipelineId, e.SortOrder });
+
+        builder.Property(e => e.StageKey)
+            .IsRequired()
+            .HasMaxLength(64);
+
+        builder.Property(e => e.SortOrder)
+            .IsRequired();
+
+        builder.Property(e => e.LabelEn)
+            .IsRequired()
+            .HasMaxLength(120);
+
+        builder.Property(e => e.LabelAr)
+            .HasMaxLength(120);
+
+        builder.Property(e => e.RequiredExitFieldsJson)
+            .HasMaxLength(2000);
+
+        builder.HasQueryFilter(e => !e.IsDeleted);
+    }
+}
