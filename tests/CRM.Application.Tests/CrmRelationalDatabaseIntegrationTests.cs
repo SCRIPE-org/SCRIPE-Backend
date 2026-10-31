@@ -379,4 +379,174 @@ public class CrmRelationalDatabaseIntegrationTests
             persistedRef.CommercialTierCode.Should().Be("TIER_1");
         }
     }
+
+    [Fact]
+    public async Task RealDatabase_CompleteLifecycle_LeadIntake_Qualify_LinkParty_ConvertToOpportunity_AndConcurrency()
+    {
+        if (!CheckDatabaseAvailability()) return;
+
+        var tenantId = Guid.NewGuid();
+        var leadId = Guid.NewGuid();
+        var orgPartyId = Guid.NewGuid();
+        var personPartyId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var initialRowVersion = Guid.NewGuid().ToByteArray();
+
+        // Step 1: Create Lead with Status = New
+        using (var context = CreateContext(tenantId))
+        {
+            await context.Database.MigrateAsync();
+
+            var lead = new CrmLead
+            {
+                Id = leadId,
+                TenantId = tenantId,
+                Title = "Elite Academy Expansion Agreement",
+                CompanyName = "Jeddah Athletic FC",
+                FirstName = "Sami",
+                LastName = "Al-Jaber",
+                Email = "sami@jeddahathletic.example",
+                Status = LeadStatus.New,
+                EstimatedValue = 500000m,
+                Currency = "SAR",
+                RowVersion = initialRowVersion
+            };
+
+            await context.Leads.AddAsync(lead);
+            await context.SaveChangesAsync();
+        }
+
+        // Step 2: Qualify Lead
+        byte[] qualifiedRowVersion;
+        using (var context = CreateContext(tenantId))
+        {
+            var lead = await context.Leads.FindAsync(leadId);
+            lead.Should().NotBeNull();
+            lead!.Status.Should().Be(LeadStatus.New);
+
+            lead.Qualify(notes: "Commercial fit confirmed with club board");
+            qualifiedRowVersion = Guid.NewGuid().ToByteArray();
+            lead.RowVersion = qualifiedRowVersion;
+
+            await context.SaveChangesAsync();
+        }
+
+        // Step 3: Link Organization and Person Parties
+        byte[] linkedRowVersion;
+        using (var context = CreateContext(tenantId))
+        {
+            var lead = await context.Leads.FindAsync(leadId);
+            lead.Should().NotBeNull();
+            lead!.Status.Should().Be(LeadStatus.Qualified);
+            lead.QualificationDecision.Should().Be(QualificationDecision.Qualified);
+
+            lead.LinkParty(orgPartyId, personPartyId, accountId);
+            linkedRowVersion = Guid.NewGuid().ToByteArray();
+            lead.RowVersion = linkedRowVersion;
+
+            await context.SaveChangesAsync();
+        }
+
+        // Step 4: Convert Lead to Opportunity and persist Opportunity + StageHistory
+        using (var context = CreateContext(tenantId))
+        {
+            var lead = await context.Leads.FindAsync(leadId);
+            lead.Should().NotBeNull();
+            lead!.OrganizationPartyId.Should().Be(orgPartyId);
+            lead.PersonPartyId.Should().Be(personPartyId);
+            lead.AccountId.Should().Be(accountId);
+
+            lead.Convert(oppId, accountId, personPartyId);
+            lead.RowVersion = Guid.NewGuid().ToByteArray();
+
+            var opp = new CrmOpportunity
+            {
+                Id = oppId,
+                TenantId = tenantId,
+                Title = lead.Title ?? "Elite Academy Expansion Agreement",
+                LeadId = leadId,
+                PartyId = orgPartyId,
+                PipelineId = Guid.NewGuid(),
+                StageId = Guid.NewGuid(),
+                StageKey = "default.qualification",
+                StageLabelEnSnapshot = "Qualification",
+                PipelineVersionSnapshot = 1,
+                OwnerUserId = Guid.NewGuid(),
+                DealKind = DealKind.Expansion,
+                EstimatedAmount = lead.EstimatedValue ?? 500000m,
+                CurrencyCode = "SAR",
+                Status = OpportunityStatus.Open,
+                RowVersion = Guid.NewGuid().ToByteArray()
+            };
+
+            var history = new CrmOpportunityStageHistory
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                OpportunityId = oppId,
+                PipelineId = opp.PipelineId,
+                PipelineVersion = 1,
+                ToStageKey = "default.qualification",
+                ToStageLabelEnSnapshot = "Qualification",
+                FromStatus = OpportunityStatus.Open,
+                ToStatus = OpportunityStatus.Open,
+                TransitionKind = OpportunityStageTransitionKind.Created,
+                ActorUserId = opp.OwnerUserId ?? Guid.NewGuid(),
+                OccurredAtUtc = DateTime.UtcNow
+            };
+
+            await context.Opportunities.AddAsync(opp);
+            await context.OpportunityStageHistory.AddAsync(history);
+            await context.SaveChangesAsync();
+        }
+
+        // Step 5: In fresh isolated DbContext, verify all relationships
+        using (var readContext = CreateContext(tenantId))
+        {
+            var convertedLead = await readContext.Leads.FindAsync(leadId);
+            convertedLead.Should().NotBeNull();
+            convertedLead!.Status.Should().Be(LeadStatus.Converted);
+            convertedLead.QualificationDecision.Should().Be(QualificationDecision.Qualified);
+            convertedLead.OrganizationPartyId.Should().Be(orgPartyId);
+            convertedLead.PersonPartyId.Should().Be(personPartyId);
+            convertedLead.AccountId.Should().Be(accountId);
+            convertedLead.ConvertedAccountId.Should().Be(accountId);
+            convertedLead.ConvertedOpportunityId.Should().Be(oppId);
+
+            var createdOpp = await readContext.Opportunities.FindAsync(oppId);
+            createdOpp.Should().NotBeNull();
+            createdOpp!.LeadId.Should().Be(leadId);
+            createdOpp.PartyId.Should().Be(orgPartyId);
+            createdOpp.DealKind.Should().Be(DealKind.Expansion);
+            createdOpp.StageKey.Should().Be("default.qualification");
+            createdOpp.Status.Should().Be(OpportunityStatus.Open);
+
+            var histories = await readContext.OpportunityStageHistory
+                .Where(h => h.OpportunityId == oppId)
+                .ToListAsync();
+            histories.Should().HaveCount(1);
+            histories[0].ToStageKey.Should().Be("default.qualification");
+            histories[0].TransitionKind.Should().Be(OpportunityStageTransitionKind.Created);
+
+            // Step 6: Verify duplicate conversion attempt fails
+            var duplicateAction = () => convertedLead.Convert(Guid.NewGuid());
+            duplicateAction.Should().Throw<InvalidOperationException>()
+                .WithMessage("*terminal*");
+        }
+
+        // Step 7: Verify optimistic concurrency conflict on stale RowVersion
+        using (var contextStale = CreateContext(tenantId))
+        {
+            var staleLead = await contextStale.Leads.FindAsync(leadId);
+            staleLead.Should().NotBeNull();
+
+            // Set original concurrency token to the initial row version (stale)
+            contextStale.Entry(staleLead!).Property(e => e.RowVersion).OriginalValue = initialRowVersion;
+            staleLead!.Notes = "Concurrent conflicting update attempt";
+
+            var act = async () => await contextStale.SaveChangesAsync();
+            await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
+        }
+    }
 }

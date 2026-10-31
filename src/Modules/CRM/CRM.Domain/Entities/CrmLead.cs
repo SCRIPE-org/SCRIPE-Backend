@@ -267,9 +267,9 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
 
     public void Convert(Guid opportunityId, Guid? accountId = null, Guid? contactId = null)
     {
-        if (Status == LeadStatus.Disqualified)
+        if (IsTerminal)
         {
-            throw new InvalidOperationException("Cannot convert a disqualified lead.");
+            throw new InvalidOperationException($"Cannot convert lead in terminal state {Status}.");
         }
         Status = LeadStatus.Converted;
         ConvertedOpportunityId = opportunityId;
