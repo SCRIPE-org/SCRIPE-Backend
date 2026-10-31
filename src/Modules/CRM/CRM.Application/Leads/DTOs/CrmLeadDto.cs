@@ -45,7 +45,11 @@ public sealed record CrmLeadDto(
     DateTime ReceivedAtUtc,
     string RowVersion,
     IReadOnlyList<string> MaskedFieldKeys,
-    bool IsReplay = false
+    bool IsReplay = false,
+    string? OrganizationPartyId = null,
+    string? PersonPartyId = null,
+    string? AccountId = null,
+    QualificationDecision? QualificationDecision = null
 );
 
 /// <summary>
@@ -107,5 +111,41 @@ public sealed record AssignLeadOwnerRequestDto(
     string OwnerUserId,
     string? OwnerTeamId = null,
     string? AssignmentReason = null,
+    string ExpectedRowVersion = ""
+);
+
+/// <summary>
+/// Request payload for qualifying or disqualifying a CRM Lead.
+/// </summary>
+public sealed record QualifyLeadRequestDto(
+    QualificationDecision Decision,
+    string? DisqualificationReasonCode = null,
+    string? DisqualificationReason = null,
+    string? QualificationNotes = null,
+    string ExpectedRowVersion = ""
+);
+
+/// <summary>
+/// Request payload for linking a PartyKernel Party to a CRM Lead.
+/// </summary>
+public sealed record LinkPartyToLeadRequestDto(
+    string? OrganizationPartyId = null,
+    string? PersonPartyId = null,
+    string? AccountId = null,
+    bool CreateMissingParties = true,
+    string ExpectedRowVersion = ""
+);
+
+/// <summary>
+/// Request payload for converting a qualified CRM Lead into an Opportunity.
+/// </summary>
+public sealed record ConvertLeadRequestDto(
+    string OpportunityTitle,
+    decimal EstimatedAmount,
+    string CurrencyCode = "SAR",
+    string? TargetStageKey = null,
+    DateTime? TargetCloseDate = null,
+    DealKind DealKind = DealKind.NewBusiness,
+    string? DirectCreateRationale = null,
     string ExpectedRowVersion = ""
 );

@@ -53,6 +53,8 @@ public static class CrmLeadDtoMapper
         var encryptedConvertedAccountId = lead.ConvertedAccountId.HasValue ? idEncryption.Encrypt(lead.ConvertedAccountId.Value) : null;
         var encryptedConvertedContactId = lead.ConvertedContactId.HasValue ? idEncryption.Encrypt(lead.ConvertedContactId.Value) : null;
         var encryptedConvertedOpportunityId = lead.ConvertedOpportunityId.HasValue ? idEncryption.Encrypt(lead.ConvertedOpportunityId.Value) : null;
+        var encryptedOrganizationPartyId = lead.OrganizationPartyId.HasValue ? idEncryption.Encrypt(lead.OrganizationPartyId.Value) : null;
+        var encryptedPersonPartyId = lead.PersonPartyId.HasValue ? idEncryption.Encrypt(lead.PersonPartyId.Value) : null;
 
         var rowVersionBase64 = lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
 
@@ -96,7 +98,11 @@ public static class CrmLeadDtoMapper
             ReceivedAtUtc: lead.CreatedAt,
             RowVersion: rowVersionBase64,
             MaskedFieldKeys: maskedFieldKeys,
-            IsReplay: isReplay
+            IsReplay: isReplay,
+            OrganizationPartyId: encryptedOrganizationPartyId,
+            PersonPartyId: encryptedPersonPartyId,
+            AccountId: encryptedConvertedAccountId,
+            QualificationDecision: lead.QualificationDecision
         );
     }
 }

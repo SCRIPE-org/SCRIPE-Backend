@@ -1,0 +1,44 @@
+using CRM.Domain.Enums;
+
+namespace CRM.Application.Opportunities.DTOs;
+
+/// <summary>
+/// Data transfer object for CRM Opportunity records with encrypted wire IDs and Base64 RowVersion.
+/// </summary>
+public sealed record CrmOpportunityDto(
+    string Id,
+    string Title,
+    string? LeadId,
+    string? AccountId,
+    string? PartyId,
+    string PipelineId,
+    string StageId,
+    string StageKey,
+    string StageLabelEnSnapshot,
+    string? StageLabelArSnapshot,
+    int PipelineVersionSnapshot,
+    string? LastActiveStageKey,
+    string? OwnerUserId,
+    string? OwnerTeamId,
+    DealKind DealKind,
+    HqOutcomeKind? HqOutcomeKind,
+    string? TargetExistingTenantId,
+    decimal EstimatedAmount,
+    string CurrencyCode,
+    DateTime? TargetCloseDate,
+    OpportunityStatus Status,
+    string StatusName,
+    string? LossReasonCode,
+    string? CompetitorName,
+    string? CloseNotes,
+    string? ApprovalEvidenceRef,
+    DateTime? ClosedAtUtc,
+    string? ClosedByUserId,
+    string? DirectCreateSource,
+    string? DirectCreateRationale,
+    string? ExitChecklistJson,
+    DateTime CreatedAt,
+    string RowVersion,
+    IReadOnlyList<string> MaskedFieldKeys,
+    bool IsReplay = false
+);
