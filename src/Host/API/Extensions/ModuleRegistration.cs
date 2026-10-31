@@ -21,6 +21,7 @@ using Analytics.Infrastructure;
 using Venue.Infrastructure;
 using CatalogPricing.Infrastructure;
 using Finance.Infrastructure;
+using CRM.Infrastructure;
 
 namespace API.Extensions;
 
@@ -74,6 +75,7 @@ public static class ModuleRegistration
         var mediaActive = isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase);
         var financeActive = isMonolith || moduleName.Equals("Finance", StringComparison.OrdinalIgnoreCase);
         var catalogPricingActive = isMonolith || moduleName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase);
+        var crmActive = isMonolith || moduleName.Equals("CRM", StringComparison.OrdinalIgnoreCase);
 
         if (identityActive != customFieldsActive)
         {
@@ -140,6 +142,14 @@ public static class ModuleRegistration
                 "FATAL: Finance module is active but Venue is not. " +
                 "FinanceOperationalScopeGuard requires Venue's IFacilityResourceProfileReader. " +
                 $"Add \"Venue\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
+
+        if (crmActive && !partyKernelActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: CRM module is active but PartyKernel is not. " +
+                "CRM requires PartyKernel services for party reference and synchronization fail-closed. " +
+                $"Add \"PartyKernel\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
         if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
@@ -243,6 +253,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Finance.Application.DependencyInjection));
             builder.Services.AddFinanceModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("CRM", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(CRM.Application.DependencyInjection));
+            builder.Services.AddCRMModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

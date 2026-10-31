@@ -73,6 +73,8 @@
     <ProjectReference Include="..\..\Modules\CatalogPricing\CatalogPricing.Application\CatalogPricing.Application.csproj" />
       <ProjectReference Include="..\..\Modules\Finance\Finance.Infrastructure\Finance.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Finance\Finance.Application\Finance.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\CRM\CRM.Infrastructure\CRM.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\CRM\CRM.Application\CRM.Application.csproj" />
   </ItemGroup>
 
 </Project>
