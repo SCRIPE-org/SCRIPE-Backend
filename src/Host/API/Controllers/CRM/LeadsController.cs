@@ -307,7 +307,7 @@ public class LeadsController : ControllerBase
     /// Converts a qualified CRM Lead into an Opportunity and optional Account.
     /// </summary>
     [HttpPost("{id}/convert")]
-    [PermissionRequired("crm.leads.convert")]
+    [PermissionRequired("crm.leads.qualify")]
     public async Task<IActionResult> ConvertLead(
         string id,
         [FromBody] ConvertLeadRequestDto request,
