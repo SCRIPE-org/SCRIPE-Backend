@@ -185,6 +185,8 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
                 SlotPolicy = slotPolicy,
                 PublicationStatus = PublicationStatus.Draft,
                 IsActive = true,
+                ImageUrl = request.ImageUrl,
+                PhotoMetadata = request.PhotoMetadata,
             };
 
             await _repository.AddAsync(entity, ct);
