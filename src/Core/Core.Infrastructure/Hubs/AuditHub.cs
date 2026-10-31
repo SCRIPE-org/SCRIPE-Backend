@@ -19,16 +19,22 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     private readonly ILogger<AuditHub> _logger;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IAuditHubSubscriptionRegistry _subscriptions;
+    private readonly IScopeGrantResolver? _scopeGrantResolver;
 
     public AuditHub(
         ILogger<AuditHub> logger,
         ICurrentUser currentUser,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        IAuditHubSubscriptionRegistry subscriptions,
+        IScopeGrantResolver? scopeGrantResolver = null
     )
     {
         _logger = logger;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _subscriptions = subscriptions;
+        _scopeGrantResolver = scopeGrantResolver;
     }
 
     /// <summary>
@@ -38,9 +44,20 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     public async Task JoinTenantGroup(string tenantId)
     {
         var parsedTenantId = ParseTenantId(tenantId);
+        var adminId = RequireAdminId();
+        var revision = _subscriptions.CaptureAuthorizationRevision(adminId);
+        var activeGrant = _scopeGrantResolver is null
+            ? null
+            : await _scopeGrantResolver.GetActiveGrantAsync(adminId, "audit.view", Context.ConnectionAborted);
         await EnsureTenantAuditAccessAsync(parsedTenantId);
 
-        await Groups.AddToGroupAsync(Context.ConnectionId, HubGroupNames.ForTenant(parsedTenantId));
+        var groupName = HubGroupNames.ForTenant(parsedTenantId);
+        if (!await _subscriptions.TryAddAuthorizedSubscriptionAsync(
+            adminId, Context.ConnectionId, groupName, revision, activeGrant?.ExpiresAt, Context.ConnectionAborted))
+        {
+            throw new HubException("Your audit access changed. Reconnect and try again.");
+        }
+
         LogClientJoinedTenant(_logger, Context.ConnectionId, parsedTenantId.ToString());
     }
 
@@ -51,9 +68,11 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     public async Task LeaveTenantGroup(string tenantId)
     {
         var parsedTenantId = ParseTenantId(tenantId);
+        RequireAdminId();
         await EnsureTenantAuditAccessAsync(parsedTenantId);
 
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, HubGroupNames.ForTenant(parsedTenantId));
+        var groupName = HubGroupNames.ForTenant(parsedTenantId);
+        await _subscriptions.RemoveSubscriptionAsync(Context.ConnectionId, groupName, Context.ConnectionAborted);
         LogClientLeftTenant(_logger, Context.ConnectionId, parsedTenantId.ToString());
     }
 
@@ -63,8 +82,15 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     [PlatformAdminOnly]
     public async Task JoinGlobalGroup()
     {
+        var adminId = RequireAdminId();
+        var revision = _subscriptions.CaptureAuthorizationRevision(adminId);
         EnsureGlobalAuditAccess();
-        await Groups.AddToGroupAsync(Context.ConnectionId, HubGroupNames.Global);
+        if (!await _subscriptions.TryAddAuthorizedSubscriptionAsync(
+            adminId, Context.ConnectionId, HubGroupNames.Global, revision, ct: Context.ConnectionAborted))
+        {
+            throw new HubException("Your audit access changed. Reconnect and try again.");
+        }
+
         LogClientJoinedGlobal(_logger, Context.ConnectionId);
     }
 
@@ -74,8 +100,10 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     [PlatformAdminOnly]
     public async Task LeaveGlobalGroup()
     {
+        RequireAdminId();
         EnsureGlobalAuditAccess();
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, HubGroupNames.Global);
+        await _subscriptions.RemoveSubscriptionAsync(
+            Context.ConnectionId, HubGroupNames.Global, Context.ConnectionAborted);
         LogClientLeftGlobal(_logger, Context.ConnectionId);
     }
 
@@ -87,8 +115,19 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        await _subscriptions.RemoveConnectionAsync(Context.ConnectionId);
         LogClientDisconnected(_logger, Context.ConnectionId, exception?.Message ?? "clean");
         await base.OnDisconnectedAsync(exception);
+    }
+
+    private Guid RequireAdminId()
+    {
+        if (!_currentUser.IsAdmin || _currentUser.Id is not Guid adminId || adminId == Guid.Empty)
+        {
+            throw new HubException("Only authenticated administrators can access audit events.");
+        }
+
+        return adminId;
     }
 
     private async Task EnsureTenantAuditAccessAsync(Guid tenantId)
@@ -102,7 +141,12 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
             "audit.view",
             Context.ConnectionAborted
         );
-        if (accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId))
+        // Permission scope and the established tenant-access policy are separate
+        // gates. A null list represents an unrestricted permission scope, but it
+        // does not grant tenant access by itself.
+        var hasPermissionScope = accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId);
+        var hasTenantAccess = _currentUser.CanAccessTenant(tenantId);
+        if (hasPermissionScope && hasTenantAccess)
         {
             return;
         }
