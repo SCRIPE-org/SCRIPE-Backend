@@ -55,6 +55,10 @@ public static class DependencyInjection
         services.AddScoped<ICrmRecordVisibilityPolicy, CrmRecordVisibilityPolicy>();
         services.AddScoped<ICrmIdempotencyStore, CrmIdempotencyStore>();
 
+        // Safe fallback for CRM Party seam in isolated unit testing
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmPartyReadService, FallbackCrmPartyService>(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmPartyWriteFacade, FallbackCrmPartyService>(services);
+
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CRMSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>

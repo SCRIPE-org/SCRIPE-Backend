@@ -88,6 +88,10 @@ public static class DependencyInjection
         services.AddScoped<IPartyRelationshipRepository, PartyRelationshipRepository>();
         services.AddScoped<IMergeCandidateRepository, MergeCandidateRepository>();
 
+        // CRM Party Seam (SCRIPE-732)
+        services.AddScoped<Core.Application.Abstractions.Crm.ICrmPartyReadService, CrmPartyReadService>();
+        services.AddScoped<Core.Application.Abstractions.Crm.ICrmPartyWriteFacade, CrmPartyWriteFacade>();
+
         return services;
     }
 }
