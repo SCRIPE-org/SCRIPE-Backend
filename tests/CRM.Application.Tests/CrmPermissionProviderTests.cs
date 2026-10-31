@@ -9,13 +9,13 @@ public class CrmPermissionProviderTests
     private readonly CRMPermissionProvider _provider = new();
 
     [Fact]
-    public void GetPermissions_ShouldReturnExactly32Definitions()
+    public void GetPermissions_ShouldReturnExpectedDefinitions()
     {
         // Act
         var permissions = _provider.GetPermissions();
 
         // Assert
-        permissions.Should().HaveCount(32);
+        permissions.Should().HaveCount(33);
     }
 
     [Fact]
@@ -70,6 +70,7 @@ public class CrmPermissionProviderTests
         codes.Should().Contain("crm.leads.create");
         codes.Should().Contain("crm.leads.update");
         codes.Should().Contain("crm.leads.qualify");
+        codes.Should().Contain("crm.leads.convert");
 
         // Account operations
         codes.Should().Contain("crm.accounts.read");

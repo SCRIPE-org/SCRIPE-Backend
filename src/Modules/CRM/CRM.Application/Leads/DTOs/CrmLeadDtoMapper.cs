@@ -50,6 +50,8 @@ public static class CrmLeadDtoMapper
         var encryptedOwnerTeamId = lead.OwnerTeamId.HasValue ? idEncryption.Encrypt(lead.OwnerTeamId.Value) : null;
         var encryptedVerifiedPartyId = lead.VerifiedPartyId.HasValue ? idEncryption.Encrypt(lead.VerifiedPartyId.Value) : null;
         var encryptedQualifiedByUserId = lead.QualifiedByUserId.HasValue ? idEncryption.Encrypt(lead.QualifiedByUserId.Value) : null;
+        var effectiveAccountId = lead.AccountId ?? lead.ConvertedAccountId;
+        var encryptedAccountId = effectiveAccountId.HasValue ? idEncryption.Encrypt(effectiveAccountId.Value) : null;
         var encryptedConvertedAccountId = lead.ConvertedAccountId.HasValue ? idEncryption.Encrypt(lead.ConvertedAccountId.Value) : null;
         var encryptedConvertedContactId = lead.ConvertedContactId.HasValue ? idEncryption.Encrypt(lead.ConvertedContactId.Value) : null;
         var encryptedConvertedOpportunityId = lead.ConvertedOpportunityId.HasValue ? idEncryption.Encrypt(lead.ConvertedOpportunityId.Value) : null;
@@ -101,7 +103,7 @@ public static class CrmLeadDtoMapper
             IsReplay: isReplay,
             OrganizationPartyId: encryptedOrganizationPartyId,
             PersonPartyId: encryptedPersonPartyId,
-            AccountId: encryptedConvertedAccountId,
+            AccountId: encryptedAccountId,
             QualificationDecision: lead.QualificationDecision
         );
     }

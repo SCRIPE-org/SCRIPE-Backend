@@ -243,7 +243,7 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
     {
         if (IsTerminal)
         {
-            throw new InvalidOperationException($"Cannot qualify lead in terminal state {Status}.");
+            throw new InvalidOperationException($"Cannot disqualify lead in terminal state {Status}.");
         }
         Status = LeadStatus.Disqualified;
         QualificationDecision = Enums.QualificationDecision.Disqualified;
