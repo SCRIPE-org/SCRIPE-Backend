@@ -577,7 +577,20 @@ public class LeadQualificationAndConversionTests
             RowVersion = Guid.NewGuid().ToByteArray()
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(_ => new CrmLead
+            {
+                Id = leadId,
+                TenantId = _tenantId,
+                Title = "Partial Failure Recovery Deal",
+                SubmissionCompanyName = "Al-Hilal Training Academy",
+                SubmissionContactName = "Nasser Al-Dawsari",
+                Email = "nasser@alhilal.example",
+                Phone = "+966555987654",
+                Status = LeadStatus.Working,
+                RowVersion = Guid.NewGuid().ToByteArray()
+            });
+
         _partyWriteFacade.EnsureOrganizationPartyAsync("Al-Hilal Training Academy", null, Arg.Any<CancellationToken>())
             .Returns(orgPartyId);
         _partyWriteFacade.EnsurePersonPartyAsync("Nasser Al-Dawsari", null, Arg.Any<CancellationToken>())
@@ -614,32 +627,38 @@ public class LeadQualificationAndConversionTests
         await attempt1.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*Simulated transient database exception*");
 
+        // Clear mock calls to isolate and strictly verify what attempt 2 creates during retry
+        _accountPartyRefRepository.ClearReceivedCalls();
+        _contactPartyRefRepository.ClearReceivedCalls();
+        _correlationRepository.ClearReceivedCalls();
+        _idempotencyStore.ClearReceivedCalls();
+
         // Act 2: Retry with the same Idempotency-Key
         var result2 = await handler.Handle(command, CancellationToken.None);
 
         // Assert
         result2.IsSuccess.Should().BeTrue();
-        lead.OrganizationPartyId.Should().Be(orgPartyId);
-        lead.PersonPartyId.Should().Be(personPartyId);
+        result2.Value.OrganizationPartyId.Should().Be("enc_" + orgPartyId.ToString("N"));
+        result2.Value.PersonPartyId.Should().Be("enc_" + personPartyId.ToString("N"));
 
-        // Verify that on retry, CrmAccountPartyRef and CrmContactPartyRef are added
-        await _accountPartyRefRepository.Received().AddAsync(
+        // Verify that attempt 2 retry recovery creates CrmAccountPartyRef and CrmContactPartyRef
+        await _accountPartyRefRepository.Received(1).AddAsync(
             Arg.Is<CrmAccountPartyRef>(a => a.PartyId == orgPartyId && a.TenantId == _tenantId),
             Arg.Any<CancellationToken>());
 
-        await _contactPartyRefRepository.Received().AddAsync(
+        await _contactPartyRefRepository.Received(1).AddAsync(
             Arg.Is<CrmContactPartyRef>(c => c.PersonPartyId == personPartyId && c.TenantId == _tenantId),
             Arg.Any<CancellationToken>());
 
-        // Verify CrmPartyOperationCorrelation rows were created for both parties
-        await _correlationRepository.Received().AddAsync(
+        // Verify attempt 2 retry recovery creates CrmPartyOperationCorrelation rows for both parties
+        await _correlationRepository.Received(1).AddAsync(
             Arg.Is<CrmPartyOperationCorrelation>(c =>
                 c.CrmEntityId == leadId &&
                 c.PartyId == orgPartyId &&
                 c.CorrelationKind == "OrganizationPartyLink"),
             Arg.Any<CancellationToken>());
 
-        await _correlationRepository.Received().AddAsync(
+        await _correlationRepository.Received(1).AddAsync(
             Arg.Is<CrmPartyOperationCorrelation>(c =>
                 c.CrmEntityId == leadId &&
                 c.PartyId == personPartyId &&
@@ -647,13 +666,13 @@ public class LeadQualificationAndConversionTests
             Arg.Any<CancellationToken>());
 
         // Verify receipt was stored on successful recovery
-        _idempotencyStore.Received().AddReceipt(
+        _idempotencyStore.Received(1).AddReceipt(
             Arg.Is<CrmIdempotencyReceipt>(r =>
                 r.OperationKey == "crm.leads.link-party" &&
                 r.TargetEntityId == leadId &&
                 r.StatusCode == 200));
 
-        // SaveChangesAsync was invoked twice (1 failed, 1 succeeded)
+        // SaveChangesAsync was invoked twice total (attempt 1 failed, attempt 2 succeeded)
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -732,6 +751,13 @@ public class LeadQualificationAndConversionTests
                 h.ToStageKey == "default.qualification" &&
                 h.TransitionKind == OpportunityStageTransitionKind.Created &&
                 h.ActorUserId == _userId));
+
+        await _correlationRepository.Received(1).AddAsync(
+            Arg.Is<CrmPartyOperationCorrelation>(c =>
+                c.CrmEntityType == "crm.opportunity" &&
+                c.PartyId == orgPartyId &&
+                c.CorrelationKind == "OpportunityPartyLink"),
+            Arg.Any<CancellationToken>());
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
