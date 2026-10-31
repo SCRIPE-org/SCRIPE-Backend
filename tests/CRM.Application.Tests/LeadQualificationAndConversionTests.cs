@@ -676,6 +676,45 @@ public class LeadQualificationAndConversionTests
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(LeadStatus.Converted)]
+    [InlineData(LeadStatus.Disqualified)]
+    public async Task LinkPartyToLead_WhenLeadAlreadyTerminal_ShouldReturnConflict(LeadStatus terminalStatus)
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Terminal Lead Cannot Link Party",
+            Status = terminalStatus,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = CreateLinkHandler();
+        var command = new LinkPartyToLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OrganizationPartyId: null,
+            PersonPartyId: null,
+            AccountId: null,
+            CreateMissingParties: true,
+            ExpectedRowVersion: "",
+            IdempotencyKey: "idem_link_terminal");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_LEAD_ALREADY_TERMINAL");
+        result.Error.Type.Should().Be(ErrorType.Conflict);
+        await _accountPartyRefRepository.DidNotReceive().AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     #endregion
 
     #region 3. Conversion to Opportunity Tests (SCRIPE-734)
@@ -963,6 +1002,170 @@ public class LeadQualificationAndConversionTests
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         await _opportunityRepository.DidNotReceive().AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConvertLeadToOpportunity_WhenRowVersionMismatch_ShouldReturnConcurrencyConflict()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var currentBytes = Guid.NewGuid().ToByteArray();
+        var staleBytes = Guid.NewGuid().ToByteArray();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Concurrent Conversion Conflict Lead",
+            Status = LeadStatus.Qualified,
+            RowVersion = currentBytes
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = CreateConvertHandler();
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OpportunityTitle: "Conflicting Opportunity",
+            EstimatedAmount: 100000m,
+            CurrencyCode: "SAR",
+            TargetStageKey: "default.discovery",
+            TargetCloseDate: null,
+            DealKind: DealKind.NewBusiness,
+            DirectCreateRationale: null,
+            ExpectedRowVersion: Convert.ToBase64String(staleBytes),
+            IdempotencyKey: "idem_convert_conflict");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_CONCURRENCY_CONFLICT");
+        result.Error.Type.Should().Be(ErrorType.Conflict);
+        await _opportunityRepository.DidNotReceive().AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConvertLeadToOpportunity_WhenUserIsSystemProtectedAdmin_EvenWithoutExplicitPermission_ShouldSucceed()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var orgPartyId = Guid.NewGuid();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Admin Override Conversion Lead",
+            Status = LeadStatus.Qualified,
+            OrganizationPartyId = orgPartyId,
+            VerifiedPartyId = orgPartyId,
+            EstimatedValue = 100000m,
+            Currency = "SAR",
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.HasPermission("crm.opportunities.create").Returns(false);
+
+        var handler = CreateConvertHandler();
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OpportunityTitle: "Admin Created Opportunity",
+            EstimatedAmount: 100000m,
+            CurrencyCode: "SAR",
+            TargetStageKey: "default.discovery",
+            TargetCloseDate: null,
+            DealKind: DealKind.NewBusiness,
+            DirectCreateRationale: "System Admin direct provisioning",
+            ExpectedRowVersion: "",
+            IdempotencyKey: "idem_convert_admin_override");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.Lead.Status.Should().Be(LeadStatus.Converted);
+        result.Value.Opportunity.Should().NotBeNull();
+        result.Value.Opportunity.Title.Should().Be("Admin Created Opportunity");
+        await _opportunityRepository.Received(1).AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConvertLeadToOpportunity_WithArabicScriptAndUnicodeFields_ShouldPreserveUtf8IntegrityAndCorrelate()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var orgPartyId = Guid.NewGuid();
+        const string arabicTitle = "مشروع تطوير مرافق أكاديمية الهلال";
+        const string arabicCompany = "شركة نادي الهلال الاستثمارية";
+
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "شراكة استراتيجية لتطوير الأكاديمية",
+            CompanyName = arabicCompany,
+            Status = LeadStatus.Qualified,
+            OrganizationPartyId = orgPartyId,
+            VerifiedPartyId = orgPartyId,
+            EstimatedValue = 1500000m,
+            Currency = "SAR",
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.HasPermission("crm.opportunities.create").Returns(true);
+
+        var handler = CreateConvertHandler();
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OpportunityTitle: arabicTitle,
+            EstimatedAmount: 1500000m,
+            CurrencyCode: "SAR",
+            TargetStageKey: "default.discovery",
+            TargetCloseDate: DateTime.UtcNow.AddMonths(3),
+            DealKind: DealKind.Expansion,
+            DirectCreateRationale: "تأكيد التوافق مع الخطة الاستراتيجية للقطاع التجاري",
+            ExpectedRowVersion: "",
+            IdempotencyKey: "idem_convert_arabic_utf8");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.Opportunity.Title.Should().Be(arabicTitle);
+        result.Value.Lead.Status.Should().Be(LeadStatus.Converted);
+
+        await _opportunityRepository.Received(1).AddAsync(
+            Arg.Is<CrmOpportunity>(o =>
+                o.Title == arabicTitle &&
+                o.EstimatedAmount == 1500000m &&
+                o.PartyId == orgPartyId &&
+                o.DirectCreateRationale == "تأكيد التوافق مع الخطة الاستراتيجية للقطاع التجاري"),
+            Arg.Any<CancellationToken>());
+
+        await _correlationRepository.Received(1).AddAsync(
+            Arg.Is<CrmPartyOperationCorrelation>(c =>
+                c.CrmEntityType == "crm.opportunity" &&
+                c.PartyId == orgPartyId &&
+                c.CorrelationKind == "OpportunityPartyLink"),
+            Arg.Any<CancellationToken>());
+
+        _idempotencyStore.Received(1).AddReceipt(
+            Arg.Is<CrmIdempotencyReceipt>(r =>
+                r.OperationKey == "crm.leads.convert" &&
+                r.TargetEntityId == leadId &&
+                r.StatusCode == 200));
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     #endregion

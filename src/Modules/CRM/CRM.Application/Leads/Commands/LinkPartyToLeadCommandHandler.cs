@@ -147,6 +147,11 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
             return Error.NotFound("NotFound", "Lead was not found.");
         }
 
+        if (lead.IsTerminal)
+        {
+            return Error.Conflict("CRM_LEAD_ALREADY_TERMINAL", $"Cannot link parties to a lead in terminal state {lead.Status}.");
+        }
+
         // Optimistic concurrency check
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && lead.RowVersion != null)
         {

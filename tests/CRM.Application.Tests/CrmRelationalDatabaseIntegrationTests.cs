@@ -529,9 +529,13 @@ public class CrmRelationalDatabaseIntegrationTests
             histories[0].ToStageKey.Should().Be("default.qualification");
             histories[0].TransitionKind.Should().Be(OpportunityStageTransitionKind.Created);
 
-            // Step 6: Verify duplicate conversion attempt fails
+            // Step 6: Verify duplicate conversion attempt and post-conversion party linking fail on terminal state
             var duplicateAction = () => convertedLead.Convert(Guid.NewGuid());
             duplicateAction.Should().Throw<InvalidOperationException>()
+                .WithMessage("*terminal*");
+
+            var terminalLinkAction = () => convertedLead.LinkParty(Guid.NewGuid(), null);
+            terminalLinkAction.Should().Throw<InvalidOperationException>()
                 .WithMessage("*terminal*");
         }
 

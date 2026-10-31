@@ -255,6 +255,10 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
 
     public void LinkParty(Guid? organizationPartyId, Guid? personPartyId, Guid? accountId = null)
     {
+        if (IsTerminal)
+        {
+            throw new InvalidOperationException($"Cannot link party to lead in terminal state {Status}.");
+        }
         OrganizationPartyId = organizationPartyId;
         PersonPartyId = personPartyId;
         if (accountId.HasValue)
