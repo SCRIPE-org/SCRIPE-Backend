@@ -29,9 +29,13 @@ public sealed class UpdateVenueProfileCommandHandlerTests
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
         // Arrange
-        var command = new UpdateVenueProfileCommand("encrypted-id", "MAIN", "Updated Name", "Updated Description", true);
+        var token = Guid.NewGuid().ToByteArray();
+        var command = new UpdateVenueProfileCommand("encrypted-id", "MAIN", "Updated Name", "Updated Description", true)
+        {
+            RowVersion = token
+        };
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "OLD" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "OLD", RowVersion = token };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -54,9 +58,13 @@ public sealed class UpdateVenueProfileCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnConflict_WhenCodeAlreadyExists()
     {
-        var command = new UpdateVenueProfileCommand("encrypted-id", "DUP", "Updated Name", "Updated Description", true);
+        var token = Guid.NewGuid().ToByteArray();
+        var command = new UpdateVenueProfileCommand("encrypted-id", "DUP", "Updated Name", "Updated Description", true)
+        {
+            RowVersion = token
+        };
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "OLD" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "OLD", RowVersion = token };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -112,9 +120,13 @@ public sealed class UpdateVenueProfileCommandHandlerTests
     public async Task Handle_ShouldReturnConflict_WhenNameAlreadyExists()
     {
         // Arrange
-        var command = new UpdateVenueProfileCommand("encrypted-id", "MAIN", "Duplicate Name", "Updated Description", true);
+        var token = Guid.NewGuid().ToByteArray();
+        var command = new UpdateVenueProfileCommand("encrypted-id", "MAIN", "Duplicate Name", "Updated Description", true)
+        {
+            RowVersion = token
+        };
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "MAIN" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "MAIN", RowVersion = token };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);

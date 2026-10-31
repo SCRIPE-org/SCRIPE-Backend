@@ -80,12 +80,15 @@ public sealed class UpdateVenueProfileFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private Task<Result> RunThroughBehavior(UpdateVenueProfileCommand command) =>
-        _behavior.Handle(
+    private Task<Result> RunThroughBehavior(UpdateVenueProfileCommand command)
+    {
+        command.RowVersion ??= _entity.RowVersion;
+        return _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
             CancellationToken.None
         );
+    }
 
     // (b) Description NOT restricted, real value sent -> unchanged behavior, update succeeds.
     [Fact]

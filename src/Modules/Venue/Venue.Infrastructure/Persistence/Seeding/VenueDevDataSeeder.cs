@@ -960,6 +960,12 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                     UnitCount = 1,
                     PublicationStatus = PublicationStatus.Published,
                     PublishedAtUtc = DateTime.UtcNow.AddMonths(-6),
+                    Capacity = new CapacityPolicy
+                    {
+                        AllocationMode = ResourceAllocationMode.SingleUnit,
+                        MaxConcurrentUsage = 1,
+                        OverbookingAllowed = false
+                    },
                     CreatedAt = DateTime.UtcNow.AddMonths(-9)
                 };
                 await context.SchedulableResources.AddAsync(schedResource, ct);

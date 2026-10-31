@@ -64,7 +64,8 @@ public sealed class VenueProfileMappingRule : IDeclaredObjectMappingRule
                 entity.CreatedAt,
                 null,
                 entity.EnableGuestExperience,
-                entity.ExposeCancellationToGuests);
+                entity.ExposeCancellationToGuests,
+                entity.RowVersion);
         }
 
         throw new InvalidOperationException(

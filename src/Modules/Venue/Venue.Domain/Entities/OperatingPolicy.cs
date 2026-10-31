@@ -1,4 +1,4 @@
-﻿namespace Venue.Domain.Entities;
+namespace Venue.Domain.Entities;
 
 /// <summary>
 /// Owned value object: the operating window and setup/cleanup buffers for one
@@ -27,7 +27,4 @@ public class OperatingPolicy
 
     /// <summary>Minutes blocked after a booking's end for cleanup (0 = none).</summary>
     public int CleanupBufferMinutes { get; set; }
-
-    [Timestamp]
-    public byte[] RowVersion { get; set; } = [];
 }

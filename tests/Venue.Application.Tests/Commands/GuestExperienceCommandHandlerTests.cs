@@ -762,4 +762,209 @@ public sealed class GuestExperienceCommandHandlerTests
         newProfile.ExposeCancellationToGuests.Should().BeFalse(
             "Self-service cancellation must default to disabled until explicitly configured");
     }
+
+    [Fact]
+    public async Task GenerateGuestAccess_WhenOperatorLacksCancelPermission_EmitsViewOnlyCredential()
+    {
+        var reservation = CreateTestReservation();
+        var resource = new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1", FacilityResourceProfileId = Guid.NewGuid() };
+        var profile = new FacilityResourceProfileSummary(resource.FacilityResourceProfileId, _tenantId, "Court", true, true, 1, _facilityId, Guid.NewGuid());
+        var facility = new Facility { Id = _facilityId, TenantId = _tenantId, Name = "Main Hall", VenueProfileId = _venueProfileId };
+        var venueProfile = CreateTestVenueProfile(enableGuest: true);
+
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>()).Returns(resource);
+        _profileReader.GetByIdAsync(_tenantId, resource.FacilityResourceProfileId, Arg.Any<CancellationToken>()).Returns(Result.Success(profile));
+        _facilityRepository.GetByIdAsync(_facilityId, Arg.Any<CancellationToken>()).Returns(facility);
+        _venueProfileRepository.GetByIdAsync(_venueProfileId, Arg.Any<CancellationToken>()).Returns(venueProfile);
+
+        GuestReservationAccess? capturedAccess = null;
+        await _accessRepository.AddAsync(Arg.Do<GuestReservationAccess>(a => capturedAccess = a), Arg.Any<CancellationToken>());
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.EffectiveTenantId.Returns(_tenantId);
+        currentUser.HasPermission("reservations.cancel").Returns(false);
+        currentUser.HasPermissionForTenant("reservations.cancel", _tenantId).Returns(false);
+
+        var logger = Substitute.For<ILogger<GenerateGuestAccessCommandHandler>>();
+        var handler = new GenerateGuestAccessCommandHandler(
+            _accessRepository, _reservationRepository, _resourceRepository, _profileReader,
+            _facilityRepository, _venueProfileRepository, _featureChecker, currentUser,
+            _idEncryption, _config, _unitOfWork, logger, _l);
+
+        var result = await handler.Handle(new GenerateGuestAccessCommand(_reservationId.ToString("N")), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        capturedAccess.Should().NotBeNull();
+        capturedAccess!.AllowedActions.Should().Be("View");
+        capturedAccess.CanPerform("View").Should().BeTrue();
+        capturedAccess.CanPerform("Cancel").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GenerateGuestAccess_WhenOperatorHasCancelPermission_EmitsViewAndCancelCredential()
+    {
+        var reservation = CreateTestReservation();
+        var resource = new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1", FacilityResourceProfileId = Guid.NewGuid() };
+        var profile = new FacilityResourceProfileSummary(resource.FacilityResourceProfileId, _tenantId, "Court", true, true, 1, _facilityId, Guid.NewGuid());
+        var facility = new Facility { Id = _facilityId, TenantId = _tenantId, Name = "Main Hall", VenueProfileId = _venueProfileId };
+        var venueProfile = CreateTestVenueProfile(enableGuest: true);
+
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>()).Returns(resource);
+        _profileReader.GetByIdAsync(_tenantId, resource.FacilityResourceProfileId, Arg.Any<CancellationToken>()).Returns(Result.Success(profile));
+        _facilityRepository.GetByIdAsync(_facilityId, Arg.Any<CancellationToken>()).Returns(facility);
+        _venueProfileRepository.GetByIdAsync(_venueProfileId, Arg.Any<CancellationToken>()).Returns(venueProfile);
+
+        GuestReservationAccess? capturedAccess = null;
+        await _accessRepository.AddAsync(Arg.Do<GuestReservationAccess>(a => capturedAccess = a), Arg.Any<CancellationToken>());
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.EffectiveTenantId.Returns(_tenantId);
+        currentUser.HasPermission("reservations.cancel").Returns(true);
+
+        var logger = Substitute.For<ILogger<GenerateGuestAccessCommandHandler>>();
+        var handler = new GenerateGuestAccessCommandHandler(
+            _accessRepository, _reservationRepository, _resourceRepository, _profileReader,
+            _facilityRepository, _venueProfileRepository, _featureChecker, currentUser,
+            _idEncryption, _config, _unitOfWork, logger, _l);
+
+        var result = await handler.Handle(new GenerateGuestAccessCommand(_reservationId.ToString("N")), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        capturedAccess.Should().NotBeNull();
+        capturedAccess!.AllowedActions.Should().Be("View,Cancel");
+        capturedAccess.CanPerform("View").Should().BeTrue();
+        capturedAccess.CanPerform("Cancel").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CancelGuestReservation_WhenCredentialRestrictedToView_ReturnsForbidden()
+    {
+        var session = new GuestSessionData(_accessId, _tenantId, _reservationId, DateTime.UtcNow.AddHours(1));
+        var access = CreateTestAccess();
+        access.AllowedActions = "View"; // View only!
+
+        _accessRepository.GetByIdAsync(_accessId, Arg.Any<CancellationToken>()).Returns(access);
+
+        var logger = Substitute.For<ILogger<CancelGuestReservationCommandHandler>>();
+        var handler = new CancelGuestReservationCommandHandler(
+            _accessRepository, _reservationRepository, _resourceRepository, _profileReader,
+            _facilityRepository, _venueProfileRepository, _holds, _historyRepository,
+            _ledgerRepository, _bucketRepository, _idempotencyRepository, _quota, _unitOfWork, logger, _l);
+
+        var command = new CancelGuestReservationCommand(session, "Customer changed plans", "IDEMP-123");
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task ViewOnlyGuestCredential_FullLifecycle_AllowsViewAndRejectsCancelWithForbidden()
+    {
+        var reservation = CreateTestReservation(ReservationStatus.Confirmed);
+        var profileId = Guid.NewGuid();
+        var resource = new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1", FacilityResourceProfileId = profileId };
+        var profile = new FacilityResourceProfileSummary(profileId, _tenantId, "Court", true, true, 1, _facilityId, Guid.NewGuid());
+        var facility = new Facility { Id = _facilityId, TenantId = _tenantId, Name = "Main Hall", VenueProfileId = _venueProfileId };
+        var venueProfile = CreateTestVenueProfile(enableGuest: true, exposeCancellation: true);
+
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>()).Returns(resource);
+        _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>()).Returns(Result.Success(profile));
+        _facilityRepository.GetByIdAsync(_facilityId, Arg.Any<CancellationToken>()).Returns(facility);
+        _venueProfileRepository.GetByIdAsync(_venueProfileId, Arg.Any<CancellationToken>()).Returns(venueProfile);
+        _partyReader.GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new PartySummary(Guid.NewGuid(), _tenantId, "Guest Viewer")));
+        _financeReader.GetSummaryByReservationIdAsync(_tenantId, _reservationId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<FinanceReservationSummary?>(null));
+
+        GuestReservationAccess? storedAccess = null;
+        await _accessRepository.AddAsync(Arg.Do<GuestReservationAccess>(a => storedAccess = a), Arg.Any<CancellationToken>());
+        _accessRepository.GetByTokenHashAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => storedAccess is not null && storedAccess.TokenHash == call.Arg<string>() ? storedAccess : null);
+        _accessRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(call => storedAccess is not null && storedAccess.Id == call.Arg<Guid>() ? storedAccess : null);
+
+        // Step A: Operator with reservations.view and WITHOUT reservations.cancel generates guest access
+        var operatorUser = Substitute.For<ICurrentUser>();
+        operatorUser.EffectiveTenantId.Returns(_tenantId);
+        operatorUser.HasPermission("reservations.view").Returns(true);
+        operatorUser.HasPermission("reservations.cancel").Returns(false);
+        operatorUser.HasPermissionForTenant("reservations.cancel", _tenantId).Returns(false);
+
+        var generateHandler = new GenerateGuestAccessCommandHandler(
+            _accessRepository, _reservationRepository, _resourceRepository, _profileReader,
+            _facilityRepository, _venueProfileRepository, _featureChecker, operatorUser,
+            _idEncryption, _config, _unitOfWork, Substitute.For<ILogger<GenerateGuestAccessCommandHandler>>(), _l);
+
+        var generateResult = await generateHandler.Handle(new GenerateGuestAccessCommand(_reservationId.ToString("N")), CancellationToken.None);
+        generateResult.IsSuccess.Should().BeTrue();
+        storedAccess.Should().NotBeNull();
+        storedAccess!.AllowedActions.Should().Be("View");
+        storedAccess.CanPerform("View").Should().BeTrue();
+        storedAccess.CanPerform("Cancel").Should().BeFalse();
+
+        var fragmentIndex = generateResult.Value.GuestAccessLink.IndexOf('#');
+        fragmentIndex.Should().BeGreaterThan(0);
+        var issuedRawToken = generateResult.Value.GuestAccessLink[(fragmentIndex + 1)..];
+        issuedRawToken.Should().NotBeNullOrWhiteSpace();
+
+        // Step B: Guest exchanges credential and views reservation -> both succeed with CanCancel == false and AllowedActions == ["View"]
+        var exchangeHandler = new ExchangeGuestSessionCommandHandler(
+            _accessRepository, _reservationRepository, _resourceRepository, _profileReader,
+            _facilityRepository, _venueProfileRepository, _partyReader, _financeReader,
+            _featureChecker, _sessionService, _unitOfWork, Substitute.For<ILogger<ExchangeGuestSessionCommandHandler>>(), _l);
+
+        var exchangeResult = await exchangeHandler.Handle(new ExchangeGuestSessionCommand(issuedRawToken), CancellationToken.None);
+        exchangeResult.IsSuccess.Should().BeTrue();
+        exchangeResult.Value.Reservation.CanCancel.Should().BeFalse();
+        exchangeResult.Value.Reservation.AllowedActions.Should().BeEquivalentTo(["View"]);
+
+        var sessionData = _sessionService.TryValidateSessionToken(exchangeResult.Value.GuestSessionToken, DateTime.UtcNow);
+        sessionData.Should().NotBeNull();
+
+        var viewHandler = new GetGuestReservationViewQueryHandler(
+            _accessRepository, _reservationRepository, _resourceRepository, _profileReader,
+            _facilityRepository, _venueProfileRepository, _partyReader, _financeReader,
+            Substitute.For<ILogger<GetGuestReservationViewQueryHandler>>(), _l);
+
+        var viewResult = await viewHandler.Handle(new GetGuestReservationViewQuery(sessionData!), CancellationToken.None);
+        viewResult.IsSuccess.Should().BeTrue();
+        viewResult.Value.ReservationNumber.Should().Be("RES-2026-0001");
+        viewResult.Value.CanCancel.Should().BeFalse();
+        viewResult.Value.AllowedActions.Should().BeEquivalentTo(["View"]);
+
+        // Step C: Guest attempts to cancel using the same credential/session -> returns ErrorType.Forbidden (403 Forbidden)
+        var cancelHandler = new CancelGuestReservationCommandHandler(
+            _accessRepository, _reservationRepository, _resourceRepository, _profileReader,
+            _facilityRepository, _venueProfileRepository, _holds, _historyRepository,
+            _ledgerRepository, _bucketRepository, _idempotencyRepository, _quota,
+            _unitOfWork, Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(), _l);
+
+        var cancelResult = await cancelHandler.Handle(
+            new CancelGuestReservationCommand(sessionData!, "Attempted unauthorized cancel", "idem-viewonly-cancel"),
+            CancellationToken.None);
+
+        cancelResult.IsSuccess.Should().BeFalse();
+        cancelResult.Error.Type.Should().Be(ErrorType.Forbidden);
+        cancelResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        // Step D: Reservation status in repository remains unchanged (Confirmed)
+        reservation.Status.Should().Be(ReservationStatus.Confirmed);
+        await _reservationRepository.DidNotReceive().TryTransitionStatusAsync(
+            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+
+        // Step E: If AllowedActions is stripped of "View", both view query and session exchange reject access
+        storedAccess.AllowedActions = string.Empty;
+        var strippedViewResult = await viewHandler.Handle(new GetGuestReservationViewQuery(sessionData!), CancellationToken.None);
+        strippedViewResult.IsSuccess.Should().BeFalse();
+        strippedViewResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        var strippedExchangeResult = await exchangeHandler.Handle(new ExchangeGuestSessionCommand(issuedRawToken), CancellationToken.None);
+        strippedExchangeResult.IsSuccess.Should().BeFalse();
+        strippedExchangeResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
 }
+
