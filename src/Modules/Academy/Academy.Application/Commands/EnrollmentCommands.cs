@@ -311,7 +311,9 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
 
 public sealed record ActivateEnrollmentCommand(
     Guid EnrollmentId,
-    string? Notes = null
+    string? Notes = null,
+    string? CommercialExceptionReason = null,
+    string? CommercialExceptionJustification = null
 ) : IRequest<Result<EnrollmentDto>>;
 
 public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateEnrollmentCommand, Result<EnrollmentDto>>
@@ -361,10 +363,41 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
             return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to enrollments in this branch is not authorized."));
         }
 
-        // Enrollment activation policy: can activate if Invoiced, Paid, or authorized override
-        if (enrollment.BillingStatus == BillingStatus.Unbilled && !_currentUser.HasPermission("academy-enrollments.update"))
+        // Commercial Activation Policy:
+        // 1. Paid or Waived satisfies commercial activation automatically.
+        // 2. Invoiced (not paid) or Unbilled requires explicit commercial exception reason and justification,
+        //    AND dedicated permission "academy-enrollments.commercial-override".
+        // 3. Equating Invoiced with Paid is strictly rejected fail-closed.
+        if (enrollment.BillingStatus != BillingStatus.Paid && enrollment.BillingStatus != BillingStatus.Waived)
         {
-            return Result.Failure<EnrollmentDto>(Error.Validation("UnbilledEnrollment", "Cannot activate enrollment without billing handoff or administrative override."));
+            var hasExceptionReason = !string.IsNullOrWhiteSpace(request.CommercialExceptionReason);
+            var hasJustification = !string.IsNullOrWhiteSpace(request.CommercialExceptionJustification);
+
+            if (!hasExceptionReason || !hasJustification)
+            {
+                if (enrollment.BillingStatus == BillingStatus.Invoiced)
+                {
+                    return Result.Failure<EnrollmentDto>(Error.Validation(
+                        "CommercialExceptionRequired",
+                        "Activation of an unpaid invoiced enrollment requires an explicit commercial exception reason and justification."));
+                }
+
+                return Result.Failure<EnrollmentDto>(Error.Validation(
+                    "UnbilledEnrollment",
+                    "Cannot activate an unbilled enrollment without Finance invoice issuance or an authorized commercial waiver."));
+            }
+
+            if (!_currentUser.HasPermission("academy-enrollments.commercial-override"))
+            {
+                return Result.Failure<EnrollmentDto>(Error.Forbidden(
+                    "CommercialOverrideDenied",
+                    "User lacks 'academy-enrollments.commercial-override' permission required to activate an enrollment without payment."));
+            }
+
+            var auditNote = $"[COMMERCIAL-OVERRIDE by {_currentUser.Id} on {DateTime.UtcNow:O}]: Reason: {request.CommercialExceptionReason.Trim()} | Justification: {request.CommercialExceptionJustification.Trim()}";
+            enrollment.Notes = string.IsNullOrWhiteSpace(enrollment.Notes)
+                ? auditNote
+                : $"{enrollment.Notes} | {auditNote}";
         }
 
         enrollment.Status = EnrollmentStatus.Active;
@@ -372,8 +405,8 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
         if (!string.IsNullOrWhiteSpace(request.Notes))
         {
             enrollment.Notes = string.IsNullOrWhiteSpace(enrollment.Notes)
-                ? request.Notes
-                : $"{enrollment.Notes} | {request.Notes}";
+                ? request.Notes.Trim()
+                : $"{enrollment.Notes} | {request.Notes.Trim()}";
         }
 
         _enrollmentRepository.Update(enrollment);

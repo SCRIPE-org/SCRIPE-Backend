@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Finance.Domain.Entities;
 
 namespace Finance.Domain.Interfaces;
@@ -19,6 +19,11 @@ public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
     Task<CustomerInvoice?> GetByReservationIdForTenantAsync(
         Guid tenantId,
         Guid reservationId,
+        CancellationToken ct = default);
+
+    Task<CustomerInvoice?> GetBySourceReferenceAsync(
+        Guid tenantId,
+        string sourceReference,
         CancellationToken ct = default);
 
     Task<(IReadOnlyList<CustomerInvoice> Items, int TotalCount)> GetPagedAsync(

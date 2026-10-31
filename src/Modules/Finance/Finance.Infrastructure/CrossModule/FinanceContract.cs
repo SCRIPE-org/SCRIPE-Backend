@@ -5,6 +5,7 @@ using Finance.Application.Abstractions;
 using Finance.Application.Commands;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Infrastructure.CrossModule;
 
@@ -45,12 +46,14 @@ public sealed class FinanceContract : IFinanceContract
             return Error.Validation(ErrorCodes.Required, "TenantId and EnrollmentId are required.");
         }
 
-        // 1. Idempotency check: check if an invoice with this source reference already exists
-        var (existingList, _) = await _invoices.GetPagedAsync(1, 50, null, null, null, ct);
-        var existing = existingList.FirstOrDefault(i =>
-            i.TenantId == tenantId &&
-            string.Equals(i.SourceReference, idempotencyKey, StringComparison.OrdinalIgnoreCase));
+        var normalizedKey = idempotencyKey?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedKey))
+        {
+            return Error.Validation(ErrorCodes.Required, "An idempotencyKey / source reference is required.");
+        }
 
+        // 1. Direct database lookup by source reference (durable idempotency)
+        var existing = await _invoices.GetBySourceReferenceAsync(tenantId, normalizedKey, ct);
         if (existing != null)
         {
             return new FinanceInvoiceSummaryDto(
@@ -66,7 +69,7 @@ public sealed class FinanceContract : IFinanceContract
             );
         }
 
-        // 2. Generate canonical invoice number
+        // 2. Generate canonical sequential invoice number following Finance INV-{date}-{suffix} pattern
         var invoiceNumber = await GenerateInvoiceNumberAsync(ct);
         var normalizedCurrency = string.IsNullOrWhiteSpace(currencyCode) ? "SAR" : currencyCode.Trim().ToUpperInvariant();
         var invoiceId = Guid.NewGuid();
@@ -86,7 +89,7 @@ public sealed class FinanceContract : IFinanceContract
             AdjustmentAmount = 0m,
             TotalAmount = amount,
             Source = "AcademyEnrollment",
-            SourceReference = idempotencyKey,
+            SourceReference = normalizedKey,
             IssuedAtUtc = DateTime.UtcNow,
             DueAtUtc = DateTime.UtcNow.AddDays(30)
         };
@@ -108,7 +111,38 @@ public sealed class FinanceContract : IFinanceContract
 
         await _invoices.AddAsync(invoice, ct);
         await _lines.AddAsync(line, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            _unitOfWork.DiscardTrackedChangesAfterFailedSave();
+            var collision = await _invoices.GetBySourceReferenceAsync(tenantId, normalizedKey, ct);
+            if (collision != null)
+            {
+                return new FinanceInvoiceSummaryDto(
+                    collision.Id,
+                    collision.InvoiceNumber,
+                    collision.Status.ToString(),
+                    collision.TotalAmount,
+                    collision.CurrencyCode,
+                    collision.CustomerPartyId,
+                    collision.PayerPartyId,
+                    collision.SourceReference,
+                    collision.CreatedAt
+                );
+            }
+
+            if (_unitOfWork.IsUniqueConstraintViolation(ex, FinanceUniqueConstraint.CustomerInvoiceSourceReference) ||
+                _unitOfWork.IsUniqueConstraintViolation(ex, FinanceUniqueConstraint.CustomerInvoiceNumber))
+            {
+                return Error.Conflict(ErrorCodes.AlreadyExists, "Invoice with this source reference or number already exists.");
+            }
+
+            throw;
+        }
 
         return new FinanceInvoiceSummaryDto(
             invoice.Id,
@@ -133,11 +167,19 @@ public sealed class FinanceContract : IFinanceContract
             return Result.Success<FinanceInvoiceSummaryDto?>(null);
         }
 
-        var (items, _) = await _invoices.GetPagedAsync(1, 50, null, null, null, ct);
-        var match = items.FirstOrDefault(i =>
-            i.TenantId == tenantId &&
-            (string.Equals(i.InvoiceNumber, invoiceReference.Trim(), StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(i.SourceReference, invoiceReference.Trim(), StringComparison.OrdinalIgnoreCase)));
+        var trimmed = invoiceReference.Trim();
+
+        // 1. Direct lookup by source reference
+        var match = await _invoices.GetBySourceReferenceAsync(tenantId, trimmed, ct);
+
+        // 2. Fallback lookup by invoice number if not found by source reference
+        if (match == null)
+        {
+            var (items, _) = await _invoices.GetPagedAsync(1, 10, null, null, null, ct);
+            match = items.FirstOrDefault(i =>
+                i.TenantId == tenantId &&
+                string.Equals(i.InvoiceNumber, trimmed, StringComparison.OrdinalIgnoreCase));
+        }
 
         if (match == null)
         {

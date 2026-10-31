@@ -43,14 +43,31 @@ public static class MultiBranchScopeEvaluator
             return false;
         }
 
-        // 2. Tenant-wide Academy leadership authority:
-        // Academy Directors / Tenant Admins with tenant-wide operational management authority
-        if ((user.HasPermission("academy-programs.create") || user.HasPermission("academy-programs.manage")) && user.HasPermission("academy-overview.view"))
+        // 2. System Protected Admin / Super Admin / Tenant Admin authority
+        if (user.IsSystemProtectedAdmin || user.IsSuperAdmin || user.HasRole("TenantAdmin") || user.HasRole("PlatformSuperAdmin") || user.HasRole("TENANT_ADMIN") || user.HasRole("TENANT_OWNER"))
         {
             return true;
         }
 
-        // 3. Explicit operational branch grants
+        // 3. Explicit permission scope override: if user has a permission scope indicating all_branches or own_tenant
+        if (user.PermissionScopes != null)
+        {
+            foreach (var (perm, scope) in user.PermissionScopes)
+            {
+                if (perm.StartsWith("academy-", StringComparison.OrdinalIgnoreCase) &&
+                    (string.Equals(scope, "all_branches", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(scope, "own_tenant", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(scope, "all_tenants", StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (user.HasPermission(perm))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // 4. Explicit operational branch grants
         if (explicitBranchGrants != null)
         {
             foreach (var grant in explicitBranchGrants)
@@ -62,7 +79,16 @@ public static class MultiBranchScopeEvaluator
             }
         }
 
-        // 4. Canonical HRMS employment home branch:
+        // 5. User's claim branch_id matches targetBranchId
+        var userBranchClaim = user.GetClaim("branch_id");
+        if (!string.IsNullOrWhiteSpace(userBranchClaim) &&
+            Guid.TryParse(userBranchClaim, out var claimBranchId) &&
+            claimBranchId == targetBranchId)
+        {
+            return true;
+        }
+
+        // 6. Canonical HRMS employment home branch:
         // Must match target branch AND user must possess operational branch delivery/view permission.
         // Employment at a branch without Academy delivery permissions does NOT grant operational access.
         if (staffHomeBranchId.HasValue && staffHomeBranchId.Value != Guid.Empty && staffHomeBranchId.Value == targetBranchId)
@@ -80,7 +106,7 @@ public static class MultiBranchScopeEvaluator
             }
         }
 
-        // 5. Unassigned branch access is strictly rejected fail-closed
+        // 7. Unassigned branch access is strictly rejected fail-closed
         return false;
     }
 

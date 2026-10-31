@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -18,6 +20,7 @@ public sealed class PartyKernelContract : IPartyKernelContract
     private readonly IPartyPersonRepository _people;
     private readonly IPartyRelationshipRepository _relationships;
     private readonly IContactPointRepository _contactPoints;
+    private readonly IPartyPersonCreateReceiptRepository _receipts;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
 
     public PartyKernelContract(
@@ -25,12 +28,14 @@ public sealed class PartyKernelContract : IPartyKernelContract
         IPartyPersonRepository people,
         IPartyRelationshipRepository relationships,
         IContactPointRepository contactPoints,
+        IPartyPersonCreateReceiptRepository receipts,
         IPartyKernelUnitOfWork unitOfWork)
     {
         _parties = parties;
         _people = people;
         _relationships = relationships;
         _contactPoints = contactPoints;
+        _receipts = receipts;
         _unitOfWork = unitOfWork;
     }
 
@@ -56,9 +61,38 @@ public sealed class PartyKernelContract : IPartyKernelContract
         }
 
         var normalizedName = fullName.Trim();
+        var keyHash = string.IsNullOrWhiteSpace(idempotencyKey)
+            ? null
+            : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(idempotencyKey.Trim())));
 
-        // 1. Search for existing person by exact name and birth date within tenant (search-before-create reuse)
-        var (existingPeople, _) = await _people.GetPagedAsync(1, 20, normalizedName, ct);
+        // 1. Idempotency receipt check (durable tenant-scoped deduplication)
+        if (keyHash != null)
+        {
+            var existingReceipt = await _receipts.FindAsync(tenantId, keyHash, ct);
+            if (existingReceipt != null)
+            {
+                return existingReceipt.PartyId;
+            }
+        }
+
+        // 2. Search-before-create: search by phone contact point if provided
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var normalizedPhone = phone.Trim();
+            var (contactMatches, _) = await _contactPoints.GetPagedAsync(1, 20, normalizedPhone, ct);
+            var phoneMatch = contactMatches.FirstOrDefault(c =>
+                c.TenantId == tenantId &&
+                c.Type == ContactPointType.Phone &&
+                string.Equals(c.Value, normalizedPhone, StringComparison.OrdinalIgnoreCase));
+
+            if (phoneMatch != null)
+            {
+                return phoneMatch.PartyId;
+            }
+        }
+
+        // 3. Search-before-create: search for existing person by exact name and birth date within tenant
+        var (existingPeople, _) = await _people.GetPagedAsync(1, 100, normalizedName, ct);
         var match = existingPeople.FirstOrDefault(p =>
             p.TenantId == tenantId &&
             string.Equals(p.FullName, normalizedName, StringComparison.OrdinalIgnoreCase) &&
@@ -69,7 +103,7 @@ public sealed class PartyKernelContract : IPartyKernelContract
             return match.PartyId;
         }
 
-        // 2. Create canonical Party and PartyPerson
+        // 4. Create canonical Party, PartyPerson, and optional ContactPoint
         var partyId = Guid.NewGuid();
         var party = new Party
         {
@@ -109,7 +143,35 @@ public sealed class PartyKernelContract : IPartyKernelContract
             await _contactPoints.AddAsync(contactPoint, ct);
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        if (keyHash != null)
+        {
+            var requestHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId}:{normalizedName}:{dateOfBirth}")));
+            await _receipts.AddAsync(new PartyPersonCreateReceipt
+            {
+                TenantId = tenantId,
+                KeyHash = keyHash,
+                RequestHash = requestHash,
+                PartyId = partyId
+            }, ct);
+        }
+
+        try
+        {
+            await _unitOfWork.SavePartyCreateChangesAsync(ct);
+        }
+        catch (Exception)
+        {
+            if (keyHash != null && !ct.IsCancellationRequested)
+            {
+                var winner = await _receipts.FindAsync(tenantId, keyHash, CancellationToken.None);
+                if (winner != null)
+                {
+                    return winner.PartyId;
+                }
+            }
+            throw;
+        }
+
         return partyId;
     }
 
@@ -124,9 +186,29 @@ public sealed class PartyKernelContract : IPartyKernelContract
             return Error.Validation(ErrorCodes.Required, "TenantId, GuardianPartyId, and ChildPartyId are required.");
         }
 
+        if (guardianPartyId == childPartyId)
+        {
+            return Error.Validation("InvalidRelationship", "Guardian PartyId and Child PartyId cannot be identical.");
+        }
+
+        // Verify guardian party exists in tenant
+        var guardianParty = await _parties.GetByIdAsync(guardianPartyId, ct);
+        if (guardianParty == null || guardianParty.TenantId != tenantId)
+        {
+            return Error.NotFound("GuardianNotFound", $"Guardian party {guardianPartyId} does not exist in this tenant.");
+        }
+
+        // Verify child party exists in tenant
+        var childParty = await _parties.GetByIdAsync(childPartyId, ct);
+        if (childParty == null || childParty.TenantId != tenantId)
+        {
+            return Error.NotFound("ChildNotFound", $"Child party {childPartyId} does not exist in this tenant.");
+        }
+
         // Check if relationship already exists
-        var (existingRels, _) = await _relationships.GetPagedAsync(tenantId, 1, 50, null, guardianPartyId, ct);
+        var (existingRels, _) = await _relationships.GetPagedAsync(tenantId, 1, 100, null, guardianPartyId, ct);
         var existing = existingRels.FirstOrDefault(r =>
+            r.TenantId == tenantId &&
             r.SourcePartyId == guardianPartyId &&
             r.TargetPartyId == childPartyId &&
             r.RelationshipType == PartyRelationshipType.Guardian &&
@@ -149,7 +231,29 @@ public sealed class PartyKernelContract : IPartyKernelContract
         };
 
         await _relationships.AddAsync(relationship, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            // Concurrent race check: verify if another thread committed the relationship
+            var (retryRels, _) = await _relationships.GetPagedAsync(tenantId, 1, 100, null, guardianPartyId, CancellationToken.None);
+            var created = retryRels.FirstOrDefault(r =>
+                r.TenantId == tenantId &&
+                r.SourcePartyId == guardianPartyId &&
+                r.TargetPartyId == childPartyId &&
+                r.RelationshipType == PartyRelationshipType.Guardian &&
+                r.ValidTo == null);
+
+            if (created != null)
+            {
+                return new CanonicalGuardianLinkDto(created.Id, guardianPartyId, childPartyId, "Guardian");
+            }
+
+            return Error.Conflict("GuardianRelationshipConflict", $"Failed to persist guardian relationship: {ex.Message}");
+        }
 
         return new CanonicalGuardianLinkDto(relationship.Id, guardianPartyId, childPartyId, "Guardian");
     }

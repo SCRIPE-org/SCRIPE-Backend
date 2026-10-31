@@ -18,7 +18,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("finance")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -251,6 +251,9 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                         .IsUnique();
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
+
+                    b.HasIndex("TenantId", "SourceReference")
+                        .IsUnique();
 
                     b.ToTable("customer_invoices", "finance");
                 });

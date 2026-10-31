@@ -1,4 +1,4 @@
-﻿using Finance.Domain.Entities;
+using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -20,6 +20,7 @@ public sealed class CustomerInvoiceConfiguration : IEntityTypeConfiguration<Cust
         // A confirmed reservation has exactly one initial receivable. This is the idempotency
         // boundary for at-least-once delivery of RSB's commercial-snapshot outbox event.
         builder.HasIndex(e => new { e.TenantId, e.ReservationId }).IsUnique();
+        builder.HasIndex(e => new { e.TenantId, e.SourceReference }).IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.PriceSnapshotId });
         builder.HasIndex(e => new { e.TenantId, e.SchedulableResourceId });
 

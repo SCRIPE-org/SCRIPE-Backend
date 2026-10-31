@@ -76,6 +76,8 @@ public sealed class FinanceUnitOfWork : UnitOfWork, IFinanceUnitOfWork
         ["IX_customer_invoices_tenant_id_invoice_number", "IX_CustomerInvoices_TenantId_InvoiceNumber", "IX_CUSTOMER_INVOICES_TENANT_ID_INVOICE_NUMBER"],
         FinanceUniqueConstraint.CustomerInvoiceReservation =>
         ["IX_customer_invoices_tenant_id_reservation_id", "IX_CustomerInvoices_TenantId_ReservationId", "IX_CUSTOMER_INVOICES_TENANT_ID_RESERVATION_ID"],
+        FinanceUniqueConstraint.CustomerInvoiceSourceReference =>
+        ["IX_customer_invoices_tenant_id_source_reference", "IX_CustomerInvoices_TenantId_SourceReference", "IX_CUSTOMER_INVOICES_TENANT_ID_SOURCE_REFERENCE"],
         FinanceUniqueConstraint.RecordedPaymentIdempotencyKey =>
         ["IX_recorded_payments_tenant_id_idempotency_key", "IX_RecordedPayments_TenantId_IdempotencyKey", "IX_RECORDED_PAYMENTS_TENANT_ID_IDEMPOTENCY_KEY"],
         FinanceUniqueConstraint.PaymentAllocationIdempotencyKey =>

@@ -18,7 +18,7 @@ namespace Finance.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("FINANCE")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -253,6 +253,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"RESERVATION_ID\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
+
+                    b.HasIndex("TenantId", "SourceReference")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"SOURCE_REFERENCE\" IS NOT NULL");
 
                     b.ToTable("CUSTOMER_INVOICES", "FINANCE");
                 });

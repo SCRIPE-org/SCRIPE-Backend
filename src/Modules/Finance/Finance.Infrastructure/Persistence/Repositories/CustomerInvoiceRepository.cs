@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +26,13 @@ public sealed class CustomerInvoiceRepository : Repository<CustomerInvoice, Guid
         CancellationToken ct = default) =>
         AsQueryableIgnoreFilters()
             .FirstOrDefaultAsync(e => e.TenantId == tenantId && e.ReservationId == reservationId, ct);
+
+    public Task<CustomerInvoice?> GetBySourceReferenceAsync(
+        Guid tenantId,
+        string sourceReference,
+        CancellationToken ct = default) =>
+        AsQueryableIgnoreFilters()
+            .FirstOrDefaultAsync(e => e.TenantId == tenantId && e.SourceReference == sourceReference, ct);
 
     public async Task<(IReadOnlyList<CustomerInvoice> Items, int TotalCount)> GetPagedAsync(
         int page,

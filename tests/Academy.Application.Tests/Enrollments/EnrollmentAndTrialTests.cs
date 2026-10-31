@@ -40,9 +40,11 @@ public class EnrollmentAndTrialTests
     public EnrollmentAndTrialTests()
     {
         _currentUser.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
+        _currentUser.HasRole("TenantAdmin").Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);
         _currentUser.HasPermission("academy-programs.manage").Returns(true);
         _currentUser.HasPermission("academy-programs.create").Returns(true);
+        _currentUser.HasPermission("academy-enrollments.commercial-override").Returns(true);
 
         _pricingContract.ValidateOrResolveQuoteAsync(
             Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>())
@@ -684,9 +686,9 @@ public class EnrollmentAndTrialTests
     }
 
     [Fact]
-    public async Task ActivateEnrollment_WhenInvoiced_TransitionsToActive()
+    public async Task ActivateEnrollment_WhenPaid_TransitionsToActive()
     {
-        // Arrange (P1-01 State Machine Decoupling)
+        // Arrange
         var tenantId = Guid.NewGuid();
         var enrollmentId = Guid.NewGuid();
         var athleteId = Guid.NewGuid();
@@ -705,7 +707,7 @@ public class EnrollmentAndTrialTests
             AthleteId = athleteId,
             OfferingId = offeringId,
             Status = EnrollmentStatus.PendingFinance,
-            BillingStatus = BillingStatus.Invoiced, // Invoiced by Finance
+            BillingStatus = BillingStatus.Paid, // Paid in full
             PriceAmount = 1500m,
             PriceCurrency = "SAR"
         };
@@ -722,6 +724,181 @@ public class EnrollmentAndTrialTests
         result.Value.Status.Should().Be("Active");
         _enrollmentRepository.Received(1).Update(enrollment);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ActivateEnrollment_WhenWaived_TransitionsToActive()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        var enrollmentId = Guid.NewGuid();
+        var athleteId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+
+        _currentUser.TenantId.Returns(tenantId);
+
+        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
+        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+
+        var enrollment = new AcademyEnrollment
+        {
+            Id = enrollmentId,
+            TenantId = tenantId,
+            AthleteId = athleteId,
+            OfferingId = offeringId,
+            Status = EnrollmentStatus.PendingFinance,
+            BillingStatus = BillingStatus.Waived, // 100% scholarship waiver
+            PriceAmount = 0m,
+            PriceCurrency = "SAR"
+        };
+
+        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
+        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+
+        // Act
+        var result = await _activateEnrollmentHandler.Handle(new ActivateEnrollmentCommand(enrollmentId), CancellationToken.None);
+
+        // Assert: Transitions to Active
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Status.Should().Be("Active");
+    }
+
+    [Fact]
+    public async Task ActivateEnrollment_WhenInvoicedWithoutOverride_FailsClosedWithCommercialExceptionRequired()
+    {
+        // Arrange: Invoiced but not yet paid, no override submitted
+        var tenantId = Guid.NewGuid();
+        var enrollmentId = Guid.NewGuid();
+        var athleteId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+
+        _currentUser.TenantId.Returns(tenantId);
+
+        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
+        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+
+        var enrollment = new AcademyEnrollment
+        {
+            Id = enrollmentId,
+            TenantId = tenantId,
+            AthleteId = athleteId,
+            OfferingId = offeringId,
+            Status = EnrollmentStatus.PendingFinance,
+            BillingStatus = BillingStatus.Invoiced,
+            PriceAmount = 1500m,
+            PriceCurrency = "SAR"
+        };
+
+        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
+        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+
+        // Act: Attempt activation without reason or justification
+        var result = await _activateEnrollmentHandler.Handle(new ActivateEnrollmentCommand(enrollmentId), CancellationToken.None);
+
+        // Assert: Equating Invoiced with Paid is strictly rejected fail-closed
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CommercialExceptionRequired");
+    }
+
+    [Fact]
+    public async Task ActivateEnrollment_WhenInvoicedWithAuthorizedCommercialOverride_TransitionsToActiveAndAppendsAuditNote()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        var enrollmentId = Guid.NewGuid();
+        var athleteId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.HasPermission("academy-enrollments.commercial-override").Returns(true);
+
+        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
+        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+
+        var enrollment = new AcademyEnrollment
+        {
+            Id = enrollmentId,
+            TenantId = tenantId,
+            AthleteId = athleteId,
+            OfferingId = offeringId,
+            Status = EnrollmentStatus.PendingFinance,
+            BillingStatus = BillingStatus.Invoiced,
+            PriceAmount = 1500m,
+            PriceCurrency = "SAR",
+            Notes = "Initial intake"
+        };
+
+        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
+        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+
+        var command = new ActivateEnrollmentCommand(
+            EnrollmentId: enrollmentId,
+            Notes: "Priority squad placement",
+            CommercialExceptionReason: "Approved 30-day deferred credit agreement",
+            CommercialExceptionJustification: "Authorized by Academy Director as per policy SEC-09"
+        );
+
+        // Act
+        var result = await _activateEnrollmentHandler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Status.Should().Be("Active");
+        enrollment.Notes.Should().Contain("COMMERCIAL-OVERRIDE");
+        enrollment.Notes.Should().Contain("Approved 30-day deferred credit agreement");
+        enrollment.Notes.Should().Contain("Priority squad placement");
+    }
+
+    [Fact]
+    public async Task ActivateEnrollment_WhenInvoicedWithOverrideMissingPermission_FailsForbidden()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        var enrollmentId = Guid.NewGuid();
+        var athleteId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.HasPermission("academy-enrollments.commercial-override").Returns(false);
+
+        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
+        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+
+        var enrollment = new AcademyEnrollment
+        {
+            Id = enrollmentId,
+            TenantId = tenantId,
+            AthleteId = athleteId,
+            OfferingId = offeringId,
+            Status = EnrollmentStatus.PendingFinance,
+            BillingStatus = BillingStatus.Invoiced,
+            PriceAmount = 1500m
+        };
+
+        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
+        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+
+        var command = new ActivateEnrollmentCommand(
+            EnrollmentId: enrollmentId,
+            CommercialExceptionReason: "Deferred credit",
+            CommercialExceptionJustification: "Coach requested bypass"
+        );
+
+        // Act
+        var result = await _activateEnrollmentHandler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CommercialOverrideDenied");
     }
 
     [Fact]
@@ -772,6 +949,8 @@ public class EnrollmentAndTrialTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
+        _currentUser.HasRole("TenantAdmin").Returns(false);
+        _currentUser.IsSuperAdmin.Returns(false);
         // Stripping managerial permissions so branch evaluator checks specific branch grants
         _currentUser.HasPermission("academy-overview.view").Returns(false);
         _currentUser.HasPermission("academy-programs.manage").Returns(false);
@@ -794,6 +973,8 @@ public class EnrollmentAndTrialTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
+        _currentUser.HasRole("TenantAdmin").Returns(false);
+        _currentUser.IsSuperAdmin.Returns(false);
         // Stripping managerial permissions
         _currentUser.HasPermission("academy-overview.view").Returns(false);
         _currentUser.HasPermission("academy-programs.manage").Returns(false);

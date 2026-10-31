@@ -317,6 +317,18 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-enrollments.transfer")
             ),
+            new(
+                Resource: "academy-enrollments",
+                Action: "commercial-override",
+                DescriptionEn: "Authorize commercial exceptions and activate unpaid enrollments under credit terms or commercial waiver.",
+                DescriptionAr: "اعتماد الاستثناءات التجارية وتفعيل الاشتراكات غير المسددة بموجب شروط ائتمانية أو إعفاء تجاري.",
+                NameEn: "Commercial Enrollment Override",
+                NameAr: "تجاوز تجاري للاشتراك",
+                Category: "Academy Operations",
+                RequiredModule: "Academy",
+                RequiredFeature: "Academy.Enabled",
+                DefaultRoles: GetRolesForPermission("academy-enrollments.commercial-override")
+            ),
 
             // ── Training Groups ──
             new(

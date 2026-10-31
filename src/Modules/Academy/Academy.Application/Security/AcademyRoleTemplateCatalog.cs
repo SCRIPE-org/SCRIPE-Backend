@@ -57,6 +57,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-enrollments.update",
                 "academy-enrollments.cancel",
                 "academy-enrollments.transfer",
+                "academy-enrollments.commercial-override",
                 "academy-groups.view",
                 "academy-groups.create",
                 "academy-groups.update",
@@ -103,6 +104,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-enrollments.update",
                 "academy-enrollments.cancel",
                 "academy-enrollments.transfer",
+                "academy-enrollments.commercial-override",
                 "academy-groups.view",
                 "academy-groups.create",
                 "academy-groups.update",
@@ -149,6 +151,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-enrollments.update",
                 "academy-enrollments.cancel",
                 "academy-enrollments.transfer",
+                "academy-enrollments.commercial-override",
                 "academy-groups.view",
                 "academy-groups.create",
                 "academy-groups.update",
@@ -260,7 +263,8 @@ public static class AcademyRoleTemplateCatalog
                 "academy-overview.view",
                 "academy-programs.view",
                 "academy-offerings.view",
-                "academy-enrollments.view"
+                "academy-enrollments.view",
+                "academy-enrollments.commercial-override"
             }
         };
 }
