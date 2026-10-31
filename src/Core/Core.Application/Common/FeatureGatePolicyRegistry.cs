@@ -417,6 +417,11 @@ public static class FeatureGatePolicyRegistry
     /// </summary>
     public static bool IsExcluded(Type type)
     {
+        if (type.Namespace != null && type.Namespace.StartsWith("CRM.Application", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         return ExcludedCommandNames.Contains(type.Name);
     }
 }
