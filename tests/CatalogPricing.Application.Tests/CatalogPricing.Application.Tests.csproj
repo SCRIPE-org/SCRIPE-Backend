@@ -16,7 +16,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
     <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
     <PackageReference Include="NSubstitute" Version="6.*" />
-    <PackageReference Include="AstraFlow.Testing" Version="1.12.0" />
+    <PackageReference Include="AstraFlow.Testing" Version="2.0.0" />
     <!-- Test-only, in-process EF provider (no Docker/external DB) used to exercise the real
          EF configurations (tenant filter, indexes-as-constraints-where-enforceable) rather than
          only mocking IRepository interfaces. Version matches the other EF packages in this repo. -->
