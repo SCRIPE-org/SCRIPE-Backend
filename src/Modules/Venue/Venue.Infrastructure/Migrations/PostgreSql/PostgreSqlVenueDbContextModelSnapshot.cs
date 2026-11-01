@@ -18,7 +18,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("venue")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1545,6 +1545,11 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("facility_resource_profile_id");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("image_url");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -1584,6 +1589,10 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("ParentSchedulableResourceId")
                         .HasColumnType("uuid")
                         .HasColumnName("parent_schedulable_resource_id");
+
+                    b.Property<string>("PhotoMetadata")
+                        .HasColumnType("text")
+                        .HasColumnName("photo_metadata");
 
                     b.Property<int>("PublicationStatus")
                         .HasColumnType("integer")
@@ -1894,12 +1903,6 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                             b1.Property<TimeOnly>("OpensAt")
                                 .HasColumnType("time without time zone")
                                 .HasColumnName("operating_policy__opens_at");
-
-                            b1.Property<byte[]>("RowVersion")
-                                .IsConcurrencyToken()
-                                .IsRequired()
-                                .HasColumnType("bytea")
-                                .HasColumnName("row_version");
 
                             b1.Property<int>("SetupBufferMinutes")
                                 .HasColumnType("integer")

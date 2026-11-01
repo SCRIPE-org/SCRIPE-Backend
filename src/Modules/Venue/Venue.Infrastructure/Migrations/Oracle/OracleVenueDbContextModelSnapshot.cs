@@ -18,7 +18,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("VENUE")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1551,6 +1551,11 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("F_A_C_I_L_I_T_Y__R_E_S_O_U_R_C_E__P_R_O_F_I_L_E__I_D");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("I_M_A_G_E__U_R_L");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("I_S__A_C_T_I_V_E");
@@ -1590,6 +1595,10 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("ParentSchedulableResourceId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("P_A_R_E_N_T__S_C_H_E_D_U_L_A_B_L_E__R_E_S_O_U_R_C_E__I_D");
+
+                    b.Property<string>("PhotoMetadata")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("P_H_O_T_O__M_E_T_A_D_A_T_A");
 
                     b.Property<int>("PublicationStatus")
                         .HasColumnType("NUMBER(10)")
@@ -1904,12 +1913,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                                 .IsRequired()
                                 .HasColumnType("NVARCHAR2(48)")
                                 .HasColumnName("OPERATING_POLICY__OPENS_AT");
-
-                            b1.Property<byte[]>("RowVersion")
-                                .IsConcurrencyToken()
-                                .IsRequired()
-                                .HasColumnType("RAW(2000)")
-                                .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                             b1.Property<int>("SetupBufferMinutes")
                                 .HasColumnType("NUMBER(10)")
