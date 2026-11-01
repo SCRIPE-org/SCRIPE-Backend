@@ -93,7 +93,9 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
 
     private async Task EnsureTenantAuditAccessAsync(Guid tenantId)
     {
-        if (!_currentUser.HasPermission("audit.view"))
+        // Enforce the existing Identity tenant permission decision before applying the optional
+        // data-scope list. A null list means all_tenants and must never bypass tenant access.
+        if (!_currentUser.HasPermissionForTenant("audit.view", tenantId))
         {
             throw new HubException("You are not authorized to access audit events for this tenant.");
         }

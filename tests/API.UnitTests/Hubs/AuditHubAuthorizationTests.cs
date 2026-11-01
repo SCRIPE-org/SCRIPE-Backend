@@ -22,6 +22,8 @@ public sealed class AuditHubAuthorizationTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.HasPermission("audit.view").Returns(true);
+        user.HasPermissionForTenant("audit.view", TenantA).Returns(true);
+        user.HasPermissionForTenant("audit.view", TenantB).Returns(false);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { TenantA }));
@@ -33,6 +35,56 @@ public sealed class AuditHubAuthorizationTests
         await groups.Received(1).AddToGroupAsync("connection-1", HubGroupNames.ForTenant(TenantA), Arg.Any<CancellationToken>());
         await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup(TenantB.ToString()));
         await groups.DidNotReceive().AddToGroupAsync("connection-1", HubGroupNames.ForTenant(TenantB), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JoinTenantGroup_RejectsTenantlessAdminEvenWhenScopeIsUnrestricted()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.HasPermission("audit.view").Returns(true);
+        user.HasPermissionForTenant("audit.view", TenantA).Returns(false);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
+        var groups = CreateGroups();
+        var hub = CreateHub(user, dataScope, groups);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup(TenantA.ToString()));
+
+        await dataScope.DidNotReceive().GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>());
+        await groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JoinTenantGroup_AllowsTenantAccessibleUserWithUnrestrictedScope()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.HasPermissionForTenant("audit.view", TenantA).Returns(true);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
+        var groups = CreateGroups();
+        var hub = CreateHub(user, dataScope, groups);
+
+        await hub.JoinTenantGroup(TenantA.ToString());
+
+        await groups.Received(1).AddToGroupAsync("connection-1", HubGroupNames.ForTenant(TenantA), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JoinTenantGroup_RejectsUnauthorizedConnectionBeforeResolvingScope()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.HasPermission("audit.view").Returns(false);
+        user.HasPermissionForTenant("audit.view", TenantA).Returns(false);
+        var dataScope = Substitute.For<IDataScopeService>();
+        var groups = CreateGroups();
+        var hub = CreateHub(user, dataScope, groups);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup(TenantA.ToString()));
+
+        await dataScope.DidNotReceive().GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>());
+        await groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
