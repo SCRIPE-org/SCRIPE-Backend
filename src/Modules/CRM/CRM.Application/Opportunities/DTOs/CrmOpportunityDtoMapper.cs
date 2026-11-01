@@ -16,6 +16,30 @@ public static class CrmOpportunityDtoMapper
     {
         var maskedFieldKeys = new List<string>();
 
+        var estimatedAmount = (decimal?)opportunity.EstimatedAmount;
+        if (restrictedFields.Contains("estimatedAmount", StringComparer.OrdinalIgnoreCase) ||
+            restrictedFields.Contains("amount", StringComparer.OrdinalIgnoreCase))
+        {
+            estimatedAmount = null;
+            maskedFieldKeys.Add("estimatedAmount");
+        }
+
+        var closeNotes = opportunity.CloseNotes;
+        if (restrictedFields.Contains("closeNotes", StringComparer.OrdinalIgnoreCase) ||
+            restrictedFields.Contains("notes", StringComparer.OrdinalIgnoreCase))
+        {
+            closeNotes = null;
+            maskedFieldKeys.Add("closeNotes");
+        }
+
+        var approvalEvidenceRef = opportunity.ApprovalEvidenceRef;
+        if (restrictedFields.Contains("approvalEvidenceRef", StringComparer.OrdinalIgnoreCase) ||
+            restrictedFields.Contains("evidence", StringComparer.OrdinalIgnoreCase))
+        {
+            approvalEvidenceRef = null;
+            maskedFieldKeys.Add("approvalEvidenceRef");
+        }
+
         var encryptedId = idEncryption.Encrypt(opportunity.Id);
         var encryptedLeadId = opportunity.LeadId.HasValue ? idEncryption.Encrypt(opportunity.LeadId.Value) : null;
         var encryptedAccountId = opportunity.AccountId.HasValue ? idEncryption.Encrypt(opportunity.AccountId.Value) : null;
@@ -47,15 +71,15 @@ public static class CrmOpportunityDtoMapper
             DealKind: opportunity.DealKind,
             HqOutcomeKind: opportunity.HqOutcomeKind,
             TargetExistingTenantId: encryptedTargetExistingTenantId,
-            EstimatedAmount: opportunity.EstimatedAmount,
+            EstimatedAmount: estimatedAmount,
             CurrencyCode: opportunity.CurrencyCode,
             TargetCloseDate: opportunity.TargetCloseDate,
             Status: opportunity.Status,
             StatusName: opportunity.Status.ToString(),
             LossReasonCode: opportunity.LossReasonCode,
             CompetitorName: opportunity.CompetitorName,
-            CloseNotes: opportunity.CloseNotes,
-            ApprovalEvidenceRef: opportunity.ApprovalEvidenceRef,
+            CloseNotes: closeNotes,
+            ApprovalEvidenceRef: approvalEvidenceRef,
             ClosedAtUtc: opportunity.ClosedAtUtc,
             ClosedByUserId: encryptedClosedByUserId,
             DirectCreateSource: opportunity.DirectCreateSource,

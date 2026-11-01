@@ -87,4 +87,16 @@ public class CrmPipelineStageTests
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    [Fact]
+    public void ProbabilityPercent_DefaultValue_ShouldBeNullPerC1Policy()
+    {
+        var stage = new CrmPipelineStage
+        {
+            StageKey = "default.discovery",
+            LabelEn = "Discovery"
+        };
+
+        stage.ProbabilityPercent.Should().BeNull();
+    }
 }

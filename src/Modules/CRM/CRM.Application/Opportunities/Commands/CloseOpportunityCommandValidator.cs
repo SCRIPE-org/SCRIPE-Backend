@@ -11,6 +11,10 @@ public sealed class CloseOpportunityCommandValidator : AbstractValidator<CloseOp
             .NotEmpty()
             .WithMessage("Opportunity ID is required.");
 
+        RuleFor(x => x.ExpectedRowVersion)
+            .NotEmpty()
+            .WithMessage("Expected row version is required.");
+
         RuleFor(x => x.Outcome)
             .Must(o => o is OpportunityStatus.Won or OpportunityStatus.Lost)
             .WithMessage("Outcome must be Won or Lost.");
@@ -33,6 +37,13 @@ public sealed class CloseOpportunityCommandValidator : AbstractValidator<CloseOp
             RuleFor(x => x.LossReasonCode)
                 .NotEmpty()
                 .WithMessage("Loss reason code is required when closing an opportunity as Lost.");
+
+            When(x => string.Equals(x.LossReasonCode, "competitor", StringComparison.OrdinalIgnoreCase), () =>
+            {
+                RuleFor(x => x.CompetitorName)
+                    .NotEmpty()
+                    .WithMessage("Competitor name is required when closing with loss reason 'competitor'.");
+            });
         });
     }
 }

@@ -60,6 +60,23 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
             return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.opportunities.close.");
         }
 
+        var isPlatformOrHq = _currentUser.IsSystemProtectedAdmin ||
+                             _currentUser.HasPermission("provider.sales.fulfillment.request") ||
+                             !_currentUser.ClaimTenantId.HasValue;
+
+        if (!isPlatformOrHq)
+        {
+            if (request.HqOutcomeKind.HasValue || !string.IsNullOrWhiteSpace(request.ApprovalEvidenceRef))
+            {
+                return Error.Validation("CRM_VALIDATION_FAILED", "HQ outcome kind and approval evidence reference are only valid for SCRIPE HQ tenant.");
+            }
+        }
+
+        if (request.HqOutcomeKind == HqOutcomeKind.ExistingTenantExpansion && string.IsNullOrWhiteSpace(request.TargetExistingTenantId))
+        {
+            return Error.Validation("CRM_VALIDATION_FAILED", "Target existing tenant ID is required when HQ outcome kind is ExistingTenantExpansion.");
+        }
+
         var decryptedId = _idEncryption.TryDecrypt(request.OpportunityId);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
@@ -192,7 +209,8 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
                 callerUserId.Value,
                 request.DealKind,
                 request.HqOutcomeKind,
-                targetExistingTenantId);
+                targetExistingTenantId,
+                request.ApprovalEvidenceRef?.Trim());
         }
         else
         {
@@ -278,7 +296,8 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
             request.TargetExistingTenantId,
             LossReasonCode = request.LossReasonCode?.Trim(),
             CompetitorName = request.CompetitorName?.Trim(),
-            CloseNotes = request.CloseNotes?.Trim()
+            CloseNotes = request.CloseNotes?.Trim(),
+            ApprovalEvidenceRef = request.ApprovalEvidenceRef?.Trim()
         };
         var json = JsonSerializer.Serialize(canonical);
         return ComputeSha256(json);

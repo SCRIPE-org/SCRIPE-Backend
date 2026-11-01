@@ -23,7 +23,7 @@ public sealed record CrmOpportunityDto(
     DealKind DealKind,
     HqOutcomeKind? HqOutcomeKind,
     string? TargetExistingTenantId,
-    decimal EstimatedAmount,
+    decimal? EstimatedAmount,
     string CurrencyCode,
     DateTime? TargetCloseDate,
     OpportunityStatus Status,

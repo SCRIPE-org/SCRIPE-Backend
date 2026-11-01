@@ -21,7 +21,8 @@ public sealed record CreateOpportunityCommand(
     string? DirectCreateSource = null,
     string? DirectCreateRationale = null,
     string IdempotencyKey = ""
-) : IRequest<Result<CrmOpportunityDto>>, IRequireFeature
+) : IRequest<Result<CrmOpportunityDto>>, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "CRM.Enabled";
+    public string RestrictableResource => "crm.opportunities";
 }

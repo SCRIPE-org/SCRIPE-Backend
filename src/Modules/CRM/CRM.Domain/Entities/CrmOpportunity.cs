@@ -99,7 +99,8 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
         Guid closedByUserId,
         DealKind dealKind,
         HqOutcomeKind? hqOutcomeKind = null,
-        Guid? targetExistingTenantId = null)
+        Guid? targetExistingTenantId = null,
+        string? approvalEvidenceRef = null)
     {
         if (IsClosed)
         {
@@ -114,6 +115,7 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
         DealKind = dealKind;
         HqOutcomeKind = hqOutcomeKind;
         TargetExistingTenantId = targetExistingTenantId;
+        ApprovalEvidenceRef = approvalEvidenceRef;
         AdvanceRowVersion();
     }
 

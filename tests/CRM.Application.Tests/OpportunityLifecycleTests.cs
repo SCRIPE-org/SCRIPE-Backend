@@ -755,4 +755,170 @@ public class OpportunityLifecycleTests
         opp.RowVersion.Should().NotEqual(initialRowVersion);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public void CrmOpportunityDtoMapper_RestrictedFields_ShouldMaskEstimatedAmountCloseNotesAndApprovalEvidenceRef()
+    {
+        var opp = new CrmOpportunity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            Title = "Sensitive Enterprise Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = _stages[0].Id,
+            StageKey = "default.discovery",
+            StageLabelEnSnapshot = "Discovery",
+            EstimatedAmount = 250000m,
+            CurrencyCode = "SAR",
+            CloseNotes = "Secret customer negotiation notes",
+            ApprovalEvidenceRef = "evidence_doc_999",
+            Status = OpportunityStatus.Won
+        };
+
+        var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "estimatedAmount",
+            "closeNotes",
+            "approvalEvidenceRef"
+        };
+
+        var dto = CrmOpportunityDtoMapper.MapToDto(opp, restricted, _idEncryption);
+
+        dto.EstimatedAmount.Should().BeNull();
+        dto.CloseNotes.Should().BeNull();
+        dto.ApprovalEvidenceRef.Should().BeNull();
+        dto.MaskedFieldKeys.Should().Contain("estimatedAmount");
+        dto.MaskedFieldKeys.Should().Contain("closeNotes");
+        dto.MaskedFieldKeys.Should().Contain("approvalEvidenceRef");
+    }
+
+    [Fact]
+    public async Task CloseOpportunity_CustomerTenantWithHqOutcomeKind_ShouldReturnValidationError()
+    {
+        var oppId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var currentVersion = Guid.NewGuid().ToByteArray();
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Customer Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = _stages[3].Id,
+            StageKey = "default.proposal",
+            StageLabelEnSnapshot = "Proposal",
+            PartyId = partyId,
+            Status = OpportunityStatus.Open,
+            RowVersion = currentVersion
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        // Caller is a customer tenant user (ClaimTenantId is non-null)
+        var customerUser = Substitute.For<ICurrentUser>();
+        customerUser.Id.Returns(_userId);
+        customerUser.EffectiveTenantId.Returns(_tenantId);
+        customerUser.TenantId.Returns(_tenantId);
+        customerUser.ClaimTenantId.Returns(_tenantId);
+        customerUser.IsAuthenticated.Returns(true);
+        customerUser.IsSystemProtectedAdmin.Returns(false);
+        customerUser.HasPermission("crm.opportunities.close").Returns(true);
+        customerUser.HasPermission("provider.sales.fulfillment.request").Returns(false);
+
+        var handler = new CloseOpportunityCommandHandler(
+            _opportunityRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            customerUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CloseOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Outcome: OpportunityStatus.Won,
+            CloseNotes: "Deal finalized",
+            HqOutcomeKind: HqOutcomeKind.NewSaaS,
+            ExpectedRowVersion: Convert.ToBase64String(currentVersion),
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_VALIDATION_FAILED");
+        result.Error.Message.Should().Contain("HQ");
+    }
+
+    [Fact]
+    public async Task CloseOpportunity_CustomerTenantWithApprovalEvidenceRef_ShouldReturnValidationError()
+    {
+        var oppId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var currentVersion = Guid.NewGuid().ToByteArray();
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Customer Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = _stages[3].Id,
+            StageKey = "default.proposal",
+            StageLabelEnSnapshot = "Proposal",
+            PartyId = partyId,
+            Status = OpportunityStatus.Open,
+            RowVersion = currentVersion
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var customerUser = Substitute.For<ICurrentUser>();
+        customerUser.Id.Returns(_userId);
+        customerUser.EffectiveTenantId.Returns(_tenantId);
+        customerUser.TenantId.Returns(_tenantId);
+        customerUser.ClaimTenantId.Returns(_tenantId);
+        customerUser.IsAuthenticated.Returns(true);
+        customerUser.IsSystemProtectedAdmin.Returns(false);
+        customerUser.HasPermission("crm.opportunities.close").Returns(true);
+        customerUser.HasPermission("provider.sales.fulfillment.request").Returns(false);
+
+        var handler = new CloseOpportunityCommandHandler(
+            _opportunityRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            customerUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CloseOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Outcome: OpportunityStatus.Won,
+            CloseNotes: "Deal finalized",
+            ApprovalEvidenceRef: "tamper_evidence_ref",
+            ExpectedRowVersion: Convert.ToBase64String(currentVersion),
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_VALIDATION_FAILED");
+    }
+
+    [Fact]
+    public void CreateOpportunityCommand_ShouldImplementIHasRestrictableFields()
+    {
+        var command = new CreateOpportunityCommand(
+            Title: "Test",
+            EstimatedAmount: 1000m
+        );
+
+        command.Should().BeAssignableTo<IHasRestrictableFields>();
+        command.RestrictableResource.Should().Be("crm.opportunities");
+    }
 }
