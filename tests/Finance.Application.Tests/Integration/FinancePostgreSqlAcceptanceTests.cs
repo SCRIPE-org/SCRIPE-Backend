@@ -1869,6 +1869,8 @@ public sealed class FinancePostgreSqlAcceptanceTests
         var tenantId = Guid.NewGuid();
         var profileA = Guid.NewGuid();
         var profileB = Guid.NewGuid();
+        var resourceA = Guid.NewGuid();
+        var resourceB = Guid.NewGuid();
         var invoiceIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
         var paymentIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
         var refundIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
@@ -1876,9 +1878,11 @@ public sealed class FinancePostgreSqlAcceptanceTests
         var customerId = Guid.NewGuid();
         var payerId = Guid.NewGuid();
         var recordedAtUtc = DateTime.UtcNow.Date.AddHours(12);
+        var financialRecordAtUtc = recordedAtUtc.Date.AddDays(-30).AddHours(12);
         var paymentAmounts = new[] { 100m, 200m, 300m };
         var refundAmounts = new[] { 10m, 20m, 30m };
         var profileIds = new Guid?[] { profileA, profileB, null };
+        var resourceIds = new Guid?[] { resourceA, resourceA, resourceB };
 
         await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
             await migrationContext.Database.MigrateAsync();
@@ -1897,11 +1901,12 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         CustomerPartyId = customerId,
                         PayerPartyId = payerId,
                         FacilityResourceProfileId = profileIds[index],
+                        SchedulableResourceId = resourceIds[index],
                         CurrencyCode = "USD",
                         SubtotalAmount = paymentAmounts[index],
                         TotalAmount = paymentAmounts[index],
                         PaidAmount = paymentAmounts[index],
-                        IssuedAtUtc = recordedAtUtc,
+                        IssuedAtUtc = financialRecordAtUtc,
                     });
                     seedContext.RecordedPayments.Add(new RecordedPayment
                     {
@@ -1914,7 +1919,8 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         Method = PaymentMethod.Cash,
                         PayerPartyId = payerId,
                         FacilityResourceProfileId = profileIds[index],
-                        RecordedAtUtc = recordedAtUtc,
+                        SchedulableResourceId = resourceIds[index],
+                        RecordedAtUtc = financialRecordAtUtc,
                         RecordedByActorId = actorId,
                         IdempotencyKey = $"pg-scope-{Guid.NewGuid():N}",
                     });
@@ -1942,7 +1948,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
 
             var summary = await repository.GetSummaryAsync(
                 tenantId,
-                recordedAtUtc.Date,
+                financialRecordAtUtc.Date,
                 recordedAtUtc.Date.AddDays(1),
                 "USD",
                 resourceId: null,
@@ -1955,6 +1961,21 @@ public sealed class FinancePostgreSqlAcceptanceTests
                 "USD",
                 resourceId: null,
                 accessibleProfileIds: accessibleProfiles);
+            var resourceSummary = await repository.GetSummaryAsync(
+                tenantId,
+                financialRecordAtUtc.Date,
+                recordedAtUtc.Date.AddDays(1),
+                "USD",
+                resourceId: resourceA,
+                accessibleProfileIds: accessibleProfiles);
+            var resourceTrend = await repository.GetTrendAsync(
+                tenantId,
+                recordedAtUtc.Date,
+                recordedAtUtc.Date.AddDays(1).AddTicks(-1),
+                "day",
+                "USD",
+                resourceId: resourceA,
+                accessibleProfileIds: accessibleProfiles);
 
             var summaryItem = Assert.Single(summary);
             Assert.Equal(400m, summaryItem.Collected);
@@ -1962,9 +1983,19 @@ public sealed class FinancePostgreSqlAcceptanceTests
             Assert.Equal(360m, summaryItem.NetCollected);
 
             var trendBucket = Assert.Single(trend);
-            Assert.Equal(400m, trendBucket.Collected);
+            Assert.Equal(0m, trendBucket.Collected);
             Assert.Equal(40m, trendBucket.Refunds);
-            Assert.Equal(360m, trendBucket.NetCollected);
+            Assert.Equal(0m, trendBucket.NetCollected);
+
+            var resourceSummaryItem = Assert.Single(resourceSummary);
+            Assert.Equal(100m, resourceSummaryItem.Collected);
+            Assert.Equal(10m, resourceSummaryItem.Refunds);
+            Assert.Equal(90m, resourceSummaryItem.NetCollected);
+
+            var resourceTrendBucket = Assert.Single(resourceTrend);
+            Assert.Equal(0m, resourceTrendBucket.Collected);
+            Assert.Equal(10m, resourceTrendBucket.Refunds);
+            Assert.Equal(0m, resourceTrendBucket.NetCollected);
         }
         finally
         {

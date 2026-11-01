@@ -180,10 +180,10 @@ public sealed class FinanceAnalyticsRepository : IFinanceAnalyticsRepository
         CancellationToken ct = default)
     {
         var invQuery = _context.CustomerInvoices.AsNoTracking()
-            .Where(e => e.TenantId == tenantId && !e.IsDeleted && e.IssuedAtUtc >= dateFromUtc && e.IssuedAtUtc <= dateToUtc);
+            .Where(e => e.TenantId == tenantId && !e.IsDeleted);
 
         var payQuery = _context.RecordedPayments.AsNoTracking()
-            .Where(e => e.TenantId == tenantId && !e.IsDeleted && e.RecordedAtUtc >= dateFromUtc && e.RecordedAtUtc <= dateToUtc);
+            .Where(e => e.TenantId == tenantId && !e.IsDeleted);
 
         var refQuery = _context.PaymentRefunds.AsNoTracking()
             .Where(e => e.TenantId == tenantId && !e.IsDeleted && e.RefundedAtUtc >= dateFromUtc && e.RefundedAtUtc <= dateToUtc);
@@ -207,11 +207,16 @@ public sealed class FinanceAnalyticsRepository : IFinanceAnalyticsRepository
             refQuery = refQuery.Where(e => e.CurrencyCode == currencyCode);
         }
 
-        // Refund totals must follow the same tenant, facility-profile, and resource scope as both
-        // records they correct. The entity is facility-neutral, so derive scope from its linked rows.
+        // Keep these date-independent sources stable: a refund can be reported in-range even
+        // when its original payment or invoice predates the selected trend interval.
+        var refundScopePaymentQuery = payQuery;
+        var refundScopeInvoiceQuery = invQuery;
         refQuery = refQuery.Where(refund =>
-            payQuery.Any(payment => payment.Id == refund.RecordedPaymentId) &&
-            invQuery.Any(invoice => invoice.Id == refund.CustomerInvoiceId));
+            refundScopePaymentQuery.Any(payment => payment.Id == refund.RecordedPaymentId) &&
+            refundScopeInvoiceQuery.Any(invoice => invoice.Id == refund.CustomerInvoiceId));
+
+        invQuery = invQuery.Where(e => e.IssuedAtUtc >= dateFromUtc && e.IssuedAtUtc <= dateToUtc);
+        payQuery = payQuery.Where(e => e.RecordedAtUtc >= dateFromUtc && e.RecordedAtUtc <= dateToUtc);
 
         var invData = await invQuery.Select(e => new
         {
