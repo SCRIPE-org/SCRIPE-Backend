@@ -718,6 +718,108 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.ToTable("ExternalLocations", "academy");
                 });
 
+            modelBuilder.Entity("Academy.Domain.Entities.GroupMembership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AthleteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ATHLETE_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("END_DATE");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ENROLLMENT_ID");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("GROUP_ID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("RAW(8)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("START_DATE");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<string>("TransferReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("TRANSFER_REASON");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AthleteId");
+
+                    b.HasIndex("EnrollmentId");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("TenantId", "AthleteId");
+
+                    b.HasIndex("TenantId", "EnrollmentId");
+
+                    b.HasIndex("TenantId", "GroupId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("GroupMemberships", "ACADEMY");
+                });
+
             modelBuilder.Entity("Academy.Domain.Entities.ProgramOffering", b =>
                 {
                     b.Property<Guid>("Id")
@@ -839,6 +941,197 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.ToTable("Offerings", "academy");
                 });
 
+            modelBuilder.Entity("Academy.Domain.Entities.TrainingGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<int>("ActiveMemberCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ACTIVE_MEMBER_COUNT");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<int>("MaxCapacity")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAX_CAPACITY");
+
+                    b.Property<int>("MinCapacity")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MIN_CAPACITY");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
+                        .HasColumnName("NAME_AR");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
+                        .HasColumnName("NAME_EN");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("OfferingId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OFFERING_ID");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("RAW(8)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<string>("ScheduleDescriptionAr")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SCHEDULE_DESCRIPTION_AR");
+
+                    b.Property<string>("ScheduleDescriptionEn")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SCHEDULE_DESCRIPTION_EN");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferingId");
+
+                    b.HasIndex("TenantId", "OfferingId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("TrainingGroups", "ACADEMY");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.TrainingGroupCoach", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("AssignedDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("ASSIGNED_DATE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("GROUP_ID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ROLE");
+
+                    b.Property<Guid>("StaffMemberId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("STAFF_MEMBER_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<DateTime?>("UnassignedDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("UNASSIGNED_DATE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("TenantId", "GroupId");
+
+                    b.HasIndex("TenantId", "StaffMemberId");
+
+                    b.ToTable("GroupCoaches", "ACADEMY");
+                });
+
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -902,6 +1195,62 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasDatabaseName("IX_ACADEMY_OutboxMessages_ProcessedOn");
 
                     b.ToTable("OUTBOX_MESSAGES", "ACADEMY");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.GroupMembership", b =>
+                {
+                    b.HasOne("Academy.Domain.Entities.AcademyAthlete", "Athlete")
+                        .WithMany()
+                        .HasForeignKey("AthleteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Academy.Domain.Entities.AcademyEnrollment", "Enrollment")
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Academy.Domain.Entities.TrainingGroup", "Group")
+                        .WithMany("Memberships")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Athlete");
+
+                    b.Navigation("Enrollment");
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.TrainingGroup", b =>
+                {
+                    b.HasOne("Academy.Domain.Entities.ProgramOffering", "Offering")
+                        .WithMany()
+                        .HasForeignKey("OfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Offering");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.TrainingGroupCoach", b =>
+                {
+                    b.HasOne("Academy.Domain.Entities.TrainingGroup", "Group")
+                        .WithMany("Coaches")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.TrainingGroup", b =>
+                {
+                    b.Navigation("Coaches");
+
+                    b.Navigation("Memberships");
                 });
 #pragma warning restore 612, 618
         }

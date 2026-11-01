@@ -30,6 +30,9 @@ public abstract class AcademyDbContext : BaseDbContext
     public DbSet<AcademyAthlete> Athletes => Set<AcademyAthlete>();
     public DbSet<AcademyTrial> Trials => Set<AcademyTrial>();
     public DbSet<AcademyEnrollment> Enrollments => Set<AcademyEnrollment>();
+    public DbSet<TrainingGroup> TrainingGroups => Set<TrainingGroup>();
+    public DbSet<GroupMembership> GroupMemberships => Set<GroupMembership>();
+    public DbSet<TrainingGroupCoach> GroupCoaches => Set<TrainingGroupCoach>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

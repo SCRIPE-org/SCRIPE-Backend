@@ -42,3 +42,19 @@ public sealed record AthleteSportParticipationDto(
     DateOnly JoinedDate,
     bool IsActive
 );
+
+public sealed record CoachSportProfileDto(
+    Guid Id,
+    Guid StaffMemberId,
+    Guid? TenantId,
+    Guid SportId,
+    string SportNameEn,
+    string SportNameAr,
+    Guid? DisciplineId,
+    string? DisciplineNameEn,
+    string? DisciplineNameAr,
+    string? QualificationLevel,
+    string? LicenseNumber,
+    DateOnly? LicenseExpiryDate,
+    bool IsActive
+);

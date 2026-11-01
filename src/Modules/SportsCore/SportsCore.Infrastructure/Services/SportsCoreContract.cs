@@ -187,4 +187,91 @@ public sealed class SportsCoreContract : ISportsCoreContract
             ))
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(Guid staffMemberId, CancellationToken ct = default)
+    {
+        return await _context.CoachSportProfiles
+            .AsNoTracking()
+            .Include(c => c.Sport)
+            .Include(c => c.Discipline)
+            .Where(c => c.StaffMemberId == staffMemberId && c.IsActive)
+            .Select(c => new CoachSportProfileDto(
+                c.Id,
+                c.StaffMemberId,
+                c.TenantId,
+                c.SportId,
+                c.Sport != null ? c.Sport.NameEn : "Sport",
+                c.Sport != null ? c.Sport.NameAr : "رياضة",
+                c.DisciplineId,
+                c.Discipline != null ? c.Discipline.NameEn : null,
+                c.Discipline != null ? c.Discipline.NameAr : null,
+                c.QualificationLevel,
+                c.LicenseNumber,
+                c.LicenseExpiryDate,
+                c.IsActive
+            ))
+            .ToListAsync(ct);
+    }
+
+    public async Task<bool> IsCoachQualifiedForSportAsync(Guid staffMemberId, Guid sportId, Guid? disciplineId = null, CancellationToken ct = default)
+    {
+        var query = _context.CoachSportProfiles
+            .AsNoTracking()
+            .Where(c => c.StaffMemberId == staffMemberId && c.SportId == sportId && c.IsActive);
+
+        if (disciplineId.HasValue)
+        {
+            query = query.Where(c => c.DisciplineId == null || c.DisciplineId == disciplineId.Value);
+        }
+
+        return await query.AnyAsync(ct);
+    }
+
+    public async Task<CoachSportProfileDto> RegisterCoachProfileAsync(
+        Guid tenantId,
+        Guid staffMemberId,
+        Guid sportId,
+        Guid? disciplineId,
+        string? qualificationLevel,
+        string? licenseNumber,
+        DateOnly? licenseExpiryDate,
+        CancellationToken ct = default)
+    {
+        var coachProfile = new CoachSportProfile
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            StaffMemberId = staffMemberId,
+            SportId = sportId,
+            DisciplineId = disciplineId,
+            QualificationLevel = qualificationLevel,
+            LicenseNumber = licenseNumber,
+            LicenseExpiryDate = licenseExpiryDate,
+            IsActive = true
+        };
+
+        await _context.CoachSportProfiles.AddAsync(coachProfile, ct);
+        await _context.SaveChangesAsync(ct);
+
+        var sport = await _context.Sports.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sportId, ct);
+        var discipline = disciplineId.HasValue
+            ? await _context.Disciplines.AsNoTracking().FirstOrDefaultAsync(d => d.Id == disciplineId.Value, ct)
+            : null;
+
+        return new CoachSportProfileDto(
+            coachProfile.Id,
+            coachProfile.StaffMemberId,
+            coachProfile.TenantId,
+            coachProfile.SportId,
+            sport?.NameEn ?? "Sport",
+            sport?.NameAr ?? "رياضة",
+            coachProfile.DisciplineId,
+            discipline?.NameEn,
+            discipline?.NameAr,
+            coachProfile.QualificationLevel,
+            coachProfile.LicenseNumber,
+            coachProfile.LicenseExpiryDate,
+            coachProfile.IsActive
+        );
+    }
 }

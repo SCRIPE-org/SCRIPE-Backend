@@ -27,4 +27,17 @@ public interface ISportsCoreContract
         DateOnly joinedDate,
         CancellationToken ct = default);
     Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, CancellationToken ct = default);
+
+    // Sprint 4: Coach Sport Suitability
+    Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(Guid staffMemberId, CancellationToken ct = default);
+    Task<bool> IsCoachQualifiedForSportAsync(Guid staffMemberId, Guid sportId, Guid? disciplineId = null, CancellationToken ct = default);
+    Task<CoachSportProfileDto> RegisterCoachProfileAsync(
+        Guid tenantId,
+        Guid staffMemberId,
+        Guid sportId,
+        Guid? disciplineId,
+        string? qualificationLevel,
+        string? licenseNumber,
+        DateOnly? licenseExpiryDate,
+        CancellationToken ct = default);
 }

@@ -80,3 +80,23 @@ public enum BillingStatus
     Overdue = 4,
     Waived = 5
 }
+
+public enum TrainingGroupStatus
+{
+    Draft = 1,
+    Active = 2,
+    Archived = 3
+}
+
+public enum GroupMembershipStatus
+{
+    Active = 1,
+    Transferred = 2,
+    Ended = 3
+}
+
+public enum GroupCoachRole
+{
+    HeadCoach = 1,
+    AssistantCoach = 2
+}
