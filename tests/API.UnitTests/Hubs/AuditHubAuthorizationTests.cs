@@ -179,6 +179,14 @@ public sealed class AuditHubAuthorizationTests
         await Assert.ThrowsAsync<HubException>(() => hub.JoinGlobalGroup());
         await groups.DidNotReceive().AddToGroupAsync("connection-1", HubGroupNames.Global, Arg.Any<CancellationToken>());
 
+        var protectedAdminWithoutPermission = Substitute.For<ICurrentUser>();
+        protectedAdminWithoutPermission.IsSystemProtectedAdmin.Returns(true);
+        protectedAdminWithoutPermission.HasPermissionForTenant("audit.view", null).Returns(false);
+        var deniedHub = CreateHub(protectedAdminWithoutPermission, Substitute.For<IDataScopeService>(), groups);
+
+        await Assert.ThrowsAsync<HubException>(() => deniedHub.JoinGlobalGroup());
+        await groups.DidNotReceive().AddToGroupAsync("connection-1", HubGroupNames.Global, Arg.Any<CancellationToken>());
+
         var protectedAdmin = Substitute.For<ICurrentUser>();
         protectedAdmin.IsSystemProtectedAdmin.Returns(true);
         protectedAdmin.HasPermissionForTenant("audit.view", null).Returns(true);
