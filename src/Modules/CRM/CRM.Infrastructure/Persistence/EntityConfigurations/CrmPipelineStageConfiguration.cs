@@ -33,6 +33,8 @@ public class CrmPipelineStageConfiguration : IEntityTypeConfiguration<CrmPipelin
         builder.Property(e => e.RequiredExitFieldsJson)
             .HasMaxLength(2000);
 
+        builder.Ignore(e => e.RowVersion);
+
         builder.HasQueryFilter(e => !e.IsDeleted);
     }
 }

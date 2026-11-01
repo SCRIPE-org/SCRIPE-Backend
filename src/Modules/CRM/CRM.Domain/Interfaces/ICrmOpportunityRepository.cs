@@ -25,4 +25,6 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
     Task<IReadOnlyList<CrmOpportunityStageHistory>> GetStageHistoryAsync(Guid opportunityId, CancellationToken ct = default);
 
     void AddStageHistory(CrmOpportunityStageHistory history);
+
+    Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutPartyAsync(CancellationToken ct = default);
 }

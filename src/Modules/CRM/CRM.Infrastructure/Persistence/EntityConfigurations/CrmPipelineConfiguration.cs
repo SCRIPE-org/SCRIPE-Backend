@@ -30,6 +30,8 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
             .HasMaxLength(16)
             .IsConcurrencyToken();
 
+        builder.Ignore(e => e.Version);
+
         builder.HasMany(e => e.Stages)
             .WithOne(e => e.Pipeline)
             .HasForeignKey(e => e.PipelineId)

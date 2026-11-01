@@ -98,4 +98,12 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
     {
         _context.OpportunityStageHistory.Add(history);
     }
+
+    public async Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutPartyAsync(CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Where(new NotDeletedSpec<CrmOpportunity>())
+            .Where(x => x.Status == OpportunityStatus.Open && x.PartyId == null)
+            .ToListAsync(ct);
+    }
 }

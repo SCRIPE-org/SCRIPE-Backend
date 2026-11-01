@@ -15,6 +15,12 @@ public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurren
     public string? NameAr { get; set; }
 
     /// <summary>
+    /// Configuration version incremented monotonically on every stage/order mutation.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int Version { get; set; } = 1;
+
+    /// <summary>
     /// Concurrency token portable across PostgreSQL, SQL Server, and Oracle.
     /// </summary>
     public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();

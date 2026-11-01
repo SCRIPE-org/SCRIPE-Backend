@@ -308,6 +308,7 @@ public class LeadsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/convert")]
     [PermissionRequired("crm.leads.qualify")]
+    [PermissionRequired("crm.opportunities.create")]
     public async Task<IActionResult> ConvertLead(
         string id,
         [FromBody] ConvertLeadRequestDto request,

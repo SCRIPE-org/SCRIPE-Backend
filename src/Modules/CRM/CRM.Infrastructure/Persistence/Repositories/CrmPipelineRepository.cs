@@ -48,17 +48,17 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         {
             Id = pipelineId,
             Key = "default",
-            NameEn = "Standard Sales Pipeline",
-            NameAr = "مسار المبيعات القياسي"
+            NameEn = "Standard Commercial Pipeline",
+            NameAr = "مسار الصفقات القياسي"
         };
 
         var stages = new List<CrmPipelineStage>
         {
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.discovery", SortOrder = 10, LabelEn = "Discovery", LabelAr = "الاستكشاف" },
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.qualification", SortOrder = 20, LabelEn = "Qualification", LabelAr = "التأهيل" },
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.solution_fit", SortOrder = 30, LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل" },
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.proposal", SortOrder = 40, LabelEn = "Proposal", LabelAr = "تقديم العرض" },
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.negotiation", SortOrder = 50, LabelEn = "Negotiation", LabelAr = "التفاوض" }
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.discovery", SortOrder = 1, LabelEn = "Discovery", LabelAr = "الاستكشاف", ProbabilityPercent = null },
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.qualification", SortOrder = 2, LabelEn = "Qualification", LabelAr = "التأهيل", ProbabilityPercent = null },
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.solution_fit", SortOrder = 3, LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", ProbabilityPercent = null },
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.proposal", SortOrder = 4, LabelEn = "Proposal", LabelAr = "تقديم العرض", ProbabilityPercent = null },
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.negotiation", SortOrder = 5, LabelEn = "Negotiation", LabelAr = "التفاوض", ProbabilityPercent = null }
         };
 
         pipeline.Stages = stages;

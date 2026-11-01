@@ -36,6 +36,11 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
 
     public string? RequiredExitFieldsJson { get; set; }
 
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
+
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
+
     /// <summary>
     /// Evaluates server-authoritative rule: Verified Party is strictly required
     /// when entering Proposal stage or any stage ordered at or after Proposal.

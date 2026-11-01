@@ -1,0 +1,15 @@
+namespace CRM.Application.Pipelines.DTOs;
+
+/// <summary>
+/// DTO representing the tenant's default commercial pipeline definition on wire (EP-PIPELINES-GET / EP-PIPELINES-PUT).
+/// Exactly 5 canonical active stages; zero stage retirement or additional active identities.
+/// </summary>
+public record PipelineDefinitionDto(
+    string PipelineId,
+    string Code,
+    string NameEn,
+    string? NameAr,
+    int Version,
+    string RowVersion,
+    IReadOnlyList<PipelineStageConfigDto> Stages
+);
