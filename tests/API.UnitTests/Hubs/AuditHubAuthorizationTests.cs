@@ -1,10 +1,13 @@
 using System.Reflection;
+using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Constants;
 using Core.Infrastructure.Hubs;
+using Core.Infrastructure.Services;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -38,18 +41,53 @@ public sealed class AuditHubAuthorizationTests
     [Fact]
     public async Task JoinTenantGroup_RejectsTenantlessAdminEvenWhenScopeIsUnrestricted()
     {
-        var user = Substitute.For<ICurrentUser>();
-        user.HasPermission("audit.view").Returns(true);
-        user.CanAccessTenant(TenantA).Returns(false);
-        var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
+        var adminId = Guid.NewGuid();
+        var context = new DefaultHttpContext();
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(
+            new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                new Claim("admin", "true"),
+            },
+            "Bearer"
+        ));
+        var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
+        httpContextAccessor.HttpContext.Returns(context);
+
+        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "audit.view" };
+        permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .Returns(call =>
+            {
+                call[1] = permissions;
+                return true;
+            });
+        permissionCache.TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .Returns(call =>
+            {
+                call[1] = false;
+                return true;
+            });
+        permissionCache.GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyDictionary<string, string>>(
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["audit.view"] = DataScope.AllTenants,
+                }
+            ));
+
+        var user = new CurrentUserService(
+            httpContextAccessor,
+            Substitute.For<ILogger<CurrentUserService>>(),
+            Substitute.For<IIdEncryptionService>(),
+            permissionCache
+        );
+        var dataScope = new DataScopeService(user);
         var groups = CreateGroups();
         var hub = CreateHub(user, dataScope, groups);
 
         await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup(TenantA.ToString()));
 
-        await dataScope.Received(1).GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>());
         await groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
