@@ -924,6 +924,65 @@ public class LeadQualificationAndConversionTests
     }
 
     [Fact]
+    public async Task ConvertLeadToOpportunity_WhenLeadHasNoLinkedParty_AndTargetsDiscoveryStage_ShouldSucceedWithoutParty()
+    {
+        // Arrange: Qualified lead without a linked party can be converted into the initial Discovery stage per PD-1
+        var leadId = Guid.NewGuid();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Discovery Lead Without Party",
+            Status = LeadStatus.Qualified,
+            OrganizationPartyId = null,
+            PersonPartyId = null,
+            VerifiedPartyId = null,
+            EstimatedValue = 120000m,
+            Currency = "SAR",
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = CreateConvertHandler();
+
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OpportunityTitle: "Discovery Phase Opportunity",
+            EstimatedAmount: 120000m,
+            CurrencyCode: "SAR",
+            TargetStageKey: "default.discovery", // Pre-proposal stage allowed without party per PD-1
+            TargetCloseDate: null,
+            DealKind: DealKind.NewBusiness,
+            DirectCreateRationale: null,
+            ExpectedRowVersion: "",
+            IdempotencyKey: "idem_convert_noparty_discovery");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.Opportunity.PartyId.Should().BeNull();
+        result.Value.Opportunity.StageKey.Should().Be("default.discovery");
+        result.Value.Lead.Status.Should().Be(LeadStatus.Converted);
+
+        await _opportunityRepository.Received(1).AddAsync(
+            Arg.Is<CrmOpportunity>(o =>
+                o.Title == "Discovery Phase Opportunity" &&
+                o.PartyId == null &&
+                o.StageKey == "default.discovery" &&
+                o.Status == OpportunityStatus.Open),
+            Arg.Any<CancellationToken>());
+
+        // No Party correlation should be recorded because PartyId is null
+        await _correlationRepository.DidNotReceive().AddAsync(
+            Arg.Is<CrmPartyOperationCorrelation>(c => c.CorrelationKind == "OpportunityPartyLink"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ConvertLeadToOpportunity_WhenTargetingTerminalOutcome_ShouldReturnValidationError()
     {
         // Arrange: Terminal outcomes (closed_won / closed_lost) must use CloseOpportunity endpoint
@@ -1163,9 +1222,134 @@ public class LeadQualificationAndConversionTests
             Arg.Is<CrmIdempotencyReceipt>(r =>
                 r.OperationKey == "crm.leads.convert" &&
                 r.TargetEntityId == leadId &&
-                r.StatusCode == 200));
+                r.StatusCode == 201));
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConvertLeadToOpportunity_RecoverableCrossModuleRetryAfterPartialFailure_ShouldReuseCanonicalPartyAndNotDuplicateOpportunityOrCorrelations()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var orgPartyId = Guid.NewGuid();
+        var existingAccountId = Guid.NewGuid();
+        const string idempotencyKey = "idem_convert_recovery_retry";
+
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Partial Failure Recovery Enterprise Lead",
+            CompanyName = "Al-Ahly SC Commercial",
+            Status = LeadStatus.Qualified,
+            OrganizationPartyId = orgPartyId,
+            VerifiedPartyId = orgPartyId,
+            EstimatedValue = 500000m,
+            Currency = "USD",
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(_ => new CrmLead
+            {
+                Id = leadId,
+                TenantId = _tenantId,
+                Title = "Partial Failure Recovery Enterprise Lead",
+                CompanyName = "Al-Ahly SC Commercial",
+                Status = LeadStatus.Qualified,
+                OrganizationPartyId = orgPartyId,
+                VerifiedPartyId = orgPartyId,
+                EstimatedValue = 500000m,
+                Currency = "USD",
+                RowVersion = Guid.NewGuid().ToByteArray()
+            });
+
+        // The canonical party already has an existing CrmAccountPartyRef in CRM
+        var existingAccount = new CrmAccountPartyRef
+        {
+            Id = existingAccountId,
+            TenantId = _tenantId,
+            PartyId = orgPartyId,
+            PartyTypeSnapshot = PartyTypeSnapshot.Organization
+        };
+        _accountPartyRefRepository.GetByPartyIdAsync(orgPartyId, Arg.Any<CancellationToken>())
+            .Returns(existingAccount);
+
+        _correlationRepository.ExistsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        // Attempt 1: Simulate SaveChangesAsync failure after external party or validation succeeds
+        var callCount = 0;
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                callCount++;
+                if (callCount == 1)
+                {
+                    throw new InvalidOperationException("Simulated transient database exception during attempt 1 save");
+                }
+                return Task.FromResult(1);
+            });
+
+        var handler = CreateConvertHandler();
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OpportunityTitle: "Al-Ahly Commercial Deal",
+            EstimatedAmount: 500000m,
+            CurrencyCode: "USD",
+            TargetStageKey: "default.discovery",
+            TargetCloseDate: DateTime.UtcNow.AddMonths(2),
+            DealKind: DealKind.NewBusiness,
+            DirectCreateRationale: "Recovery verification",
+            ExpectedRowVersion: "",
+            IdempotencyKey: idempotencyKey);
+
+        // Act 1: First attempt throws SaveChanges failure
+        var attempt1 = async () => await handler.Handle(command, CancellationToken.None);
+        await attempt1.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Simulated transient database exception*");
+
+        // Clear mock calls to strictly verify what attempt 2 creates during retry
+        _opportunityRepository.ClearReceivedCalls();
+        _accountPartyRefRepository.ClearReceivedCalls();
+        _contactPartyRefRepository.ClearReceivedCalls();
+        _correlationRepository.ClearReceivedCalls();
+        _idempotencyStore.ClearReceivedCalls();
+
+        // Act 2: Retry with the same Idempotency-Key
+        var result2 = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result2.IsSuccess.Should().BeTrue();
+        result2.Value.Opportunity.PartyId.Should().Be("enc_" + orgPartyId.ToString("N"));
+        result2.Value.Lead.Status.Should().Be(LeadStatus.Converted);
+
+        // Verify canonical account was reused and NOT duplicated
+        await _accountPartyRefRepository.DidNotReceive().AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
+
+        // Verify exactly 1 opportunity was added during retry attempt
+        await _opportunityRepository.Received(1).AddAsync(
+            Arg.Is<CrmOpportunity>(o => o.PartyId == orgPartyId && o.AccountId == existingAccountId),
+            Arg.Any<CancellationToken>());
+
+        // Verify exactly 1 correlation was recorded
+        await _correlationRepository.Received(1).AddAsync(
+            Arg.Is<CrmPartyOperationCorrelation>(c =>
+                c.CrmEntityType == "crm.opportunity" &&
+                c.PartyId == orgPartyId &&
+                c.CorrelationKind == "OpportunityPartyLink"),
+            Arg.Any<CancellationToken>());
+
+        // Verify idempotency receipt was added with 201 Created
+        _idempotencyStore.Received(1).AddReceipt(
+            Arg.Is<CrmIdempotencyReceipt>(r =>
+                r.OperationKey == "crm.leads.convert" &&
+                r.TargetEntityId == leadId &&
+                r.StatusCode == 201));
+
+        // SaveChangesAsync was invoked twice total (attempt 1 failed, attempt 2 succeeded)
+        await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     #endregion

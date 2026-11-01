@@ -13,6 +13,7 @@ using CRM.Infrastructure.BackgroundJobs;
 using CRM.Infrastructure.Providers;
 using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Repositories;
+using CRM.Infrastructure.Persistence.Seeding;
 using CRM.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,6 +75,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, CRMModuleSeeder>();
+        services.AddSingleton<IModuleDevDataSeeder, CRMDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // Exactly 32 permission definitions (27 HTTP + 5 polymorphic bridge; zero read_all)

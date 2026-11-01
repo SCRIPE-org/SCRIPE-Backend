@@ -339,6 +339,17 @@ public class LeadsController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+        {
+            return this.ErrorResult(result.Error);
+        }
+
+        if (result.Value.Lead.IsReplay || result.Value.Opportunity.IsReplay)
+        {
+            Response.Headers["Idempotency-Replayed"] = "true";
+            return Ok(result.Value);
+        }
+
+        return StatusCode(StatusCodes.Status201Created, result.Value);
     }
 }

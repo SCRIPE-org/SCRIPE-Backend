@@ -1,0 +1,758 @@
+using System.Linq.Expressions;
+using System.Text.Json;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using CRM.Application.Abstractions;
+using CRM.Application.Authorization;
+using CRM.Application.Opportunities.Commands;
+using CRM.Application.Opportunities.DTOs;
+using CRM.Application.Opportunities.Queries;
+using CRM.Domain.Entities;
+using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
+using NSubstitute;
+using Xunit;
+
+namespace CRM.Application.Tests;
+
+public class OpportunityLifecycleTests
+{
+    private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
+    private readonly ICurrentUser _currentUser;
+    private readonly ICrmOpportunityRepository _opportunityRepository;
+    private readonly ICrmPipelineRepository _pipelineRepository;
+    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
+    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
+    private readonly ICRMUnitOfWork _unitOfWork;
+    private readonly ICrmIdempotencyStore _idempotencyStore;
+    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+
+    private readonly List<CrmPipelineStage> _stages;
+    private readonly CrmPipeline _defaultPipeline;
+
+    public OpportunityLifecycleTests()
+    {
+        _currentUser = Substitute.For<ICurrentUser>();
+        _currentUser.Id.Returns(_userId);
+        _currentUser.EffectiveTenantId.Returns(_tenantId);
+        _currentUser.TenantId.Returns(_tenantId);
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.HasPermission("crm.opportunities.create").Returns(true);
+        _currentUser.HasPermission("crm.opportunities.read").Returns(true);
+        _currentUser.HasPermission("crm.opportunities.update").Returns(true);
+        _currentUser.HasPermission("crm.opportunities.stage").Returns(true);
+        _currentUser.HasPermission("crm.opportunities.close").Returns(true);
+        _currentUser.HasPermission("crm.opportunities.reopen").Returns(true);
+        _currentUser.HasPermission("crm.records.assign").Returns(true);
+
+        _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
+        _pipelineRepository = Substitute.For<ICrmPipelineRepository>();
+        _accountPartyRefRepository = Substitute.For<ICrmAccountPartyRefRepository>();
+        _correlationRepository = Substitute.For<ICrmPartyOperationCorrelationRepository>();
+        _unitOfWork = Substitute.For<ICRMUnitOfWork>();
+        _idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+
+        _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
+        _visibilityPolicy.CanViewRecordAsync(
+            Arg.Any<CrmOpportunity>(),
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<DateTime>(),
+            Arg.Any<CrmGrantEntityType>(),
+            Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        _idEncryption = Substitute.For<IIdEncryptionService>();
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc_{ci.Arg<Guid>()}");
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci =>
+        {
+            var raw = ci.Arg<string>();
+            if (raw.StartsWith("enc_") && Guid.TryParse(raw[4..], out var g))
+                return g;
+            if (Guid.TryParse(raw, out var parsed))
+                return parsed;
+            return null;
+        });
+
+        _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
+        _restrictedFieldsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>());
+
+        var pipelineId = Guid.NewGuid();
+        _stages = new List<CrmPipelineStage>
+        {
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.discovery", LabelEn = "Discovery", LabelAr = "استكشاف", SortOrder = 10 },
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.qualification", LabelEn = "Qualification", LabelAr = "تأهيل", SortOrder = 20 },
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.solution_fit", LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", SortOrder = 30 },
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.proposal", LabelEn = "Proposal", LabelAr = "عرض السعر", SortOrder = 40 },
+            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.negotiation", LabelEn = "Negotiation", LabelAr = "تفاوض", SortOrder = 50 },
+        };
+
+        _defaultPipeline = new CrmPipeline
+        {
+            Id = pipelineId,
+            TenantId = _tenantId,
+            Key = "default",
+            NameEn = "Standard Pipeline",
+            Stages = _stages
+        };
+
+        _pipelineRepository.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
+            .Returns(_defaultPipeline);
+        _pipelineRepository.GetByIdWithStagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_defaultPipeline);
+    }
+
+    [Fact]
+    public async Task CreateOpportunity_DirectCreate_WithRationale_ShouldCreateSuccessfullyInDiscoveryStage()
+    {
+        var handler = new CreateOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CreateOpportunityCommand(
+            Title: "Enterprise Annual Contract",
+            EstimatedAmount: 150000m,
+            CurrencyCode: "SAR",
+            DirectCreateRationale: "Executive direct referral by board member",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.Title.Should().Be("Enterprise Annual Contract");
+        result.Value.StageKey.Should().Be("default.discovery");
+        result.Value.EstimatedAmount.Should().Be(150000m);
+        result.Value.DirectCreateRationale.Should().Be("Executive direct referral by board member");
+        await _opportunityRepository.Received(1).AddAsync(Arg.Is<CrmOpportunity>(o => o.Title == "Enterprise Annual Contract"), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateOpportunity_WhenTargetStageIsProposal_WithoutParty_ShouldFailWithPartyRequired()
+    {
+        var handler = new CreateOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CreateOpportunityCommand(
+            Title: "Direct Proposal Deal",
+            EstimatedAmount: 50000m,
+            TargetStageKey: "default.proposal",
+            PartyId: null,
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+    }
+
+    [Fact]
+    public async Task CreateOpportunity_WhenTargetStageIsTerminalWonOrLost_ShouldFailValidation()
+    {
+        var handler = new CreateOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CreateOpportunityCommand(
+            Title: "Direct Won Deal",
+            EstimatedAmount: 50000m,
+            TargetStageKey: "default.closed_won",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT");
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_AdjacentForward_ShouldSucceedWithoutOverridePermission()
+    {
+        var oppId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Active Opportunity",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.qualification",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.StageKey.Should().Be("default.qualification");
+        opp.StageKey.Should().Be("default.qualification");
+        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
+            h.TransitionKind == OpportunityStageTransitionKind.AdjacentForward && !h.UsedStageOverride));
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_SkipForward_WithoutOverridePermission_ShouldFailForbidden()
+    {
+        var oppId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Active Opportunity",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.solution_fit", // Skipping qualification
+            Reason: "Jumping ahead due to client urgency",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_STAGE_OVERRIDE_FORBIDDEN");
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_SkipForward_WithOverridePermissionAndReason_ShouldSucceed()
+    {
+        var oppId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Active Opportunity",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        _currentUser.HasPermission("crm.opportunities.stage.override").Returns(true);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.solution_fit",
+            Reason: "Pre-qualified in previous enterprise cycle",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.StageKey.Should().Be("default.solution_fit");
+        opp.StageKey.Should().Be("default.solution_fit");
+        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
+            h.TransitionKind == OpportunityStageTransitionKind.OverrideSkipForward && h.UsedStageOverride));
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_ToProposal_WithoutParty_ShouldFailPartyRequired()
+    {
+        var oppId = Guid.NewGuid();
+        var solFitStage = _stages[2];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Opportunity Lacking Party",
+            PipelineId = _defaultPipeline.Id,
+            StageId = solFitStage.Id,
+            StageKey = solFitStage.StageKey,
+            StageLabelEnSnapshot = solFitStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            PartyId = null // No Party!
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.proposal",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WithMismatchedRowVersion_ShouldFailConcurrencyConflict()
+    {
+        var oppId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Active Opportunity",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.qualification",
+            ExpectedRowVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray()), // Stale version!
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_CONCURRENCY_CONFLICT");
+    }
+
+    [Fact]
+    public async Task CloseOpportunity_Won_WithoutParty_ShouldFailPartyRequired()
+    {
+        var oppId = Guid.NewGuid();
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Unverified Party Opportunity",
+            PipelineId = _defaultPipeline.Id,
+            StageKey = "default.negotiation",
+            Status = OpportunityStatus.Open,
+            PartyId = null // No Party!
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new CloseOpportunityCommandHandler(
+            _opportunityRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CloseOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Outcome: OpportunityStatus.Won,
+            CloseNotes: "Signed master services contract",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+    }
+
+    [Fact]
+    public async Task CloseOpportunity_Won_WithPartyAndCloseNotes_ShouldSucceedAndRecordStageHistory()
+    {
+        var oppId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Winning Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageKey = "default.negotiation",
+            StageLabelEnSnapshot = "Negotiation",
+            Status = OpportunityStatus.Open,
+            PartyId = partyId
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new CloseOpportunityCommandHandler(
+            _opportunityRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CloseOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Outcome: OpportunityStatus.Won,
+            CloseNotes: "Commercial agreement executed via DocuSign",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Status.Should().Be(OpportunityStatus.Won);
+        opp.Status.Should().Be(OpportunityStatus.Won);
+        opp.CloseNotes.Should().Be("Commercial agreement executed via DocuSign");
+        opp.LastActiveStageKey.Should().Be("default.negotiation");
+        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
+            h.TransitionKind == OpportunityStageTransitionKind.ClosedWon && h.ToStatus == OpportunityStatus.Won));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CloseOpportunity_Lost_WithoutParty_ShouldSucceedAndRecordLossReason()
+    {
+        var oppId = Guid.NewGuid();
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Early Lost Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageKey = "default.discovery",
+            StageLabelEnSnapshot = "Discovery",
+            Status = OpportunityStatus.Open,
+            PartyId = null // PD-1 allows Lost without Party
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new CloseOpportunityCommandHandler(
+            _opportunityRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CloseOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Outcome: OpportunityStatus.Lost,
+            LossReasonCode: "budget_cut",
+            CloseNotes: "Customer cancelled all Q4 IT initiatives",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Status.Should().Be(OpportunityStatus.Lost);
+        opp.Status.Should().Be(OpportunityStatus.Lost);
+        opp.LossReasonCode.Should().Be("budget_cut");
+        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
+            h.TransitionKind == OpportunityStageTransitionKind.ClosedLost && h.ToStatus == OpportunityStatus.Lost));
+    }
+
+    [Fact]
+    public async Task ReopenOpportunity_WhenClosedWon_ShouldRestoreLastActiveStage()
+    {
+        var oppId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var negotiationStage = _stages[4];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Closed Won Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = negotiationStage.Id,
+            StageKey = negotiationStage.StageKey,
+            StageLabelEnSnapshot = negotiationStage.LabelEn,
+            LastActiveStageKey = "default.negotiation",
+            Status = OpportunityStatus.Won,
+            PartyId = partyId
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new ReopenOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new ReopenOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Reason: "Customer requested contract scope amendment",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Status.Should().Be(OpportunityStatus.Open);
+        result.Value.StageKey.Should().Be("default.negotiation");
+        opp.Status.Should().Be(OpportunityStatus.Open);
+        opp.StageKey.Should().Be("default.negotiation");
+        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
+            h.TransitionKind == OpportunityStageTransitionKind.Reopened && h.ToStatus == OpportunityStatus.Open));
+    }
+
+    [Fact]
+    public async Task ReopenOpportunity_WhenLastActiveStageWasProposal_AndNoParty_ShouldFallbackToPreProposalStage()
+    {
+        var oppId = Guid.NewGuid();
+        var proposalStage = _stages[3];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Closed Lost Deal without verified party",
+            PipelineId = _defaultPipeline.Id,
+            StageId = proposalStage.Id,
+            StageKey = proposalStage.StageKey,
+            StageLabelEnSnapshot = proposalStage.LabelEn,
+            LastActiveStageKey = "default.proposal",
+            Status = OpportunityStatus.Lost,
+            PartyId = null // Party is missing!
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new ReopenOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new ReopenOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Reason: "Lead re-engaged for qualification",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Status.Should().Be(OpportunityStatus.Open);
+        // Stage should fallback to solution_fit (pre-proposal stage)
+        result.Value.StageKey.Should().Be("default.solution_fit");
+        opp.StageKey.Should().Be("default.solution_fit");
+    }
+
+    [Fact]
+    public async Task UpdateOpportunity_WhenInProposal_AttemptingToClearParty_ShouldFailPartyRequired()
+    {
+        var oppId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var proposalStage = _stages[3];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Proposal Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = proposalStage.Id,
+            StageKey = proposalStage.StageKey,
+            StageLabelEnSnapshot = proposalStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            PartyId = partyId
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new UpdateOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new UpdateOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Title: "Proposal Deal Renamed",
+            EstimatedAmount: 75000m,
+            PartyId: "", // Attempting to clear party in proposal!
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+    }
+
+    [Fact]
+    public async Task AssignOpportunityOwner_ShouldUpdateOwnerAndAdvanceRowVersion()
+    {
+        var oppId = Guid.NewGuid();
+        var newOwnerId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        var initialRowVersion = Guid.NewGuid().ToByteArray();
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Deal for Reassignment",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            OwnerUserId = _userId,
+            RowVersion = initialRowVersion
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new AssignOpportunityOwnerCommandHandler(
+            _opportunityRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new AssignOpportunityOwnerCommand(
+            OpportunityId: $"enc_{oppId}",
+            OwnerUserId: $"enc_{newOwnerId}",
+            AssignmentReason: "Reassigned to regional account manager",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        opp.OwnerUserId.Should().Be(newOwnerId);
+        opp.RowVersion.Should().NotEqual(initialRowVersion);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+}

@@ -357,7 +357,7 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
             IdempotencyKeyHash = idempotencyKeyHash,
             PayloadHash = payloadHash,
             TargetEntityId = lead.Id,
-            StatusCode = 200,
+            StatusCode = 201,
             ResponsePayloadJson = string.Empty,
             ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
         };

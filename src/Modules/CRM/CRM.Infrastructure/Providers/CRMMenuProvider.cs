@@ -58,6 +58,15 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         SortOrder: 2,
                         Resource: "crm.leads"
                     ),
+                    new(
+                        Slug: "crm-opportunities",
+                        NameEn: "Opportunities",
+                        NameAr: "الفرص التجارية",
+                        Route: "/crm/opportunities",
+                        Icon: "Briefcase",
+                        SortOrder: 3,
+                        Resource: "crm.opportunities"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

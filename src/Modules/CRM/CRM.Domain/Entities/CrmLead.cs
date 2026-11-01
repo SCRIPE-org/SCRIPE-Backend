@@ -98,7 +98,7 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
     /// <summary>
     /// Free-form intake notes or message from prospective customer.
     /// </summary>
-    public string? Notes { get; set; }
+    public new string? Notes { get; set; }
 
     public string? SubmissionMessage
     {
