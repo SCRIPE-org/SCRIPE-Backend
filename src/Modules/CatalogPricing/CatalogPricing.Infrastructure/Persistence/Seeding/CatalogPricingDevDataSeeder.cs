@@ -40,7 +40,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 PriceBookId = DevSeedConstants.AhlyStandardPriceBookId,
                 PriceBookCode = "PB-AHLY-STD",
                 PriceBookName = "Al-Ahly Standard Pitch Rates 2026",
-                ResourceId = DevSeedConstants.AhlyMainFacilityId // linked resource
+                ResourceId = DevSeedConstants.AhlyCourt1Id // linked court resource
             },
             new
             {
@@ -271,29 +271,76 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 await context.SaveChangesAsync(ct);
             }
 
-            // 8. Discount Rule (e.g. 15% off-peak promotional discount)
-            var discount = await context.DiscountRules
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(d => d.TenantId == c.TenantId && d.OfferingId == offering.Id, ct);
-            if (discount == null)
+            // 8. Conditional rules (DiscountRule) are deliberately omitted from rental offerings
+            // because CalculatePriceQuoteCommandHandler rejects offerings with conditional rules
+            // until a typed-rule evaluation slice is introduced.
+        }
+
+        // Seed rental offerings for all other Ahly court resources
+        var ahlyTax = await context.TaxCategories.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.TenantId == DevSeedConstants.AhlyTenantId && t.Code == "VAT14", ct);
+        var ahlyCatalogItem = await context.CatalogItems.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(ci => ci.TenantId == DevSeedConstants.AhlyTenantId && ci.Code == "CAT-AHLY-PITCH", ct);
+        var ahlyPriceBook = await context.PriceBooks.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(pb => pb.TenantId == DevSeedConstants.AhlyTenantId && pb.Code == "PB-AHLY-STD", ct);
+        var ahlyVersion = ahlyPriceBook == null ? null : await context.PriceBookVersions.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(v => v.PriceBookId == ahlyPriceBook.Id && v.VersionNumber == 1, ct);
+
+        if (ahlyTax != null && ahlyCatalogItem != null && ahlyPriceBook != null && ahlyVersion != null)
+        {
+            foreach (var courtId in DevSeedConstants.AllAhlyCourtIds)
             {
-                discount = new DiscountRule
+                var existingRental = await context.ResourceRentalOfferings.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(r => r.TenantId == DevSeedConstants.AhlyTenantId && r.ResourceId == courtId, ct);
+
+                if (existingRental == null)
                 {
-                    Id = Guid.NewGuid(),
-                    TenantId = c.TenantId,
-                    OfferingId = offering.Id,
-                    Priority = 10,
-                    StackingPolicy = StackingPolicy.Exclusive,
-                    CalculationType = DiscountCalculationType.PercentageOff,
-                    Value = 0.15m, // 15% off
-                    CurrencyCode = null,
-                    ConditionJson = "{\"memberTier\":\"YouthAcademy\",\"days\":[\"Monday\",\"Wednesday\"]}",
-                    EffectiveFromUtc = DateTime.UtcNow.AddMonths(-6),
-                    EffectiveToUtc = null,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-6)
-                };
-                await context.DiscountRules.AddAsync(discount, ct);
-                await context.SaveChangesAsync(ct);
+                    var courtOffering = new Offering
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.AhlyTenantId,
+                        CatalogItemId = ahlyCatalogItem.Id,
+                        Name = $"Court Rental ({courtId:N})",
+                        Description = "Purchasable rental offering for court",
+                        Status = OfferingStatus.Published,
+                        PublishedAtUtc = DateTime.UtcNow.AddMonths(-8),
+                        DefaultCurrencyCode = "EGP",
+                        TaxCategoryId = ahlyTax.Id,
+                        PricingUnit = PricingUnit.PerHour,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    };
+                    await context.Offerings.AddAsync(courtOffering, ct);
+                    await context.SaveChangesAsync(ct);
+
+                    var courtPriceEntry = new PriceEntry
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.AhlyTenantId,
+                        PriceBookVersionId = ahlyVersion.Id,
+                        OfferingId = courtOffering.Id,
+                        Priority = 10,
+                        UnitPrice = 1200.00m,
+                        CurrencyCode = "EGP",
+                        CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    };
+                    await context.PriceEntries.AddAsync(courtPriceEntry, ct);
+
+                    var courtRental = new ResourceRentalOffering
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.AhlyTenantId,
+                        OfferingId = courtOffering.Id,
+                        PriceBookId = ahlyPriceBook.Id,
+                        ResourceId = courtId,
+                        MinDurationMinutes = 60,
+                        MaxDurationMinutes = 240,
+                        IncrementMinutes = 30,
+                        Version = 1,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    };
+                    await context.ResourceRentalOfferings.AddAsync(courtRental, ct);
+                    await context.SaveChangesAsync(ct);
+                }
             }
         }
 
