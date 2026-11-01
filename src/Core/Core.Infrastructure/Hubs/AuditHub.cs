@@ -93,9 +93,7 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
 
     private async Task EnsureTenantAuditAccessAsync(Guid tenantId)
     {
-        // Enforce the existing Identity tenant permission decision before applying the optional
-        // data-scope list. A null list means all_tenants and must never bypass tenant access.
-        if (!_currentUser.HasPermissionForTenant("audit.view", tenantId))
+        if (!_currentUser.HasPermission("audit.view"))
         {
             throw new HubException("You are not authorized to access audit events for this tenant.");
         }
@@ -104,7 +102,13 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
             "audit.view",
             Context.ConnectionAborted
         );
-        if (accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId))
+
+        // A concrete server-resolved scope is authoritative (and can include authorized
+        // descendants). When the scope is unbounded, still require Identity tenant access.
+        var canAccessTenant = accessibleTenantIds is null
+            ? _currentUser.CanAccessTenant(tenantId)
+            : accessibleTenantIds.Contains(tenantId);
+        if (canAccessTenant)
         {
             return;
         }

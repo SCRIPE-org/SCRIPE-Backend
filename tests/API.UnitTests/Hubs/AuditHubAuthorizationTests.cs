@@ -22,8 +22,6 @@ public sealed class AuditHubAuthorizationTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.HasPermission("audit.view").Returns(true);
-        user.HasPermissionForTenant("audit.view", TenantA).Returns(true);
-        user.HasPermissionForTenant("audit.view", TenantB).Returns(false);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { TenantA }));
@@ -42,7 +40,7 @@ public sealed class AuditHubAuthorizationTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.HasPermission("audit.view").Returns(true);
-        user.HasPermissionForTenant("audit.view", TenantA).Returns(false);
+        user.CanAccessTenant(TenantA).Returns(false);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
@@ -59,7 +57,7 @@ public sealed class AuditHubAuthorizationTests
     public async Task JoinTenantGroup_AllowsTenantAccessibleUserWithUnrestrictedScope()
     {
         var user = Substitute.For<ICurrentUser>();
-        user.HasPermissionForTenant("audit.view", TenantA).Returns(true);
+        user.CanAccessTenant(TenantA).Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
@@ -88,6 +86,22 @@ public sealed class AuditHubAuthorizationTests
     }
 
     [Fact]
+    public async Task JoinTenantGroup_AllowsExplicitlyScopedDescendantWithoutHierarchyHeader()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.HasPermission("audit.view").Returns(true);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { TenantA, TenantB }));
+        var groups = CreateGroups();
+        var hub = CreateHub(user, dataScope, groups);
+
+        await hub.JoinTenantGroup(TenantB.ToString());
+
+        await groups.Received(1).AddToGroupAsync("connection-1", HubGroupNames.ForTenant(TenantB), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task JoinTenantGroup_RejectsMalformedTenantId()
     {
         var user = Substitute.For<ICurrentUser>();
@@ -103,6 +117,7 @@ public sealed class AuditHubAuthorizationTests
     public async Task LeaveTenantGroup_UsesTheSameTenantScopeCheck()
     {
         var user = Substitute.For<ICurrentUser>();
+        user.HasPermission("audit.view").Returns(true);
         var groups = CreateGroups();
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
