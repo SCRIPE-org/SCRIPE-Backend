@@ -49,7 +49,7 @@ public sealed class AuditHubAuthorizationTests
 
         await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup(TenantA.ToString()));
 
-        await dataScope.DidNotReceive().GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>());
+        await dataScope.Received(1).GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>());
         await groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -57,6 +57,7 @@ public sealed class AuditHubAuthorizationTests
     public async Task JoinTenantGroup_AllowsTenantAccessibleUserWithUnrestrictedScope()
     {
         var user = Substitute.For<ICurrentUser>();
+        user.HasPermission("audit.view").Returns(true);
         user.CanAccessTenant(TenantA).Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
@@ -74,7 +75,6 @@ public sealed class AuditHubAuthorizationTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.HasPermission("audit.view").Returns(false);
-        user.HasPermissionForTenant("audit.view", TenantA).Returns(false);
         var dataScope = Substitute.For<IDataScopeService>();
         var groups = CreateGroups();
         var hub = CreateHub(user, dataScope, groups);
