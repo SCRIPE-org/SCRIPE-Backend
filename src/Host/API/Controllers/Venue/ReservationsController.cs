@@ -45,12 +45,13 @@ public class ReservationsController : ControllerBase
                 [FromQuery] int page = 1,
                 [FromQuery] int pageSize = 20,
                 [FromQuery] string? resourceId = null,
+                [FromQuery] string? customerPartyId = null,
                 CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetReservationsQuery(page, pageSize, resourceId);
+        var query = new GetReservationsQuery(page, pageSize, resourceId, customerPartyId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess

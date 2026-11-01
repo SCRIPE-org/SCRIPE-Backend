@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Venue.Application.DTOs;
@@ -12,7 +12,8 @@ namespace Venue.Application.Queries;
 public sealed record GetReservationsQuery(
     int Page = 1,
     int PageSize = 20,
-    string? ResourceId = null
+    string? ResourceId = null,
+    string? CustomerPartyId = null
 ) : IQuery<Result<PagedResult<ReservationListResponse>>>;
 
 /// <summary>Get reservation by ID — cached for 10 minutes.</summary>
