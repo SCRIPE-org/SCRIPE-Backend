@@ -51,6 +51,12 @@ public sealed class FinanceAnalyticsRepository : IFinanceAnalyticsRepository
             refQuery = refQuery.Where(e => e.CurrencyCode == currencyCode);
         }
 
+        // Refund totals must follow the same tenant, facility-profile, and resource scope as both
+        // records they correct. The entity is facility-neutral, so derive scope from its linked rows.
+        refQuery = refQuery.Where(refund =>
+            payQuery.Any(payment => payment.Id == refund.RecordedPaymentId) &&
+            invQuery.Any(invoice => invoice.Id == refund.CustomerInvoiceId));
+
         // Filter by period for period-based KPIs (Commercial Value, Collected, Refunds)
         var periodInvQuery = invQuery;
         if (dateFromUtc.HasValue) periodInvQuery = periodInvQuery.Where(e => e.IssuedAtUtc >= dateFromUtc.Value);
@@ -200,6 +206,12 @@ public sealed class FinanceAnalyticsRepository : IFinanceAnalyticsRepository
             payQuery = payQuery.Where(e => e.CurrencyCode == currencyCode);
             refQuery = refQuery.Where(e => e.CurrencyCode == currencyCode);
         }
+
+        // Refund totals must follow the same tenant, facility-profile, and resource scope as both
+        // records they correct. The entity is facility-neutral, so derive scope from its linked rows.
+        refQuery = refQuery.Where(refund =>
+            payQuery.Any(payment => payment.Id == refund.RecordedPaymentId) &&
+            invQuery.Any(invoice => invoice.Id == refund.CustomerInvoiceId));
 
         var invData = await invQuery.Select(e => new
         {

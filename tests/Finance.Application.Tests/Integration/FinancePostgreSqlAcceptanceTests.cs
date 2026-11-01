@@ -1862,6 +1862,117 @@ public sealed class FinancePostgreSqlAcceptanceTests
             .Handle(Command(payerId, idempotencyKey, amount), CancellationToken.None);
     }
 
+    [PostgreSqlScratchFact]
+    public async Task Analytics_refunds_respect_accessible_facility_profiles_for_summary_and_trend()
+    {
+        var connectionString = RequireApprovedConnection();
+        var tenantId = Guid.NewGuid();
+        var profileA = Guid.NewGuid();
+        var profileB = Guid.NewGuid();
+        var invoiceIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
+        var paymentIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
+        var refundIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
+        var actorId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var recordedAtUtc = DateTime.UtcNow.Date.AddHours(12);
+        var paymentAmounts = new[] { 100m, 200m, 300m };
+        var refundAmounts = new[] { 10m, 20m, 30m };
+        var profileIds = new Guid?[] { profileA, profileB, null };
+
+        await using (var migrationContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            await migrationContext.Database.MigrateAsync();
+
+        try
+        {
+            await using (var seedContext = CreateContext(connectionString, CurrentUser(tenantId)))
+            {
+                for (var index = 0; index < invoiceIds.Length; index++)
+                {
+                    seedContext.CustomerInvoices.Add(new CustomerInvoice
+                    {
+                        Id = invoiceIds[index],
+                        TenantId = tenantId,
+                        InvoiceNumber = $"INV-SCOPE-{Guid.NewGuid():N}",
+                        CustomerPartyId = customerId,
+                        PayerPartyId = payerId,
+                        FacilityResourceProfileId = profileIds[index],
+                        CurrencyCode = "USD",
+                        SubtotalAmount = paymentAmounts[index],
+                        TotalAmount = paymentAmounts[index],
+                        PaidAmount = paymentAmounts[index],
+                        IssuedAtUtc = recordedAtUtc,
+                    });
+                    seedContext.RecordedPayments.Add(new RecordedPayment
+                    {
+                        Id = paymentIds[index],
+                        TenantId = tenantId,
+                        PaymentNumber = $"PAY-SCOPE-{Guid.NewGuid():N}",
+                        CurrencyCode = "USD",
+                        Amount = paymentAmounts[index],
+                        AllocatedAmount = paymentAmounts[index],
+                        Method = PaymentMethod.Cash,
+                        PayerPartyId = payerId,
+                        FacilityResourceProfileId = profileIds[index],
+                        RecordedAtUtc = recordedAtUtc,
+                        RecordedByActorId = actorId,
+                        IdempotencyKey = $"pg-scope-{Guid.NewGuid():N}",
+                    });
+                    seedContext.PaymentRefunds.Add(new PaymentRefund
+                    {
+                        Id = refundIds[index],
+                        TenantId = tenantId,
+                        RecordedPaymentId = paymentIds[index],
+                        CustomerInvoiceId = invoiceIds[index],
+                        CurrencyCode = "USD",
+                        Amount = refundAmounts[index],
+                        IdempotencyKey = $"pg-refund-scope-{Guid.NewGuid():N}",
+                        Reason = "Synthetic analytics scope regression",
+                        RefundedAtUtc = recordedAtUtc,
+                        RefundedByActorId = actorId,
+                    });
+                }
+
+                await seedContext.SaveChangesAsync();
+            }
+
+            await using var queryContext = CreateContext(connectionString, CurrentUser(tenantId));
+            var repository = new FinanceAnalyticsRepository(queryContext);
+            var accessibleProfiles = new[] { profileA };
+
+            var summary = await repository.GetSummaryAsync(
+                tenantId,
+                recordedAtUtc.Date,
+                recordedAtUtc.Date.AddDays(1),
+                "USD",
+                resourceId: null,
+                accessibleProfileIds: accessibleProfiles);
+            var trend = await repository.GetTrendAsync(
+                tenantId,
+                recordedAtUtc.Date,
+                recordedAtUtc.Date.AddDays(1).AddTicks(-1),
+                "day",
+                "USD",
+                resourceId: null,
+                accessibleProfileIds: accessibleProfiles);
+
+            var summaryItem = Assert.Single(summary);
+            Assert.Equal(400m, summaryItem.Collected);
+            Assert.Equal(40m, summaryItem.Refunds);
+            Assert.Equal(360m, summaryItem.NetCollected);
+
+            var trendBucket = Assert.Single(trend);
+            Assert.Equal(400m, trendBucket.Collected);
+            Assert.Equal(40m, trendBucket.Refunds);
+            Assert.Equal(360m, trendBucket.NetCollected);
+        }
+        finally
+        {
+            for (var index = 0; index < paymentIds.Length; index++)
+                await RemoveRefundFixtureAsync(connectionString, tenantId, paymentIds[index], invoiceIds[index]);
+        }
+    }
+
     private static RecordExternalPaymentCommandHandler BuildHandler(
         PostgreSqlFinanceDbContext context,
         Guid tenantId,
