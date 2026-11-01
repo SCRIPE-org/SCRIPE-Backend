@@ -190,9 +190,9 @@ public sealed class AuditHubAuthorizationTests
         var protectedAdmin = Substitute.For<ICurrentUser>();
         protectedAdmin.IsSystemProtectedAdmin.Returns(true);
         protectedAdmin.HasPermissionForTenant("audit.view", null).Returns(true);
-        var hub = CreateHub(protectedAdmin, Substitute.For<IDataScopeService>(), groups);
+        var protectedAdminHub = CreateHub(protectedAdmin, Substitute.For<IDataScopeService>(), groups);
 
-        await hub.JoinGlobalGroup();
+        await protectedAdminHub.JoinGlobalGroup();
 
         await groups.Received(1).AddToGroupAsync("connection-1", HubGroupNames.Global, Arg.Any<CancellationToken>());
     }
