@@ -26,6 +26,7 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly ILocalizer _l;
 
     public ManualSetupAdminCommandHandler(
@@ -38,6 +39,7 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         ILocalizer localizer
     )
     {
@@ -50,6 +52,7 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
         _l = localizer;
     }
 
@@ -171,8 +174,9 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
 
-        _revocationCache.MarkRevoked(admin.Id);
+        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ManualAccountSetup,

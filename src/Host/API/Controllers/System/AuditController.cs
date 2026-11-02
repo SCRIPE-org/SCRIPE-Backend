@@ -82,6 +82,7 @@ public class AuditController : ControllerBase
     /// Returns today's action count, yesterday's count (for trend %), and 4 recent items.
     /// </summary>
     [HttpGet("hub-summary")]
+    [PermissionRequired("audit.view")]
     [ProducesResponseType(typeof(HubActivitySummaryResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetHubSummary(CancellationToken ct)
     {

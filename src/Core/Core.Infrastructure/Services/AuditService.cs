@@ -267,6 +267,7 @@ public class AuditService : IAuditService
 
             // Persist through the owning Identity context so its configured schema and provider
             // mappings are authoritative. A hard-coded PostgreSQL schema bypassed both.
+            if (log.Id == Guid.Empty) log.Id = Guid.NewGuid();
             context.AuditLogs.Add(log);
             await context.SaveChangesAsync(ct);
 

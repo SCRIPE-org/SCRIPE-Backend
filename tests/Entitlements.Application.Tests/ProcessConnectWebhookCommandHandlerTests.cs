@@ -293,6 +293,60 @@ public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
             Arg.Any<DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task HandlePaymentIntentSucceeded_RejectsSubscriptionFromDifferentTenant()
+    {
+        var accountId = Guid.NewGuid();
+        var accountTenantId = Guid.NewGuid();
+        var account = new TenantStripeAccount
+        {
+            Id = accountId,
+            TenantId = accountTenantId,
+            StripeAccountId = ConnectedAccountId,
+        };
+        var userSub = new UserSubscription
+        {
+            Id = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            TenantPlanId = Guid.NewGuid(),
+            Status = UserSubscriptionStatus.PendingPayment,
+        };
+        var metadata = new Dictionary<string, string>
+        {
+            ["scr_user_sub_id"] = userSub.Id.ToString(),
+            ["scripeBillingCycle"] = "Monthly",
+        };
+
+        _connectService.VerifyAndParseWebhook(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(CreatePaymentIntentWebhookEvent(new ConnectPaymentIntentEvent(
+                ConnectedAccountId, "pi_cross_tenant_sub", 5000m, 500m, "usd", metadata)));
+        _commissionRepo.GetByPaymentIntentIdAsync("pi_cross_tenant_sub", Arg.Any<CancellationToken>())
+            .Returns((PlatformCommission?)null);
+        _accountRepo.GetByStripeAccountIdAsync(ConnectedAccountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _accountRepo.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _rateResolver.ResolveAsync(account, accountTenantId, Arg.Any<CancellationToken>())
+            .Returns(0.10m);
+        _enc.TryDecrypt(userSub.Id.ToString()).Returns((Guid?)null);
+        _userSubRepo.GetByIdAsync(userSub.Id, Arg.Any<CancellationToken>())
+            .Returns(userSub);
+
+        var result = await _sut.Handle(
+            new ProcessConnectWebhookCommand("{}", "sig"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        userSub.Status.Should().Be(UserSubscriptionStatus.PendingPayment);
+        await _commissionRepo.Received(1).AddAsync(
+            Arg.Is<PlatformCommission>(commission =>
+                commission.TenantId == accountTenantId && commission.UserSubscriptionId == null),
+            Arg.Any<CancellationToken>());
+        await _publisher.DidNotReceive().Publish(
+            Arg.Any<DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>>(),
+            Arg.Any<CancellationToken>());
+    }
+
     private static ConnectWebhookEvent CreatePaymentIntentWebhookEvent(ConnectPaymentIntentEvent piEvent) => new(
         EventId: "evt_payment_intent_test_1",
         EventType: "payment_intent.succeeded",

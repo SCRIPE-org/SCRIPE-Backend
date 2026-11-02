@@ -28,7 +28,7 @@ public class HrmsStaffLookupProviderTests
     /// The scope the registry hands down on every call.
     /// </summary>
     private static readonly EntityLookupScope Scope = EntityLookupScope.ForTenants([TenantId]);
-    private const string StaffResource = "staffmembers";
+    private const string StaffResource = "staff-members";
 
     private readonly IStaffMemberRepository _staff = Substitute.For<IStaffMemberRepository>();
     private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();

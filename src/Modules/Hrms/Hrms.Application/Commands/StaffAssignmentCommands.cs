@@ -39,10 +39,10 @@ public sealed record UpdateStaffAssignmentCommand(
     public string[] CachePrefixesToInvalidate => ["StaffAssignments:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "staffassignments" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name.
+    /// FLS write-path enforcement key; it must match the canonical <c>staff-assignments</c>
+    /// permission resource used by the server-side restriction map.
     /// </summary>
-    public string RestrictableResource => "staffassignments";
+    public string RestrictableResource => "staff-assignments";
 }
 
 /// <summary>

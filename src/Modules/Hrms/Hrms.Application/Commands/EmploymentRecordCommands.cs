@@ -37,15 +37,15 @@ public sealed record UpdateEmploymentRecordCommand(
     public string[] CachePrefixesToInvalidate => ["EmploymentRecords:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "employmentrecords" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the employment records
-    /// controller. Known limitation: <see cref="EndDate"/> is nullable and assigned
+    /// FLS write-path enforcement key; it must match the canonical <c>employment-records</c>
+    /// permission resource used by the server-side restriction map. Known limitation:
+    /// <see cref="EndDate"/> is nullable and assigned
     /// unconditionally by <c>UpdateEmploymentRecordCommandHandler</c> (no <c>!= null</c>
     /// guard), so a restricted caller can still send <c>null</c> to silently clear it.
     /// Accepted product-wide trade-off, same as <c>UpdateAdminCommandHandler</c>'s own
     /// patch-safe fields.
     /// </summary>
-    public string RestrictableResource => "employmentrecords";
+    public string RestrictableResource => "employment-records";
 }
 
 /// <summary>

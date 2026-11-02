@@ -527,25 +527,35 @@ public static class DependencyInjection
                     // DI) because this options block is built once at startup, before any
                     // request/DI scope exists; Core.Infrastructure only knows the interface,
                     // the concrete cache lives in Identity.Infrastructure's own registration.
-                    OnTokenValidated = context =>
+                    OnTokenValidated = async context =>
                     {
                         var accountIdClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                         var iatClaim = context.Principal?.FindFirst(JwtRegisteredClaimNames.Iat)?.Value;
+                        var preciseIatClaim = context.Principal?.FindFirst("scripe_iat_ms")?.Value;
+                        var hasPreciseIat = long.TryParse(preciseIatClaim, out var iatUnixMilliseconds);
+                        var hasLegacyIat = long.TryParse(iatClaim, out var iatUnixSeconds);
 
                         if (Guid.TryParse(accountIdClaim, out var accountId)
-                            && long.TryParse(iatClaim, out var iatUnixSeconds))
+                            && (hasPreciseIat || hasLegacyIat))
                         {
-                            var issuedAtUtc = DateTimeOffset.FromUnixTimeSeconds(iatUnixSeconds).UtcDateTime;
+                            var issuedAtUtc = hasPreciseIat
+                                ? DateTimeOffset.FromUnixTimeMilliseconds(iatUnixMilliseconds).UtcDateTime
+                                : DateTimeOffset.FromUnixTimeSeconds(iatUnixSeconds).UtcDateTime;
                             var revocationCache = context.HttpContext.RequestServices
                                 .GetRequiredService<IAccountRevocationCache>();
 
-                            if (revocationCache.IsTokenRevoked(accountId, issuedAtUtc))
+                            try
                             {
-                                context.Fail("Token has been revoked.");
+                                if (await revocationCache.IsTokenRevokedAsync(accountId, issuedAtUtc, context.HttpContext.RequestAborted))
+                                    context.Fail("Token has been revoked.");
+                            }
+                            catch
+                            {
+                                // Revocation state is part of the authentication decision. A cache
+                                // outage must not turn into an implicit allow.
+                                context.Fail("Token revocation status could not be verified.");
                             }
                         }
-
-                        return Task.CompletedTask;
                     }
                 };
             });

@@ -335,6 +335,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             _enc,
             unitOfWork,
             caller,
+            Substitute.For<IAdminPermissionCache>(),
             _l);
     }
 

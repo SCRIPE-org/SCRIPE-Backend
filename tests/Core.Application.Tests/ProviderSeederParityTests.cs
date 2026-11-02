@@ -29,6 +29,7 @@ public sealed class ProviderSeederParityTests
         typeof(Plugins.Infrastructure.Providers.PluginsFeatureProvider).Assembly,
         typeof(Marketplace.Infrastructure.Providers.MarketplaceFeatureProvider).Assembly,
         typeof(Analytics.Infrastructure.Providers.AnalyticsFeatureProvider).Assembly,
+        typeof(CRM.Infrastructure.Providers.CRMFeatureProvider).Assembly,
     };
 
     [Fact]

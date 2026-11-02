@@ -1,8 +1,10 @@
 using API.Middleware;
+using API.Filters;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Text;
 
 namespace CustomFields.Application.Tests.Middleware;
 
@@ -33,6 +35,44 @@ namespace CustomFields.Application.Tests.Middleware;
 /// </summary>
 public sealed class FieldProjectionFileResponseGuardTests
 {
+    [Fact]
+    public async Task UsesEndpointResourceNameForRestrictionsBeforePathFallback()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/api/v1/PartyPeople/person-id";
+        context.Response.Body = new MemoryStream();
+        context.SetEndpoint(new Endpoint(
+            requestDelegate: null,
+            metadata: new EndpointMetadataCollection(new ResourceAttribute("party-people")),
+            displayName: "PartyPeople.GetById"));
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>
+        {
+            ["party-people"] = ["DateOfBirth", "IsMinor"],
+        });
+
+        var middleware = new FieldProjectionMiddleware(
+            async ctx =>
+            {
+                ctx.Response.StatusCode = StatusCodes.Status200OK;
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.WriteAsync(
+                    "{\"dateOfBirth\":\"2009-01-01T00:00:00Z\",\"isMinor\":true,\"firstName\":\"Omar\"}");
+            },
+            NullLogger<FieldProjectionMiddleware>.Instance,
+            Env("Production"));
+
+        await middleware.InvokeAsync(context, currentUser);
+
+        context.Response.Body.Position = 0;
+        var body = await new StreamReader(context.Response.Body, Encoding.UTF8).ReadToEndAsync();
+        body.Should().NotContain("2009-01-01");
+        body.Should().NotContain("\"isMinor\":true");
+        body.Should().Contain("\"firstName\":\"Omar\"");
+    }
+
     private static ICurrentUser PlainUser()
     {
         var user = Substitute.For<ICurrentUser>();

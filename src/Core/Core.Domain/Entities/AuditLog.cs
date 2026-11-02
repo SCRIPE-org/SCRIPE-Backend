@@ -12,7 +12,7 @@ namespace Core.Domain.Entities;
 /// </summary>
 public class AuditLog
 {
-    public Guid Id { get; set; }
+    public Guid Id { get; set; } = Guid.NewGuid();
 
     /// <summary>
     /// Type of audit event: Request, Login, Logout, Create, Update, Delete, Error

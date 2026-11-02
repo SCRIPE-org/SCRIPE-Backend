@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
+using Core.Application.Constants;
 using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -51,7 +52,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         // Arrange
         var context = new DefaultHttpContext();
         context.Items["GuestTenantId"] = _guestTenant;
-        context.Request.Headers["X-Tenant-Context"] = "enc_tenant_333";
+        context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = _contextTenant;
 
         var adminId = Guid.NewGuid();
         var claims = new[]
@@ -63,8 +64,6 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
-        _idEncryptionService.TryDecrypt("enc_tenant_333").Returns(_contextTenant);
-
         // Grant drill_down permission
         var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tenants.drill_down" };
         _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
@@ -74,13 +73,47 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
                 return true;
             });
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache);
 
         // Act
         var result = service.TenantId;
 
         // Assert: Drill-down tenant takes highest priority
         result.Should().Be(_contextTenant);
+    }
+
+    [Fact]
+    public void ContextTenantId_WhenTenantlessProtectedAdminSuppliesOnlyClientHeader_ReturnsNull()
+    {
+        var context = new DefaultHttpContext();
+        var adminId = Guid.NewGuid();
+        context.Request.Headers["X-Tenant-Context"] = "enc_platform_target";
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("admin", "true"),
+        }, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+        _permissionCache.TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .Returns(call =>
+            {
+                call[1] = true;
+                return true;
+            });
+        _idEncryptionService.TryDecrypt("enc_platform_target").Returns(_contextTenant);
+
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            Substitute.For<ILogger<CurrentUserService>>(),
+            _idEncryptionService,
+            _permissionCache);
+
+        service.ContextTenantId.Should().BeNull();
+        _idEncryptionService.DidNotReceiveWithAnyArgs().TryDecrypt(default!);
     }
 
     [Fact]
@@ -345,6 +378,30 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
 
         // Assert: System-level access denied to regular admin
         canAccess.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanAccessTenant_WhenSystemProtectedAdminTargetsTenant_ReturnsTrue()
+    {
+        var context = new DefaultHttpContext();
+        var adminId = Guid.NewGuid();
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("admin", "true"),
+        }, "Bearer"));
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        _permissionCache.TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .Returns(x =>
+            {
+                x[1] = true;
+                return true;
+            });
+
+        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+
+        service.CanAccessTenant(_claimTenant).Should().BeTrue();
     }
 
     [Fact]

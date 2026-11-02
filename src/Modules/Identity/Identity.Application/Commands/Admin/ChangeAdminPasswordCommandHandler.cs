@@ -24,6 +24,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
@@ -39,6 +40,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<ChangeAdminPasswordCommandHandler> logger,
         ILocalizer localizer,
@@ -58,6 +60,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         _logger = logger;
         _l = localizer;
         _currentUser = currentUser;
+        _auditHubSubscriptions = auditHubSubscriptions;
     }
 
     public async Task<Result> Handle(ChangeAdminPasswordCommand request, CancellationToken ct)
@@ -179,12 +182,13 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
 
         // Revoking the refresh token alone doesn't touch any access token this admin's other
         // devices already hold — it would otherwise stay valid for its full remaining lifetime.
         // Mark the account so the next request with that token is rejected outright, mirroring
         // AdminResetPasswordWithOtpCommandHandler / ResetPasswordWithOtpCommandHandler.
-        _revocationCache.MarkRevoked(admin.Id);
+        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasswordChanged,

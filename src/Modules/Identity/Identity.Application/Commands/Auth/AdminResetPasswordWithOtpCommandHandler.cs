@@ -33,6 +33,7 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<AdminResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
@@ -45,6 +46,7 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         IIdEncryptionService idEncryption,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<AdminResetPasswordWithOtpCommandHandler> logger,
         ILocalizer localizer
@@ -57,6 +59,7 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         _idEncryption = idEncryption;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
         _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
@@ -210,13 +213,18 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
+        foreach (var admin in adminsToReset)
+        {
+            _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
+        }
+
         // Revoking the refresh tokens alone doesn't touch any access token these admins'
         // devices already hold \u2014 it would otherwise stay valid for its full remaining
         // lifetime. Mark each account so the next request with that token is rejected
         // outright, mirroring the User-side fix in ResetPasswordWithOtpCommandHandler.
         foreach (var admin in adminsToReset)
         {
-            _revocationCache.MarkRevoked(admin.Id);
+            await _revocationCache.MarkRevokedAsync(admin.Id, ct);
         }
 
         // Notify the account owner a password change happened \u2014 one email regardless of how

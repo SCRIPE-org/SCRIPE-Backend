@@ -130,6 +130,10 @@ public static class DependencyInjection
         {
             // HIGH-01 fix: Connect-time SSRF validation prevents DNS rebinding TOCTOU attacks.
             // Resolves DNS at connect time and blocks connections to private/reserved IPs.
+            // The webhook host must be the direct socket peer for this validation to protect
+            // the origin. Deployments requiring a proxy must enforce equivalent destination
+            // filtering in that proxy rather than silently using the process default proxy.
+            UseProxy = false,
             ConnectCallback = async (context, ct) =>
             {
                 var addresses = await System.Net.Dns.GetHostAddressesAsync(
@@ -254,6 +258,7 @@ public static class DependencyInjection
             Core.Application.Abstractions.IOperationalScopeAccessResolver,
             Identity.Infrastructure.Services.OperationalScopeAccessResolver
         >();
+        services.AddScoped<ITenantContextGrantVerifier, TenantContextGrantVerifier>();
 
         // Register tenant settings enforcement services
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
@@ -352,9 +357,18 @@ public static class DependencyInjection
         services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
         {
             options.Events ??= new JwtBearerEvents();
+            var previousOnTokenValidated = options.Events.OnTokenValidated;
 
             options.Events.OnTokenValidated = async context =>
             {
+                // Core registers the account-wide revocation check before modules are loaded.
+                // Preserve that earlier security callback and stop if it rejects the token.
+                await previousOnTokenValidated(context);
+                if (context.Result is not null)
+                {
+                    return;
+                }
+
                 try
                 {
                     // Get the user/admin ID from the standard claim

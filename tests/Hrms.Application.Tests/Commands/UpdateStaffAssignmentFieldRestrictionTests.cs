@@ -16,7 +16,7 @@ using Entity = Hrms.Domain.Entities.StaffAssignment;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdateStaffAssignmentCommand"/> ("staffassignments" resource, restriction
+/// <see cref="UpdateStaffAssignmentCommand"/> ("staff-assignments" resource, restriction
 /// candidate: <c>AssignmentType</c>), per
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1.
 ///
@@ -98,7 +98,7 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
     [Fact]
     public async Task Handle_AssignmentTypeNotRestricted_RealValueSent_UpdatesAssignmentType()
     {
-        SetRestrictedFields("staffassignments"); // nothing restricted for "staffassignments"
+        SetRestrictedFields("staff-assignments"); // nothing restricted for "staff-assignments"
 
         var command = new UpdateStaffAssignmentCommand(
             EncryptedId, "stf_1", "site_9", "Secondary", new DateTime(2025, 3, 1), null);
@@ -114,7 +114,7 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
     [Fact]
     public async Task Handle_AssignmentTypeRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("staffassignments", "AssignmentType");
+        SetRestrictedFields("staff-assignments", "AssignmentType");
 
         var command = new UpdateStaffAssignmentCommand(
             EncryptedId, "stf_1", "site_9", "Secondary", new DateTime(2025, 3, 1), null);
@@ -131,15 +131,15 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
     }
 
     // (c) AssignmentType restricted, but the resolver's restriction is keyed on a DIFFERENT
-    // resource ("staffavailabilities", not this handler's "staffassignments") -> passes
+    // resource ("staff-availabilities", not this handler's "staff-assignments") -> passes
     // through unaffected, proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_AssignmentTypeRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("staffavailabilities", "AssignmentType");
-        // "staffassignments" itself has nothing restricted.
+        SetRestrictedFields("staff-availabilities", "AssignmentType");
+        // "staff-assignments" itself has nothing restricted.
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("staffassignments", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("staff-assignments", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateStaffAssignmentCommand(

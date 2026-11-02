@@ -42,11 +42,11 @@ public class DataScopeService : IDataScopeService
         // grant is a deliberate, auditable, time-bound exception issued for this specific admin.
         if (_scopeGrantResolver is not null && _currentUser.Id.HasValue)
         {
-            var grantedScope = await _scopeGrantResolver.GetActiveGrantScopeAsync(
+            var grantedScope = await _scopeGrantResolver.GetActiveGrantAsync(
                 _currentUser.Id.Value, permissionCode, ct);
             if (grantedScope is not null)
             {
-                return NormalizeScope(grantedScope);
+                return NormalizeScope(grantedScope.Scope);
             }
         }
 

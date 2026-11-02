@@ -152,24 +152,23 @@ public sealed class JwtService : IJwtService
     private string GenerateToken(IEnumerable<Claim> claims)
     {
         var credentials = new SigningCredentials(_key, SecurityAlgorithms.HmacSha256);
+        var issuedAt = DateTimeOffset.UtcNow;
 
-        // Explicit iat claim (rather than relying on the library's implicit default) so the
-        // account-revocation check in Core.Infrastructure's JwtBearerEvents.OnTokenValidated has
-        // an unambiguous "this token was issued at exactly this instant" value to compare a
-        // revocation timestamp against.
+        // Keep standard NumericDate seconds for JWT interoperability and add signed millisecond
+        // precision for the account-wide revocation cutoff.
         var allClaims = claims.Append(
             new Claim(
                 JwtRegisteredClaimNames.Iat,
-                DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
+                issuedAt.ToUnixTimeSeconds().ToString(),
                 ClaimValueTypes.Integer64
             )
-        );
+        ).Append(new Claim("scripe_iat_ms", issuedAt.ToUnixTimeMilliseconds().ToString(), ClaimValueTypes.Integer64));
 
         var token = new JwtSecurityToken(
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: allClaims,
-            expires: DateTime.UtcNow.AddMinutes(_options.ExpiryMinutes),
+            expires: issuedAt.UtcDateTime.AddMinutes(_options.ExpiryMinutes),
             signingCredentials: credentials
         );
 

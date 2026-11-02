@@ -39,13 +39,13 @@ public sealed record UpdateStaffAvailabilityCommand(
     public string[] CachePrefixesToInvalidate => ["StaffAvailabilities:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "staffavailabilities" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. No live
+    /// FLS write-path enforcement key; it must match the canonical <c>staff-availabilities</c>
+    /// permission resource used by the server-side restriction map. No live
     /// PII/financial restriction candidate on this command today; the marker is wired for
     /// mechanism coverage per
     /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>.
     /// </summary>
-    public string RestrictableResource => "staffavailabilities";
+    public string RestrictableResource => "staff-availabilities";
 }
 
 /// <summary>

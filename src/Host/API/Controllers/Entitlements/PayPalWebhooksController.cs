@@ -42,6 +42,7 @@ public class PayPalWebhooksController : ControllerBase
     /// Receives and processes PayPal webhook events.
     /// </summary>
     [HttpPost]
+    [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> HandleWebhook()
     {
         // Read raw body

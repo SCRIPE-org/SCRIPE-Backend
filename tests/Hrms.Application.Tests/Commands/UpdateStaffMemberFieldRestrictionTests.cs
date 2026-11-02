@@ -16,7 +16,7 @@ using Entity = Hrms.Domain.Entities.StaffMember;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdateStaffMemberCommand"/> ("staffmembers" resource, restriction candidate:
+/// <see cref="UpdateStaffMemberCommand"/> ("staff-members" resource, restriction candidate:
 /// <c>Email</c> -- one of FirstName/LastName/Email/JobTitle), per
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1.
 ///
@@ -98,7 +98,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     [Fact]
     public async Task Handle_EmailNotRestricted_RealValueSent_UpdatesEmail()
     {
-        SetRestrictedFields("staffmembers"); // nothing restricted for "staffmembers"
+        SetRestrictedFields("staff-members"); // nothing restricted for "staff-members"
 
         var command = new UpdateStaffMemberCommand(
             EncryptedId, null, "Layla", "Haddad", "new@academy.eg", "Head Coach", true);
@@ -114,7 +114,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     [Fact]
     public async Task Handle_EmailRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("staffmembers", "Email");
+        SetRestrictedFields("staff-members", "Email");
 
         var command = new UpdateStaffMemberCommand(
             EncryptedId, null, "Layla", "Haddad", "attacker@academy.eg", "Head Coach", true);
@@ -132,14 +132,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     }
 
     // (c) Email restricted, but the resolver's restriction is keyed on a DIFFERENT resource
-    // ("staffcompetencies", not this handler's "staffmembers") -> passes through unaffected,
+    // ("staff-competencies", not this handler's "staff-members") -> passes through unaffected,
     // proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_EmailRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("staffcompetencies", "Email");
+        SetRestrictedFields("staff-competencies", "Email");
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("staffmembers", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("staff-members", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateStaffMemberCommand(
@@ -162,7 +162,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     [Fact]
     public async Task Handle_EmailRestricted_RequestOmitsEmail_PassesThrough_ButSilentlyClearsEmail()
     {
-        SetRestrictedFields("staffmembers", "Email");
+        SetRestrictedFields("staff-members", "Email");
 
         var command = new UpdateStaffMemberCommand(
             EncryptedId, null, "Layla", "Haddad", null, "Head Coach", true); // Email omitted

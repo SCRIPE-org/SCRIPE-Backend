@@ -22,6 +22,8 @@ public sealed class AuditHubAuthorizationTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.HasPermission("audit.view").Returns(true);
+        user.CanAccessTenant(TenantA).Returns(true);
+        user.CanAccessTenant(TenantB).Returns(false);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { TenantA }));
@@ -36,6 +38,48 @@ public sealed class AuditHubAuthorizationTests
     }
 
     [Fact]
+    public async Task JoinTenantGroup_DeniesTenantlessNonProtectedAdminWithUnrestrictedScopeWithoutTenantAccess()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.HasPermission("audit.view").Returns(true);
+        user.IsAuthenticated.Returns(true);
+        user.IsAdmin.Returns(true);
+        user.IsSystemProtectedAdmin.Returns(false);
+        user.TenantId.Returns((Guid?)null);
+        user.CanAccessTenant(TenantA).Returns(false);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
+        var groups = CreateGroups();
+        var hub = CreateHub(user, dataScope, groups);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup(TenantA.ToString()));
+
+        await groups.DidNotReceive().AddToGroupAsync(
+            "connection-1", HubGroupNames.ForTenant(TenantA), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JoinTenantGroup_AllowsProtectedSystemAdminWithAuditPermissionAcrossTenants()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.HasPermission("audit.view").Returns(true);
+        user.IsSystemProtectedAdmin.Returns(true);
+        user.TenantId.Returns((Guid?)null);
+        user.CanAccessTenant(TenantA).Returns(true);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
+        var groups = CreateGroups();
+        var hub = CreateHub(user, dataScope, groups);
+
+        await hub.JoinTenantGroup(TenantA.ToString());
+
+        await groups.Received(1).AddToGroupAsync(
+            "connection-1", HubGroupNames.ForTenant(TenantA), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task JoinTenantGroup_RejectsMalformedTenantId()
     {
         var user = Substitute.For<ICurrentUser>();
@@ -45,6 +89,26 @@ public sealed class AuditHubAuthorizationTests
         await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup("not-a-guid"));
 
         await groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JoinTenantGroup_RejectsAuthenticatedNonAdminEvenWithTenantPermission()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.IsAdmin.Returns(false);
+        user.HasPermission("audit.view").Returns(true);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { TenantA }));
+        var groups = CreateGroups();
+        var hub = CreateHub(user, dataScope, groups, isAdmin: false);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup(TenantA.ToString()));
+
+        await dataScope.DidNotReceive().GetAccessibleTenantIdsAsync(
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await groups.DidNotReceive().AddToGroupAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -77,11 +141,47 @@ public sealed class AuditHubAuthorizationTests
         var protectedAdmin = Substitute.For<ICurrentUser>();
         protectedAdmin.IsSystemProtectedAdmin.Returns(true);
         protectedAdmin.HasPermissionForTenant("audit.view", null).Returns(true);
-        var hub = CreateHub(protectedAdmin, Substitute.For<IDataScopeService>(), groups);
+        hub = CreateHub(protectedAdmin, Substitute.For<IDataScopeService>(), groups);
 
         await hub.JoinGlobalGroup();
 
         await groups.Received(1).AddToGroupAsync("connection-1", HubGroupNames.Global, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JoinGlobalGroup_RejectsStaleAuthorizationAfterMembershipWasAdded()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        var adminId = Guid.NewGuid();
+        user.IsAdmin.Returns(true);
+        user.Id.Returns(adminId);
+        user.IsSystemProtectedAdmin.Returns(true);
+        var groups = CreateGroups();
+        var subscriptions = new AuditHubSubscriptionRegistry(
+            CreateHubContext(groups),
+            Substitute.For<ILogger<AuditHubSubscriptionRegistry>>());
+        user.HasPermissionForTenant("audit.view", null).Returns(_ =>
+        {
+            subscriptions.RequestAdminRevocation(adminId);
+            return true;
+        });
+        var hub = new AuditHub(
+            Substitute.For<ILogger<AuditHub>>(),
+            user,
+            Substitute.For<IDataScopeService>(),
+            subscriptions)
+        {
+            Groups = groups,
+            Context = Substitute.For<HubCallerContext>(),
+        };
+        hub.Context.ConnectionId.Returns("connection-1");
+
+        await Assert.ThrowsAsync<HubException>(() => hub.JoinGlobalGroup());
+
+        await groups.Received(1).AddToGroupAsync(
+            "connection-1", HubGroupNames.Global, Arg.Any<CancellationToken>());
+        await groups.Received(1).RemoveFromGroupAsync(
+            "connection-1", HubGroupNames.Global, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -136,9 +236,26 @@ public sealed class AuditHubAuthorizationTests
         return groups;
     }
 
-    private static AuditHub CreateHub(ICurrentUser currentUser, IDataScopeService dataScopeService, IGroupManager groups)
+    private static IHubContext<AuditHub, IAuditHubClient> CreateHubContext(IGroupManager groups)
     {
-        var hub = new AuditHub(Substitute.For<ILogger<AuditHub>>(), currentUser, dataScopeService)
+        var hubContext = Substitute.For<IHubContext<AuditHub, IAuditHubClient>>();
+        hubContext.Groups.Returns(groups);
+        return hubContext;
+    }
+
+    private static AuditHub CreateHub(
+        ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
+        IGroupManager groups,
+        bool isAdmin = true)
+    {
+        currentUser.IsAdmin.Returns(isAdmin);
+        currentUser.Id.Returns(Guid.NewGuid());
+        var subscriptions = new AuditHubSubscriptionRegistry(
+            CreateHubContext(groups),
+            Substitute.For<ILogger<AuditHubSubscriptionRegistry>>());
+        var hub = new AuditHub(
+            Substitute.For<ILogger<AuditHub>>(), currentUser, dataScopeService, subscriptions)
         {
             Groups = groups,
             Context = Substitute.For<HubCallerContext>(),

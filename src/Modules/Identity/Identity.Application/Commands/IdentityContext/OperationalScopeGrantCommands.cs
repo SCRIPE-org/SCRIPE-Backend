@@ -9,7 +9,7 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.IdentityContext;
 
-/// <summary>Grants a tenant-bound Site, Facility or Resource data scope to an administrator.</summary>
+/// <summary>Grants an audited tenant-bound operational or tenant-context scope to an administrator.</summary>
 /// <summary>
 /// Represents the GrantOperationalScopeCommand type.
 /// </summary>
@@ -76,14 +76,37 @@ public sealed class GrantOperationalScopeCommandHandler
         if (request.Reason?.Trim().Length > 500)
             return Error.Validation(ErrorCodes.Range, _l["validation.invalidValue", new { field = "Reason" }]);
 
-        // A grant recipient must hold an active membership in this exact tenant. The target
-        // itself is validated at use time by Facility/RSB authoritative hierarchy facts, so an
-        // arbitrary or foreign target ID can never confer access.
-        var targetAdmin = await _admins.GetByIdAsync(adminId.Value, ct);
-        var hasStandingMembership = targetAdmin?.TenantId == tenantId.Value
-            || await _memberships.ExistsActiveAsync(adminId.Value, tenantId.Value, ct);
-        if (!hasStandingMembership)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        // Operational-resource grants require a standing membership in this exact tenant.
+        // Tenant-context grants are a separate, stricter case: they target only the protected
+        // tenantless platform administrator and must be bound to this tenant explicitly.
+        var isTenantContextGrant = request.TargetKind == OperationalScopeTargetKind.TenantContext;
+        if (isTenantContextGrant)
+        {
+            if (targetId.Value != tenantId.Value
+                || adminId.Value == _currentUser.Id.Value
+                || string.IsNullOrWhiteSpace(request.Reason)
+                || !request.ExpiresAt.HasValue)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Tenant-context grants require the target tenant, a different protected platform admin, a reason, and an expiry.");
+            }
+
+            var protectedAdmin = await _admins.GetByIdIgnoreFiltersAsync(adminId.Value, ct);
+            if (protectedAdmin is null || protectedAdmin.IsDeleted || !protectedAdmin.IsActive
+                || !protectedAdmin.IsProtected || !protectedAdmin.IsSuperAdmin || protectedAdmin.TenantId.HasValue)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            }
+        }
+        else
+        {
+            var targetAdmin = await _admins.GetByIdAsync(adminId.Value, ct);
+            var hasStandingMembership = targetAdmin?.TenantId == tenantId.Value
+                || await _memberships.ExistsActiveAsync(adminId.Value, tenantId.Value, ct);
+            if (!hasStandingMembership)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
 
         var grant = new OperationalScopeGrant
         {

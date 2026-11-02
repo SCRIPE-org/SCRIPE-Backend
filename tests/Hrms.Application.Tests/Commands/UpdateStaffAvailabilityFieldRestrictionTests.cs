@@ -16,7 +16,7 @@ using Entity = Hrms.Domain.Entities.StaffAvailability;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdateStaffAvailabilityCommand"/> ("staffavailabilities" resource). No live
+/// <see cref="UpdateStaffAvailabilityCommand"/> ("staff-availabilities" resource). No live
 /// PII/financial restriction candidate exists on this command today, so <c>DayOfWeek</c> stands
 /// in as the test property per
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1 -- the mechanism is
@@ -97,7 +97,7 @@ public sealed class UpdateStaffAvailabilityFieldRestrictionTests
     [Fact]
     public async Task Handle_DayOfWeekNotRestricted_RealValueSent_UpdatesDayOfWeek()
     {
-        SetRestrictedFields("staffavailabilities"); // nothing restricted for "staffavailabilities"
+        SetRestrictedFields("staff-availabilities"); // nothing restricted for "staff-availabilities"
 
         var command = new UpdateStaffAvailabilityCommand(EncryptedId, "stf_1", 3, "17:00", "21:00", false);
 
@@ -112,7 +112,7 @@ public sealed class UpdateStaffAvailabilityFieldRestrictionTests
     [Fact]
     public async Task Handle_DayOfWeekRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("staffavailabilities", "DayOfWeek");
+        SetRestrictedFields("staff-availabilities", "DayOfWeek");
 
         var command = new UpdateStaffAvailabilityCommand(EncryptedId, "stf_1", 3, "17:00", "21:00", false);
 
@@ -128,14 +128,14 @@ public sealed class UpdateStaffAvailabilityFieldRestrictionTests
     }
 
     // (c) DayOfWeek restricted, but the resolver's restriction is keyed on a DIFFERENT
-    // resource ("staffcompetencies", not this handler's "staffavailabilities") -> passes
+    // resource ("staff-competencies", not this handler's "staff-availabilities") -> passes
     // through unaffected, proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_DayOfWeekRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("staffcompetencies", "DayOfWeek");
+        SetRestrictedFields("staff-competencies", "DayOfWeek");
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("staffavailabilities", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("staff-availabilities", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateStaffAvailabilityCommand(EncryptedId, "stf_1", 3, "17:00", "21:00", false);

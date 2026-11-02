@@ -23,6 +23,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
     private readonly IAccountRevocationCache _revocationCache = Substitute.For<IAccountRevocationCache>();
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions = Substitute.For<IAuditHubSubscriptionRegistry>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly ILogger<ResetAdminPasswordCommandHandler> _logger =
         Substitute.For<ILogger<ResetAdminPasswordCommandHandler>>();
@@ -49,6 +50,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             _auditService,
             _refreshTokenRepository,
             _revocationCache,
+            _auditHubSubscriptions,
             _emailSender,
             _logger,
             _localizer);
@@ -91,7 +93,33 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         await _refreshTokenRepository.Received(1).RevokeAllForAdminAsync(
             _adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        _revocationCache.Received(1).MarkRevoked(_adminId);
+        _revocationCache.Received(1).MarkRevokedAsync(_adminId);
+        _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRevokeAuditSubscriptions_WhenCutoffCacheFailsAfterPasswordResetIsSaved()
+    {
+        var admin = new Admin
+        {
+            Id = _adminId,
+            Username = "admin",
+            Email = "admin@example.com",
+            PasswordHash = "old-hash",
+            IsAccountActivated = true,
+            FailedLoginAttempts = 3,
+            LockoutEnd = DateTime.UtcNow.AddMinutes(10),
+        };
+        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordHasher.Hash("NewPassword@123").Returns("new-hash");
+        _revocationCache.MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _handler.Handle(
+            new ResetAdminPasswordCommand(EncryptedId, "NewPassword@123"), CancellationToken.None));
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
     }
 
     [Fact]
@@ -115,6 +143,6 @@ public sealed class ResetAdminPasswordCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         await _refreshTokenRepository.DidNotReceiveWithAnyArgs().RevokeAllForAdminAsync(default, default, default);
-        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevoked(default);
+        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
     }
 }

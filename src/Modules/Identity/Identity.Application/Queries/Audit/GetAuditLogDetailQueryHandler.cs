@@ -44,9 +44,8 @@ public sealed class GetAuditLogDetailQueryHandler
         // Verify tenant scope: user can only view logs they have access to
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("audit.view", ct);
         if (
-            tenantIds != null
-            && entry.TenantId.HasValue
-            && !tenantIds.Contains(entry.TenantId.Value)
+            entry.TenantId.HasValue
+            && (tenantIds is null || !tenantIds.Contains(entry.TenantId.Value))
         )
             return Result.Failure<AuditLogDetailResponse>(
                 Error.Forbidden(

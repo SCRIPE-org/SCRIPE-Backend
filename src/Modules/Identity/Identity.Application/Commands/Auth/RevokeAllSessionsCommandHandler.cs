@@ -19,18 +19,21 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
 
     public RevokeAllSessionsCommandHandler(
         IRefreshTokenRepository tokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        IAccountRevocationCache revocationCache
+        IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions
     )
     {
         _tokenRepository = tokenRepository;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
     }
 
     public async Task<Result<int>> Handle(RevokeAllSessionsCommand request, CancellationToken ct)
@@ -59,6 +62,9 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
         );
 
         await _unitOfWork.SaveChangesAsync(ct);
+        // Clear audit streams after the durable session revocation, even if the independent
+        // account-cutoff cache write below fails.
+        _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
 
         // Revoking the other refresh tokens alone doesn't touch any access token those other
         // devices may already be holding — it would otherwise stay valid for its full remaining
@@ -68,7 +74,7 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
         // "this device" from "the others" since access tokens carry no per-device identifier) —
         // that device's refresh token is deliberately excluded from revocation, so it silently
         // mints a fresh, post-mark access token on its next refresh instead of being logged out.
-        _revocationCache.MarkRevoked(request.AdminId);
+        await _revocationCache.MarkRevokedAsync(request.AdminId, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.AllSessionsRevoked,

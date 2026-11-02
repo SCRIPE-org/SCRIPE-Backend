@@ -4,6 +4,7 @@ using Core.Infrastructure.Architecture;
 
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 using Core.Application.Common;
 namespace API.Controllers;
@@ -32,6 +33,7 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/stripe-connect-webhooks")]
 [BelongsToModule("Entitlements")]
+[EnableRateLimiting("webhook")]
 [RequestSizeLimit(1_048_576)] // 1MB max — DoS protection
 public class StripeConnectWebhooksController : ControllerBase
 {

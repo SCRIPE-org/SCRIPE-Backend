@@ -91,6 +91,37 @@ public sealed class RedisCacheService : ICacheService
         return added;
     }
 
+    public async Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        const string script = """
+            local current = redis.call('GET', KEYS[1])
+            local candidate = tonumber(ARGV[1])
+            if (not current) or candidate > tonumber(current) then
+                redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+                return candidate
+            end
+            return tonumber(current)
+            """;
+        var ttl = expiration ?? TimeSpan.FromMinutes(30);
+        var result = await _connectionMultiplexer.GetDatabase().ScriptEvaluateAsync(
+            script,
+            [key],
+            [value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+             Math.Max(1L, (long)ttl.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]
+        );
+        return (long)result;
+    }
+
+    public async Task<long?> GetLongAsync(string key, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var value = await _connectionMultiplexer.GetDatabase().StringGetAsync(key);
+        if (!value.HasValue)
+            return null;
+        return long.Parse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     public async Task RemoveAsync(string key, CancellationToken ct = default)
     {
         await _cache.RemoveAsync(key, ct);

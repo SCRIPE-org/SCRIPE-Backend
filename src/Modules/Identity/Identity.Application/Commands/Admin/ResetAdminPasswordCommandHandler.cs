@@ -24,6 +24,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<ResetAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
@@ -38,6 +39,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+    IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<ResetAdminPasswordCommandHandler> logger,
         ILocalizer localizer
@@ -52,6 +54,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
         _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
@@ -160,11 +163,12 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
 
         // Revoking the refresh token alone doesn't touch any access token this admin already
         // holds — it would otherwise stay valid for its full remaining lifetime. Mark the account
         // so the next request with that token is rejected outright.
-        _revocationCache.MarkRevoked(admin.Id);
+        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
 
         // Audit password reset event
         await _auditService.LogSecurityEventAsync(

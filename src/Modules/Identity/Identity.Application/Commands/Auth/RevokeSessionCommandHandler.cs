@@ -20,6 +20,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly ILocalizer _l;
 
     public RevokeSessionCommandHandler(
@@ -28,6 +29,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         ILocalizer localizer
     )
     {
@@ -36,6 +38,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
         _l = localizer;
     }
 
@@ -59,16 +62,25 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
 
         if (token.RevokedAt != null)
         {
+            // The database transition may have succeeded before the account cutoff cache write
+            // failed. Reassert the cutoff on retry so an already-issued access token is not left
+            // valid until its natural expiry after the cache recovers.
+            if (!await _revocationCache.IsTokenRevokedAsync(request.AdminId, token.RevokedAt.Value, ct))
+            {
+                await _revocationCache.MarkRevokedAtAsync(request.AdminId, token.RevokedAt.Value, ct);
+            }
+            _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
             return Error.Validation(ErrorCodes.SessionAlreadyRevoked, _l["session.alreadyRevoked"]);
         }
 
         token.Revoke("manual_revocation");
+        // Write the fail-closed access-token cutoff before committing the refresh-token revoke.
+        // If the cache is unavailable, the database mutation does not commit; if the database
+        // save fails afterward, existing tokens may be logged out unnecessarily, but a revoked
+        // session cannot be left without its access-token cutoff.
+        await _revocationCache.MarkRevokedAtAsync(request.AdminId, token.RevokedAt.Value, ct);
+        _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
         await _unitOfWork.SaveChangesAsync(ct);
-
-        // Revoking the refresh token alone doesn't touch the access token this session's device
-        // may already be holding — it would otherwise stay valid for its full remaining
-        // lifetime. Mark the account so the next request with that token is rejected outright.
-        _revocationCache.MarkRevoked(request.AdminId);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.SessionRevoked,

@@ -35,6 +35,17 @@ file sealed class InMemoryTestCacheService : ICacheService
         return Task.FromResult(true);
     }
 
+    public Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default)
+    {
+        var current = _store.TryGetValue(key, out var existing) && existing is long number ? number : (long?)null;
+        var maximum = current.HasValue ? Math.Max(current.Value, value) : value;
+        _store[key] = maximum;
+        return Task.FromResult(maximum);
+    }
+
+    public Task<long?> GetLongAsync(string key, CancellationToken ct = default)
+        => Task.FromResult(_store.TryGetValue(key, out var value) && value is long number ? (long?)number : null);
+
     public Task RemoveAsync(string key, CancellationToken ct = default)
     {
         _store.Remove(key);

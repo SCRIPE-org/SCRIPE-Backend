@@ -35,10 +35,10 @@ public sealed record UpdateStaffCompetencyCommand(
     public string[] CachePrefixesToInvalidate => ["StaffCompetencies:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "staffcompetencies" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name.
+    /// FLS write-path enforcement key; it must match the canonical <c>staff-competencies</c>
+    /// permission resource used by the server-side restriction map.
     /// </summary>
-    public string RestrictableResource => "staffcompetencies";
+    public string RestrictableResource => "staff-competencies";
 }
 
 /// <summary>

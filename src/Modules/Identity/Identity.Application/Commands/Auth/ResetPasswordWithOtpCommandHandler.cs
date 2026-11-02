@@ -99,7 +99,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         // devices already hold — it would otherwise stay valid for its full remaining
         // lifetime. Mark the account so the next request with that token is rejected
         // outright, mirroring RevokeSessionCommandHandler's use of the same cache.
-        _revocationCache.MarkRevoked(user.Id);
+        await _revocationCache.MarkRevokedAsync(user.Id, ct);
 
         // Notify the account owner a password change happened. A failed notification must
         // never fail the reset itself — same non-blocking try/catch used across this codebase's
