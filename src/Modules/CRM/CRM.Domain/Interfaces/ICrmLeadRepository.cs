@@ -49,4 +49,15 @@ public interface ICrmLeadRepository : IRepository<CrmLead, Guid>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>True if duplicate email exists for tenant; otherwise false.</returns>
     Task<bool> ExistsByEmailAsync(string email, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Finds any active lead matching company name or email address.
+    /// </summary>
+    Task<CrmLead?> FindActiveLeadByCompanyOrEmailAsync(string company, string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Counts leads created today (UTC).
+    /// </summary>
+    Task<int> CountTodayAsync(CancellationToken ct = default);
 }
+

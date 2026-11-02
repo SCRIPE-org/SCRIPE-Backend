@@ -3,9 +3,9 @@ using Core.Application.Abstractions;
 namespace Entitlements.Application;
 
 /// <summary>
-/// Registers Entitlements' 8 entity types: the 5 tenant-owned Tier 2 plan/subscription
+/// Registers Entitlements' 7 entity types: the 5 tenant-owned Tier 2 plan/subscription
 /// monetization entities (data a tenant creates and manages for its own end-users), plus
-/// 3 platform-owned entities (leads CRM, onboarding questions, onboarding recommendation
+/// 2 platform-owned entities (onboarding questions, onboarding recommendation
 /// rules -- platform admin catalog data, not tenant business data). Not the platform-level
 /// Tier 1 Edition/Feature catalog, which is platform infrastructure, not custom-fields-
 /// eligible business data, and stays unregistered by design. Ships its own catalog per the
@@ -30,7 +30,6 @@ public sealed class EntitlementsEntityTypeCatalog : IEntityTypeCatalog
         // hasFrontendScreen: false — registered since Phase 5, but no screen was
         // ever found for it in the frontend sweep. Works over the values API today.
         registry.Register("entitlements.tenant-payment-gateway", "Entitlements", "Tenant Payment Gateway", "بوابة دفع المستأجر", "tenant_payment_gateways", hasFrontendScreen: false);
-        registry.Register("entitlements.lead", "Entitlements", "Lead", "عميل محتمل", "leads");
         registry.Register("entitlements.onboarding-question", "Entitlements", "Onboarding Question", "سؤال الإعداد", "onboarding_questions");
         registry.Register("entitlements.onboarding-rule", "Entitlements", "Onboarding Recommendation Rule", "قاعدة توصية الإعداد", "onboarding_rules");
     }

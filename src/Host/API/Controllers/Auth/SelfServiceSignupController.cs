@@ -1,4 +1,4 @@
-using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
+using CRM.Application.Leads.Commands.SubmitContactSalesLead;
 using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 using Asp.Versioning;
 using API.Extensions;

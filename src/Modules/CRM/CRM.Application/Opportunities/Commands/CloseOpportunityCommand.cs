@@ -18,7 +18,12 @@ public sealed record CloseOpportunityCommand(
     string? CloseNotes = null,
     string? ApprovalEvidenceRef = null,
     string ExpectedRowVersion = "",
-    string IdempotencyKey = ""
+    string IdempotencyKey = "",
+    string? ProvisioningTenantName = null,
+    string? ProvisioningTenantCode = null,
+    string? ProvisioningAdminEmail = null,
+    string? ProvisioningEditionId = null,
+    string? ProvisioningSubscriptionType = null
 ) : ICommand<CrmOpportunityDto>, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "CRM.Enabled";

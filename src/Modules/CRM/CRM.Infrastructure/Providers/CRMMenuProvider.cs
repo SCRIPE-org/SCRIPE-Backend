@@ -30,7 +30,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
         ColorHue: 249,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
+        ContextScope: WorkspaceContextScope.Both,
         FeatureFlag: "CRM.Enabled",
         HomeRoute: "/crm"
     );

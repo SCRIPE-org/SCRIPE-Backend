@@ -56,7 +56,7 @@ public sealed class BulkUpdateAdminsStatusCommandHandlerTests
                 Arg.Any<bool?>(),
                 Arg.Any<string?>(),
                 Arg.Any<string?>(),
-                Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.SequenceEqual([tenantId])),
+                Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.SequenceEqual(new[] { tenantId })),
                 Arg.Any<CancellationToken>()
             );
         await dataScopeService

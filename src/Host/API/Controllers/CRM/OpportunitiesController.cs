@@ -297,7 +297,12 @@ public class OpportunitiesController : ControllerBase
             CloseNotes: request.CloseNotes,
             ApprovalEvidenceRef: request.ApprovalEvidenceRef,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty,
+            ProvisioningTenantName: request.ProvisioningTenantName,
+            ProvisioningTenantCode: request.ProvisioningTenantCode,
+            ProvisioningAdminEmail: request.ProvisioningAdminEmail,
+            ProvisioningEditionId: request.ProvisioningEditionId,
+            ProvisioningSubscriptionType: request.ProvisioningSubscriptionType
         );
 
         var result = await _mediator.Send(command, ct);

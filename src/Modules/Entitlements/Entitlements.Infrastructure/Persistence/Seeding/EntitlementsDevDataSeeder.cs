@@ -28,10 +28,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         // ── 2. Tenant Feature Overrides ───────────────────────────────────────
         await SeedTenantFeatureOverridesAsync(context, logger, ct);
 
-        // ── 3. CRM Platform Leads ─────────────────────────────────────────────
-        await SeedPlatformLeadsAsync(context, logger, ct);
-
-        // ── 4. Tier 2 Tenant Plans & Feature Definitions ──────────────────────
+        // ── 3. Tier 2 Tenant Plans & Feature Definitions ──────────────────────
         await SeedTier2PlansAndFeaturesAsync(context, logger, ct);
 
         // ── 5. Tier 2 User Subscriptions ──────────────────────────────────────
@@ -176,83 +173,6 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             await context.SaveChangesAsync(ct);
             logger.LogInformation("Seeded Feature Override for Ahly Tenant on feature {FeatureName}", maxResourceFeature.Name);
         }
-    }
-
-    private static async Task SeedPlatformLeadsAsync(
-        EntitlementsDbContext context,
-        ILogger logger,
-        CancellationToken ct
-    )
-    {
-        var sampleLeads = new[]
-        {
-            new
-            {
-                Email = "carlos@rm-academy.example",
-                ContactName = "Carlos Rodriguez",
-                CompanyName = "Real Madrid Academy Middle East",
-                Phone = "+971501234567",
-                Status = LeadStatus.Qualified,
-                Source = LeadSource.Website
-            },
-            new
-            {
-                Email = "khalid@doharacquet.example",
-                ContactName = "Sheikh Khalid Al-Thani",
-                CompanyName = "Doha Racquet & Squash Club",
-                Phone = "+97455123456",
-                Status = LeadStatus.Contacted,
-                Source = LeadSource.Website
-            },
-            new
-            {
-                Email = "fahad@riyadhswim.example",
-                ContactName = "Dr. Fahad Al-Otaibi",
-                CompanyName = "Riyadh Olympic Swim Hub",
-                Phone = "+966509876543",
-                Status = LeadStatus.Contacted,
-                Source = LeadSource.Website
-            },
-            new
-            {
-                Email = "mahmoud@cairosporting.example",
-                ContactName = "Mahmoud Hassan",
-                CompanyName = "Cairo Sporting Club Expansion",
-                Phone = "+201012345678",
-                Status = LeadStatus.New,
-                Source = LeadSource.Website
-            },
-            new
-            {
-                Email = "karim@dubai-padel.example",
-                ContactName = "Karim Benzema Pro Academy",
-                CompanyName = "Dubai Padel League Enterprise",
-                Phone = "+971529998877",
-                Status = LeadStatus.Qualified,
-                Source = LeadSource.Website
-            }
-        };
-
-        foreach (var lead in sampleLeads)
-        {
-            if (!await context.PlatformLeads.IgnoreQueryFilters().AnyAsync(l => l.Email == lead.Email, ct))
-            {
-                await context.PlatformLeads.AddAsync(new PlatformLead
-                {
-                    Id = Guid.NewGuid(),
-                    ContactName = lead.ContactName,
-                    Email = lead.Email,
-                    Phone = lead.Phone,
-                    CompanyName = lead.CompanyName,
-                    Status = lead.Status,
-                    Source = lead.Source,
-                    CreatedAt = DateTime.UtcNow.AddDays(-15)
-                }, ct);
-            }
-        }
-
-        await context.SaveChangesAsync(ct);
-        logger.LogInformation("Seeded realistic CRM platform leads for sales pipeline demo");
     }
 
     private static async Task SeedTier2PlansAndFeaturesAsync(

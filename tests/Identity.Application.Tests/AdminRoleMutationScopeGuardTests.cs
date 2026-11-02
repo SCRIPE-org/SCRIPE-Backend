@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.Services;
 using Identity.Domain.Entities;

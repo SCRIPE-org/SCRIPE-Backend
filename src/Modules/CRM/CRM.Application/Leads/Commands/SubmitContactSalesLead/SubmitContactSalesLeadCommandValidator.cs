@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
+namespace CRM.Application.Leads.Commands.SubmitContactSalesLead;
 
 /// <summary>
 /// Validator for SubmitContactSalesLeadCommand.
@@ -12,6 +12,7 @@ public sealed class SubmitContactSalesLeadCommandValidator : AbstractValidator<S
         "10minutemail.com",
         "guerrillamail.com",
         "mailinator.com",
+        "tempmail.com",
     };
 
     public SubmitContactSalesLeadCommandValidator()
@@ -24,7 +25,7 @@ public sealed class SubmitContactSalesLeadCommandValidator : AbstractValidator<S
             .MaximumLength(200)
             .Must(UsesAllowedEmailDomain)
             .WithMessage("Disposable email domains are not accepted.");
-        RuleFor(v => v.Phone).MaximumLength(40).When(v => v.Phone != null);
+        RuleFor(v => v.Phone).MaximumLength(50).When(v => v.Phone != null);
         RuleFor(v => v.EditionKey).MaximumLength(100).When(v => v.EditionKey != null);
         RuleFor(v => v.Message).MaximumLength(4000).When(v => v.Message != null);
         RuleFor(v => v.BusinessType).MaximumLength(100).When(v => v.BusinessType != null);

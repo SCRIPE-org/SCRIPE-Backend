@@ -33,7 +33,7 @@ public sealed class OtpServiceTests
         return new OtpService(
             _otpRepository,
             _unitOfWork,
-            Options.Create(new VerificationSettings { VerifierKey = verifierKey }));
+            Microsoft.Extensions.Options.Options.Create(new VerificationSettings { VerifierKey = verifierKey }));
     }
 
     [Fact]

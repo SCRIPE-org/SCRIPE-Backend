@@ -1,4 +1,4 @@
-﻿
+
 using System.Text;
 using System.Text.Json;
 
@@ -52,11 +52,6 @@ public class InputSanitizationOptions
         // POST /api/v1/emails/send and /send-bulk -- SendManualEmailCommand.Body/SignatureHtml and
         // SendBulkEmailCommand.Body/SignatureHtml, both sanitized in their handlers.
         new("/api/emails/", ["body", "signatureHtml"]),
-
-        // POST /api/v1/leads/{id}/send-email  -> SendLeadEmailRequest.BodyHtml
-        // PUT  /api/v1/leads/{id}/status      -> UpdateLeadStatusCommand.EmailBodyOverride
-        // Every other lead field (name, company, notes) is still stripped.
-        new("/api/leads/", ["bodyHtml", "emailBodyOverride"]),
 
         // PUT /api/v1/custom-fields/values/{entityTypeKey}/{ownerId} -- the "html" member of a
         // RichText field's value object, sanitized by the RichText value-type handler through

@@ -95,4 +95,28 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
 
         return await query.AnyAsync(ct);
     }
+
+    public async Task<CrmLead?> FindActiveLeadByCompanyOrEmailAsync(string company, string email, CancellationToken ct = default)
+    {
+        var normalizedEmail = email.Trim().ToLower();
+        var normalizedCompany = company.Trim().ToLower();
+
+        return await _context.Leads
+            .Where(new NotDeletedSpec<CrmLead>())
+            .Where(x => x.Status != LeadStatus.Converted && x.Status != LeadStatus.Disqualified)
+            .Where(x => (x.Email != null && x.Email.ToLower() == normalizedEmail) ||
+                        (x.CompanyName != null && x.CompanyName.ToLower() == normalizedCompany))
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<int> CountTodayAsync(CancellationToken ct = default)
+    {
+        var todayUtc = DateTime.UtcNow.Date;
+        return await _context.Leads
+            .Where(new NotDeletedSpec<CrmLead>())
+            .Where(x => x.CreatedAt >= todayUtc)
+            .CountAsync(ct);
+    }
 }
+

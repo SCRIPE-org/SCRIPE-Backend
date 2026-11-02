@@ -67,22 +67,6 @@ public class EntitlementsStartupSeeder : IModuleSeeder, IHostedService
 
             _logger.LogInformation("Entitlements module startup: Seeding signup welcome + trust content...");
             await SignupWelcomeContentSeeder.SeedAsync(serviceProvider);
-
-            var includeDevData = _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
-            if (includeDevData)
-            {
-                if (_environment.IsProduction())
-                {
-                    _logger.LogWarning(
-                        "SeedDatabase:IncludeDevData is true but environment is Production. Skipping dev sample leads.");
-                }
-                else
-                {
-                    _logger.LogInformation("Entitlements module startup: Seeding dev sample leads (IncludeDevData=true)...");
-                    await DevLeadSeeder.SeedAsync(serviceProvider);
-                }
-            }
-
             _logger.LogInformation("Entitlements module startup complete ✅");
         }
         catch (OperationCanceledException)

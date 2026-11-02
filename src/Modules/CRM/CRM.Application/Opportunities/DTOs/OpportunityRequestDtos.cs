@@ -66,7 +66,12 @@ public sealed record CloseOpportunityRequestDto(
     string? CompetitorName = null,
     string? CloseNotes = null,
     string? ApprovalEvidenceRef = null,
-    string ExpectedRowVersion = ""
+    string ExpectedRowVersion = "",
+    string? ProvisioningTenantName = null,
+    string? ProvisioningTenantCode = null,
+    string? ProvisioningAdminEmail = null,
+    string? ProvisioningEditionId = null,
+    string? ProvisioningSubscriptionType = null
 );
 
 /// <summary>

@@ -9,18 +9,8 @@ public sealed class EntitlementsAuditRedactionMetadataTests
     public void Contact_and_payment_secrets_are_redacted_from_audit_payloads()
     {
         AssertRedacted<AnalyticsReportPreference>(nameof(AnalyticsReportPreference.Email));
-        AssertRedacted<PlatformLead>(nameof(PlatformLead.ContactName));
-        AssertRedacted<PlatformLead>(nameof(PlatformLead.Email));
-        AssertRedacted<PlatformLead>(nameof(PlatformLead.Phone));
-        AssertRedacted<PlatformLead>(nameof(PlatformLead.Message));
-        AssertRedacted<PlatformLead>(nameof(PlatformLead.ConvertedToTenantId));
-        AssertRedacted<PlatformLead>(nameof(PlatformLead.Notes));
         AssertRedacted<DunningNotification>(nameof(DunningNotification.SentToEmail));
         AssertRedacted<TrialNotification>(nameof(TrialNotification.SentToEmail));
-        AssertRedacted<LeadCommunicationLog>(nameof(LeadCommunicationLog.BodyHtml));
-        AssertRedacted<LeadCommunicationLog>(nameof(LeadCommunicationLog.BodyText));
-        AssertRedacted<LeadCommunicationLog>(nameof(LeadCommunicationLog.RecipientEmail));
-        AssertRedacted<LeadCommunicationLog>(nameof(LeadCommunicationLog.ErrorMessage));
         AssertRedacted<TenantPaymentGateway>(nameof(TenantPaymentGateway.EncryptedApiKey));
         AssertRedacted<TenantPaymentGateway>(nameof(TenantPaymentGateway.EncryptedSecretKey));
         AssertRedacted<TenantPaymentGateway>(nameof(TenantPaymentGateway.EncryptedWebhookSecret));
