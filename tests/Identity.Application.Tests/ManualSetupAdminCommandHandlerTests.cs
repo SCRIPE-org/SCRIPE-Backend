@@ -32,7 +32,7 @@ public sealed class ManualSetupAdminCommandHandlerTests
         _passwordValidator.ValidateAsync(
                 Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _dataScopeService.GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+        _dataScopeService.GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
         _handler = new ManualSetupAdminCommandHandler(
             _adminRepository,

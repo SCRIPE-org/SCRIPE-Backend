@@ -94,33 +94,12 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
 
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+            "admins.reset_password",
             ct
         );
-        if (accessibleTenantIds != null)
+        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
-            )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Validate password against tenant policy

@@ -74,10 +74,12 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid>? ids,
         bool isActive,
+        bool protectTenantGuardians = false,
         string? search = null,
         bool? currentStatus = null,
         string? deactivationReason = null,
         string? deactivationReasonFilter = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
 
@@ -93,6 +95,7 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         IEnumerable<Guid>? ids,
         string? search = null,
         bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
 

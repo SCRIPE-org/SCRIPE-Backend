@@ -67,9 +67,11 @@ public sealed class ResetAdminPasswordCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldRevokeAllSessions_AndMarkAccountRevoked_OnSuccessfulReset()
     {
+        var tenantId = Guid.NewGuid();
         var admin = new Admin
         {
             Id = _adminId,
+            TenantId = tenantId,
             Username = "someadmin",
             Email = "someadmin@example.test",
             PasswordHash = "old-hash",
@@ -77,6 +79,9 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             FailedLoginAttempts = 3,
             LockoutEnd = DateTime.UtcNow.AddMinutes(10),
         };
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantId]));
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Hash("NewPassword@123").Returns("new-hash");
 
@@ -95,6 +100,41 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _revocationCache.Received(1).MarkRevokedAsync(_adminId);
         _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
+        await _dataScopeService
+            .Received(1)
+            .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldDenySharedAccountOutsideCompletePermissionScopeBeforeSideEffects()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var admin = new Admin
+        {
+            Id = _adminId,
+            TenantId = tenantA,
+            Username = "shared-admin",
+            Email = "shared@example.test",
+            PasswordHash = "old-hash",
+            AdminRoles = [new AdminRole { TenantId = tenantB }],
+        };
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantA]));
+        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var result = await _handler.Handle(
+            new ResetAdminPasswordCommand(EncryptedId, "NewPassword@123"),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _refreshTokenRepository.DidNotReceive().RevokeAllForAdminAsync(
+            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _passwordValidator.DidNotReceive().ValidateAsync(
+            Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
