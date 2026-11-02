@@ -47,15 +47,15 @@ public sealed class UploadTenantLogoCommandHandlerTests
     {
         // Arrange
         var tenantId = Guid.NewGuid();
-        var tenant = new Tenant { Id = tenantId, Code = "ACME", Name = "Acme" };
+        var tenant = new Tenant { Id = tenantId, Code = "../outside", Name = "Acme" };
         _idEncryption.TryDecrypt("encrypted-tenant-id").Returns(tenantId);
         _tenantRepository.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(tenant);
 
-        const string logoUrl = "/api/files/tenant-logos/ACME_logo.png";
+        string logoUrl = $"/api/files/tenant-logos/{tenantId:N}_logo.png";
         _fileService.SaveFileAsync(
                 Arg.Any<Stream>(), "logo.png", "tenant-logo",
-                Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                Arg.Is<string?>(name => name == $"{tenantId:N}_logo.png"), Arg.Any<CancellationToken>())
             .Returns(logoUrl);
         _fileService.GetContentType(Arg.Any<string>()).Returns("image/png");
 
@@ -77,6 +77,8 @@ public sealed class UploadTenantLogoCommandHandlerTests
 
         captured.Should().NotBeNull("the saved logo must be registered so CanAccessFileQuery can find it");
         captured!.PublicUrl.Should().Be(logoUrl);
+        captured.FileName.Should().Be($"{tenantId:N}_logo.png");
+        captured.FileName.Should().NotContain("..");
         captured.TenantId.Should().BeNull(
             "a tenant logo is displayed on that tenant's public, unauthenticated login page by " +
             "design — BaseDbContext's tenant filter only lets an anonymous caller (no TenantId) " +

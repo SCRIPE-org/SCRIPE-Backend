@@ -70,9 +70,10 @@ public sealed class UploadTenantLogoCommandHandler
             );
         }
 
-        // Generate filename based on Tenant Code as requested
+        // Tenant codes are user-controlled and can contain path separators. Use
+        // the immutable tenant ID so local storage cannot escape its scheme root.
         var extension = Path.GetExtension(request.FileName).TrimStart('.').ToLowerInvariant();
-        var storedFileName = $"{tenant.Code}_logo.{extension}";
+        var storedFileName = $"{tenant.Id:N}_logo.{extension}";
 
         try
         {
