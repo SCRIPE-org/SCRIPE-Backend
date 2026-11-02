@@ -22,8 +22,8 @@ services:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
     container_name: scripe-aspire-dashboard
     ports:
-      - "18888:18888" # Dashboard UI
-      - "4317:18889" # OTLP gRPC (external access for local dev)
+      - "127.0.0.1:18888:18888" # Dashboard UI
+      - "127.0.0.1:4317:18889" # OTLP gRPC (local host only)
     environment:
       - DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
       - DASHBOARD__OTLP__PRIMARYAPIKEY=""
@@ -36,7 +36,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5000:8080"
+      - "127.0.0.1:5000:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Gateway
@@ -86,7 +86,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5001:8080"
+      - "127.0.0.1:5001:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Identity
@@ -114,7 +114,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5004:8080"
+      - "127.0.0.1:5004:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Entitlements
@@ -138,7 +138,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5005:8080"
+      - "127.0.0.1:5005:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Compliance
@@ -160,7 +160,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5006:8080"
+      - "127.0.0.1:5006:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Plugins
@@ -185,7 +185,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5007:8080"
+      - "127.0.0.1:5007:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Marketplace
@@ -211,7 +211,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5008:8080"
+      - "127.0.0.1:5008:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Communication
@@ -233,7 +233,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5009:8080"
+      - "127.0.0.1:5009:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Integrations
@@ -255,7 +255,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5010:8080"
+      - "127.0.0.1:5010:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Media
@@ -277,7 +277,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5011:8080"
+      - "127.0.0.1:5011:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=OrganizationCore
@@ -299,7 +299,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5012:8080"
+      - "127.0.0.1:5012:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=PartyKernel
@@ -321,7 +321,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5013:8080"
+      - "127.0.0.1:5013:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Hrms
@@ -343,7 +343,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5014:8080"
+      - "127.0.0.1:5014:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=CustomFields
@@ -365,7 +365,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5015:8080"
+      - "127.0.0.1:5015:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=WorkManagement
@@ -387,7 +387,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5016:8080"
+      - "127.0.0.1:5016:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Analytics
@@ -409,7 +409,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5017:8080"
+      - "127.0.0.1:5017:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=FacilityOperations
@@ -431,7 +431,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5018:8080"
+      - "127.0.0.1:5018:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=ResourceSchedulingBooking
@@ -453,7 +453,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5019:8080"
+      - "127.0.0.1:5019:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=CatalogPricing
@@ -475,7 +475,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5020:8080"
+      - "127.0.0.1:5020:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Finance
@@ -497,7 +497,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5021:8080"
+      - "127.0.0.1:5021:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=CRM
@@ -516,7 +516,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - scripe-redis-data:/data
     command: redis-server --save 60 1 --loglevel warning
@@ -527,8 +527,8 @@ services:
   rabbitmq:
     image: rabbitmq:3-management-alpine
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     environment:
       # ⚠️ SECURITY: Change default credentials for production!
       # Use Docker secrets or .env file instead of hardcoding here.
