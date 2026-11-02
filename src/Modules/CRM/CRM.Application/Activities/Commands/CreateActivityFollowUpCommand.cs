@@ -108,7 +108,8 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
                 return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to attach follow-ups to this record.");
             }
         }
-        else if (activity.AccountId.HasValue)
+
+        if (activity.AccountId.HasValue)
         {
             var account = await _accountRepository.GetByIdAsync(activity.AccountId.Value, ct);
             if (account == null || !_visibilityPolicy.IsVisible(account, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
@@ -116,7 +117,8 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
                 return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to attach follow-ups to this record.");
             }
         }
-        else if (activity.OpportunityId.HasValue)
+
+        if (activity.OpportunityId.HasValue)
         {
             var opp = await _opportunityRepository.GetByIdAsync(activity.OpportunityId.Value, ct);
             if (opp == null || !_visibilityPolicy.IsVisible(opp, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
@@ -153,7 +155,8 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
         {
             var existingWorkItemId = existingFollowUp.WorkItemRefId.Value;
             var statusResult = await _followUpTaskService.GetWorkItemStatusesAsync(new[] { existingWorkItemId }, ct);
-            var resolvedStatus = statusResult.IsSuccess &&
+            var resolvedStatus = statusResult != null &&
+                                 statusResult.IsSuccess &&
                                  statusResult.Value != null &&
                                  statusResult.Value.TryGetValue(existingWorkItemId, out var st)
                 ? st
@@ -209,6 +212,14 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
         }
 
         var workItemId = workItemResult.Value;
+        var createdStatusResult = await _followUpTaskService.GetWorkItemStatusesAsync(new[] { workItemId }, ct);
+        var createdWorkItemStatus = createdStatusResult != null &&
+                                    createdStatusResult.IsSuccess &&
+                                    createdStatusResult.Value != null &&
+                                    createdStatusResult.Value.TryGetValue(workItemId, out var liveStatus)
+            ? liveStatus
+            : "Todo";
+
         var actorDisplayName = _currentUser.Username ?? "CRM User";
 
         // Create FollowUpLinked activity
@@ -243,7 +254,7 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             Summary: followUpActivity.Summary,
             BodyText: followUpActivity.BodyText,
             WorkItemRefId: _idEncryption.Encrypt(workItemId),
-            WorkItemStatus: "Todo",
+            WorkItemStatus: createdWorkItemStatus,
             CommunicationRefId: null,
             CommunicationDeliveryStatus: null,
             ActorUserId: _idEncryption.Encrypt(callerUserId.Value),
@@ -254,7 +265,7 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
 
         return new FollowUpCreatedResponseDto(
             WorkItemRefId: _idEncryption.Encrypt(workItemId),
-            WorkItemStatus: "Todo",
+            WorkItemStatus: createdWorkItemStatus,
             FollowUpActivity: activityDto
         );
     }

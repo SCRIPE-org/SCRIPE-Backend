@@ -1126,4 +1126,94 @@ public class CrmRelationalDatabaseIntegrationTests
             sortedPersistedStages[4].SortOrder.Should().Be(5);
         }
     }
+
+    [Fact]
+    public async Task RealDatabase_SalesActivities_And_FollowUpLinkage_ShouldPersistAtomically()
+    {
+        if (!CheckDatabaseAvailability()) return;
+
+        var tenantId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var callActivityId = Guid.NewGuid();
+        var followUpActivityId = Guid.NewGuid();
+        var workItemRefId = Guid.NewGuid();
+
+        using (var context = CreateContext(tenantId))
+        {
+            await context.Database.MigrateAsync();
+            await CRMModuleSeeder.EnsureSalesActivitiesTableAsync(context);
+
+            var account = new CrmAccountPartyRef
+            {
+                Id = accountId,
+                TenantId = tenantId,
+                PartyId = partyId,
+                CommercialTierCode = "Enterprise",
+                PreferredCurrencyCode = "EGP",
+                OwnerUserId = Guid.NewGuid(),
+                IsActive = true,
+                RowVersion = Guid.NewGuid().ToByteArray()
+            };
+
+            var callActivity = new CrmSalesActivity
+            {
+                Id = callActivityId,
+                TenantId = tenantId,
+                AccountId = accountId,
+                PartyId = partyId,
+                ActivityKind = SalesActivityKind.CallLog,
+                Summary = "Quarterly sponsorship alignment call",
+                BodyText = "Confirmed renewal milestones and media deliverables.",
+                ActorUserId = account.OwnerUserId,
+                ActorDisplaySnapshot = "Youssef El-Masry",
+                OccurredAtUtc = DateTime.UtcNow.AddMinutes(-15),
+                ContainsPii = false,
+                IsActive = true
+            };
+
+            var followUpActivity = new CrmSalesActivity
+            {
+                Id = followUpActivityId,
+                TenantId = tenantId,
+                AccountId = accountId,
+                PartyId = partyId,
+                ActivityKind = SalesActivityKind.FollowUpLinked,
+                Summary = "Follow-up scheduled: Send updated sponsorship schedule",
+                BodyText = "Include 2026 broadcast visibility annex.",
+                WorkItemRefId = workItemRefId,
+                ActorUserId = account.OwnerUserId,
+                ActorDisplaySnapshot = "Youssef El-Masry",
+                OccurredAtUtc = DateTime.UtcNow.AddMinutes(-5),
+                ContainsPii = false,
+                IsActive = true
+            };
+
+            await context.AccountPartyRefs.AddAsync(account);
+            await context.SalesActivities.AddRangeAsync(callActivity, followUpActivity);
+            await context.SaveChangesAsync();
+        }
+
+        using (var readContext = CreateContext(tenantId))
+        {
+            var repo = new CrmSalesActivityRepository(readContext);
+            var (items, totalCount) = await repo.GetPagedActivitiesAsync(
+                page: 1,
+                pageSize: 20,
+                leadId: null,
+                accountId: accountId,
+                opportunityId: null,
+                activityKind: null,
+                ct: CancellationToken.None);
+
+            totalCount.Should().Be(2);
+            items.Should().HaveCount(2);
+            items[0].Id.Should().Be(followUpActivityId);
+            items[0].ActivityKind.Should().Be(SalesActivityKind.FollowUpLinked);
+            items[0].WorkItemRefId.Should().Be(workItemRefId);
+            items[1].Id.Should().Be(callActivityId);
+            items[1].ActivityKind.Should().Be(SalesActivityKind.CallLog);
+        }
+    }
 }
+

@@ -514,4 +514,85 @@ public class CrmActivitiesTests
         await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
             default!, default, default!, default, default, default, default!, default!, default);
     }
+
+    [Fact]
+    public async Task CreateFollowUp_WhenOpportunityParentNotVisibleDespiteVisibleAccount_ShouldReturnForbiddenAccessDenied()
+    {
+        // Arrange
+        var activityId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+
+        var account = new CrmAccountPartyRef
+        {
+            Id = accountId,
+            TenantId = _tenantId,
+            PartyId = Guid.NewGuid(),
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        var restrictedOpp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Restricted Strategic Opportunity",
+            OwnerUserId = Guid.NewGuid(),
+            IsDeleted = false
+        };
+
+        var sourceActivity = new CrmSalesActivity
+        {
+            Id = activityId,
+            TenantId = _tenantId,
+            AccountId = accountId,
+            OpportunityId = oppId,
+            ActivityKind = SalesActivityKind.MeetingLog,
+            Summary = "Joint account and opportunity review",
+            ActorUserId = _userId,
+            ActorDisplaySnapshot = "Test Manager",
+            OccurredAtUtc = DateTime.UtcNow.AddHours(-1),
+            IsActive = true
+        };
+
+        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+            .Returns(sourceActivity);
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _opportunityRepository.GetByIdAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(restrictedOpp);
+
+        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(true);
+        _visibilityPolicy.IsVisible(restrictedOpp, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(false);
+
+        var handler = new CreateActivityFollowUpCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        var command = new CreateActivityFollowUpCommand(
+            ActivityId: activityId.ToString(),
+            Title: "Follow up on restricted opportunity",
+            Description: null,
+            AssigneeUserId: _userId.ToString()
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_ACCESS_DENIED");
+        await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
+            default!, default, default!, default, default, default, default!, default!, default);
+    }
 }
+
