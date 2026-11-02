@@ -85,6 +85,15 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         SortOrder: 5,
                         Resource: "crm.contacts"
                     ),
+                    new(
+                        Slug: "crm-activities",
+                        NameEn: "Activities",
+                        NameAr: "الأنشطة والجدول الزمني",
+                        Route: "/crm/activities",
+                        Icon: "Clock",
+                        SortOrder: 6,
+                        Resource: "crm.activities"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
