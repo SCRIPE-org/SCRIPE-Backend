@@ -67,6 +67,24 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         SortOrder: 3,
                         Resource: "crm.opportunities"
                     ),
+                    new(
+                        Slug: "crm-accounts",
+                        NameEn: "Accounts",
+                        NameAr: "الحسابات التجارية",
+                        Route: "/crm/accounts",
+                        Icon: "Building2",
+                        SortOrder: 4,
+                        Resource: "crm.accounts"
+                    ),
+                    new(
+                        Slug: "crm-contacts",
+                        NameEn: "Contacts",
+                        NameAr: "جهات الاتصال",
+                        Route: "/crm/contacts",
+                        Icon: "Users",
+                        SortOrder: 5,
+                        Resource: "crm.contacts"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

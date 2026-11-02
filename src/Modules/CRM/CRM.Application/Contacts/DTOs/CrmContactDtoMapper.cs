@@ -1,0 +1,38 @@
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using CRM.Application.Contacts.DTOs;
+using CRM.Domain.Entities;
+
+namespace CRM.Application.Contacts.DTOs;
+
+public static class CrmContactDtoMapper
+{
+    public static CrmContactDto MapToDto(
+        CrmContactPartyRef contact,
+        IIdEncryptionService idEncryption,
+        CrmPartyMaskedSummaryDto? personSummary = null,
+        CrmPartyMaskedSummaryDto? accountSummary = null,
+        string? email = null,
+        string? phone = null)
+    {
+        return new CrmContactDto(
+            Id: idEncryption.Encrypt(contact.Id),
+            PersonPartyId: idEncryption.Encrypt(contact.PersonPartyId),
+            PrimaryAccountId: contact.PrimaryAccountId.HasValue ? idEncryption.Encrypt(contact.PrimaryAccountId.Value) : null,
+            PrimaryAccountNameEn: accountSummary?.LegalNameEn,
+            PrimaryAccountNameAr: accountSummary?.LegalNameAr,
+            PersonLegalNameEn: personSummary?.LegalNameEn ?? $"Contact #{contact.Id.ToString()[..8]}",
+            PersonLegalNameAr: personSummary?.LegalNameAr,
+            JobTitleSnapshot: contact.JobTitleSnapshot,
+            DepartmentName: contact.DepartmentName,
+            OwnerUserId: contact.OwnerUserId.HasValue ? idEncryption.Encrypt(contact.OwnerUserId.Value) : null,
+            OwnerTeamId: contact.OwnerTeamId.HasValue ? idEncryption.Encrypt(contact.OwnerTeamId.Value) : null,
+            CommercialNotes: contact.CommercialNotes,
+            Email: email,
+            Phone: phone,
+            RowVersion: contact.RowVersion,
+            CreatedAt: contact.CreatedAt,
+            ModifiedAt: contact.ModifiedAt
+        );
+    }
+}

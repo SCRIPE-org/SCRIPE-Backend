@@ -1,0 +1,150 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using Core.Application.Common;
+using CRM.Application.Abstractions;
+using CRM.Application.Accounts.DTOs;
+using CRM.Application.Authorization;
+using CRM.Domain.Entities;
+using CRM.Domain.Interfaces;
+
+namespace CRM.Application.Accounts.Commands;
+
+public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountCommand, Result<CrmAccountDto>>
+{
+    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICRMUnitOfWork _unitOfWork;
+    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICrmPartyReadService _partyReadService;
+
+    public UpdateAccountCommandHandler(
+        ICrmAccountPartyRefRepository accountRepository,
+        ICRMUnitOfWork unitOfWork,
+        ICrmRecordVisibilityPolicy visibilityPolicy,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption,
+        ICrmPartyReadService partyReadService)
+    {
+        _accountRepository = accountRepository;
+        _unitOfWork = unitOfWork;
+        _visibilityPolicy = visibilityPolicy;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _partyReadService = partyReadService;
+    }
+
+    public async Task<Result<CrmAccountDto>> Handle(UpdateAccountCommand request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.EffectiveTenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+        }
+
+        var callerUserId = _currentUser.Id;
+        if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
+        {
+            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+        }
+
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (!decryptedId.HasValue && Guid.TryParse(request.Id, out var parsedId))
+        {
+            decryptedId = parsedId;
+        }
+
+        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
+        {
+            return Error.Validation("CRM_ACCOUNT_INVALID_ID", "A valid account identifier is required.");
+        }
+
+        var account = await _accountRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct);
+        if (account == null || account.TenantId != tenantId.Value || account.IsDeleted)
+        {
+            return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "The specified commercial account does not exist.");
+        }
+
+        var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            null,
+            ct);
+
+        if (!_visibilityPolicy.IsVisible(account, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+        {
+            return Error.Forbidden("CRM_ACCOUNT_ACCESS_DENIED", "You do not have permission to modify this account.");
+        }
+
+        // Concurrency token validation
+        if (request.RowVersion != null && account.RowVersion != null)
+        {
+            if (!request.RowVersion.SequenceEqual(account.RowVersion))
+            {
+                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The account was modified by another operation. Please refresh and retry.");
+            }
+        }
+
+        if (request.CommercialTierCode != null)
+        {
+            account.CommercialTierCode = request.CommercialTierCode.Trim();
+        }
+
+        if (request.PreferredCurrencyCode != null)
+        {
+            account.PreferredCurrencyCode = request.PreferredCurrencyCode.Trim().ToUpperInvariant();
+        }
+
+        if (request.CommercialNotes != null)
+        {
+            account.CommercialNotes = request.CommercialNotes.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
+        {
+            var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
+            if (!decOwner.HasValue && Guid.TryParse(request.OwnerUserId, out var pOwner))
+            {
+                decOwner = pOwner;
+            }
+            if (decOwner.HasValue && decOwner.Value != Guid.Empty)
+            {
+                account.OwnerUserId = decOwner.Value;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
+        {
+            var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
+            if (!decTeam.HasValue && Guid.TryParse(request.OwnerTeamId, out var pTeam))
+            {
+                decTeam = pTeam;
+            }
+            if (decTeam.HasValue && decTeam.Value != Guid.Empty)
+            {
+                account.OwnerTeamId = decTeam.Value;
+            }
+        }
+
+        account.AdvanceRowVersion();
+        account.ModifiedAt = DateTime.UtcNow;
+        account.ModifiedBy = callerUserId.Value;
+
+        _accountRepository.Update(account);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        CrmPartyMaskedSummaryDto? partySummary = null;
+        try
+        {
+            partySummary = await _partyReadService.GetPartySummaryAsync(account.PartyId, ct);
+        }
+        catch
+        {
+            // Graceful fallback
+        }
+
+        return CrmAccountDtoMapper.MapToDto(account, _idEncryption, partySummary, 0, 0);
+    }
+}

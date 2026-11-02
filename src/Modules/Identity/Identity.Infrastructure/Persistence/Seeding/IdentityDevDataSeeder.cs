@@ -1220,7 +1220,18 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 p => p.Resource.Contains("custom", StringComparison.OrdinalIgnoreCase) || (p.Resource == "parties" && p.Action == "view")),
 
             ("INTEGRATIONS_SPEC", "API & Webhook Integrations Specialist", "أخصائي التكامل البرمجي والربط السحابي", "Configures third-party payment gateways, federation API feeds, and booking webhooks", "إعداد بوابات الدفع الإلكتروني والربط مع أنظمة الاتحادات الرياضية",
-                p => p.Resource.Contains("integration", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("webhook", StringComparison.OrdinalIgnoreCase))
+                p => p.Resource.Contains("integration", StringComparison.OrdinalIgnoreCase) || p.Resource.Contains("webhook", StringComparison.OrdinalIgnoreCase)),
+
+            // Commercial & CRM Operations
+            ("CRM_MANAGER", "Commercial CRM Manager", "مدير علاقات العملاء والمبيعات", "Manages end-to-end commercial pipeline, leads, opportunities, deals, stage overrides, and pipeline structures", "إدارة خطوط المبيعات والفرص البيعية وتجاوز المراحل وإعدادات نظام العملاء",
+                p => p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase) || p.Resource == "workspaces.crm.access"),
+
+            ("CRM_SALES_REP", "Commercial Sales Representative", "مندوب المبيعات والفرص التجارية", "Manages leads, commercial accounts, contacts, and opportunities with stage progression without stage override or pipeline management privileges", "متابعة العملاء والفرص البيعية وتحديث المراحل دون صلاحية التجاوز أو تعديل خطوط البيع",
+                p => (p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase) || p.Resource == "workspaces.crm.access")
+                     && !p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
+                     && !(p.Resource == "crm.pipelines" && p.Action == "manage")
+                     && !(p.Resource == "crm.opportunities" && (p.Action == "stage.override" || p.Action == "reopen"))
+                     && !(p.Resource == "crm.reports" && p.Action == "export"))
         };
 
         var tenantNames = tenantCode switch
@@ -1349,6 +1360,8 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             else if (tpl.Suffix == "HEAD_COACH" && tenantCode == "CITY") { adminId = DevSeedConstants.CityHeadCoachAdminId; roleId = DevSeedConstants.CityHeadCoachRoleId; }
             else if (tpl.Suffix == "DPO" && tenantCode == "AHLY") { adminId = DevSeedConstants.AhlyComplianceOfficerAdminId; roleId = DevSeedConstants.AhlyComplianceOfficerRoleId; }
             else if (tpl.Suffix == "DPO" && tenantCode == "FALCON") { adminId = DevSeedConstants.FalconComplianceOfficerAdminId; roleId = DevSeedConstants.FalconComplianceOfficerRoleId; }
+            else if (tpl.Suffix == "CRM_MANAGER" && tenantCode == "AHLY") { adminId = DevSeedConstants.AhlyCrmManagerAdminId; roleId = DevSeedConstants.AhlyCrmManagerRoleId; }
+            else if (tpl.Suffix == "CRM_SALES_REP" && tenantCode == "AHLY") { adminId = DevSeedConstants.AhlyCrmSalesRepAdminId; roleId = DevSeedConstants.AhlyCrmSalesRepRoleId; }
             else
             {
                 adminId = DevSeedConstants.CreateDeterministicGuid(tenantId, "admin", i + 10);
@@ -1436,6 +1449,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 .Select(rp => rp.PermissionId)
                 .ToListAsync(ct);
             var existingPermSet = existingRolePermIds.ToHashSet();
+            var isSalesRep = persona.RoleSuffix == "CRM_SALES_REP";
 
             var missingPerms = eligible
                 .Where(x => !existingPermSet.Contains(x.Id))
@@ -1445,7 +1459,9 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     RoleId = role.Id,
                     PermissionId = x.Id,
                     ScopeOverride = "own_tenant",
-                    RestrictedFieldsJson = "[]",
+                    RestrictedFieldsJson = isSalesRep && x.Resource.Equals("crm.opportunities", StringComparison.OrdinalIgnoreCase)
+                        ? "[\"estimatedAmount\",\"closeNotes\",\"approvalEvidenceRef\"]"
+                        : "[]",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow.AddMonths(-9)
                 })
@@ -1455,6 +1471,31 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
             {
                 await context.RolePermissions.AddRangeAsync(missingPerms, ct);
                 await context.SaveChangesAsync(ct);
+            }
+
+            if (isSalesRep)
+            {
+                var existingSalesPerms = await context.RolePermissions
+                    .IgnoreQueryFilters()
+                    .Where(rp => rp.RoleId == role.Id)
+                    .ToListAsync(ct);
+                var modified = false;
+                foreach (var rp in existingSalesPerms)
+                {
+                    var perm = eligible.FirstOrDefault(p => p.Id == rp.PermissionId);
+                    if (perm != null && perm.Resource.Equals("crm.opportunities", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (rp.RestrictedFieldsJson != "[\"estimatedAmount\",\"closeNotes\",\"approvalEvidenceRef\"]")
+                        {
+                            rp.RestrictedFieldsJson = "[\"estimatedAmount\",\"closeNotes\",\"approvalEvidenceRef\"]";
+                            modified = true;
+                        }
+                    }
+                }
+                if (modified)
+                {
+                    await context.SaveChangesAsync(ct);
+                }
             }
 
             var existingAdmin = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(

@@ -17,5 +17,7 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
         int page,
         int pageSize,
         Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
+        string? search = null,
+        Guid? primaryAccountId = null,
         CancellationToken ct = default);
 }

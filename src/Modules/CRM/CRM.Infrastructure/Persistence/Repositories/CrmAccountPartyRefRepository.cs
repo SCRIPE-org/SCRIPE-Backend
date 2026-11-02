@@ -38,6 +38,8 @@ public class CrmAccountPartyRefRepository : Repository<CrmAccountPartyRef, Guid>
         int page,
         int pageSize,
         Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter = null,
+        string? search = null,
+        string? tierCode = null,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -50,6 +52,20 @@ public class CrmAccountPartyRefRepository : Repository<CrmAccountPartyRef, Guid>
         if (visibilityFilter != null)
         {
             query = query.Where(visibilityFilter);
+        }
+
+        if (!string.IsNullOrWhiteSpace(tierCode))
+        {
+            query = query.Where(x => x.CommercialTierCode == tierCode);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            query = query.Where(x =>
+                (x.CommercialTierCode != null && x.CommercialTierCode.Contains(s)) ||
+                (x.CommercialNotes != null && x.CommercialNotes.Contains(s)) ||
+                (x.PreferredCurrencyCode != null && x.PreferredCurrencyCode.Contains(s)));
         }
 
         var totalCount = await query.CountAsync(ct);

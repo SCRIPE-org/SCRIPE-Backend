@@ -27,6 +27,9 @@ public class CRMDevDataSeeder : IModuleDevDataSeeder
 
         logger.LogInformation("🌱 Seeding CRM development test data...");
 
+        // Ensure Ahly CRM Manager and Sales Rep roles and personas exist
+        await EnsureAhlyCrmUsersAndRolesAsync(serviceProvider, logger, ct);
+
         // Ensure default commercial pipelines exist across all tenants
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
@@ -41,6 +44,20 @@ public class CRMDevDataSeeder : IModuleDevDataSeeder
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation("CRM development seeding complete ✅");
+    }
+
+    /// <summary>
+    /// Ensures Ahly CRM Manager and Sales Rep users and roles exist idempotently.
+    /// Delegates to IdentityDevDataSeeder which owns the Identity schema and entities.
+    /// </summary>
+    public static async Task EnsureAhlyCrmUsersAndRolesAsync(IServiceProvider serviceProvider, ILogger logger, CancellationToken ct = default)
+    {
+        var identitySeeder = serviceProvider.GetServices<IModuleDevDataSeeder>().FirstOrDefault(s => s.ModuleName == "Identity");
+        if (identitySeeder != null)
+        {
+            logger.LogInformation("Ensuring Ahly CRM Manager and Sales Rep roles and personas via IdentityDevDataSeeder...");
+            await identitySeeder.SeedDevAsync(serviceProvider, ct);
+        }
     }
 
     private static async Task SeedAhlyCrmDataAsync(CRMDbContext context, ILogger logger, CancellationToken ct)
@@ -351,9 +368,14 @@ public class CRMDevDataSeeder : IModuleDevDataSeeder
             }, ct);
         }
 
-        // Opportunity 2: Active in Qualification (Stage 2)
+        // Opportunity 2: Active in Qualification (Stage 2) - Owned by Ahly CRM Sales Rep for FLS & Persona testing
         var opp2Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmOpportunity", 2);
-        if (!await context.Opportunities.IgnoreQueryFilters().AnyAsync(o => o.Id == opp2Id, ct))
+        var existingOpp2 = await context.Opportunities.IgnoreQueryFilters().FirstOrDefaultAsync(o => o.Id == opp2Id, ct);
+        if (existingOpp2 != null)
+        {
+            existingOpp2.OwnerUserId = DevSeedConstants.AhlyCrmSalesRepAdminId;
+        }
+        else
         {
             var opp2 = new CrmOpportunity
             {
@@ -373,7 +395,7 @@ public class CRMDevDataSeeder : IModuleDevDataSeeder
                 EstimatedAmount = 850000m,
                 CurrencyCode = "EGP",
                 TargetCloseDate = utcNow.AddMonths(1),
-                OwnerUserId = adminUserId,
+                OwnerUserId = DevSeedConstants.AhlyCrmSalesRepAdminId,
                 CreatedAt = utcNow.AddDays(-18),
                 ModifiedAt = utcNow.AddDays(-10)
             };

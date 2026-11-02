@@ -38,6 +38,8 @@ public class CrmContactPartyRefRepository : Repository<CrmContactPartyRef, Guid>
         int page,
         int pageSize,
         Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
+        string? search = null,
+        Guid? primaryAccountId = null,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -50,6 +52,20 @@ public class CrmContactPartyRefRepository : Repository<CrmContactPartyRef, Guid>
         if (visibilityFilter != null)
         {
             query = query.Where(visibilityFilter);
+        }
+
+        if (primaryAccountId.HasValue && primaryAccountId.Value != Guid.Empty)
+        {
+            query = query.Where(x => x.PrimaryAccountId == primaryAccountId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            query = query.Where(x =>
+                (x.JobTitleSnapshot != null && x.JobTitleSnapshot.Contains(s)) ||
+                (x.DepartmentName != null && x.DepartmentName.Contains(s)) ||
+                (x.CommercialNotes != null && x.CommercialNotes.Contains(s)));
         }
 
         var totalCount = await query.CountAsync(ct);

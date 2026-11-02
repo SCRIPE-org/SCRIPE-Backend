@@ -60,6 +60,10 @@ public static class DevSeedConstants
     public static readonly Guid AhlyComplianceOfficerRoleId = new("5eeec368-a966-41e3-a72f-42dd62599c77");
     public static readonly Guid AhlyReadonlyAuditorAdminId = new("01ed59df-0cde-46b6-8c08-7b8848c8592c");
     public static readonly Guid AhlyReadonlyAuditorRoleId = new("c688cefc-9326-4c2f-9b51-20fe2c96984f");
+    public static readonly Guid AhlyCrmManagerAdminId = new("7a110001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyCrmManagerRoleId = new("7a110002-6c0f-4767-88ef-a413e395d1fa");
+    public static readonly Guid AhlyCrmSalesRepAdminId = new("7a220001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyCrmSalesRepRoleId = new("7a220002-6c0f-4767-88ef-a413e395d1fa");
     public static readonly Guid AhlySuspendedAdminId = new("23adaea6-a527-4951-b80f-9b831f1d35b4");
 
     // City Football Performance (Pro Academy Tenant)
