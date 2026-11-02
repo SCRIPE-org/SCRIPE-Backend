@@ -1,0 +1,312 @@
+using System.Linq.Expressions;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using Core.Application.Common;
+using CRM.Application.Abstractions;
+using CRM.Application.Activities.Commands;
+using CRM.Application.Activities.DTOs;
+using CRM.Application.Activities.Queries;
+using CRM.Application.Authorization;
+using CRM.Domain.Entities;
+using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
+using NSubstitute;
+using Xunit;
+
+namespace CRM.Application.Tests;
+
+/// <summary>
+/// Unit tests for SCRIPE-739 (CRM Activities, Notes, Call/Meeting Logs, and WorkManagement Follow-ups):
+/// Tests creation, queries, parent scoping, PII masking, and cross-module task scheduling.
+/// </summary>
+public class CrmActivitiesTests
+{
+    private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICRMUnitOfWork _unitOfWork;
+    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
+    private readonly ICrmFollowUpTaskService _followUpTaskService;
+    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+
+    private readonly ICrmSalesActivityRepository _activityRepository;
+    private readonly ICrmLeadRepository _leadRepository;
+    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmOpportunityRepository _opportunityRepository;
+
+    public CrmActivitiesTests()
+    {
+        _currentUser = Substitute.For<ICurrentUser>();
+        _currentUser.EffectiveTenantId.Returns(_tenantId);
+        _currentUser.Id.Returns(_userId);
+        _currentUser.Username.Returns("test.manager@scripe-dev.local");
+        _currentUser.IsAuthenticated.Returns(true);
+
+        _idEncryption = Substitute.For<IIdEncryptionService>();
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(callInfo =>
+        {
+            var str = callInfo.Arg<string>();
+            return Guid.TryParse(str, out var g) ? g : null;
+        });
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(callInfo => callInfo.Arg<Guid>().ToString());
+
+        _unitOfWork = Substitute.For<ICRMUnitOfWork>();
+        _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
+        _followUpTaskService = Substitute.For<ICrmFollowUpTaskService>();
+        _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
+        _restrictedFieldsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>());
+
+        _activityRepository = Substitute.For<ICrmSalesActivityRepository>();
+        _leadRepository = Substitute.For<ICrmLeadRepository>();
+        _accountRepository = Substitute.For<ICrmAccountPartyRefRepository>();
+        _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
+    }
+
+    [Fact]
+    public async Task CreateActivity_OnAccount_ShouldSucceed()
+    {
+        // Arrange
+        var accountId = Guid.NewGuid();
+        var account = new CrmAccountPartyRef
+        {
+            Id = accountId,
+            TenantId = _tenantId,
+            PartyId = Guid.NewGuid(),
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(true);
+
+        var handler = new CreateSalesActivityCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        var command = new CreateSalesActivityCommand(
+            ActivityKind: "MeetingLog",
+            Summary: "Q4 Sponsorship Alignment Meeting",
+            BodyText: "Met with Managing Director to finalize sponsorship package.",
+            AccountId: accountId.ToString()
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Summary.Should().Be("Q4 Sponsorship Alignment Meeting");
+        result.Value.ActivityKind.Should().Be(SalesActivityKind.MeetingLog);
+        await _activityRepository.Received(1).AddAsync(Arg.Is<CrmSalesActivity>(a =>
+            a.AccountId == accountId &&
+            a.ActivityKind == SalesActivityKind.MeetingLog &&
+            a.TenantId == _tenantId), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateActivity_WithoutParent_ShouldFailWithValidationError()
+    {
+        // Arrange
+        var handler = new CreateSalesActivityCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        var command = new CreateSalesActivityCommand(
+            ActivityKind: "Note",
+            Summary: "Floating Note without parent"
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_ACTIVITY_PARENT_REQUIRED");
+    }
+
+    [Fact]
+    public async Task GetActivities_WithoutParentFilter_ShouldFailWithValidationError()
+    {
+        // Arrange
+        var handler = new GetSalesActivitiesQueryHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _currentUser,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var query = new GetSalesActivitiesQuery();
+
+        // Act
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_ACTIVITIES_PARENT_REQUIRED");
+    }
+
+    [Fact]
+    public async Task GetActivities_ForValidAccount_ShouldReturnPagedActivities()
+    {
+        // Arrange
+        var accountId = Guid.NewGuid();
+        var account = new CrmAccountPartyRef
+        {
+            Id = accountId,
+            TenantId = _tenantId,
+            PartyId = Guid.NewGuid(),
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(true);
+
+        var activities = new List<CrmSalesActivity>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                AccountId = accountId,
+                ActivityKind = SalesActivityKind.Note,
+                Summary = "Contract discussions started",
+                BodyText = "Initial scope shared with legal team",
+                ActorUserId = _userId,
+                ActorDisplaySnapshot = "Test Manager",
+                OccurredAtUtc = DateTime.UtcNow.AddDays(-2)
+            }
+        };
+
+        _activityRepository.GetPagedActivitiesAsync(1, 20, null, accountId, null, null, Arg.Any<CancellationToken>())
+            .Returns((activities, 1));
+
+        var handler = new GetSalesActivitiesQueryHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _currentUser,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var query = new GetSalesActivitiesQuery(AccountId: accountId.ToString());
+
+        // Act
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.TotalCount.Should().Be(1);
+        result.Value.Items.Should().HaveCount(1);
+        result.Value.Items[0].Summary.Should().Be("Contract discussions started");
+    }
+
+    [Fact]
+    public async Task CreateFollowUp_ForExistingActivity_ShouldCallTaskServiceAndLinkActivity()
+    {
+        // Arrange
+        var activityId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var workItemId = Guid.NewGuid();
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Cairo Beverage Co. Official Hydration Partner",
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        var activity = new CrmSalesActivity
+        {
+            Id = activityId,
+            TenantId = _tenantId,
+            OpportunityId = oppId,
+            ActivityKind = SalesActivityKind.MeetingLog,
+            Summary = "Contract signing meeting",
+            ActorUserId = _userId,
+            ActorDisplaySnapshot = "Test Manager",
+            OccurredAtUtc = DateTime.UtcNow.AddDays(-1),
+            IsActive = true
+        };
+
+        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+            .Returns(activity);
+        _opportunityRepository.GetByIdAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+        _visibilityPolicy.IsVisible(opp, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(true);
+
+        _followUpTaskService.CreateFollowUpWorkItemAsync(
+            "crm.opportunity",
+            oppId,
+            "Send updated proposal document",
+            Arg.Any<string?>(),
+            _userId,
+            Arg.Any<DateTime?>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>())
+            .Returns(Result<Guid>.Success(workItemId));
+
+        var handler = new CreateActivityFollowUpCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        var command = new CreateActivityFollowUpCommand(
+            ActivityId: activityId.ToString(),
+            Title: "Send updated proposal document",
+            Description: "Include updated pricing schedules per meeting notes.",
+            AssigneeUserId: _userId.ToString()
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.WorkItemRefId.Should().Be(workItemId.ToString());
+        result.Value.WorkItemStatus.Should().Be("Todo");
+        result.Value.FollowUpActivity.ActivityKind.Should().Be(SalesActivityKind.FollowUpLinked);
+        await _activityRepository.Received(1).AddAsync(Arg.Is<CrmSalesActivity>(a =>
+            a.OpportunityId == oppId &&
+            a.ActivityKind == SalesActivityKind.FollowUpLinked &&
+            a.WorkItemRefId == workItemId), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+}

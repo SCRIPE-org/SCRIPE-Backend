@@ -51,6 +51,9 @@ public static class DependencyInjection
         // Register repositories
         services.AddScoped<IWorkItemRepository, WorkItemRepository>();
 
+        // Register cross-module CRM follow-up task service (D5/B)
+        services.AddScoped<Core.Application.Abstractions.Crm.ICrmFollowUpTaskService, Services.CrmFollowUpTaskService>();
+
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<WorkManagementSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>

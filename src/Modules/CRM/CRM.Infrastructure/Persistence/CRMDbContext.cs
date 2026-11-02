@@ -48,6 +48,7 @@ public abstract class CRMDbContext : BaseDbContext
     public DbSet<CrmIdempotencyReceipt> IdempotencyReceipts => Set<CrmIdempotencyReceipt>();
     public DbSet<CrmPartyOperationCorrelation> PartyCorrelations => Set<CrmPartyOperationCorrelation>();
     public DbSet<CrmLegacyOrigin> LegacyOrigins => Set<CrmLegacyOrigin>();
+    public DbSet<CrmSalesActivity> SalesActivities => Set<CrmSalesActivity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

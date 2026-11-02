@@ -55,15 +55,17 @@ public static class DependencyInjection
         services.AddScoped<ICrmContactPartyRefRepository, CrmContactPartyRefRepository>();
         services.AddScoped<ICrmPipelineRepository, CrmPipelineRepository>();
         services.AddScoped<ICrmPartyOperationCorrelationRepository, CrmPartyOperationCorrelationRepository>();
+        services.AddScoped<ICrmSalesActivityRepository, CrmSalesActivityRepository>();
         services.AddScoped<ICRMUnitOfWork, CRMUnitOfWork>();
 
         // Register D4/B Record Visibility Policy and Idempotency Store
         services.AddScoped<ICrmRecordVisibilityPolicy, CrmRecordVisibilityPolicy>();
         services.AddScoped<ICrmIdempotencyStore, CrmIdempotencyStore>();
 
-        // Safe fallback for CRM Party seam in isolated unit testing
+        // Safe fallback for CRM Party and Follow-up seam in isolated unit testing
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmPartyReadService, FallbackCrmPartyService>(services);
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmPartyWriteFacade, FallbackCrmPartyService>(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmFollowUpTaskService, FallbackCrmFollowUpTaskService>(services);
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CRMSoftDeleteCleanupJob>();
