@@ -980,12 +980,15 @@ public class CrmRelationalDatabaseIntegrationTests
         }
 
         // Attempt to reorder: move discovery (where unlinked opp sits) to SortOrder 4,
-        // while Proposal is SortOrder 3 -> Reorder Party Protection MUST trigger!
+        // while Proposal is SortOrder 2 and Qualification is 1 -> Reorder Party Protection MUST trigger!
         var reorderedStages = updatedStages.Select(s =>
         {
             var sortOrder = s.SortOrder;
-            if (s.StageKey == "default.discovery") sortOrder = 4;
+            if (s.StageKey == "default.qualification") sortOrder = 1;
             if (s.StageKey == "default.proposal") sortOrder = 2;
+            if (s.StageKey == "default.solution_fit") sortOrder = 3;
+            if (s.StageKey == "default.discovery") sortOrder = 4;
+            if (s.StageKey == "default.negotiation") sortOrder = 5;
             return new UpdatePipelineStageItemDto(
                 StageKey: s.StageKey,
                 SortOrder: sortOrder,
@@ -1042,6 +1045,85 @@ public class CrmRelationalDatabaseIntegrationTests
 
             var reorderResult = await commandHandler.Handle(reorderCommand, CancellationToken.None);
             reorderResult.IsSuccess.Should().BeTrue();
+        }
+
+        // 6. Test Swapping Sort Orders of Two Permissible Stages in Real PostgreSQL:
+        // Swap Discovery (now 4) and Qualification (now 1) so Qualification is 1, Discovery is 2,
+        // Solution Fit is 3, Proposal is 4, Negotiation is 5 (swapping permissible early stages 1 <-> 2 relative to defaults).
+        // Exercises the two-phase flush to ensure no unique constraint collision (23505) occurs in PostgreSQL.
+        string rowVersionBeforeSwap;
+        using (var context = CreateContext(tenantId))
+        {
+            var p = await context.Pipelines.FirstAsync(p => p.Key == "default");
+            rowVersionBeforeSwap = Convert.ToBase64String(p.RowVersion!);
+        }
+
+        var swappedPermissibleStages = new List<UpdatePipelineStageItemDto>
+        {
+            new("default.qualification", 1, "Qualification (Stage 1)", null, 20, null),
+            new("default.discovery", 2, "Discovery (Stage 2)", null, 10, null),
+            new("default.solution_fit", 3, "Solution Fit", null, 40, null),
+            new("default.proposal", 4, "Proposal", null, 60, new[] { "partyId" }),
+            new("default.negotiation", 5, "Negotiation", null, 80, new[] { "partyId" })
+        };
+
+        var swapCommand = new UpdateDefaultPipelineCommand(
+            NameEn: "Standard Commercial Pipeline - Swapped",
+            NameAr: "مسار المبيعات بعد التبديل",
+            Stages: swappedPermissibleStages,
+            ExpectedRowVersion: rowVersionBeforeSwap
+        );
+
+        using (var context = CreateContext(tenantId))
+        {
+            var pipelineRepo = new CrmPipelineRepository(context);
+            var oppRepo = new CrmOpportunityRepository(context);
+            var uow = new CRMUnitOfWork(context);
+            var commandHandler = new UpdateDefaultPipelineCommandHandler(pipelineRepo, oppRepo, uow, currentUser, idEncryption);
+
+            var swapResult = await commandHandler.Handle(swapCommand, CancellationToken.None);
+            swapResult.IsSuccess.Should().BeTrue("swapping permissible stages 1 <-> 2 must succeed");
+            swapResult.Value.Stages[0].StageKey.Should().Be("default.qualification");
+            swapResult.Value.Stages[0].SortOrder.Should().Be(1);
+            swapResult.Value.Stages[0].RequiresVerifiedParty.Should().BeFalse();
+
+            swapResult.Value.Stages[1].StageKey.Should().Be("default.discovery");
+            swapResult.Value.Stages[1].SortOrder.Should().Be(2);
+            swapResult.Value.Stages[1].RequiresVerifiedParty.Should().BeFalse();
+
+            swapResult.Value.Stages[3].StageKey.Should().Be("default.proposal");
+            swapResult.Value.Stages[3].SortOrder.Should().Be(4);
+            swapResult.Value.Stages[3].RequiresVerifiedParty.Should().BeTrue();
+        }
+
+        // 7. Verify the resulting ordering through a completely separate, fresh DbContext:
+        using (var freshContext = CreateContext(tenantId))
+        {
+            var persistedPipeline = await freshContext.Pipelines
+                .Include(p => p.Stages)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Key == "default");
+
+            persistedPipeline.Should().NotBeNull();
+            persistedPipeline!.Stages.Should().HaveCount(5);
+
+            var sortedPersistedStages = persistedPipeline.Stages.OrderBy(s => s.SortOrder).ToList();
+            sortedPersistedStages[0].StageKey.Should().Be("default.qualification");
+            sortedPersistedStages[0].SortOrder.Should().Be(1);
+            sortedPersistedStages[0].LabelEn.Should().Be("Qualification (Stage 1)");
+
+            sortedPersistedStages[1].StageKey.Should().Be("default.discovery");
+            sortedPersistedStages[1].SortOrder.Should().Be(2);
+            sortedPersistedStages[1].LabelEn.Should().Be("Discovery (Stage 2)");
+
+            sortedPersistedStages[2].StageKey.Should().Be("default.solution_fit");
+            sortedPersistedStages[2].SortOrder.Should().Be(3);
+
+            sortedPersistedStages[3].StageKey.Should().Be("default.proposal");
+            sortedPersistedStages[3].SortOrder.Should().Be(4);
+
+            sortedPersistedStages[4].StageKey.Should().Be("default.negotiation");
+            sortedPersistedStages[4].SortOrder.Should().Be(5);
         }
     }
 }

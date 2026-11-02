@@ -97,7 +97,25 @@ public sealed class UpdateDefaultPipelineCommandHandler : IRequestHandler<Update
         pipeline.Version += 1;
         pipeline.AdvanceRowVersion();
 
-        // Update each stage in pipeline
+        // Two-phase update to prevent PostgreSQL unique constraint violations (23505 / UQ_stages_pipeline_sort_order)
+        // when swapping stage sort orders in-place:
+        var sortOrdersChanged = pipeline.Stages.Any(stage =>
+        {
+            var inputStage = request.Stages.FirstOrDefault(s => string.Equals(s.StageKey, stage.StageKey, StringComparison.OrdinalIgnoreCase));
+            return inputStage != null && stage.SortOrder != inputStage.SortOrder;
+        });
+
+        if (sortOrdersChanged)
+        {
+            var tempSortOrder = -1000;
+            foreach (var stage in pipeline.Stages)
+            {
+                stage.SortOrder = tempSortOrder--;
+            }
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+
+        // Update each stage in pipeline with target positive sort order and properties
         foreach (var stage in pipeline.Stages)
         {
             var inputStage = request.Stages.FirstOrDefault(s => string.Equals(s.StageKey, stage.StageKey, StringComparison.OrdinalIgnoreCase));

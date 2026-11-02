@@ -516,6 +516,7 @@ public class CrmDefaultPipelineAdministrationTests
         result.Value.Should().NotBeNull();
         result.Value.NameEn.Should().Be("Updated Commercial Pipeline");
         result.Value.Version.Should().Be(2); // Incremented from 1 to 2
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        // Two-phase flush: temporary negative offset to avoid unique constraint, then positive sort orders
+        await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }
