@@ -150,6 +150,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             roleRepository,
             _enc,
             caller,
+            Substitute.For<IDataScopeService>(),
             unitOfWork,
             auditService,
             guardianService,
@@ -260,8 +261,41 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         result.Error!.Message.Should().Be("roleAssignment not found");
     }
 
+    [Fact]
+    public async Task RemoveRoleFromAdmin_ShouldDenyAssignmentOutsidePermissionScope()
+    {
+        var adminId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var target = new Admin
+        {
+            Id = adminId,
+            Username = "shared-target",
+            Email = "shared@example.test",
+            TenantId = TenantA,
+            AdminRoles = [new AdminRole { RoleId = roleId, TenantId = tenantB }],
+        };
+        var caller = FakeCurrentUser.Authenticated().WithId(Guid.NewGuid()).ForTenant(TenantA);
+        var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
+
+        var handler = BuildRemoveRoleFromAdminHandler(caller, target, unitOfWork, dataScope);
+        var result = await handler.Handle(
+            new RemoveRoleFromAdminCommand(adminId.ToString(), roleId.ToString(), tenantB.ToString()),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Message.Should().Be("roleAssignment not found");
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     private RemoveRoleFromAdminCommandHandler BuildRemoveRoleFromAdminHandler(
-        ICurrentUser caller, Admin target, IIdentityUnitOfWork unitOfWork)
+        ICurrentUser caller,
+        Admin target,
+        IIdentityUnitOfWork unitOfWork,
+        IDataScopeService? dataScopeService = null)
     {
         var adminRepository = Substitute.For<IAdminRepository>();
         adminRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
@@ -271,6 +305,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             Substitute.For<IRoleRepository>(),
             _enc,
             caller,
+            dataScopeService ?? Substitute.For<IDataScopeService>(),
             unitOfWork,
             Substitute.For<IRoleAuditService>(),
             Substitute.For<IAdminPermissionCache>(),

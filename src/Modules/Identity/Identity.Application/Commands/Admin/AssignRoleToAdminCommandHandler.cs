@@ -22,6 +22,7 @@ public sealed class AssignRoleToAdminCommandHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
@@ -33,6 +34,7 @@ public sealed class AssignRoleToAdminCommandHandler
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         IAdminPermissionCache permissionCache,
@@ -44,6 +46,7 @@ public sealed class AssignRoleToAdminCommandHandler
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _permissionCache = permissionCache;
@@ -166,6 +169,19 @@ public sealed class AssignRoleToAdminCommandHandler
                     );
                 }
             }
+        }
+
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.assign_roles",
+            ct
+        );
+        if (!AdminMutationScopeGuard.CanMutateRoleTenant(
+            _currentUser,
+            tenantId,
+            accessibleTenantIds
+        ))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }
 
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);

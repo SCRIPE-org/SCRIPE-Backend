@@ -1,4 +1,5 @@
 using AdminEntity = Identity.Domain.Entities.Admin;
+using Core.Application.Abstractions;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -7,6 +8,28 @@ namespace Identity.Application.Commands.Admin;
 /// </summary>
 public static class AdminMutationScopeGuard
 {
+    /// <summary>
+    /// A role mutation may only affect the tenant whose data the caller is permitted to manage.
+    /// A broad permission scope never replaces the current user's tenant-access boundary.
+    /// </summary>
+    public static bool CanMutateRoleTenant(
+        ICurrentUser currentUser,
+        Guid? roleTenantId,
+        IReadOnlyCollection<Guid>? accessibleTenantIds
+    )
+    {
+        ArgumentNullException.ThrowIfNull(currentUser);
+
+        if (!currentUser.CanAccessTenant(roleTenantId))
+        {
+            return false;
+        }
+
+        return accessibleTenantIds is null
+            ? true
+            : roleTenantId.HasValue && accessibleTenantIds.Contains(roleTenantId.Value);
+    }
+
     /// <summary>
     /// A scoped caller may mutate an account only when every assigned tenant membership
     /// belongs to the caller's accessible tenant set. A null scope is platform-wide;

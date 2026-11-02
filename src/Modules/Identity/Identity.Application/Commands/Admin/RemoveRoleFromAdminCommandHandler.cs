@@ -20,6 +20,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
@@ -30,6 +31,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         IAdminPermissionCache permissionCache,
@@ -40,6 +42,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _permissionCache = permissionCache;
@@ -78,6 +81,19 @@ public sealed class RemoveRoleFromAdminCommandHandler
         else if (!_currentUser.IsSystemProtectedAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.assign_roles",
+            ct
+        );
+        if (!AdminMutationScopeGuard.CanMutateRoleTenant(
+            _currentUser,
+            tenantId,
+            accessibleTenantIds
+        ))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }
 
         var assignment = admin.AdminRoles.FirstOrDefault(ar =>
