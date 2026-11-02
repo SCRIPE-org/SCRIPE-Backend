@@ -31,6 +31,11 @@ public class AccountsController : ControllerBase
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AccountsController"/> class.
+    /// </summary>
+    /// <param name="mediator">AstraFlow mediator sender.</param>
+    /// <param name="idEncryption">Identifier encryption and obfuscation service.</param>
     public AccountsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
@@ -118,6 +123,15 @@ public class AccountsController : ControllerBase
     }
 }
 
+/// <summary>
+/// Request payload for creating a new commercial account projection.
+/// </summary>
+/// <param name="PartyId">Encrypted or raw PartyKernel organization identifier.</param>
+/// <param name="CommercialTierCode">Commercial tier classification (default: Standard).</param>
+/// <param name="PreferredCurrencyCode">ISO-4217 currency code (default: SAR).</param>
+/// <param name="CommercialNotes">Optional commercial notes or account background.</param>
+/// <param name="OwnerUserId">Optional assigned owner user ID.</param>
+/// <param name="OwnerTeamId">Optional assigned team ID under D4/B.</param>
 public sealed record CreateAccountRequestDto(
     string PartyId,
     string? CommercialTierCode = "Standard",
@@ -127,6 +141,15 @@ public sealed record CreateAccountRequestDto(
     string? OwnerTeamId = null
 );
 
+/// <summary>
+/// Request payload for updating an existing commercial account projection.
+/// </summary>
+/// <param name="CommercialTierCode">Updated commercial tier code.</param>
+/// <param name="PreferredCurrencyCode">Updated ISO currency code.</param>
+/// <param name="CommercialNotes">Updated commercial notes.</param>
+/// <param name="OwnerUserId">Updated assigned owner user ID.</param>
+/// <param name="OwnerTeamId">Updated assigned team ID under D4/B.</param>
+/// <param name="RowVersion">Base64 concurrency token to prevent lost updates.</param>
 public sealed record UpdateAccountRequestDto(
     string? CommercialTierCode = null,
     string? PreferredCurrencyCode = null,

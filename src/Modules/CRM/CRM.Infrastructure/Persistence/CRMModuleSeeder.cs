@@ -13,9 +13,21 @@ namespace CRM.Infrastructure.Persistence;
 /// </summary>
 public class CRMModuleSeeder : IModuleSeeder
 {
+    /// <summary>
+    /// Module name identifier ("CRM").
+    /// </summary>
     public string ModuleName => "CRM";
+
+    /// <summary>
+    /// Seeding execution order (100: executes after Identity and Entitlements).
+    /// </summary>
     public int Order => 100; // Runs after Identity (0) and Entitlements (10)
 
+    /// <summary>
+    /// Executes idempotent baseline migration and default commercial pipeline seeding.
+    /// </summary>
+    /// <param name="serviceProvider">Scoped service provider.</param>
+    /// <param name="ct">Cancellation token.</param>
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CRMSeeder");
@@ -41,6 +53,13 @@ public class CRMModuleSeeder : IModuleSeeder
         logger.LogInformation("CRM seeding complete ✅");
     }
 
+    /// <summary>
+    /// Idempotently ensures the default commercial pipeline with 5 canonical stages exists for a tenant.
+    /// </summary>
+    /// <param name="context">CRM database context.</param>
+    /// <param name="logger">Optional logger instance.</param>
+    /// <param name="tenantId">Target tenant identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
     public static async Task SeedDefaultPipelineAsync(
         CRMDbContext context,
         ILogger? logger,

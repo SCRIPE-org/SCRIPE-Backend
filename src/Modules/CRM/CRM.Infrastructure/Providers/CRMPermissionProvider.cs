@@ -11,6 +11,9 @@ namespace CRM.Infrastructure.Providers;
 /// </summary>
 public sealed class CRMPermissionProvider : IModulePermissionProvider
 {
+    /// <summary>
+    /// Module name identifier ("CRM").
+    /// </summary>
     public string ModuleName => "CRM";
 
     private static readonly string[] StandardCrmRoles = ["CRM_SALES_REP", "CRM_SALES_MANAGER", "CRM_SALES_OPS_ADMIN"];
@@ -18,6 +21,10 @@ public sealed class CRMPermissionProvider : IModulePermissionProvider
     private static readonly string[] AdminOnlyRole = ["CRM_SALES_OPS_ADMIN"];
     private static readonly string[] PlatformCommercialOpsRole = ["PLATFORM_COMMERCIAL_OPS"];
 
+    /// <summary>
+    /// Returns the complete immutable list of 32 PBAC permission definitions for the CRM module.
+    /// </summary>
+    /// <returns>Collection of 32 permission definitions.</returns>
     public IReadOnlyList<PermissionDefinition> GetPermissions() =>
         new List<PermissionDefinition>
         {

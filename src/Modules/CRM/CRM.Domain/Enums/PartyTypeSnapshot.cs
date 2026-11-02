@@ -6,6 +6,9 @@ namespace CRM.Domain.Enums;
 /// </summary>
 public enum PartyTypeSnapshot
 {
+    /// <summary>Corporate, club, or enterprise organization entity in PartyKernel.</summary>
     Organization = 0,
+
+    /// <summary>Individual person entity in PartyKernel.</summary>
     Person = 1
 }

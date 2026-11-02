@@ -9,8 +9,15 @@ namespace CRM.Infrastructure.Providers;
 /// </summary>
 public sealed class CRMFeatureProvider : IModuleFeatureProvider
 {
+    /// <summary>
+    /// Module name identifier ("CRM").
+    /// </summary>
     public string ModuleName => "CRM";
 
+    /// <summary>
+    /// Returns the complete list of commercial feature gates and quotas for the CRM module.
+    /// </summary>
+    /// <returns>Collection of feature and quota definitions.</returns>
     public IReadOnlyList<FeatureDefinition> GetFeatures() =>
     [
         // ── Feature Gates (Boolean Capabilities) ──

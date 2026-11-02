@@ -8,6 +8,10 @@ namespace CRM.Application.Catalogs;
 /// </summary>
 public sealed class CrmEntityTypeCatalog : IEntityTypeCatalog
 {
+    /// <summary>
+    /// Registers all CRM module entity types, localization metadata, and permission scopes with the central registry.
+    /// </summary>
+    /// <param name="registry">Centralized entity type registry.</param>
     public void Register(IEntityTypeRegistry registry)
     {
         registry.Register(

@@ -13,8 +13,14 @@ namespace CRM.Infrastructure.Providers;
 /// </summary>
 public sealed class CRMMenuProvider : IModuleMenuProvider
 {
+    /// <summary>
+    /// Module name identifier ("CRM").
+    /// </summary>
     public string ModuleName => "CRM";
 
+    /// <summary>
+    /// Dedicated primary rail workspace definition for CRM operations (SortOrder 10, Hue 249).
+    /// </summary>
     public WorkspaceDefinition Workspace => new(
         Key: "crm",
         NameEn: "CRM",
@@ -29,6 +35,10 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
         HomeRoute: "/crm"
     );
 
+    /// <summary>
+    /// Returns the hierarchical secondary-rail menu items for CRM operations.
+    /// </summary>
+    /// <returns>Collection of menu item definitions.</returns>
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {

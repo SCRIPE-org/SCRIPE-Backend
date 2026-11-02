@@ -7,9 +7,22 @@ namespace CRM.Domain.Interfaces;
 
 /// <summary>
 /// Repository interface for CRM Opportunity aggregate roots.
+/// Handles paginated discovery, stage history audit trail, and D4/B row-level security predicates.
 /// </summary>
 public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
 {
+    /// <summary>
+    /// Gets a paged list of opportunities filtered by visibility predicate, search string, status, stage, and currency.
+    /// </summary>
+    /// <param name="page">Page index (1-based).</param>
+    /// <param name="pageSize">Number of items per page.</param>
+    /// <param name="visibilityFilter">Optional D4/B row-level security predicate.</param>
+    /// <param name="search">Optional text search across title.</param>
+    /// <param name="status">Optional status filter (Open, Won, Lost).</param>
+    /// <param name="stageKey">Optional active stage key filter.</param>
+    /// <param name="currencyCode">Optional ISO currency filter.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Paged tuple containing matched opportunities and total count.</returns>
     Task<(IReadOnlyList<CrmOpportunity> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -20,11 +33,32 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
         string? currencyCode = null,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Retrieves a single opportunity by ID with EF change tracking enabled for mutations.
+    /// </summary>
+    /// <param name="id">Unique identifier of the opportunity.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Opportunity aggregate root or null if not found.</returns>
     Task<CrmOpportunity?> GetByIdWithTrackingAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>
+    /// Retrieves the append-only stage history audit trail for an opportunity.
+    /// </summary>
+    /// <param name="opportunityId">Identifier of the target opportunity.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Read-only collection of stage history entries ordered chronologically.</returns>
     Task<IReadOnlyList<CrmOpportunityStageHistory>> GetStageHistoryAsync(Guid opportunityId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Adds a new append-only stage history record to the persistence context.
+    /// </summary>
+    /// <param name="history">Stage history record to persist.</param>
     void AddStageHistory(CrmOpportunityStageHistory history);
 
+    /// <summary>
+    /// Retrieves open opportunities currently lacking a verified PartyId link.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>List of open unverified opportunities.</returns>
     Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutPartyAsync(CancellationToken ct = default);
 }
