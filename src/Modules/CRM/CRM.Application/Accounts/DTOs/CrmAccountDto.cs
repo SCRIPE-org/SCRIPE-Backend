@@ -60,7 +60,7 @@ public sealed record CrmAccountOpportunityItemDto(
     string Title,
     string StageKey,
     string StageLabelEn,
-    string StageLabelAr,
+    string? StageLabelAr,
     string Status,
     decimal? EstimatedAmount,
     string CurrencyCode,

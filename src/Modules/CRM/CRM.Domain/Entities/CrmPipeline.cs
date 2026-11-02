@@ -8,10 +8,24 @@ namespace CRM.Domain.Entities;
 /// </summary>
 public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
 {
+    /// <summary>
+    /// Tenant identifier for multi-tenant isolation.
+    /// </summary>
     public Guid? TenantId { get; set; }
 
+    /// <summary>
+    /// Unique pipeline identifier key (e.g. "default").
+    /// </summary>
     public string Key { get; set; } = null!;
+
+    /// <summary>
+    /// English display name of pipeline.
+    /// </summary>
     public string NameEn { get; set; } = null!;
+
+    /// <summary>
+    /// Optional Arabic display name of pipeline.
+    /// </summary>
     public string? NameAr { get; set; }
 
     /// <summary>
@@ -25,7 +39,13 @@ public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurren
     /// </summary>
     public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
 
+    /// <summary>
+    /// Advances the concurrency token when stages or ordering are modified.
+    /// </summary>
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
+    /// <summary>
+    /// Child collection of 5 contiguous stages ordered 1..5.
+    /// </summary>
     public virtual ICollection<CrmPipelineStage> Stages { get; set; } = new List<CrmPipelineStage>();
 }

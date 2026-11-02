@@ -309,4 +309,209 @@ public class CrmActivitiesTests
             a.WorkItemRefId == workItemId), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task CreateFollowUp_OnRetryWithSameTitle_ShouldReturnExistingWorkItemIdempotentlyWithoutDuplicating()
+    {
+        // Arrange
+        var activityId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var existingWorkItemId = Guid.NewGuid();
+        var existingFollowUpActivityId = Guid.NewGuid();
+
+        var account = new CrmAccountPartyRef
+        {
+            Id = accountId,
+            TenantId = _tenantId,
+            PartyId = Guid.NewGuid(),
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        var sourceActivity = new CrmSalesActivity
+        {
+            Id = activityId,
+            TenantId = _tenantId,
+            AccountId = accountId,
+            ActivityKind = SalesActivityKind.CallLog,
+            Summary = "Sponsorship renewal call",
+            ActorUserId = _userId,
+            ActorDisplaySnapshot = "Test Manager",
+            OccurredAtUtc = DateTime.UtcNow.AddHours(-2),
+            IsActive = true
+        };
+
+        var existingFollowUpActivity = new CrmSalesActivity
+        {
+            Id = existingFollowUpActivityId,
+            TenantId = _tenantId,
+            AccountId = accountId,
+            ActivityKind = SalesActivityKind.FollowUpLinked,
+            Summary = "Follow-up scheduled: Send revised sponsorship schedule",
+            BodyText = "Attach updated rate card",
+            WorkItemRefId = existingWorkItemId,
+            ActorUserId = _userId,
+            ActorDisplaySnapshot = "Test Manager",
+            OccurredAtUtc = DateTime.UtcNow.AddHours(-1),
+            IsActive = true
+        };
+
+        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+            .Returns(sourceActivity);
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(true);
+        _activityRepository.GetActivitiesByParentAsync(null, accountId, null, Arg.Any<CancellationToken>())
+            .Returns(new List<CrmSalesActivity> { existingFollowUpActivity, sourceActivity });
+        _followUpTaskService.GetWorkItemStatusesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>
+            {
+                [existingWorkItemId] = "Todo"
+            }));
+
+        var handler = new CreateActivityFollowUpCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        var command = new CreateActivityFollowUpCommand(
+            ActivityId: activityId.ToString(),
+            Title: "Send revised sponsorship schedule",
+            Description: "Attach updated rate card",
+            AssigneeUserId: _userId.ToString()
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.WorkItemRefId.Should().Be(existingWorkItemId.ToString());
+        result.Value.WorkItemStatus.Should().Be("Todo");
+        result.Value.FollowUpActivity.ActivityId.Should().Be(existingFollowUpActivityId.ToString());
+        await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
+            default!, default, default!, default, default, default, default!, default!, default);
+        await _activityRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task CreateFollowUp_WhenParentRecordNotVisible_ShouldReturnForbiddenAccessDenied()
+    {
+        // Arrange
+        var activityId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+
+        var account = new CrmAccountPartyRef
+        {
+            Id = accountId,
+            TenantId = _tenantId,
+            PartyId = Guid.NewGuid(),
+            OwnerUserId = Guid.NewGuid(),
+            IsDeleted = false
+        };
+
+        var sourceActivity = new CrmSalesActivity
+        {
+            Id = activityId,
+            TenantId = _tenantId,
+            AccountId = accountId,
+            ActivityKind = SalesActivityKind.Note,
+            Summary = "Restricted account note",
+            ActorUserId = Guid.NewGuid(),
+            ActorDisplaySnapshot = "Other Rep",
+            OccurredAtUtc = DateTime.UtcNow.AddHours(-3),
+            IsActive = true
+        };
+
+        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+            .Returns(sourceActivity);
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(false);
+
+        var handler = new CreateActivityFollowUpCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        var command = new CreateActivityFollowUpCommand(
+            ActivityId: activityId.ToString(),
+            Title: "Attempt unauthorized follow-up",
+            Description: null,
+            AssigneeUserId: _userId.ToString()
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_ACCESS_DENIED");
+        await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
+            default!, default, default!, default, default, default, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task CreateFollowUp_WhenCrossTenantActivityRequested_ShouldReturnNotFound()
+    {
+        // Arrange
+        var activityId = Guid.NewGuid();
+        var otherTenantActivity = new CrmSalesActivity
+        {
+            Id = activityId,
+            TenantId = Guid.NewGuid(), // Different tenant
+            AccountId = Guid.NewGuid(),
+            ActivityKind = SalesActivityKind.Note,
+            Summary = "Cross-tenant activity",
+            ActorUserId = Guid.NewGuid(),
+            ActorDisplaySnapshot = "Other Tenant User",
+            OccurredAtUtc = DateTime.UtcNow,
+            IsActive = true
+        };
+
+        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+            .Returns(otherTenantActivity);
+
+        var handler = new CreateActivityFollowUpCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        var command = new CreateActivityFollowUpCommand(
+            ActivityId: activityId.ToString(),
+            Title: "Cross-tenant follow-up attempt",
+            Description: null,
+            AssigneeUserId: _userId.ToString()
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_RECORD_NOT_FOUND");
+        await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
+            default!, default, default!, default, default, default, default!, default!, default);
+    }
 }

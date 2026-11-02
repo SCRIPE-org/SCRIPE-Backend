@@ -814,7 +814,9 @@ public class CRMDevDataSeeder : IModuleDevDataSeeder
         }
 
         var act4Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmSalesActivity", 4);
-        if (!await context.SalesActivities.IgnoreQueryFilters().AnyAsync(a => a.Id == act4Id, ct))
+        var act4WorkItemId = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmFollowUpWorkItem", 1);
+        var existingAct4 = await context.SalesActivities.IgnoreQueryFilters().FirstOrDefaultAsync(a => a.Id == act4Id, ct);
+        if (existingAct4 == null)
         {
             await context.SalesActivities.AddAsync(new CrmSalesActivity
             {
@@ -824,13 +826,17 @@ public class CRMDevDataSeeder : IModuleDevDataSeeder
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = "Follow-up scheduled: Send updated cloud deployment specification",
                 BodyText = "Technical team requested final architecture diagram before formal sign-off.",
-                WorkItemRefId = Guid.NewGuid(),
+                WorkItemRefId = act4WorkItemId,
                 ContainsPii = false,
                 ActorUserId = DevSeedConstants.AhlyCrmSalesRepAdminId,
                 ActorDisplaySnapshot = "Tamer Hosny (Sales Executive)",
                 OccurredAtUtc = utcNow.AddHours(-12),
                 IsActive = true
             }, ct);
+        }
+        else if (existingAct4.WorkItemRefId != act4WorkItemId)
+        {
+            existingAct4.WorkItemRefId = act4WorkItemId;
         }
     }
 

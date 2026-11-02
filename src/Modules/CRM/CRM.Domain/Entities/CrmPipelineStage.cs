@@ -10,17 +10,46 @@ namespace CRM.Domain.Entities;
 /// </summary>
 public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>
+    /// Tenant identifier for multi-tenant isolation.
+    /// </summary>
     public Guid? TenantId { get; set; }
 
+    /// <summary>
+    /// Identifier of parent pipeline.
+    /// </summary>
     public Guid PipelineId { get; set; }
+
+    /// <summary>
+    /// EF Core navigation reference to parent pipeline.
+    /// </summary>
     public virtual CrmPipeline Pipeline { get; set; } = null!;
 
+    /// <summary>
+    /// Unique stage key within the pipeline (e.g. "discovery", "qualification", "proposal", "negotiation", "decision").
+    /// </summary>
     public string StageKey { get; set; } = null!;
+
+    /// <summary>
+    /// Contiguous sort order (strictly 1..5 permutation).
+    /// </summary>
     public int SortOrder { get; set; }
+
+    /// <summary>
+    /// English display name of stage.
+    /// </summary>
     public string LabelEn { get; set; } = null!;
+
+    /// <summary>
+    /// Optional Arabic display name of stage.
+    /// </summary>
     public string? LabelAr { get; set; }
 
     private int? _probabilityPercent;
+
+    /// <summary>
+    /// Estimated win probability percentage (0-100) associated with this stage.
+    /// </summary>
     public int? ProbabilityPercent
     {
         get => _probabilityPercent;
@@ -34,11 +63,20 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
         }
     }
 
+    /// <summary>
+    /// JSON array of field names that must be populated before exiting this stage.
+    /// </summary>
     public string? RequiredExitFieldsJson { get; set; }
 
+    /// <summary>
+    /// Concurrency token for stage edits.
+    /// </summary>
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
+    /// <summary>
+    /// Advances stage concurrency token.
+    /// </summary>
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
     /// <summary>

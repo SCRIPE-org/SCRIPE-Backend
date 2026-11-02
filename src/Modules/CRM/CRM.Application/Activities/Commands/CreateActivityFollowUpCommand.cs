@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
@@ -72,7 +74,8 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             return Error.Validation("CRM_FOLLOWUP_TITLE_REQUIRED", "Follow-up title is required.");
         }
 
-        if (request.Title.Length > 200)
+        var trimmedTitle = request.Title.Trim();
+        if (trimmedTitle.Length > 200)
         {
             return Error.Validation("CRM_FOLLOWUP_TITLE_TOO_LONG", "Follow-up title must be 200 characters or fewer.");
         }
@@ -130,17 +133,73 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             : "crm.opportunity";
 
         var entityId = activity.LeadId ?? activity.AccountId ?? activity.OpportunityId ?? activity.Id;
+        var expectedFollowUpSummary = $"Follow-up scheduled: {trimmedTitle}";
+
+        // Idempotent retry check: if a FollowUpLinked activity with the same summary already exists on this parent record, return it without duplicating
+        var existingParentActivities = await _activityRepository.GetActivitiesByParentAsync(
+            activity.LeadId,
+            activity.AccountId,
+            activity.OpportunityId,
+            ct);
+
+        var existingFollowUp = existingParentActivities?.FirstOrDefault(a =>
+            a.TenantId == tenantId.Value &&
+            !a.IsDeleted &&
+            a.ActivityKind == SalesActivityKind.FollowUpLinked &&
+            a.WorkItemRefId.HasValue &&
+            string.Equals(a.Summary, expectedFollowUpSummary, StringComparison.Ordinal));
+
+        if (existingFollowUp != null && existingFollowUp.WorkItemRefId.HasValue)
+        {
+            var existingWorkItemId = existingFollowUp.WorkItemRefId.Value;
+            var statusResult = await _followUpTaskService.GetWorkItemStatusesAsync(new[] { existingWorkItemId }, ct);
+            var resolvedStatus = statusResult.IsSuccess &&
+                                 statusResult.Value != null &&
+                                 statusResult.Value.TryGetValue(existingWorkItemId, out var st)
+                ? st
+                : "Todo";
+
+            var existingDto = new SalesActivityDto(
+                ActivityId: _idEncryption.Encrypt(existingFollowUp.Id),
+                LeadId: existingFollowUp.LeadId.HasValue ? _idEncryption.Encrypt(existingFollowUp.LeadId.Value) : null,
+                AccountId: existingFollowUp.AccountId.HasValue ? _idEncryption.Encrypt(existingFollowUp.AccountId.Value) : null,
+                OpportunityId: existingFollowUp.OpportunityId.HasValue ? _idEncryption.Encrypt(existingFollowUp.OpportunityId.Value) : null,
+                PartyId: existingFollowUp.PartyId.HasValue ? _idEncryption.Encrypt(existingFollowUp.PartyId.Value) : null,
+                ActivityKind: existingFollowUp.ActivityKind,
+                Summary: existingFollowUp.Summary,
+                BodyText: existingFollowUp.BodyText,
+                WorkItemRefId: _idEncryption.Encrypt(existingWorkItemId),
+                WorkItemStatus: resolvedStatus,
+                CommunicationRefId: null,
+                CommunicationDeliveryStatus: null,
+                ActorUserId: existingFollowUp.ActorUserId.HasValue ? _idEncryption.Encrypt(existingFollowUp.ActorUserId.Value) : null,
+                ActorDisplaySnapshot: existingFollowUp.ActorDisplaySnapshot,
+                OccurredAtUtc: existingFollowUp.OccurredAtUtc,
+                MaskedFieldKeys: Array.Empty<string>()
+            );
+
+            return new FollowUpCreatedResponseDto(
+                WorkItemRefId: _idEncryption.Encrypt(existingWorkItemId),
+                WorkItemStatus: resolvedStatus,
+                FollowUpActivity: existingDto
+            );
+        }
+
+        var idempotencyKeyHash = Convert.ToHexStringLower(
+            SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId.Value:N}:{activity.Id:N}:{trimmedTitle}")));
+        var payloadHash = Convert.ToHexStringLower(
+            SHA256.HashData(Encoding.UTF8.GetBytes($"{trimmedTitle}:{request.Description?.Trim()}:{assigneeUserId:N}:{request.DueAtUtc:O}")));
 
         // Create WorkManagement task
         var workItemResult = await _followUpTaskService.CreateFollowUpWorkItemAsync(
             crmEntityTypeKey: entityTypeKey,
             crmEntityId: entityId,
-            title: request.Title.Trim(),
+            title: trimmedTitle,
             description: request.Description?.Trim(),
             assigneeUserId: assigneeUserId,
             dueAtUtc: request.DueAtUtc,
-            idempotencyKeyHash: Guid.NewGuid().ToString("N"),
-            payloadHash: Guid.NewGuid().ToString("N"),
+            idempotencyKeyHash: idempotencyKeyHash,
+            payloadHash: payloadHash,
             ct: ct
         );
 
@@ -162,7 +221,7 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             OpportunityId = activity.OpportunityId,
             PartyId = activity.PartyId,
             ActivityKind = SalesActivityKind.FollowUpLinked,
-            Summary = $"Follow-up scheduled: {request.Title.Trim()}",
+            Summary = expectedFollowUpSummary,
             BodyText = request.Description?.Trim(),
             WorkItemRefId = workItemId,
             ActorUserId = callerUserId.Value,

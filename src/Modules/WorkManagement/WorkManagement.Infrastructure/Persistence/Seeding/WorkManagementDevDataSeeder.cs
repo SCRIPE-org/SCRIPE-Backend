@@ -118,6 +118,31 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
             }
         }
 
+        var crmFollowUpWorkItemId = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "CrmFollowUpWorkItem", 1);
+        var crmOpp2Id = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "CrmOpportunity", 2);
+        var existingCrmFollowUp = await context.WorkItems
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(w => w.Id == crmFollowUpWorkItemId, ct);
+        if (existingCrmFollowUp == null)
+        {
+            await context.WorkItems.AddAsync(new WorkItem
+            {
+                Id = crmFollowUpWorkItemId,
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Title = "Send updated cloud deployment specification",
+                Description = "Technical team requested final architecture diagram before formal sign-off.",
+                Priority = WorkItemPriority.Normal,
+                Status = WorkItemStatus.Todo,
+                DueAt = DateTime.UtcNow.AddDays(2),
+                OwnerEntityTypeKey = "crm.opportunity",
+                OwnerEntityId = crmOpp2Id,
+                AssignedToId = DevSeedConstants.AhlyCrmSalesRepAdminId,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow.AddHours(-12)
+            }, ct);
+            await context.SaveChangesAsync(ct);
+        }
+
         logger.LogInformation("WorkManagement dev data seeding complete ✅");
     }
 }

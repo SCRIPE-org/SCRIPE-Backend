@@ -11,6 +11,9 @@ namespace CRM.Domain.Entities;
 /// </summary>
 public class CrmAccountPartyRef : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedRecord, IConcurrencyAwareEntity
 {
+    /// <summary>
+    /// Tenant identifier for multi-tenant isolation.
+    /// </summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>
@@ -23,12 +26,29 @@ public class CrmAccountPartyRef : AuditableEntity<Guid>, ITenantAwareEntity, ICr
     /// </summary>
     public PartyTypeSnapshot PartyTypeSnapshot { get; set; } = PartyTypeSnapshot.Organization;
 
+    /// <summary>
+    /// Commercial tier or account classification code (e.g. "Enterprise", "MidMarket").
+    /// </summary>
     public string? CommercialTierCode { get; set; }
+
+    /// <summary>
+    /// Preferred billing currency for opportunities and quotes.
+    /// </summary>
     public string? PreferredCurrencyCode { get; set; }
 
+    /// <summary>
+    /// Assigned account manager user ID under D4/B row-level security.
+    /// </summary>
     public Guid? OwnerUserId { get; set; }
+
+    /// <summary>
+    /// Assigned sales team ID under D4/B.
+    /// </summary>
     public Guid? OwnerTeamId { get; set; }
 
+    /// <summary>
+    /// General commercial account background and relationship notes.
+    /// </summary>
     public string? CommercialNotes { get; set; }
 
     /// <summary>
@@ -36,5 +56,8 @@ public class CrmAccountPartyRef : AuditableEntity<Guid>, ITenantAwareEntity, ICr
     /// </summary>
     public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
+    /// <summary>
+    /// Advances concurrency token on account updates.
+    /// </summary>
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

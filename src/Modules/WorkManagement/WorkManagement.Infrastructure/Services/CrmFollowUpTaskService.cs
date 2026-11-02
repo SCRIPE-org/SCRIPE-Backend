@@ -42,11 +42,29 @@ public sealed class CrmFollowUpTaskService : ICrmFollowUpTaskService
             return Error.Forbidden("WORK_TENANT_REQUIRED", "Tenant context is required.");
         }
 
+        var normalizedTitle = title.Trim();
+        var existingWorkItem = await _context.WorkItems
+            .AsNoTracking()
+            .FirstOrDefaultAsync(w =>
+                w.TenantId == tenantId.Value &&
+                !w.IsDeleted &&
+                w.IsActive &&
+                w.OwnerEntityTypeKey == crmEntityTypeKey &&
+                w.OwnerEntityId == crmEntityId &&
+                w.Title == normalizedTitle &&
+                w.AssignedToId == assigneeUserId,
+                ct);
+
+        if (existingWorkItem != null)
+        {
+            return existingWorkItem.Id;
+        }
+
         var workItem = new WorkItem
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId.Value,
-            Title = title,
+            Title = normalizedTitle,
             Description = description,
             Status = WorkItemStatus.Todo,
             Priority = WorkItemPriority.Normal,
@@ -73,9 +91,17 @@ public sealed class CrmFollowUpTaskService : ICrmFollowUpTaskService
             return Result.Success(empty);
         }
 
-        var items = await _context.WorkItems
+        var tenantId = _currentUser.EffectiveTenantId;
+        var query = _context.WorkItems
             .AsNoTracking()
-            .Where(w => workItemIds.Contains(w.Id))
+            .Where(w => !w.IsDeleted && workItemIds.Contains(w.Id));
+
+        if (tenantId.HasValue && tenantId.Value != Guid.Empty)
+        {
+            query = query.Where(w => w.TenantId == tenantId.Value);
+        }
+
+        var items = await query
             .Select(w => new { w.Id, Status = w.Status.ToString() })
             .ToListAsync(ct);
 
