@@ -1,6 +1,8 @@
+using System.Reflection;
 using API.Controllers.CRM;
 using AstraFlow.Mediator;
 using AwesomeAssertions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using CRM.Application.Pipelines.Commands;
 using CRM.Application.Pipelines.DTOs;
@@ -180,5 +182,25 @@ public sealed class CrmPipelinesControllerTests
         response.Should().BeOfType<ObjectResult>();
         var objectResult = (ObjectResult)response;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    [Fact]
+    public void GetDefaultPipeline_RequiresCrmPipelinesReadPermission()
+    {
+        var method = typeof(PipelinesController).GetMethod(nameof(PipelinesController.GetDefaultPipeline));
+        method.Should().NotBeNull();
+        var attr = method!.GetCustomAttribute<PermissionRequiredAttribute>();
+        attr.Should().NotBeNull();
+        attr!.Permission.Should().Be("crm.pipelines.read");
+    }
+
+    [Fact]
+    public void UpdateDefaultPipeline_RequiresCrmPipelinesManagePermission()
+    {
+        var method = typeof(PipelinesController).GetMethod(nameof(PipelinesController.UpdateDefaultPipeline));
+        method.Should().NotBeNull();
+        var attr = method!.GetCustomAttribute<PermissionRequiredAttribute>();
+        attr.Should().NotBeNull();
+        attr!.Permission.Should().Be("crm.pipelines.manage");
     }
 }
