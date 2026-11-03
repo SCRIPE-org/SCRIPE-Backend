@@ -11,7 +11,7 @@ namespace Identity.Application.Queries.Tenant;
 /// <summary>
 /// Handler for GetTenantChildrenQuery - get direct children of a specific tenant
 /// For /tenants/{id}/children tab - shows only DIRECT children of specified parent
-/// Requires: tenants.view permission
+/// Requires: tenants.view_subTenants permission scoped to the requested tenant.
 /// </summary>
 public sealed class GetTenantChildrenQueryHandler
     : IRequestHandler<GetTenantChildrenQuery, Result<List<TenantTreeNode>>>
@@ -19,6 +19,7 @@ public sealed class GetTenantChildrenQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
@@ -27,6 +28,7 @@ public sealed class GetTenantChildrenQueryHandler
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         IMapper mapper,
         ILocalizer localizer
@@ -35,6 +37,7 @@ public sealed class GetTenantChildrenQueryHandler
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _mapper = mapper;
         _l = localizer;
@@ -56,23 +59,30 @@ public sealed class GetTenantChildrenQueryHandler
         }
         var parentId = parentIdDecrypted.Value;
 
+        // The endpoint grants tenants.view_subTenants. Enforce that same permission's
+        // tenant scope here; tenants.view may have a different override and must not
+        // broaden or silently narrow this request. CanAccessTenant also prevents a
+        // tenantless, non-protected admin from treating a null scope as global access.
+        if (!_currentUser.HasPermission("tenants.view_subTenants")
+            || !_currentUser.CanAccessTenant(parentId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view_subTenants",
+            ct
+        );
+        if (accessibleTenantIds is not null && !accessibleTenantIds.Contains(parentId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         // Verify parent tenant exists
         var parentTenant = await _tenantRepository.GetByIdAsync(parentId, ct);
         if (parentTenant == null || parentTenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
-
-        // Get accessible tenant IDs based on user's scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.view",
-            ct
-        );
-
-        // Verify user has access to parent tenant
-        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(parentId))
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant")); // Don't reveal existence
         }
 
         // Get all tenants
