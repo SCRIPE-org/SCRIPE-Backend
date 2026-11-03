@@ -91,9 +91,11 @@ public sealed class OAuthApplicationAuthorizationScopeTests
         context.OAuthApplications.Add(tenantApp);
         await context.SaveChangesAsync();
 
+        var localizer = Substitute.For<ILocalizer>();
+        localizer.NotFound("oauthApplication").Returns("OAuth application not found.");
         var handler = new GetOAuthApplicationByClientIdQueryHandler(
             new OAuthApplicationRepository(context),
-            Substitute.For<ILocalizer>()
+            localizer
         );
 
         var result = await handler.Handle(
