@@ -91,6 +91,11 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
 
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken ct)
     {
+        if (!_currentUser.HasPermission("tenants.create"))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         // Check code uniqueness
         if (await _tenantRepository.CodeExistsAsync(request.Code, null, ct))
         {
@@ -122,6 +127,10 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         {
             // Explicit parent specified
             resolvedParentId = _idEncryption.TryDecrypt(request.ParentTenantId);
+            if (resolvedParentId is null || resolvedParentId == Guid.Empty)
+            {
+                return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+            }
         }
         else if (_currentUser.ClaimTenantId.HasValue)
         {
@@ -133,6 +142,11 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         // Handle parent tenant relationship
         if (resolvedParentId.HasValue)
         {
+            if (!_currentUser.CanAccessTenant(resolvedParentId.Value))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+
             var parent = await _tenantRepository.GetByIdAsync(resolvedParentId.Value, ct);
             if (parent == null)
             {
@@ -172,6 +186,12 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                     ]
                 );
             }
+        }
+        else if (!_currentUser.CanAccessTenant(null))
+        {
+            // Creating a root tenant is a platform operation; a tenantless ordinary
+            // admin's unrestricted all-tenants data scope does not confer that authority.
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
         // === PERMISSIONS ===

@@ -18,6 +18,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public UpdateTenantCommandHandler(
@@ -26,6 +27,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAdminPermissionCache permissionCache,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
@@ -34,6 +36,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _permissionCache = permissionCache;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -48,6 +51,12 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             );
         }
         var id = idDecrypted.Value;
+
+        if (!_currentUser.HasPermission("tenants.update")
+            || !_currentUser.CanAccessTenant(id))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         var tenant = await _tenantRepository.GetByIdAsync(id, ct);
         if (tenant == null || tenant.IsDeleted)

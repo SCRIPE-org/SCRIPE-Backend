@@ -29,6 +29,8 @@ public sealed class UploadTenantLogoCommandHandlerTests
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMediaFileRegistrar _mediaFileRegistrar = Substitute.For<IMediaFileRegistrar>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly UploadTenantLogoCommandHandler _handler;
 
     public UploadTenantLogoCommandHandlerTests()
@@ -39,7 +41,9 @@ public sealed class UploadTenantLogoCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _localizer,
-            _mediaFileRegistrar);
+            _mediaFileRegistrar,
+            _currentUser,
+            _dataScopeService);
     }
 
     [Fact]
@@ -49,6 +53,10 @@ public sealed class UploadTenantLogoCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var tenant = new Tenant { Id = tenantId, Code = "../outside", Name = "Acme" };
         _idEncryption.TryDecrypt("encrypted-tenant-id").Returns(tenantId);
+        _currentUser.HasPermission("tenants.update").Returns(true);
+        _currentUser.CanAccessTenant(tenantId).Returns(true);
+        _dataScopeService.GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
         _tenantRepository.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(tenant);
 
@@ -83,5 +91,26 @@ public sealed class UploadTenantLogoCommandHandlerTests
             "a tenant logo is displayed on that tenant's public, unauthenticated login page by " +
             "design — BaseDbContext's tenant filter only lets an anonymous caller (no TenantId) " +
             "see a null-TenantId row, so this must stay null rather than tenant.Id");
+    }
+
+    [Fact]
+    public async Task Handle_RejectsTenantlessCallerBeforeReadingTenantOrSavingFile()
+    {
+        var tenantId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("encrypted-tenant-id").Returns(tenantId);
+        _currentUser.HasPermission("tenants.update").Returns(true);
+        _currentUser.CanAccessTenant(tenantId).Returns(false);
+
+        var command = new UploadTenantLogoCommand(
+            "encrypted-tenant-id", new MemoryStream(new byte[] { 1, 2, 3 }), "logo.png", 3);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _tenantRepository.DidNotReceive().GetByIdWithSettingsAsync(
+            tenantId, Arg.Any<CancellationToken>());
+        await _fileService.DidNotReceive().SaveFileAsync(
+            Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 }
