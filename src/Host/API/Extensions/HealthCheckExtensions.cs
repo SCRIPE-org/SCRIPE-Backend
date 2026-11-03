@@ -120,7 +120,9 @@ public static class HealthCheckExtensions
     }
 
     /// <summary>
-    /// Minimal JSON response for probes (startup, readiness).
+    /// Aggregate-only JSON response for public probes (startup, readiness).
+    /// Per-check names and descriptions can expose internal diagnostics and are
+    /// available only through the authenticated health endpoints.
     /// </summary>
     private static async Task WriteJsonResponse(HttpContext context, HealthReport report)
     {
@@ -130,12 +132,6 @@ public static class HealthCheckExtensions
         {
             status = report.Status.ToString(),
             duration = report.TotalDuration.TotalMilliseconds,
-            checks = report.Entries.Select(e => new
-            {
-                name = e.Key,
-                status = e.Value.Status.ToString(),
-                description = e.Value.Description,
-            }),
         }, JsonOptions);
 
         await context.Response.WriteAsync(result);
