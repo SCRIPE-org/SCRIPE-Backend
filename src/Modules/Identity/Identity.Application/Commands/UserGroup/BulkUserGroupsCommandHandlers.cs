@@ -24,6 +24,9 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        if (!currentUser.HasPermissionForTenant("user_groups.delete", currentUser.TenantId))
+            return Error.Forbidden(localizer["authorization.forbidden"]);
+
         // Feature gate: bulk operations must be enabled for this tenant
         if (currentUser.TenantId.HasValue)
         {
@@ -70,6 +73,9 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        if (!currentUser.HasPermissionForTenant("user_groups.update", currentUser.TenantId))
+            return Error.Forbidden(localizer["authorization.forbidden"]);
+
         // Feature gate: bulk operations must be enabled for this tenant
         if (currentUser.TenantId.HasValue)
         {

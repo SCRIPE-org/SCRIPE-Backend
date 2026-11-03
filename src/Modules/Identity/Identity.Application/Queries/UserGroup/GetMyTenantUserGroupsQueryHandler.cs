@@ -44,7 +44,13 @@ public sealed class GetMyTenantUserGroupsQueryHandler
     {
         var tenantId = _currentUser.TenantId;
 
-        // Strict filtering: only return groups for this exact tenant (or null for super admins)
+        if (!_currentUser.HasPermissionForTenant("user_groups.view", tenantId))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        // Strict filtering: only return groups for this tenant, or system groups when the
+        // shared target-permission check authorizes the protected platform admin.
         var result = await _repo.GetPagedAsync(
             request.Page,
             request.PageSize,

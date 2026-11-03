@@ -20,16 +20,22 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class AddMembersToGroupCommandHandler : IRequestHandler<AddMembersToGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
+    private readonly IAdminRepository _adminRepository;
+    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public AddMembersToGroupCommandHandler(
         IUserGroupRepository repo,
+        IAdminRepository adminRepository,
+        ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
+        _adminRepository = adminRepository;
+        _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -51,16 +57,38 @@ public sealed class AddMembersToGroupCommandHandler : IRequestHandler<AddMembers
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
+        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
         var adminIds = request
             .AdminIds.Select(id => _idEncryption.TryDecrypt(id))
             .Where(id => id.HasValue && id.Value != Guid.Empty)
             .Select(id => id!.Value)
             .ToList();
 
-        if (adminIds.Count == 0)
+        var distinctAdminIds = adminIds.Distinct().ToList();
+        if (distinctAdminIds.Count == 0)
             return Error.Validation(ErrorCodes.ValidationFailed, "No valid admin IDs provided");
 
-        await _repo.AddMembersAsync(groupId, adminIds, ct);
+        var existingAdminIds = await _adminRepository.GetExistingIdsIgnoreFiltersAsync(
+            distinctAdminIds,
+            group.TenantId,
+            ct
+        );
+        if (existingAdminIds.Count != distinctAdminIds.Count)
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("admin") }]
+            );
+        }
+
+        await _repo.AddMembersAsync(groupId, distinctAdminIds, ct);
 
         return Result.Success();
     }

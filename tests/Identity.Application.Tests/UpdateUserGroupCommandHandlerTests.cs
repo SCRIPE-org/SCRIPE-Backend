@@ -43,6 +43,7 @@ public sealed class UpdateUserGroupCommandHandlerTests
         // check so pre-existing tests below (which predate that check) keep testing only what
         // they were written to test. Tests that target the new escalation checks override this.
         _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
 
         _handler = new UpdateUserGroupCommandHandler(
             _repo, _roleRepository, _adminRepository, _unitOfWork, _currentUser, _idEncryption, _l);
@@ -65,6 +66,22 @@ public sealed class UpdateUserGroupCommandHandlerTests
         group.NameEn.Should().Be("Updated EN");
         await _repo.Received(1).SetRolesAsync(GroupId, Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(RoleId)), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_NonProtectedCallerCannotUpdateSystemGroup()
+    {
+        var group = new UserGroup { Id = GroupId, TenantId = null, NameEn = "System", NameAr = "System" };
+        _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.HasPermissionForTenant("user_groups.update", (Guid?)null).Returns(false);
+
+        var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        group.NameEn.Should().Be("System");
+        _repo.DidNotReceive().Update(Arg.Any<UserGroup>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

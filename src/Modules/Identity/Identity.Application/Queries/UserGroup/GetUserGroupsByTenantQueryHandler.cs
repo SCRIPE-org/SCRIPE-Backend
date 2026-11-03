@@ -22,18 +22,21 @@ public sealed class GetUserGroupsByTenantQueryHandler
     private readonly IUserGroupRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetUserGroupsByTenantQueryHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -49,6 +52,18 @@ public sealed class GetUserGroupsByTenantQueryHandler
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
         var tenantId = tenantIdDecrypted.Value;
+
+        // A null accessible-tenant list represents an unrestricted data scope, but that
+        // scope alone does not authorize a tenantless platform admin to enter tenant data.
+        // Match the tenant detail tabs: require both the feature permission and an explicit
+        // tenant-access decision before calling a repository that bypasses global filters.
+        if (
+            !_currentUser.HasPermission("user_groups.view")
+            || !_currentUser.CanAccessTenant(tenantId)
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "user_groups.view",
