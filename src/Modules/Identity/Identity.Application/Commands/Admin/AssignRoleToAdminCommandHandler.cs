@@ -115,61 +115,18 @@ public sealed class AssignRoleToAdminCommandHandler
             );
         }
 
-        // SECURITY: Privilege escalation prevention
-        // Admins can only assign roles with permissions they already possess
-        // System Protected Admin bypasses this check
-        if (!_currentUser.IsSystemProtectedAdmin)
-        {
-            var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
-                _currentUser.Id!.Value,
-                ct
-            );
-
-            // Priority-based check: Can't assign roles with equal or higher priority
-            // Lower Priority number = higher privilege (0 is highest)
-            var assignerBestPriority =
-                currentAdminWithRoles
-                    ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                    .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-                    .Select(ar => ar.Role.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min() ?? int.MaxValue;
-
-            if (role.Priority <= assignerBestPriority)
-            {
-                return Error.Forbidden(
-                    ErrorCodes.RoleInsufficientPriority,
-                    _l[
-                        "role.insufficientPriority",
-                        new { priority = role.Priority, minPriority = assignerBestPriority }
-                    ]
-                );
-            }
-
-            // Permission-based check: Can't assign roles with permissions you don't have
-            var currentPermissions =
-                currentAdminWithRoles
-                    ?.AdminRoles.Where(ar => ar.IsActive)
-                    .SelectMany(ar =>
-                        ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode)
-                    )
-                    .ToHashSet() ?? [];
-
-            var roleToAssign = await _roleRepository.GetWithPermissionsAsync(roleId.Value, ct);
-            var rolePermissions =
-                roleToAssign?.RolePermissions.Select(rp => rp.Permission.PermissionCode) ?? [];
-
-            foreach (var permission in rolePermissions)
-            {
-                if (!currentPermissions.Contains(permission))
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.PermissionEscalation,
-                        _l["role.permissionEscalation", new { permission }]
-                    );
-                }
-            }
-        }
+        // Keep direct role assignment aligned with group, creation, sync, and transfer
+        // paths. The shared guard calculates priority and permission ownership from the
+        // same active, non-deleted, non-expired assignments.
+        var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+            _roleRepository,
+            _adminRepository,
+            _currentUser,
+            [role],
+            _l,
+            ct);
+        if (privilegeCheck.IsFailure)
+            return Result.Failure<bool>(privilegeCheck.Error);
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "admins.assign_roles",
