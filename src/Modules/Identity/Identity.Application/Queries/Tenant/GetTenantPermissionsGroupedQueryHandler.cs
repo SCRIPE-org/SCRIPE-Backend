@@ -23,6 +23,7 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
     private readonly IPermissionRepository _permissionRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
@@ -32,6 +33,7 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         IPermissionRepository permissionRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         IMapper mapper,
         ILocalizer localizer
     )
@@ -41,6 +43,7 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         _permissionRepository = permissionRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _mapper = mapper;
         _l = localizer;
     }
@@ -64,6 +67,12 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         else
         {
             return Error.Validation(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+        }
+
+        if (!_currentUser.HasPermission("tenants.view")
+            || !_currentUser.CanAccessTenant(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Verify tenant exists

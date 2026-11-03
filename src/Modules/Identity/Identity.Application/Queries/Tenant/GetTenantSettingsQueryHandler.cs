@@ -17,18 +17,21 @@ public sealed class GetTenantSettingsQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -46,6 +49,12 @@ public sealed class GetTenantSettingsQueryHandler
             );
         }
         var tenantId = tenantIdDecrypted.Value;
+
+        if (!_currentUser.HasPermission("tenants.view")
+            || !_currentUser.CanAccessTenant(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
