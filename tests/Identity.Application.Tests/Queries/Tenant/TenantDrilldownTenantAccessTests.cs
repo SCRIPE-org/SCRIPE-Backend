@@ -225,4 +225,51 @@ public sealed class TenantDrilldownTenantAccessTests
         await tenantRepository.DidNotReceive().GetByIdAsync(
             TenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task GetMyChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants()
+    {
+        var tenantRepository = Substitute.For<ITenantRepository>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.HasPermission("tenants.view").Returns(true);
+        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.ClaimTenantId.Returns((Guid?)null);
+
+        var handler = new GetMyChildrenQueryHandler(
+            tenantRepository,
+            currentUser,
+            Substitute.For<IDataScopeService>(),
+            Substitute.For<ISubscriptionStatusProvider>(),
+            Substitute.For<AstraFlow.Mapper.IMapper>(),
+            Substitute.For<ILocalizer>());
+
+        var result = await handler.Handle(
+            new GetMyChildrenQuery(1, 20, null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await tenantRepository.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetMyTenantAndChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants()
+    {
+        var tenantRepository = Substitute.For<ITenantRepository>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.HasPermission("admins.transfer").Returns(true);
+        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.ClaimTenantId.Returns((Guid?)null);
+
+        var handler = new GetMyTenantAndChildrenQueryHandler(
+            tenantRepository,
+            currentUser,
+            Substitute.For<IDataScopeService>(),
+            Substitute.For<AstraFlow.Mapper.IMapper>(),
+            Substitute.For<ILocalizer>());
+
+        var result = await handler.Handle(
+            new GetMyTenantAndChildrenQuery(null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await tenantRepository.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+    }
 }

@@ -1,6 +1,7 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
@@ -23,13 +24,15 @@ public sealed class GetMyChildrenQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetMyChildrenQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
         ISubscriptionStatusProvider subscriptionStatusProvider,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
@@ -37,6 +40,7 @@ public sealed class GetMyChildrenQueryHandler
         _dataScopeService = dataScopeService;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<PagedResult<TenantTreeNode>>> Handle(
@@ -44,6 +48,12 @@ public sealed class GetMyChildrenQueryHandler
         CancellationToken ct
     )
     {
+        if (!_currentUser.HasPermission("tenants.view")
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         // Get all active tenants from the database
         var allTenants = await _tenantRepository.GetAllAsync(ct);
         var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();

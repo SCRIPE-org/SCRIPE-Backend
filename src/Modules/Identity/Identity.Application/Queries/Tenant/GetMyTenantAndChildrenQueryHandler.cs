@@ -1,6 +1,7 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
@@ -21,18 +22,21 @@ public sealed class GetMyTenantAndChildrenQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetMyTenantAndChildrenQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<List<TenantTreeNode>>> Handle(
@@ -40,6 +44,12 @@ public sealed class GetMyTenantAndChildrenQueryHandler
         CancellationToken ct
     )
     {
+        if (!_currentUser.HasPermission("admins.transfer")
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         var result = new List<TenantTreeNode>();
         var myTenantId = _currentUser.TenantId;
         var isSuperAdmin = _currentUser.IsSystemProtectedAdmin;
