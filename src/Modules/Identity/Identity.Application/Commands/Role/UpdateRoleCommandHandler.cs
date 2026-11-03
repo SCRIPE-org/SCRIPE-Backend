@@ -58,6 +58,9 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
+        if (!_currentUser.HasPermissionForTenant("roles.update", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+
         if (role.IsSystem)
         {
             return Error.Validation(ErrorCodes.RoleSystemProtected, _l["role.cannotModifySystem"]);

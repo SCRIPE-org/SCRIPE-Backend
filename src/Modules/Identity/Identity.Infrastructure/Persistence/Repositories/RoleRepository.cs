@@ -158,6 +158,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         var items = await query
             .OrderBy(r => r.Priority)
             .ThenBy(r => r.NameEn)
+            .ThenBy(r => r.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

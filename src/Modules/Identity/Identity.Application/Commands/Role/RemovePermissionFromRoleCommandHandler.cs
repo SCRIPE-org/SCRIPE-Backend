@@ -20,6 +20,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public RemovePermissionFromRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -27,7 +28,8 @@ public sealed class RemovePermissionFromRoleCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAdminPermissionCache permissionCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _roleRepository = roleRepository;
@@ -36,6 +38,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
         _dataScopeService = dataScopeService;
         _permissionCache = permissionCache;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(RemovePermissionFromRoleCommand request, CancellationToken ct)
@@ -60,9 +63,12 @@ public sealed class RemovePermissionFromRoleCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
+        if (!_currentUser.HasPermissionForTenant("roles.manage_permissions", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "roles.update",
+            "roles.manage_permissions",
             ct
         );
         if (accessibleTenantIds != null)

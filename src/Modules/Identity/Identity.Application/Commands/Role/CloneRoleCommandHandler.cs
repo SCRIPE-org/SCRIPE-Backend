@@ -35,6 +35,9 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
         if (sourceRole == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
+        if (!_currentUser.HasPermissionForTenant("roles.create", sourceRole.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+
         // 2. Generate unique code
         var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
         var newCode = $"{sourceRole.Code}_CLONE_{timestamp}";

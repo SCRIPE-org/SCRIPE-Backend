@@ -22,6 +22,9 @@ public sealed class BulkDeleteRolesCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        if (!currentUser.HasPermissionForTenant("roles.delete", currentUser.TenantId))
+            return Error.Forbidden(localizer["authorization.forbidden"]);
+
         // Feature gate: bulk operations must be enabled for this tenant
         if (currentUser.TenantId.HasValue)
         {

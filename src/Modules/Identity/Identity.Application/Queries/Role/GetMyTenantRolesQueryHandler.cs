@@ -1,6 +1,7 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
@@ -37,6 +38,9 @@ public sealed class GetMyTenantRolesQueryHandler
     {
         // Get current user's tenant ID from token
         var tenantId = _currentUser.TenantId;
+
+        if (!_currentUser.HasPermissionForTenant("roles.view", tenantId))
+            return Error.NotFound(ErrorCodes.NotFound, "Roles not found");
 
         // Strict filtering: only return roles for this exact tenant (or null for super admins)
         // strictTenantFilter = true ensures TenantId == null matching works

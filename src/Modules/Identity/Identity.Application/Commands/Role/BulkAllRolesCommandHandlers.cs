@@ -16,7 +16,8 @@ public sealed class BulkDeleteAllRolesCommandHandler(
     IRoleRepository repository,
     ICurrentUser currentUser,
     IFeatureChecker featureChecker,
-    ILocalizer localizer
+    ILocalizer localizer,
+    IDataScopeService dataScopeService
 ) : IRequestHandler<BulkDeleteAllRolesCommand, Result<int>>
 {
     public async Task<Result<int>> Handle(
@@ -46,18 +47,35 @@ public sealed class BulkDeleteAllRolesCommandHandler(
             tenantId = parsedTenantId;
         }
 
-        var (items, _) = await repository.GetPagedAsync(
-            page: 1,
-            pageSize: int.MaxValue,
-            tenantId: tenantId,
-            search: request.Filter.Search,
-            accessibleTenantIds: null,
-            ct: cancellationToken,
-            strictTenantFilter: !currentUser.IsSystemProtectedAdmin
-        );
+        if (!currentUser.HasPermissionForTenant("roles.delete", tenantId ?? currentUser.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, "Tenant or role not found");
 
-        // Filter out system roles, undeletable roles
-        var ids = items.Where(r => r.IsDeletable && !r.IsSystem).Select(x => x.Id).ToList();
+        var accessibleTenantIds = await dataScopeService.GetAccessibleTenantIdsAsync(
+            "roles.delete",
+            cancellationToken);
+        if (!tenantId.HasValue && accessibleTenantIds is null && currentUser.TenantId.HasValue)
+            tenantId = currentUser.TenantId;
+
+        if (tenantId.HasValue && accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value))
+            return Error.NotFound(ErrorCodes.NotFound, "Tenant or role not found");
+
+        var ids = new List<Guid>();
+        var page = 1;
+        IReadOnlyList<Role> items;
+        do
+        {
+            (items, _) = await repository.GetPagedAsync(
+                page: page,
+                pageSize: 100,
+                tenantId: tenantId,
+                search: request.Filter.Search,
+                accessibleTenantIds: tenantId.HasValue ? null : accessibleTenantIds,
+                ct: cancellationToken);
+
+            ids.AddRange(items.Where(r => r.IsDeletable && !r.IsSystem).Select(r => r.Id));
+            page++;
+        } while (items.Count == 100);
+
         if (ids.Count == 0)
             return 0;
 
