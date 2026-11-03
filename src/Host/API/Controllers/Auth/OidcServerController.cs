@@ -107,10 +107,38 @@ public class OidcServerController : ControllerBase
             ?? "";
 
         global::Identity.Domain.Entities.OAuthApplication? oauthApp = null;
-        if (!string.IsNullOrEmpty(clientId))
+        if (!string.IsNullOrWhiteSpace(clientId))
         {
-            var appResult = await _mediator.Send(new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationByClientIdQuery(clientId));
-            oauthApp = appResult.IsSuccess ? appResult.Value : null;
+            var userTenantId = Guid.TryParse(
+                principal.FindFirst("tenantId")?.Value,
+                out var parsedTenantId
+            ) ? parsedTenantId : (Guid?)null;
+
+            var appResult = await _mediator.Send(
+                new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationByClientIdQuery(
+                    clientId,
+                    userTenantId
+                )
+            );
+
+            // Missing metadata or a tenant mismatch must never turn consent off. The
+            // custom Identity row is the source of tenant scope and consent policy.
+            if (!appResult.IsSuccess || appResult.Value is null)
+            {
+                return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            }
+
+            oauthApp = appResult.Value;
+
+            if (oauthApp.TenantId.HasValue && oauthApp.TenantId != userTenantId)
+            {
+                return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            }
+        }
+
+        if (oauthApp is null)
+        {
+            return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
         // ──────────────────────────────────────────────────────

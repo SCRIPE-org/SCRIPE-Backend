@@ -29,7 +29,11 @@ public sealed class GetOAuthApplicationByClientIdQueryHandler
         CancellationToken ct
     )
     {
-        var app = await _repository.GetByClientIdAsync(request.ClientId, ct);
+        var app = await _repository.GetByClientIdForAuthorizationAsync(
+            request.ClientId,
+            request.UserTenantId,
+            ct
+        );
         if (app == null)
             return Result.Failure<global::Identity.Domain.Entities.OAuthApplication>(
                 Error.NotFound("NotFound", _l.NotFound("oauthApplication"))

@@ -20,9 +20,12 @@ public sealed record GetOAuthApplicationsQuery(
 public sealed record GetOAuthApplicationByIdQuery(string Id) : IQuery<Result<OAuthApplicationResponse>>;
 
 /// <summary>
-/// Get OAuth application by client ID.
+/// Resolve an OAuth application for an authenticated OIDC principal. Platform-wide
+/// applications are visible to every tenant; tenant-owned applications are visible only
+/// to users whose authenticated tenant matches.
 /// </summary>
-public sealed record GetOAuthApplicationByClientIdQuery(string ClientId) : IQuery<Result<global::Identity.Domain.Entities.OAuthApplication>>;
+public sealed record GetOAuthApplicationByClientIdQuery(string ClientId, Guid? UserTenantId)
+    : IQuery<Result<global::Identity.Domain.Entities.OAuthApplication>>;
 
 /// <summary>
 /// Get OAuth application by SAML Service Provider Entity ID (issuer).
