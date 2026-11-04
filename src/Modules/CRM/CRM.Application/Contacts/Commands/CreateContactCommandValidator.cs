@@ -8,7 +8,12 @@ public sealed class CreateContactCommandValidator : AbstractValidator<CreateCont
     {
         RuleFor(x => x.PersonPartyId)
             .NotEmpty()
-            .WithMessage("A valid PartyKernel Person reference is required.");
+            .When(x => string.IsNullOrWhiteSpace(x.FullNameEn))
+            .WithMessage("A Contact full name or existing Contact selection is required.");
+
+        RuleFor(x => x.FullNameEn)
+            .MaximumLength(200)
+            .WithMessage("Contact full name cannot exceed 200 characters.");
 
         RuleFor(x => x.JobTitleSnapshot)
             .MaximumLength(100)
@@ -21,5 +26,9 @@ public sealed class CreateContactCommandValidator : AbstractValidator<CreateCont
         RuleFor(x => x.CommercialNotes)
             .MaximumLength(2000)
             .WithMessage("Commercial notes cannot exceed 2000 characters.");
+
+        RuleFor(x => x.IdempotencyKey)
+            .NotEmpty().WithMessage("Idempotency-Key header is required.")
+            .Length(8, 128).WithMessage("Idempotency-Key must be between 8 and 128 characters.");
     }
 }

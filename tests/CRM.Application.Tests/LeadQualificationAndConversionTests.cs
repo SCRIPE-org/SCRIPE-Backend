@@ -144,7 +144,8 @@ public class LeadQualificationAndConversionTests
         _currentUser,
         _visibilityPolicy,
         _idEncryption,
-        _restrictedFieldsResolver);
+        _restrictedFieldsResolver,
+        _partyWriteFacade);
 
     private CrmPipeline CreateMockPipeline()
     {
@@ -1350,6 +1351,69 @@ public class LeadQualificationAndConversionTests
 
         // SaveChangesAsync was invoked twice total (attempt 1 failed, attempt 2 succeeded)
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConvertLead_WhenUnlinkedWithCompanyAndContact_ShouldAutoProvisionPartiesAndLinkOpportunity()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var generatedOrgPartyId = Guid.NewGuid();
+        var generatedPersonPartyId = Guid.NewGuid();
+
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Qiddiya Stadium Deal",
+            CompanyName = "Qiddiya Sports Group",
+            FirstName = "Faisal",
+            LastName = "Al-Saud",
+            Email = "faisal@qiddiya.example",
+            Phone = "+966501112233",
+            Status = LeadStatus.Qualified,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _partyWriteFacade.EnsureOrganizationPartyAsync("Qiddiya Sports Group", null, Arg.Any<CancellationToken>())
+            .Returns(generatedOrgPartyId);
+        _partyWriteFacade.EnsurePersonPartyAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>())
+            .Returns(generatedPersonPartyId);
+
+        var handler = CreateConvertHandler();
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OpportunityTitle: "Qiddiya Stadium Commercial Partnership",
+            EstimatedAmount: 250000m,
+            CurrencyCode: "SAR",
+            TargetStageKey: "default.proposal",
+            TargetCloseDate: DateTime.UtcNow.AddDays(45),
+            DealKind: DealKind.NewBusiness,
+            DirectCreateRationale: "Converted from qualified lead",
+            ExpectedRowVersion: "",
+            IdempotencyKey: "idem_convert_autoprovision_party");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        lead.OrganizationPartyId.Should().Be(generatedOrgPartyId);
+        lead.PersonPartyId.Should().Be(generatedPersonPartyId);
+        lead.VerifiedPartyId.Should().Be(generatedOrgPartyId);
+        result.Value.Opportunity.PartyId.Should().Be("enc_" + generatedOrgPartyId.ToString("N"));
+        result.Value.Opportunity.AccountId.Should().NotBeNullOrEmpty();
+
+        await _partyWriteFacade.Received(1).EnsureOrganizationPartyAsync("Qiddiya Sports Group", null, Arg.Any<CancellationToken>());
+        await _partyWriteFacade.Received(1).EnsurePersonPartyAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>());
+        await _partyWriteFacade.Received(1).EnsureRelationshipAsync(generatedPersonPartyId, generatedOrgPartyId, "PrimaryContact", Arg.Any<CancellationToken>());
+        await _accountPartyRefRepository.Received(1).AddAsync(
+            Arg.Is<CrmAccountPartyRef>(a => a.PartyId == generatedOrgPartyId && a.TenantId == _tenantId),
+            Arg.Any<CancellationToken>());
+        await _contactPartyRefRepository.Received(1).AddAsync(
+            Arg.Is<CrmContactPartyRef>(c => c.PersonPartyId == generatedPersonPartyId && c.TenantId == _tenantId),
+            Arg.Any<CancellationToken>());
     }
 
     #endregion

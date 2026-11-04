@@ -11,7 +11,14 @@ public sealed record MoveOpportunityStageCommand(
     string TargetStageKey,
     string? Reason = null,
     string ExpectedRowVersion = "",
-    string IdempotencyKey = ""
+    string IdempotencyKey = "",
+    string? PartyId = null,
+    string? AccountId = null,
+    decimal? EstimatedAmount = null,
+    DateTime? TargetCloseDate = null,
+    string? PrimaryContactRole = null,
+    bool? SolutionFitConfirmed = null,
+    string? StageTransitionNote = null
 ) : ICommand<CrmOpportunityDto>, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "CRM.Enabled";

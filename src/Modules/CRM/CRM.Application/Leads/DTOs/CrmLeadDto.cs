@@ -101,7 +101,8 @@ public sealed record UpdateLeadRequestDto(
     string? Currency = null,
     string? Notes = null,
     bool MarkWorking = false,
-    string ExpectedRowVersion = ""
+    string ExpectedRowVersion = "",
+    LeadStatus? TargetStatus = null
 );
 
 /// <summary>

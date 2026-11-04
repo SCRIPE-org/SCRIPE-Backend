@@ -94,8 +94,8 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
         // 1. Verify Lead parent if supplied
         if (!string.IsNullOrWhiteSpace(request.LeadId))
         {
-            var decLeadId = _idEncryption.TryDecrypt(request.LeadId) ?? (Guid.TryParse(request.LeadId, out var g) ? g : null);
-            if (!decLeadId.HasValue)
+            var decLeadId = _idEncryption.TryDecrypt(request.LeadId);
+            if (!decLeadId.HasValue || decLeadId.Value == Guid.Empty)
             {
                 return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
             }
@@ -117,8 +117,8 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
         // 2. Verify Account parent if supplied
         if (!string.IsNullOrWhiteSpace(request.AccountId))
         {
-            var decAccountId = _idEncryption.TryDecrypt(request.AccountId) ?? (Guid.TryParse(request.AccountId, out var g) ? g : null);
-            if (!decAccountId.HasValue)
+            var decAccountId = _idEncryption.TryDecrypt(request.AccountId);
+            if (!decAccountId.HasValue || decAccountId.Value == Guid.Empty)
             {
                 return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
             }
@@ -140,8 +140,8 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
         // 3. Verify Opportunity parent if supplied
         if (!string.IsNullOrWhiteSpace(request.OpportunityId))
         {
-            var decOppId = _idEncryption.TryDecrypt(request.OpportunityId) ?? (Guid.TryParse(request.OpportunityId, out var g) ? g : null);
-            if (!decOppId.HasValue)
+            var decOppId = _idEncryption.TryDecrypt(request.OpportunityId);
+            if (!decOppId.HasValue || decOppId.Value == Guid.Empty)
             {
                 return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
             }

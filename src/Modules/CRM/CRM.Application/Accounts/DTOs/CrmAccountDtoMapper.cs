@@ -12,7 +12,8 @@ public static class CrmAccountDtoMapper
         IIdEncryptionService idEncryption,
         CrmPartyMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
-        int activeOpportunitiesCount = 0)
+        int activeOpportunitiesCount = 0,
+        bool isReplay = false)
     {
         return new CrmAccountDto(
             Id: idEncryption.Encrypt(account.Id),
@@ -29,7 +30,8 @@ public static class CrmAccountDtoMapper
             ActiveOpportunitiesCount: activeOpportunitiesCount,
             RowVersion: account.RowVersion != null ? Convert.ToBase64String(account.RowVersion) : string.Empty,
             CreatedAt: account.CreatedAt,
-            ModifiedAt: account.ModifiedAt
+            ModifiedAt: account.ModifiedAt,
+            IsReplay: isReplay
         );
     }
 }

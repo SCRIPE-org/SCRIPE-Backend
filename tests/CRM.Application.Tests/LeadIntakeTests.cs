@@ -641,6 +641,80 @@ public class LeadIntakeTests
         result.Error.Code.Should().Be("NotFound");
     }
 
+    [Fact]
+    public async Task UpdateLead_WithTargetStatusRollbackFromQualifiedToWorking_ShouldSucceed()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var rowVersion = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            OwnerUserId = _userId,
+            CompanyName = "Riyadh Padel Arena",
+            Status = LeadStatus.Qualified,
+            RowVersion = rowVersion
+        };
+
+        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = new UpdateLeadCommandHandler(
+            _leadRepository, _unitOfWork, _currentUser,
+            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+
+        var command = new UpdateLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            TargetStatus: LeadStatus.Working,
+            ExpectedRowVersion: Convert.ToBase64String(rowVersion)
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        lead.Status.Should().Be(LeadStatus.Working);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateLead_WithTargetStatusRollbackFromWorkingToNew_ShouldSucceed()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var rowVersion = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            OwnerUserId = _userId,
+            CompanyName = "Jeddah Yacht Club",
+            Status = LeadStatus.Working,
+            RowVersion = rowVersion
+        };
+
+        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = new UpdateLeadCommandHandler(
+            _leadRepository, _unitOfWork, _currentUser,
+            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+
+        var command = new UpdateLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            TargetStatus: LeadStatus.New,
+            ExpectedRowVersion: Convert.ToBase64String(rowVersion)
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        lead.Status.Should().Be(LeadStatus.New);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     private static string ComputePayloadHash(CreateLeadCommand request)
     {
         var canonical = new

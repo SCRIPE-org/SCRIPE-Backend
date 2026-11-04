@@ -1,12 +1,15 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using CRM.Application.Abstractions;
 using CRM.Application.Activities.DTOs;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
+using FluentValidation;
 
 namespace CRM.Application.Activities.Commands;
 
@@ -18,14 +21,34 @@ public sealed record CreateSalesActivityCommand(
     string? AccountId = null,
     string? OpportunityId = null,
     bool ContainsPii = false,
-    DateTime? OccurredAtUtc = null
+    DateTime? OccurredAtUtc = null,
+    string? IdempotencyKey = null
 ) : IRequest<Result<SalesActivityDto>>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Activities.Enabled";
 }
 
+public sealed class CreateSalesActivityCommandValidator : AbstractValidator<CreateSalesActivityCommand>
+{
+    public CreateSalesActivityCommandValidator()
+    {
+        RuleFor(x => x.ActivityKind)
+            .NotEmpty().WithMessage("Activity kind is required.");
+
+        RuleFor(x => x.Summary)
+            .NotEmpty().WithMessage("Activity summary is required.")
+            .MaximumLength(500).WithMessage("Summary must be 500 characters or fewer.");
+
+        RuleFor(x => x.IdempotencyKey)
+            .NotEmpty().WithMessage("Idempotency-Key header is required.")
+            .Length(8, 128).WithMessage("Idempotency-Key must be between 8 and 128 characters.");
+    }
+}
+
 public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSalesActivityCommand, Result<SalesActivityDto>>
 {
+    private const string OperationKey = "crm.activities.create";
+
     private readonly ICrmSalesActivityRepository _activityRepository;
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmAccountPartyRefRepository _accountRepository;
@@ -34,6 +57,7 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICrmIdempotencyStore? _idempotencyStore;
 
     public CreateSalesActivityCommandHandler(
         ICrmSalesActivityRepository activityRepository,
@@ -43,7 +67,8 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        ICrmIdempotencyStore? idempotencyStore = null)
     {
         _activityRepository = activityRepository;
         _leadRepository = leadRepository;
@@ -53,6 +78,7 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _idempotencyStore = idempotencyStore;
     }
 
     public async Task<Result<SalesActivityDto>> Handle(CreateSalesActivityCommand request, CancellationToken ct)
@@ -67,6 +93,45 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
             return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+        }
+
+        string keyHash = string.Empty;
+        string payloadHash = string.Empty;
+        if (_idempotencyStore is not null)
+        {
+            if (string.IsNullOrWhiteSpace(request.IdempotencyKey) ||
+                request.IdempotencyKey.Trim().Length is < 8 or > 128)
+            {
+                return Error.Validation(
+                    "CRM_IDEMPOTENCY_KEY_REQUIRED",
+                    "A valid Idempotency-Key header (8-128 characters) is required.");
+            }
+
+            keyHash = CrmIdempotencyHelper.ComputeSha256(request.IdempotencyKey.Trim());
+            payloadHash = IdempotencyFingerprint.ComputeFromFields(
+                request.ActivityKind,
+                request.Summary,
+                request.BodyText,
+                request.LeadId,
+                request.AccountId,
+                request.OpportunityId,
+                request.ContainsPii);
+
+            var existingReceipt = await _idempotencyStore.GetReceiptAsync(
+                tenantId.Value,
+                OperationKey,
+                keyHash,
+                ct);
+
+            if (existingReceipt is not null)
+            {
+                if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
+                {
+                    return CrmIdempotencyHelper.PayloadMismatchError();
+                }
+
+                return await BuildReplayResponseAsync(existingReceipt, tenantId.Value, callerUserId.Value, ct);
+            }
         }
 
         if (string.IsNullOrWhiteSpace(request.Summary))
@@ -105,8 +170,9 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
 
         if (!string.IsNullOrWhiteSpace(request.LeadId))
         {
-            var decLeadId = _idEncryption.TryDecrypt(request.LeadId) ?? (Guid.TryParse(request.LeadId, out var g) ? g : null);
-            if (!decLeadId.HasValue) return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
+            var decLeadId = _idEncryption.TryDecrypt(request.LeadId);
+            if (!decLeadId.HasValue || decLeadId.Value == Guid.Empty)
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
 
             var lead = await _leadRepository.GetByIdAsync(decLeadId.Value, ct);
             if (lead == null || lead.TenantId != tenantId.Value || lead.IsDeleted)
@@ -125,8 +191,9 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
 
         if (!string.IsNullOrWhiteSpace(request.AccountId))
         {
-            var decAccountId = _idEncryption.TryDecrypt(request.AccountId) ?? (Guid.TryParse(request.AccountId, out var g) ? g : null);
-            if (!decAccountId.HasValue) return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
+            var decAccountId = _idEncryption.TryDecrypt(request.AccountId);
+            if (!decAccountId.HasValue || decAccountId.Value == Guid.Empty)
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
 
             var account = await _accountRepository.GetByIdAsync(decAccountId.Value, ct);
             if (account == null || account.TenantId != tenantId.Value || account.IsDeleted)
@@ -145,8 +212,9 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
 
         if (!string.IsNullOrWhiteSpace(request.OpportunityId))
         {
-            var decOppId = _idEncryption.TryDecrypt(request.OpportunityId) ?? (Guid.TryParse(request.OpportunityId, out var g) ? g : null);
-            if (!decOppId.HasValue) return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
+            var decOppId = _idEncryption.TryDecrypt(request.OpportunityId);
+            if (!decOppId.HasValue || decOppId.Value == Guid.Empty)
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
 
             var opp = await _opportunityRepository.GetByIdAsync(decOppId.Value, ct);
             if (opp == null || opp.TenantId != tenantId.Value || opp.IsDeleted)
@@ -164,7 +232,8 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
         }
 
         var actorDisplayName = _currentUser.Username ?? "CRM User";
-        var occurredAt = request.OccurredAtUtc ?? DateTime.UtcNow;
+        var utcNow = DateTime.UtcNow;
+        var occurredAt = request.OccurredAtUtc ?? utcNow;
 
         var activity = new CrmSalesActivity
         {
@@ -185,9 +254,112 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
         };
 
         await _activityRepository.AddAsync(activity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
 
-        var dto = new SalesActivityDto(
+        var dto = MapToDto(activity, callerUserId.Value, isReplay: false);
+
+        if (_idempotencyStore is not null)
+        {
+            var receipt = new CrmIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                OperationKey = OperationKey,
+                IdempotencyKeyHash = keyHash,
+                PayloadHash = payloadHash,
+                TargetEntityId = activity.Id,
+                StatusCode = 201,
+                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
+                ExpiresAtUtc = utcNow.AddHours(24),
+                ReplayCount = 0
+            };
+            _idempotencyStore.AddReceipt(receipt);
+        }
+
+        var (savedPrimary, winningReceipt, raceError) = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId.Value,
+            OperationKey,
+            keyHash,
+            payloadHash,
+            ct);
+
+        if (!savedPrimary)
+        {
+            if (raceError is not null)
+                return raceError;
+
+            if (winningReceipt is not null)
+                return await BuildReplayResponseAsync(winningReceipt, tenantId.Value, callerUserId.Value, ct);
+        }
+
+        return dto;
+    }
+
+    private async Task<Result<SalesActivityDto>> BuildReplayResponseAsync(
+        CrmIdempotencyReceipt receipt,
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct)
+    {
+        if (receipt.TargetEntityId.HasValue)
+        {
+            var existingActivity = await _activityRepository.GetByIdAsync(receipt.TargetEntityId.Value, ct);
+            if (existingActivity is null || existingActivity.TenantId != tenantId || existingActivity.IsDeleted)
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified activity does not exist.");
+            }
+
+            var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId,
+                callerUserId,
+                DateTime.UtcNow,
+                null,
+                ct);
+
+            if (existingActivity.LeadId.HasValue)
+            {
+                var lead = await _leadRepository.GetByIdAsync(existingActivity.LeadId.Value, ct);
+                if (lead == null || !_visibilityPolicy.IsVisible(lead, tenantId, callerUserId, Array.Empty<Guid>(), activeGrants))
+                {
+                    return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to log activities on this lead.");
+                }
+            }
+
+            if (existingActivity.AccountId.HasValue)
+            {
+                var account = await _accountRepository.GetByIdAsync(existingActivity.AccountId.Value, ct);
+                if (account == null || !_visibilityPolicy.IsVisible(account, tenantId, callerUserId, Array.Empty<Guid>(), activeGrants))
+                {
+                    return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to log activities on this account.");
+                }
+            }
+
+            if (existingActivity.OpportunityId.HasValue)
+            {
+                var opp = await _opportunityRepository.GetByIdAsync(existingActivity.OpportunityId.Value, ct);
+                if (opp == null || !_visibilityPolicy.IsVisible(opp, tenantId, callerUserId, Array.Empty<Guid>(), activeGrants))
+                {
+                    return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to log activities on this opportunity.");
+                }
+            }
+
+            await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
+            return MapToDto(existingActivity, existingActivity.ActorUserId ?? callerUserId, isReplay: true);
+        }
+
+        var snapshot = CrmIdempotencyHelper.TryDeserializeSnapshot<SalesActivityDto>(receipt.ResponsePayloadJson);
+        if (snapshot is not null)
+        {
+            await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
+            return snapshot with { IsReplay = true };
+        }
+
+        return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified activity does not exist.");
+    }
+
+    private SalesActivityDto MapToDto(CrmSalesActivity activity, Guid actorUserId, bool isReplay) =>
+        new(
             ActivityId: _idEncryption.Encrypt(activity.Id),
             LeadId: activity.LeadId.HasValue ? _idEncryption.Encrypt(activity.LeadId.Value) : null,
             AccountId: activity.AccountId.HasValue ? _idEncryption.Encrypt(activity.AccountId.Value) : null,
@@ -200,12 +372,9 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
             WorkItemStatus: null,
             CommunicationRefId: null,
             CommunicationDeliveryStatus: null,
-            ActorUserId: _idEncryption.Encrypt(callerUserId.Value),
+            ActorUserId: _idEncryption.Encrypt(actorUserId),
             ActorDisplaySnapshot: activity.ActorDisplaySnapshot,
             OccurredAtUtc: activity.OccurredAtUtc,
-            MaskedFieldKeys: Array.Empty<string>()
-        );
-
-        return dto;
-    }
+            MaskedFieldKeys: Array.Empty<string>(),
+            IsReplay: isReplay);
 }

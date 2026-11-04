@@ -19,4 +19,26 @@ public static class PermittedExitFieldKeys
         PrimaryContactRole,
         SolutionFitConfirmed
     };
+
+    public static bool IsPermitted(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
+
+        if (All.Contains(key))
+        {
+            return true;
+        }
+
+        if (key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            var customKey = key.Substring("custom:".Length);
+            return customKey.Length is >= 2 and <= 64
+                   && customKey.All(c => char.IsLetterOrDigit(c) || c is '_' or '-');
+        }
+
+        return false;
+    }
 }

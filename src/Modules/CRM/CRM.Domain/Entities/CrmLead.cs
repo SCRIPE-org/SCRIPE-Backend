@@ -291,9 +291,38 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
 
     public void MarkWorking()
     {
-        if (Status == LeadStatus.New)
+        if (Status is LeadStatus.New or LeadStatus.Qualified or LeadStatus.Disqualified)
         {
             Status = LeadStatus.Working;
+            if (QualificationDecision.HasValue)
+            {
+                QualificationDecision = null;
+                QualifiedAtUtc = null;
+                QualifiedByUserId = null;
+                DisqualifiedAtUtc = null;
+            }
+            AdvanceRowVersion();
+        }
+    }
+
+    public void TransitionStage(LeadStatus targetStatus)
+    {
+        if (Status == LeadStatus.Converted)
+        {
+            throw new InvalidOperationException("Cannot transition a lead that has already been converted.");
+        }
+
+        if (targetStatus == LeadStatus.Working)
+        {
+            MarkWorking();
+        }
+        else if (targetStatus == LeadStatus.New)
+        {
+            Status = LeadStatus.New;
+            QualificationDecision = null;
+            QualifiedAtUtc = null;
+            QualifiedByUserId = null;
+            DisqualifiedAtUtc = null;
             AdvanceRowVersion();
         }
     }

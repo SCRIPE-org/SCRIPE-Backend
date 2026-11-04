@@ -1,11 +1,10 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.Opportunities.DTOs;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -15,6 +14,8 @@ namespace CRM.Application.Opportunities.Commands;
 
 public sealed class CreateOpportunityCommandHandler : IRequestHandler<CreateOpportunityCommand, Result<CrmOpportunityDto>>
 {
+    private const string OperationKey = "crm.opportunities.create";
+
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmPipelineRepository _pipelineRepository;
     private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
@@ -75,50 +76,18 @@ public sealed class CreateOpportunityCommandHandler : IRequestHandler<CreateOppo
         }
 
         var idempotencyKey = request.IdempotencyKey.Trim();
-        var idempotencyKeyHash = ComputeSha256(idempotencyKey);
+        var idempotencyKeyHash = CrmIdempotencyHelper.ComputeSha256(idempotencyKey);
         var payloadHash = ComputePayloadHash(request);
 
         var existingReceipt = await _idempotencyStore.GetReceiptAsync(
             tenantId.Value,
-            "crm.opportunities.create",
+            OperationKey,
             idempotencyKeyHash,
             ct);
 
         if (existingReceipt != null)
         {
-            if (!string.Equals(existingReceipt.PayloadHash, payloadHash, StringComparison.OrdinalIgnoreCase))
-            {
-                return Error.Conflict("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH", "An idempotency key collision with mismatched payload was detected.");
-            }
-
-            if (!existingReceipt.TargetEntityId.HasValue)
-            {
-                return Error.NotFound("NotFound", "Opportunity was not found.");
-            }
-
-            var cachedOpportunity = await _opportunityRepository.GetByIdAsync(existingReceipt.TargetEntityId.Value, ct);
-            if (cachedOpportunity == null || cachedOpportunity.IsDeleted || cachedOpportunity.TenantId != tenantId.Value)
-            {
-                return Error.NotFound("NotFound", "Opportunity was not found.");
-            }
-
-            var canViewCached = await _visibilityPolicy.CanViewRecordAsync(
-                cachedOpportunity,
-                tenantId.Value,
-                callerUserId.Value,
-                Array.Empty<Guid>(),
-                DateTime.UtcNow,
-                CrmGrantEntityType.Opportunity,
-                ct);
-
-            if (!canViewCached)
-            {
-                return Error.NotFound("NotFound", "Opportunity was not found.");
-            }
-
-            await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-            var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-            return CrmOpportunityDtoMapper.MapToDto(cachedOpportunity, replayRestricted, _idEncryption, isReplay: true);
+            return await ReplayFromReceiptAsync(existingReceipt, payloadHash, tenantId.Value, callerUserId.Value, ct);
         }
 
         var pipeline = await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
@@ -280,25 +249,82 @@ public sealed class CreateOpportunityCommandHandler : IRequestHandler<CreateOppo
         await _opportunityRepository.AddAsync(opportunity, ct);
         _opportunityRepository.AddStageHistory(history);
 
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
+        var dto = CrmOpportunityDtoMapper.MapToDto(opportunity, restrictedFields, _idEncryption, isReplay: false);
+
         var receipt = new CrmIdempotencyReceipt
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId.Value,
-            OperationKey = "crm.opportunities.create",
+            OperationKey = OperationKey,
             IdempotencyKeyHash = idempotencyKeyHash,
             PayloadHash = payloadHash,
             TargetEntityId = opportunity.Id,
             StatusCode = 201,
-            ResponsePayloadJson = string.Empty,
+            ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
             ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
         };
 
         _idempotencyStore.AddReceipt(receipt);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        var raceResult = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId.Value,
+            OperationKey,
+            idempotencyKeyHash,
+            payloadHash,
+            winningReceipt => ReplayFromReceiptAsync(winningReceipt, payloadHash, tenantId.Value, callerUserId.Value, ct),
+            ct);
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        return CrmOpportunityDtoMapper.MapToDto(opportunity, restrictedFields, _idEncryption, isReplay: false);
+        if (raceResult.HasValue)
+        {
+            return raceResult.Value;
+        }
+
+        return dto;
+    }
+
+    private async Task<Result<CrmOpportunityDto>> ReplayFromReceiptAsync(
+        CrmIdempotencyReceipt existingReceipt,
+        string payloadHash,
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct)
+    {
+        if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
+        {
+            return CrmIdempotencyHelper.PayloadMismatchError();
+        }
+
+        if (!existingReceipt.TargetEntityId.HasValue)
+        {
+            return Error.NotFound("NotFound", "Opportunity was not found.");
+        }
+
+        var cachedOpportunity = await _opportunityRepository.GetByIdAsync(existingReceipt.TargetEntityId.Value, ct);
+        if (cachedOpportunity == null || cachedOpportunity.IsDeleted || cachedOpportunity.TenantId != tenantId)
+        {
+            return Error.NotFound("NotFound", "Opportunity was not found.");
+        }
+
+        var canViewCached = await _visibilityPolicy.CanViewRecordAsync(
+            cachedOpportunity,
+            tenantId,
+            callerUserId,
+            Array.Empty<Guid>(),
+            DateTime.UtcNow,
+            CrmGrantEntityType.Opportunity,
+            ct);
+
+        if (!canViewCached)
+        {
+            return Error.NotFound("NotFound", "Opportunity was not found.");
+        }
+
+        await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
+        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
+        return CrmOpportunityDtoMapper.MapToDto(cachedOpportunity, replayRestricted, _idEncryption, isReplay: true);
     }
 
     private static string ComputePayloadHash(CreateOpportunityCommand request)
@@ -320,12 +346,6 @@ public sealed class CreateOpportunityCommandHandler : IRequestHandler<CreateOppo
             DirectCreateRationale = request.DirectCreateRationale?.Trim()
         };
         var json = JsonSerializer.Serialize(canonical);
-        return ComputeSha256(json);
-    }
-
-    private static string ComputeSha256(string input)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-        return Convert.ToHexString(bytes).ToLowerInvariant();
+        return CrmIdempotencyHelper.ComputeSha256(json);
     }
 }

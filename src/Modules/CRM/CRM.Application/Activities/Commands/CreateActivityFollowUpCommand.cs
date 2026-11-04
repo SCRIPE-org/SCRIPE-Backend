@@ -4,12 +4,15 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using CRM.Application.Abstractions;
 using CRM.Application.Activities.DTOs;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
+using FluentValidation;
 
 namespace CRM.Application.Activities.Commands;
 
@@ -18,14 +21,34 @@ public sealed record CreateActivityFollowUpCommand(
     string Title,
     string? Description,
     string AssigneeUserId,
-    DateTime? DueAtUtc = null
+    DateTime? DueAtUtc = null,
+    string? IdempotencyKey = null
 ) : IRequest<Result<FollowUpCreatedResponseDto>>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Activities.Enabled";
 }
 
+public sealed class CreateActivityFollowUpCommandValidator : AbstractValidator<CreateActivityFollowUpCommand>
+{
+    public CreateActivityFollowUpCommandValidator()
+    {
+        RuleFor(x => x.ActivityId)
+            .NotEmpty().WithMessage("Activity ID is required.");
+
+        RuleFor(x => x.Title)
+            .NotEmpty().WithMessage("Follow-up title is required.")
+            .MaximumLength(200).WithMessage("Follow-up title must be 200 characters or fewer.");
+
+        RuleFor(x => x.IdempotencyKey)
+            .NotEmpty().WithMessage("Idempotency-Key header is required.")
+            .Length(8, 128).WithMessage("Idempotency-Key must be between 8 and 128 characters.");
+    }
+}
+
 public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<CreateActivityFollowUpCommand, Result<FollowUpCreatedResponseDto>>
 {
+    private const string OperationKey = "crm.activities.create_follow_up";
+
     private readonly ICrmSalesActivityRepository _activityRepository;
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmAccountPartyRefRepository _accountRepository;
@@ -35,6 +58,7 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICrmIdempotencyStore? _idempotencyStore;
 
     public CreateActivityFollowUpCommandHandler(
         ICrmSalesActivityRepository activityRepository,
@@ -45,7 +69,8 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
         ICrmFollowUpTaskService followUpTaskService,
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        ICrmIdempotencyStore? idempotencyStore = null)
     {
         _activityRepository = activityRepository;
         _leadRepository = leadRepository;
@@ -56,6 +81,7 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _idempotencyStore = idempotencyStore;
     }
 
     public async Task<Result<FollowUpCreatedResponseDto>> Handle(CreateActivityFollowUpCommand request, CancellationToken ct)
@@ -83,8 +109,8 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             return Error.Validation("CRM_FOLLOWUP_TITLE_TOO_LONG", "Follow-up title must be 200 characters or fewer.");
         }
 
-        var decActivityId = _idEncryption.TryDecrypt(request.ActivityId) ?? (Guid.TryParse(request.ActivityId, out var ga) ? ga : null);
-        if (!decActivityId.HasValue)
+        var decActivityId = _idEncryption.TryDecrypt(request.ActivityId);
+        if (!decActivityId.HasValue || decActivityId.Value == Guid.Empty)
         {
             return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified activity does not exist.");
         }
@@ -130,8 +156,51 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             }
         }
 
-        var decAssigneeId = _idEncryption.TryDecrypt(request.AssigneeUserId) ?? (Guid.TryParse(request.AssigneeUserId, out var gu) ? gu : null);
+        var decAssigneeId = !string.IsNullOrWhiteSpace(request.AssigneeUserId)
+            ? _idEncryption.TryDecrypt(request.AssigneeUserId)
+            : null;
         var assigneeUserId = decAssigneeId ?? callerUserId.Value;
+
+        string keyHash;
+        string payloadHash = IdempotencyFingerprint.ComputeFromFields(
+            activity.Id,
+            trimmedTitle,
+            request.Description,
+            assigneeUserId,
+            request.DueAtUtc);
+
+        if (_idempotencyStore is not null)
+        {
+            if (string.IsNullOrWhiteSpace(request.IdempotencyKey) ||
+                request.IdempotencyKey.Trim().Length is < 8 or > 128)
+            {
+                return Error.Validation(
+                    "CRM_IDEMPOTENCY_KEY_REQUIRED",
+                    "A valid Idempotency-Key header (8-128 characters) is required.");
+            }
+
+            keyHash = CrmIdempotencyHelper.ComputeSha256(request.IdempotencyKey.Trim());
+            var existingReceipt = await _idempotencyStore.GetReceiptAsync(
+                tenantId.Value,
+                OperationKey,
+                keyHash,
+                ct);
+
+            if (existingReceipt is not null)
+            {
+                if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
+                {
+                    return CrmIdempotencyHelper.PayloadMismatchError();
+                }
+
+                return await BuildReplayResponseAsync(existingReceipt, tenantId.Value, callerUserId.Value, ct);
+            }
+        }
+        else
+        {
+            keyHash = Convert.ToHexStringLower(
+                SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId.Value:N}:{activity.Id:N}:{trimmedTitle}")));
+        }
 
         var entityTypeKey = activity.LeadId.HasValue ? "crm.lead"
             : activity.AccountId.HasValue ? "crm.account"
@@ -140,7 +209,7 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
         var entityId = activity.LeadId ?? activity.AccountId ?? activity.OpportunityId ?? activity.Id;
         var expectedFollowUpSummary = $"Follow-up scheduled: {trimmedTitle}";
 
-        // Idempotent retry check: if a FollowUpLinked activity with the same summary already exists on this parent record, return it without duplicating
+        // Fallback parent activity check when idempotency store is not injected or for duplicate summary guard
         var existingParentActivities = await _activityRepository.GetActivitiesByParentAsync(
             activity.LeadId,
             activity.AccountId,
@@ -156,45 +225,8 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
 
         if (existingFollowUp != null && existingFollowUp.WorkItemRefId.HasValue)
         {
-            var existingWorkItemId = existingFollowUp.WorkItemRefId.Value;
-            var statusResult = await _followUpTaskService.GetWorkItemStatusesAsync(new[] { existingWorkItemId }, ct);
-            var resolvedStatus = statusResult != null &&
-                                 statusResult.IsSuccess &&
-                                 statusResult.Value != null &&
-                                 statusResult.Value.TryGetValue(existingWorkItemId, out var st)
-                ? st
-                : "Todo";
-
-            var existingDto = new SalesActivityDto(
-                ActivityId: _idEncryption.Encrypt(existingFollowUp.Id),
-                LeadId: existingFollowUp.LeadId.HasValue ? _idEncryption.Encrypt(existingFollowUp.LeadId.Value) : null,
-                AccountId: existingFollowUp.AccountId.HasValue ? _idEncryption.Encrypt(existingFollowUp.AccountId.Value) : null,
-                OpportunityId: existingFollowUp.OpportunityId.HasValue ? _idEncryption.Encrypt(existingFollowUp.OpportunityId.Value) : null,
-                PartyId: existingFollowUp.PartyId.HasValue ? _idEncryption.Encrypt(existingFollowUp.PartyId.Value) : null,
-                ActivityKind: existingFollowUp.ActivityKind,
-                Summary: existingFollowUp.Summary,
-                BodyText: existingFollowUp.BodyText,
-                WorkItemRefId: _idEncryption.Encrypt(existingWorkItemId),
-                WorkItemStatus: resolvedStatus,
-                CommunicationRefId: null,
-                CommunicationDeliveryStatus: null,
-                ActorUserId: existingFollowUp.ActorUserId.HasValue ? _idEncryption.Encrypt(existingFollowUp.ActorUserId.Value) : null,
-                ActorDisplaySnapshot: existingFollowUp.ActorDisplaySnapshot,
-                OccurredAtUtc: existingFollowUp.OccurredAtUtc,
-                MaskedFieldKeys: Array.Empty<string>()
-            );
-
-            return new FollowUpCreatedResponseDto(
-                WorkItemRefId: _idEncryption.Encrypt(existingWorkItemId),
-                WorkItemStatus: resolvedStatus,
-                FollowUpActivity: existingDto
-            );
+            return await BuildResponseFromActivityAsync(existingFollowUp, callerUserId.Value, isReplay: true, ct);
         }
-
-        var idempotencyKeyHash = Convert.ToHexStringLower(
-            SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId.Value:N}:{activity.Id:N}:{trimmedTitle}")));
-        var payloadHash = Convert.ToHexStringLower(
-            SHA256.HashData(Encoding.UTF8.GetBytes($"{trimmedTitle}:{request.Description?.Trim()}:{assigneeUserId:N}:{request.DueAtUtc:O}")));
 
         // Create WorkManagement task
         var workItemResult = await _followUpTaskService.CreateFollowUpWorkItemAsync(
@@ -204,7 +236,7 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             description: request.Description?.Trim(),
             assigneeUserId: assigneeUserId,
             dueAtUtc: request.DueAtUtc,
-            idempotencyKeyHash: idempotencyKeyHash,
+            idempotencyKeyHash: keyHash,
             payloadHash: payloadHash,
             ct: ct
         );
@@ -224,6 +256,7 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             : "Todo";
 
         var actorDisplayName = _currentUser.Username ?? "CRM User";
+        var utcNow = DateTime.UtcNow;
 
         // Create FollowUpLinked activity
         var followUpActivity = new CrmSalesActivity
@@ -240,13 +273,117 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             WorkItemRefId = workItemId,
             ActorUserId = callerUserId.Value,
             ActorDisplaySnapshot = actorDisplayName,
-            OccurredAtUtc = DateTime.UtcNow,
+            OccurredAtUtc = utcNow,
             IsActive = true
         };
 
         await _activityRepository.AddAsync(followUpActivity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
 
+        var responseDto = MapToFollowUpResponse(followUpActivity, workItemId, createdWorkItemStatus, callerUserId.Value, isReplay: false);
+
+        if (_idempotencyStore is not null)
+        {
+            var receipt = new CrmIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                OperationKey = OperationKey,
+                IdempotencyKeyHash = keyHash,
+                PayloadHash = payloadHash,
+                TargetEntityId = followUpActivity.Id,
+                StatusCode = 201,
+                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(responseDto),
+                ExpiresAtUtc = utcNow.AddHours(24),
+                ReplayCount = 0
+            };
+            _idempotencyStore.AddReceipt(receipt);
+        }
+
+        var (savedPrimary, winningReceipt, raceError) = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId.Value,
+            OperationKey,
+            keyHash,
+            payloadHash,
+            ct);
+
+        if (!savedPrimary)
+        {
+            if (raceError is not null)
+                return raceError;
+
+            if (winningReceipt is not null)
+                return await BuildReplayResponseAsync(winningReceipt, tenantId.Value, callerUserId.Value, ct);
+        }
+
+        return responseDto;
+    }
+
+    private async Task<Result<FollowUpCreatedResponseDto>> BuildReplayResponseAsync(
+        CrmIdempotencyReceipt receipt,
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct)
+    {
+        if (receipt.TargetEntityId.HasValue)
+        {
+            var existingFollowUp = await _activityRepository.GetByIdAsync(receipt.TargetEntityId.Value, ct);
+            if (existingFollowUp is not null &&
+                existingFollowUp.TenantId == tenantId &&
+                !existingFollowUp.IsDeleted &&
+                existingFollowUp.WorkItemRefId.HasValue)
+            {
+                await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
+                return await BuildResponseFromActivityAsync(existingFollowUp, callerUserId, isReplay: true, ct);
+            }
+        }
+
+        var snapshot = CrmIdempotencyHelper.TryDeserializeSnapshot<FollowUpCreatedResponseDto>(receipt.ResponsePayloadJson);
+        if (snapshot is not null)
+        {
+            await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
+            return snapshot with
+            {
+                IsReplay = true,
+                FollowUpActivity = snapshot.FollowUpActivity with { IsReplay = true }
+            };
+        }
+
+        return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified follow-up activity does not exist.");
+    }
+
+    private async Task<FollowUpCreatedResponseDto> BuildResponseFromActivityAsync(
+        CrmSalesActivity existingFollowUp,
+        Guid callerUserId,
+        bool isReplay,
+        CancellationToken ct)
+    {
+        var existingWorkItemId = existingFollowUp.WorkItemRefId!.Value;
+        var statusResult = await _followUpTaskService.GetWorkItemStatusesAsync(new[] { existingWorkItemId }, ct);
+        var resolvedStatus = statusResult != null &&
+                             statusResult.IsSuccess &&
+                             statusResult.Value != null &&
+                             statusResult.Value.TryGetValue(existingWorkItemId, out var st)
+            ? st
+            : "Todo";
+
+        return MapToFollowUpResponse(
+            existingFollowUp,
+            existingWorkItemId,
+            resolvedStatus,
+            existingFollowUp.ActorUserId ?? callerUserId,
+            isReplay);
+    }
+
+    private FollowUpCreatedResponseDto MapToFollowUpResponse(
+        CrmSalesActivity followUpActivity,
+        Guid workItemId,
+        string workItemStatus,
+        Guid actorUserId,
+        bool isReplay)
+    {
+        var encWorkItemId = _idEncryption.Encrypt(workItemId);
         var activityDto = new SalesActivityDto(
             ActivityId: _idEncryption.Encrypt(followUpActivity.Id),
             LeadId: followUpActivity.LeadId.HasValue ? _idEncryption.Encrypt(followUpActivity.LeadId.Value) : null,
@@ -256,20 +393,22 @@ public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<Creat
             ActivityKind: followUpActivity.ActivityKind,
             Summary: followUpActivity.Summary,
             BodyText: followUpActivity.BodyText,
-            WorkItemRefId: _idEncryption.Encrypt(workItemId),
-            WorkItemStatus: createdWorkItemStatus,
+            WorkItemRefId: encWorkItemId,
+            WorkItemStatus: workItemStatus,
             CommunicationRefId: null,
             CommunicationDeliveryStatus: null,
-            ActorUserId: _idEncryption.Encrypt(callerUserId.Value),
+            ActorUserId: _idEncryption.Encrypt(actorUserId),
             ActorDisplaySnapshot: followUpActivity.ActorDisplaySnapshot,
             OccurredAtUtc: followUpActivity.OccurredAtUtc,
-            MaskedFieldKeys: Array.Empty<string>()
+            MaskedFieldKeys: Array.Empty<string>(),
+            IsReplay: isReplay
         );
 
         return new FollowUpCreatedResponseDto(
-            WorkItemRefId: _idEncryption.Encrypt(workItemId),
-            WorkItemStatus: createdWorkItemStatus,
-            FollowUpActivity: activityDto
+            WorkItemRefId: encWorkItemId,
+            WorkItemStatus: workItemStatus,
+            FollowUpActivity: activityDto,
+            IsReplay: isReplay
         );
     }
 }

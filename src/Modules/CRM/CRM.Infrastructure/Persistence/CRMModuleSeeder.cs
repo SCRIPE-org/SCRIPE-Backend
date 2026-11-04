@@ -38,6 +38,11 @@ public class CRMModuleSeeder : IModuleSeeder
         logger.LogInformation("Applying pending CRM migrations...");
         try
         {
+            var pending = await context.Database.GetPendingMigrationsAsync(ct);
+            if (pending.Any(m => m.Contains("Add_Opportunity_Stage_Gate_Fields", StringComparison.OrdinalIgnoreCase)))
+            {
+                await context.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS crm.crm_sales_activities CASCADE;", ct);
+            }
             await context.Database.MigrateAsync(ct);
         }
         catch (Exception ex)

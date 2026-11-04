@@ -8,7 +8,12 @@ public sealed class CreateAccountCommandValidator : AbstractValidator<CreateAcco
     {
         RuleFor(x => x.PartyId)
             .NotEmpty()
-            .WithMessage("A valid PartyKernel Organization reference is required.");
+            .When(x => string.IsNullOrWhiteSpace(x.OrganizationNameEn))
+            .WithMessage("An Organization name or existing Organization selection is required.");
+
+        RuleFor(x => x.OrganizationNameEn)
+            .MaximumLength(200)
+            .WithMessage("Organization name cannot exceed 200 characters.");
 
         RuleFor(x => x.CommercialTierCode)
             .MaximumLength(50)
@@ -21,5 +26,9 @@ public sealed class CreateAccountCommandValidator : AbstractValidator<CreateAcco
         RuleFor(x => x.CommercialNotes)
             .MaximumLength(2000)
             .WithMessage("Commercial notes cannot exceed 2000 characters.");
+
+        RuleFor(x => x.IdempotencyKey)
+            .NotEmpty().WithMessage("Idempotency-Key header is required.")
+            .Length(8, 128).WithMessage("Idempotency-Key must be between 8 and 128 characters.");
     }
 }

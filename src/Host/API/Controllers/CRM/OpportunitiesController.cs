@@ -30,12 +30,10 @@ namespace API.Controllers.CRM;
 public class OpportunitiesController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public OpportunitiesController(ISender mediator, IIdEncryptionService idEncryption)
+    public OpportunitiesController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -66,12 +64,6 @@ public class OpportunitiesController : ControllerBase
     [PermissionRequired("crm.opportunities.read")]
     public async Task<IActionResult> GetOpportunityById(string id, CancellationToken ct = default)
     {
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
-        {
-            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
-        }
-
         var query = new GetOpportunityByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
@@ -88,11 +80,6 @@ public class OpportunitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
         var command = new CreateOpportunityCommand(
             Title: request.Title,
             EstimatedAmount: request.EstimatedAmount,
@@ -107,23 +94,15 @@ public class OpportunitiesController : ControllerBase
             OwnerTeamId: request.OwnerTeamId,
             DirectCreateSource: request.DirectCreateSource,
             DirectCreateRationale: request.DirectCreateRationale,
-            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
         );
 
         var result = await _mediator.Send(command, ct);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        if (result.Value.IsReplay)
-        {
-            Response.Headers["Idempotency-Replayed"] = "true";
-            return Ok(result.Value);
-        }
-
-        return CreatedAtAction(nameof(GetOpportunityById), new { id = result.Value.Id }, result.Value);
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            dto => dto.IsReplay,
+            nameof(GetOpportunityById),
+            dto => new { id = dto.Id });
     }
 
     /// <summary>
@@ -137,17 +116,6 @@ public class OpportunitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
-        {
-            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
         var command = new UpdateOpportunityCommand(
             OpportunityId: id,
             Title: request.Title,
@@ -158,21 +126,11 @@ public class OpportunitiesController : ControllerBase
             AccountId: request.AccountId,
             PartyId: request.PartyId,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
         );
 
         var result = await _mediator.Send(command, ct);
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        if (result.Value.IsReplay)
-        {
-            Response.Headers["Idempotency-Replayed"] = "true";
-        }
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
 
     /// <summary>
@@ -186,38 +144,17 @@ public class OpportunitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
-        {
-            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
         var command = new AssignOpportunityOwnerCommand(
             OpportunityId: id,
             OwnerUserId: request.OwnerUserId,
             OwnerTeamId: request.OwnerTeamId,
             AssignmentReason: request.AssignmentReason,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
         );
 
         var result = await _mediator.Send(command, ct);
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        if (result.Value.IsReplay)
-        {
-            Response.Headers["Idempotency-Replayed"] = "true";
-        }
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
 
     /// <summary>
@@ -231,37 +168,23 @@ public class OpportunitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
-        {
-            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
         var command = new MoveOpportunityStageCommand(
             OpportunityId: id,
             TargetStageKey: request.TargetStageKey,
             Reason: request.Reason,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey),
+            PartyId: request.PartyId,
+            AccountId: request.AccountId,
+            EstimatedAmount: request.EstimatedAmount,
+            TargetCloseDate: request.TargetCloseDate,
+            PrimaryContactRole: request.PrimaryContactRole,
+            SolutionFitConfirmed: request.SolutionFitConfirmed,
+            StageTransitionNote: request.StageTransitionNote
         );
 
         var result = await _mediator.Send(command, ct);
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        if (result.Value.IsReplay)
-        {
-            Response.Headers["Idempotency-Replayed"] = "true";
-        }
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
 
     /// <summary>
@@ -275,17 +198,6 @@ public class OpportunitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
-        {
-            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
         var command = new CloseOpportunityCommand(
             OpportunityId: id,
             Outcome: request.Outcome,
@@ -297,7 +209,7 @@ public class OpportunitiesController : ControllerBase
             CloseNotes: request.CloseNotes,
             ApprovalEvidenceRef: request.ApprovalEvidenceRef,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty,
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey),
             ProvisioningTenantName: request.ProvisioningTenantName,
             ProvisioningTenantCode: request.ProvisioningTenantCode,
             ProvisioningAdminEmail: request.ProvisioningAdminEmail,
@@ -306,17 +218,7 @@ public class OpportunitiesController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        if (result.Value.IsReplay)
-        {
-            Response.Headers["Idempotency-Replayed"] = "true";
-        }
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
 
     /// <summary>
@@ -330,35 +232,14 @@ public class OpportunitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
-        {
-            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
         var command = new ReopenOpportunityCommand(
             OpportunityId: id,
             Reason: request.Reason,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: idempotencyKey?.Trim() ?? string.Empty
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
         );
 
         var result = await _mediator.Send(command, ct);
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        if (result.Value.IsReplay)
-        {
-            Response.Headers["Idempotency-Replayed"] = "true";
-        }
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
 }

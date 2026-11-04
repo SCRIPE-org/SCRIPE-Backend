@@ -55,4 +55,9 @@ public sealed class CrmIdempotencyStore(CRMDbContext dbContext) : ICrmIdempotenc
             await _dbContext.SaveChangesAsync(ct);
         }
     }
+
+    public void DiscardTrackedChangesAfterFailedSave()
+    {
+        _dbContext.ChangeTracker.Clear();
+    }
 }

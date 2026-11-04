@@ -95,6 +95,11 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
         }
 
         // Optimistic concurrency check
+        if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
+        {
+            return Error.Validation("CRM_VALIDATION_FAILED", "ExpectedRowVersion is required for concurrency control.");
+        }
+
         var currentBase64 = lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
         if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
         {

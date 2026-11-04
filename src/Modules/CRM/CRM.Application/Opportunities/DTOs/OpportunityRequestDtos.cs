@@ -51,7 +51,14 @@ public sealed record AssignOpportunityOwnerRequestDto(
 public sealed record MoveOpportunityStageRequestDto(
     string TargetStageKey,
     string? Reason = null,
-    string ExpectedRowVersion = ""
+    string ExpectedRowVersion = "",
+    string? PartyId = null,
+    string? AccountId = null,
+    decimal? EstimatedAmount = null,
+    DateTime? TargetCloseDate = null,
+    string? PrimaryContactRole = null,
+    bool? SolutionFitConfirmed = null,
+    string? StageTransitionNote = null
 );
 
 /// <summary>

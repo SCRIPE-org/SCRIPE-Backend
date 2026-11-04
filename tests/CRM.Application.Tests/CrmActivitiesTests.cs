@@ -594,5 +594,237 @@ public class CrmActivitiesTests
         await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
             default!, default, default!, default, default, default, default!, default!, default);
     }
+
+    [Fact]
+    public async Task CreateActivity_WithIdempotencyReplay_ReturnsCachedDtoWithIsReplayTrue()
+    {
+        var accountId = Guid.NewGuid();
+        var account = new CrmAccountPartyRef
+        {
+            Id = accountId,
+            TenantId = _tenantId,
+            PartyId = Guid.NewGuid(),
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
+        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(true);
+
+        var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+        CrmIdempotencyReceipt? storedReceipt = null;
+        CrmSalesActivity? storedActivity = null;
+
+        _activityRepository.When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
+            .Do(ci => storedActivity = ci.Arg<CrmSalesActivity>());
+        _activityRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedActivity);
+
+        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+            .Do(ci => storedReceipt = ci.Arg<CrmIdempotencyReceipt>());
+        idempotencyStore.GetReceiptAsync(_tenantId, "crm.activities.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedReceipt);
+
+        var handler = new CreateSalesActivityCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption,
+            idempotencyStore);
+
+        var command = new CreateSalesActivityCommand(
+            ActivityKind: "MeetingLog",
+            Summary: "Q4 Sponsorship Alignment Meeting",
+            BodyText: "Notes",
+            AccountId: accountId.ToString(),
+            IdempotencyKey: "idem-activity-create-001"
+        );
+
+        var first = await handler.Handle(command, CancellationToken.None);
+        first.IsSuccess.Should().BeTrue();
+        first.Value.IsReplay.Should().BeFalse();
+
+        var second = await handler.Handle(command, CancellationToken.None);
+        second.IsSuccess.Should().BeTrue();
+        second.Value.IsReplay.Should().BeTrue();
+        second.Value.ActivityId.Should().Be(first.Value.ActivityId);
+
+        var mismatched = command with { Summary = "Different Summary" };
+        var mismatchResult = await handler.Handle(mismatched, CancellationToken.None);
+        mismatchResult.IsSuccess.Should().BeFalse();
+        mismatchResult.Error.Code.Should().Be("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH");
+    }
+
+    [Fact]
+    public async Task CreateActivity_WhenIdempotencyReplayButParentVisibilityRevoked_ReturnsForbiddenWithoutUpdatingReplayCount()
+    {
+        var accountId = Guid.NewGuid();
+        var account = new CrmAccountPartyRef
+        {
+            Id = accountId,
+            TenantId = _tenantId,
+            PartyId = Guid.NewGuid(),
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
+        var visible = true;
+        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(_ => visible);
+
+        var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+        CrmIdempotencyReceipt? storedReceipt = null;
+        CrmSalesActivity? storedActivity = null;
+
+        _activityRepository.When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
+            .Do(ci => storedActivity = ci.Arg<CrmSalesActivity>());
+        _activityRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedActivity);
+
+        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+            .Do(ci => storedReceipt = ci.Arg<CrmIdempotencyReceipt>());
+        idempotencyStore.GetReceiptAsync(_tenantId, "crm.activities.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedReceipt);
+
+        var handler = new CreateSalesActivityCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption,
+            idempotencyStore);
+
+        var command = new CreateSalesActivityCommand(
+            ActivityKind: "MeetingLog",
+            Summary: "Private Account Meeting",
+            BodyText: "Notes",
+            AccountId: accountId.ToString(),
+            IdempotencyKey: "idem-activity-d4-001"
+        );
+
+        var first = await handler.Handle(command, CancellationToken.None);
+        first.IsSuccess.Should().BeTrue();
+
+        // Revoke D4 visibility for replay caller
+        visible = false;
+        var replay = await handler.Handle(command, CancellationToken.None);
+        replay.IsSuccess.Should().BeFalse();
+        replay.Error.Code.Should().Be("CRM_ACCESS_DENIED");
+        await idempotencyStore.DidNotReceive().UpdateReplayAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateFollowUp_WithIdempotencyStore_ReplaysCachedResponseAndRejectsPayloadMismatch()
+    {
+        var activityId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var workItemId = Guid.NewGuid();
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Kit Deal",
+            PipelineId = Guid.NewGuid(),
+            StageId = Guid.NewGuid(),
+            StageKey = "default.proposal",
+            StageLabelEnSnapshot = "Proposal",
+            Status = OpportunityStatus.Open,
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        var sourceActivity = new CrmSalesActivity
+        {
+            Id = activityId,
+            TenantId = _tenantId,
+            OpportunityId = oppId,
+            ActivityKind = SalesActivityKind.MeetingLog,
+            Summary = "Contract signing meeting",
+            ActorUserId = _userId,
+            ActorDisplaySnapshot = "Test Manager",
+            OccurredAtUtc = DateTime.UtcNow.AddDays(-1),
+            IsActive = true
+        };
+
+        CrmSalesActivity? createdFollowUp = null;
+        _activityRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var id = ci.Arg<Guid>();
+                if (id == activityId) return sourceActivity;
+                if (createdFollowUp is not null && id == createdFollowUp.Id) return createdFollowUp;
+                return null;
+            });
+        _activityRepository.When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
+            .Do(ci => createdFollowUp = ci.Arg<CrmSalesActivity>());
+
+        _opportunityRepository.GetByIdAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
+        _visibilityPolicy.IsVisible(opp, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .Returns(true);
+
+        _followUpTaskService.CreateFollowUpWorkItemAsync(
+                "crm.opportunity",
+                oppId,
+                "Send updated proposal document",
+                Arg.Any<string?>(),
+                _userId,
+                Arg.Any<DateTime?>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Result<Guid>.Success(workItemId));
+
+        var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+        CrmIdempotencyReceipt? storedReceipt = null;
+        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+            .Do(ci => storedReceipt = ci.Arg<CrmIdempotencyReceipt>());
+        idempotencyStore.GetReceiptAsync(_tenantId, "crm.activities.create_follow_up", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedReceipt);
+
+        var handler = new CreateActivityFollowUpCommandHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption,
+            idempotencyStore);
+
+        var command = new CreateActivityFollowUpCommand(
+            ActivityId: activityId.ToString(),
+            Title: "Send updated proposal document",
+            Description: "Include updated pricing schedules",
+            AssigneeUserId: _userId.ToString(),
+            IdempotencyKey: "idem-followup-001"
+        );
+
+        var first = await handler.Handle(command, CancellationToken.None);
+        first.IsSuccess.Should().BeTrue();
+        first.Value.IsReplay.Should().BeFalse();
+
+        var second = await handler.Handle(command, CancellationToken.None);
+        second.IsSuccess.Should().BeTrue();
+        second.Value.IsReplay.Should().BeTrue();
+        second.Value.WorkItemRefId.Should().Be(first.Value.WorkItemRefId);
+        await idempotencyStore.Received(1).UpdateReplayAsync(storedReceipt!.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+
+        var mismatched = command with { Title = "Different follow-up title" };
+        var mismatchResult = await handler.Handle(mismatched, CancellationToken.None);
+        mismatchResult.IsSuccess.Should().BeFalse();
+        mismatchResult.Error.Code.Should().Be("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH");
+    }
 }
 

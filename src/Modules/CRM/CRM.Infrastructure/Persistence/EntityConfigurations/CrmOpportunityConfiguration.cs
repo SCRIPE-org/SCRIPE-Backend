@@ -68,6 +68,12 @@ public class CrmOpportunityConfiguration : IEntityTypeConfiguration<CrmOpportuni
         builder.Property(e => e.ExitChecklistJson)
             .HasMaxLength(4000);
 
+        builder.Property(e => e.PrimaryContactRole)
+            .HasMaxLength(120);
+
+        builder.Property(e => e.SolutionFitConfirmed)
+            .HasDefaultValue(false);
+
         builder.Property(e => e.RowVersion)
             .HasMaxLength(16)
             .IsConcurrencyToken();

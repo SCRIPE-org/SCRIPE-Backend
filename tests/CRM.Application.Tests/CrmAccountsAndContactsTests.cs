@@ -554,4 +554,297 @@ public class CrmAccountsAndContactsTests
         followUpCmd.Should().BeAssignableTo<IRequireFeature>();
         followUpCmd.RequiredFeatureName.Should().Be("CRM.Activities.Enabled");
     }
+
+    [Fact]
+    public async Task CreateAccount_WithIdempotencyReplay_ReturnsCachedDtoWithIsReplayTrue()
+    {
+        var partyId = Guid.NewGuid();
+        var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+        CrmIdempotencyReceipt? storedReceipt = null;
+        CrmAccountPartyRef? storedAccount = null;
+
+        _accountRepository.When(r => r.AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>()))
+            .Do(ci => storedAccount = ci.Arg<CrmAccountPartyRef>());
+        _accountRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedAccount);
+
+        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+            .Do(ci => storedReceipt = ci.Arg<CrmIdempotencyReceipt>());
+        idempotencyStore.GetReceiptAsync(_tenantId, "crm.accounts.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedReceipt);
+
+        _partyReadService.GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new CrmPartyMaskedSummaryDto(partyId, "Acme Corp", "شركة أكمي", "ORGANIZATION", true));
+
+        var handler = new CreateAccountCommandHandler(
+            _accountRepository, _unitOfWork, _currentUser, _idEncryption, _partyReadService, idempotencyStore);
+
+        var command = new CreateAccountCommand(
+            PartyId: partyId.ToString(),
+            CommercialTierCode: "Strategic",
+            PreferredCurrencyCode: "EGP",
+            CommercialNotes: "Idempotent test",
+            IdempotencyKey: "idem-account-create-001"
+        );
+
+        var first = await handler.Handle(command, CancellationToken.None);
+        first.IsSuccess.Should().BeTrue();
+        first.Value.IsReplay.Should().BeFalse();
+
+        var second = await handler.Handle(command, CancellationToken.None);
+        second.IsSuccess.Should().BeTrue();
+        second.Value.IsReplay.Should().BeTrue();
+        second.Value.Id.Should().Be(first.Value.Id);
+
+        var mismatched = command with { CommercialTierCode = "Standard" };
+        var mismatchResult = await handler.Handle(mismatched, CancellationToken.None);
+        mismatchResult.IsSuccess.Should().BeFalse();
+        mismatchResult.Error.Code.Should().Be("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH");
+    }
+
+    [Fact]
+    public async Task CreateContact_WithIdempotencyReplay_ReturnsCachedDtoWithIsReplayTrue()
+    {
+        var personPartyId = Guid.NewGuid();
+        var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+        CrmIdempotencyReceipt? storedReceipt = null;
+        CrmContactPartyRef? storedContact = null;
+
+        _contactRepository.When(r => r.AddAsync(Arg.Any<CrmContactPartyRef>(), Arg.Any<CancellationToken>()))
+            .Do(ci => storedContact = ci.Arg<CrmContactPartyRef>());
+        _contactRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedContact);
+
+        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+            .Do(ci => storedReceipt = ci.Arg<CrmIdempotencyReceipt>());
+        idempotencyStore.GetReceiptAsync(_tenantId, "crm.contacts.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => storedReceipt);
+
+        _partyReadService.GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+            .Returns(new CrmPartyMaskedSummaryDto(personPartyId, "Hany Ramzy", "هاني رمزي", "PERSON", true));
+
+        var handler = new CreateContactCommandHandler(
+            _contactRepository, _accountRepository, _unitOfWork, _currentUser, _idEncryption, _partyReadService, idempotencyStore);
+
+        var command = new CreateContactCommand(
+            PersonPartyId: personPartyId.ToString(),
+            JobTitleSnapshot: "VP Sales",
+            IdempotencyKey: "idem-contact-create-001"
+        );
+
+        var first = await handler.Handle(command, CancellationToken.None);
+        first.IsSuccess.Should().BeTrue();
+        first.Value.IsReplay.Should().BeFalse();
+
+        var second = await handler.Handle(command, CancellationToken.None);
+        second.IsSuccess.Should().BeTrue();
+        second.Value.IsReplay.Should().BeTrue();
+        second.Value.Id.Should().Be(first.Value.Id);
+
+        var mismatched = command with { JobTitleSnapshot = "CEO" };
+        var mismatchResult = await handler.Handle(mismatched, CancellationToken.None);
+        mismatchResult.IsSuccess.Should().BeFalse();
+        mismatchResult.Error.Code.Should().Be("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH");
+    }
+
+    [Fact]
+    public async Task CreateAccount_WithInlineOrganizationName_EnsuresOrganizationPartyAndContactPoints()
+    {
+        var ensuredPartyId = Guid.NewGuid();
+        var partyWriteFacade = Substitute.For<ICrmPartyWriteFacade>();
+        partyWriteFacade.EnsureOrganizationPartyAsync("Zamalek Sporting Club", "نادي الزمالك", Arg.Any<CancellationToken>())
+            .Returns(ensuredPartyId);
+
+        var handler = new CreateAccountCommandHandler(
+            _accountRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption,
+            _partyReadService,
+            idempotencyStore: null,
+            visibilityPolicy: null,
+            partyWriteFacade: partyWriteFacade);
+
+        var command = new CreateAccountCommand(
+            PartyId: null,
+            CommercialTierCode: "Enterprise",
+            PreferredCurrencyCode: "EGP",
+            CommercialNotes: "Inline org creation",
+            OrganizationNameEn: "Zamalek Sporting Club",
+            OrganizationNameAr: "نادي الزمالك",
+            Email: "partnerships@zamalek.sc",
+            Phone: "+201000000001"
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PartyLegalNameEn.Should().Be("Zamalek Sporting Club");
+        await partyWriteFacade.Received(1).EnsureOrganizationPartyAsync("Zamalek Sporting Club", "نادي الزمالك", Arg.Any<CancellationToken>());
+        await partyWriteFacade.Received(1).EnsureContactPointAsync(ensuredPartyId, "Email", "partnerships@zamalek.sc", true, Arg.Any<CancellationToken>());
+        await partyWriteFacade.Received(1).EnsureContactPointAsync(ensuredPartyId, "Phone", "+201000000001", true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateContact_WithInlinePersonNameAndPrimaryAccount_EnsuresPersonPartyAndRelationship()
+    {
+        var ensuredPersonId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var accountPartyId = Guid.NewGuid();
+
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(new CrmAccountPartyRef
+            {
+                Id = accountId,
+                TenantId = _tenantId,
+                PartyId = accountPartyId,
+                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                OwnerUserId = _userId
+            });
+
+        var partyWriteFacade = Substitute.For<ICrmPartyWriteFacade>();
+        partyWriteFacade.EnsurePersonPartyAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>())
+            .Returns(ensuredPersonId);
+
+        var handler = new CreateContactCommandHandler(
+            _contactRepository,
+            _accountRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption,
+            _partyReadService,
+            idempotencyStore: null,
+            visibilityPolicy: null,
+            partyWriteFacade: partyWriteFacade);
+
+        var command = new CreateContactCommand(
+            PersonPartyId: null,
+            PrimaryAccountId: accountId.ToString(),
+            JobTitleSnapshot: "Sporting Director",
+            DepartmentName: "Football",
+            FullNameEn: "Tarek Selim",
+            FullNameAr: "طارق سليم",
+            Email: "tarek@ahly.com",
+            Phone: "+201222222222"
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PersonLegalNameEn.Should().Be("Tarek Selim");
+        await partyWriteFacade.Received(1).EnsurePersonPartyAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>());
+        await partyWriteFacade.Received(1).EnsureRelationshipAsync(accountPartyId, ensuredPersonId, "PrimaryContact", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LookupCandidateParties_FiltersByPartyKindAndEncryptsPartyIds()
+    {
+        var orgPartyId = Guid.NewGuid();
+        var personPartyId = Guid.NewGuid();
+
+        _partyReadService.FindCandidatePartiesAsync("Ahly", CrmPartyReadPurpose.AccountDirectoryAndDetail, Arg.Any<CancellationToken>())
+            .Returns(new List<CrmPartyMaskedSummaryDto>
+            {
+                new(orgPartyId, "Al-Ahly Sporting Club", "النادي الأهلي", "Organization", true),
+                new(personPartyId, "Ahly Delegate", null, "Person", true)
+            });
+
+        var handler = new CRM.Application.Accounts.Queries.LookupCandidatePartiesQueryHandler(
+            _partyReadService,
+            _currentUser,
+            _idEncryption);
+
+        var result = await handler.Handle(
+            new CRM.Application.Accounts.Queries.LookupCandidatePartiesQuery("Ahly", "Organization"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().HaveCount(1);
+        result.Value[0].PartyId.Should().Be(_idEncryption.Encrypt(orgPartyId));
+        result.Value[0].LegalNameEn.Should().Be("Al-Ahly Sporting Club");
+        result.Value[0].PartyKind.Should().Be("Organization");
+    }
+
+    [Fact]
+    public async Task CreateAccount_WhenConcurrentDbUpdateExceptionRace_RecoversWinningReceiptAndUpdatesReplayOnce()
+    {
+        var partyId = Guid.NewGuid();
+        var winningAccountId = Guid.NewGuid();
+        var winningReceiptId = Guid.NewGuid();
+        var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+
+        _partyReadService.GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new CrmPartyMaskedSummaryDto(partyId, "Al-Ahly Sporting Club", "النادي الأهلي", "ORGANIZATION", true));
+
+        var winningAccount = new CrmAccountPartyRef
+        {
+            Id = winningAccountId,
+            TenantId = _tenantId,
+            PartyId = partyId,
+            PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+            CommercialTierCode = "Enterprise",
+            PreferredCurrencyCode = "USD",
+            OwnerUserId = _userId,
+            IsDeleted = false
+        };
+
+        CrmIdempotencyReceipt? capturedReceipt = null;
+        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+            .Do(ci => capturedReceipt = ci.Arg<CrmIdempotencyReceipt>());
+
+        var callCount = 0;
+        idempotencyStore.GetReceiptAsync(_tenantId, "crm.accounts.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                callCount++;
+                if (callCount == 1)
+                    return null;
+
+                return new CrmIdempotencyReceipt
+                {
+                    Id = winningReceiptId,
+                    TenantId = _tenantId,
+                    OperationKey = "crm.accounts.create",
+                    IdempotencyKeyHash = capturedReceipt!.IdempotencyKeyHash,
+                    PayloadHash = capturedReceipt.PayloadHash,
+                    TargetEntityId = winningAccountId,
+                    StatusCode = 201,
+                    ResponsePayloadJson = capturedReceipt.ResponsePayloadJson,
+                    ExpiresAtUtc = DateTime.UtcNow.AddHours(24)
+                };
+            });
+
+        _accountRepository.GetByIdAsync(winningAccountId, Arg.Any<CancellationToken>())
+            .Returns(winningAccount);
+        _visibilityPolicy.CanViewRecordAsync(
+                winningAccount,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns<int>(_ => throw new Microsoft.EntityFrameworkCore.DbUpdateException("Concurrent unique constraint violation"));
+
+        var handler = new CreateAccountCommandHandler(
+            _accountRepository, _unitOfWork, _currentUser, _idEncryption, _partyReadService, idempotencyStore, _visibilityPolicy);
+
+        var command = new CreateAccountCommand(
+            PartyId: partyId.ToString(),
+            CommercialTierCode: "Enterprise",
+            PreferredCurrencyCode: "USD",
+            IdempotencyKey: "idem-account-race-001"
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.IsReplay.Should().BeTrue();
+        result.Value.Id.Should().Be(_idEncryption.Encrypt(winningAccountId));
+        idempotencyStore.Received(1).DiscardTrackedChangesAfterFailedSave();
+        await idempotencyStore.Received(1).UpdateReplayAsync(winningReceiptId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
 }

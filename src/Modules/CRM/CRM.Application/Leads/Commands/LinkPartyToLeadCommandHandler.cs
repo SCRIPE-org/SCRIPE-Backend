@@ -85,6 +85,11 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
         }
 
         var idempotencyKey = request.IdempotencyKey.Trim();
+        if (idempotencyKey.Length < 8 || idempotencyKey.Length > 128)
+        {
+            return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
+        }
+
         var idempotencyKeyHash = ComputeSha256(idempotencyKey);
         var payloadHash = ComputePayloadHash(request);
 
@@ -97,34 +102,12 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
 
         if (existingReceipt != null)
         {
-            if (!string.Equals(existingReceipt.PayloadHash, payloadHash, StringComparison.OrdinalIgnoreCase))
+            if (!CRM.Application.Common.CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
             {
                 return Error.Conflict("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH", "An idempotency key collision with mismatched payload was detected.");
             }
 
-            var cachedLead = await _leadRepository.GetByIdAsync(leadId, ct);
-            if (cachedLead == null || cachedLead.IsDeleted || cachedLead.TenantId != tenantId.Value)
-            {
-                return Error.NotFound("NotFound", "Lead was not found.");
-            }
-
-            var canViewCached = await _visibilityPolicy.CanViewRecordAsync(
-                cachedLead,
-                tenantId.Value,
-                callerUserId.Value,
-                Array.Empty<Guid>(),
-                DateTime.UtcNow,
-                CrmGrantEntityType.Lead,
-                ct);
-
-            if (!canViewCached)
-            {
-                return Error.NotFound("NotFound", "Lead was not found.");
-            }
-
-            await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-            var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-            return CrmLeadDtoMapper.MapToDto(cachedLead, replayRestricted, _idEncryption, isReplay: true);
+            return await BuildReplayResponseAsync(existingReceipt, leadId, tenantId.Value, callerUserId.Value, ct);
         }
 
         var lead = await _leadRepository.GetByIdWithTrackingAsync(leadId, ct);
@@ -180,7 +163,7 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
                 var summary = await _partyReadService.GetPartySummaryAsync(decryptedOrg.Value, ct);
                 if (summary == null)
                 {
-                    return Error.Validation("CRM_VALIDATION_FAILED", "The specified organization party was not found in the current tenant.");
+                    return Error.Validation("CRM_VALIDATION_FAILED", "The specified organization was not found in the current tenant.");
                 }
                 organizationPartyId = decryptedOrg.Value;
             }
@@ -194,14 +177,14 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
                 var summary = await _partyReadService.GetPartySummaryAsync(decryptedPerson.Value, ct);
                 if (summary == null)
                 {
-                    return Error.Validation("CRM_VALIDATION_FAILED", "The specified person party was not found in the current tenant.");
+                    return Error.Validation("CRM_VALIDATION_FAILED", "The specified contact person was not found in the current tenant.");
                 }
                 personPartyId = decryptedPerson.Value;
             }
         }
 
-        // D1=B: Auto-create parties from lead intake if requested and none linked
-        if (request.CreateMissingParties && !organizationPartyId.HasValue && !personPartyId.HasValue)
+        // Auto-create missing organization or person from lead intake if requested
+        if (request.CreateMissingParties)
         {
             var orgName = !string.IsNullOrWhiteSpace(lead.SubmissionCompanyName) ? lead.SubmissionCompanyName.Trim()
                         : !string.IsNullOrWhiteSpace(lead.CompanyName) ? lead.CompanyName.Trim() : null;
@@ -210,12 +193,12 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
                            : !string.IsNullOrWhiteSpace(lead.ContactName) ? lead.ContactName.Trim()
                            : !string.IsNullOrWhiteSpace(lead.FirstName) ? $"{lead.FirstName} {lead.LastName}".Trim() : null;
 
-            if (!string.IsNullOrWhiteSpace(orgName))
+            if (!organizationPartyId.HasValue && !string.IsNullOrWhiteSpace(orgName))
             {
                 organizationPartyId = await _partyWriteFacade.EnsureOrganizationPartyAsync(orgName, null, ct);
             }
 
-            if (!string.IsNullOrWhiteSpace(personName))
+            if (!personPartyId.HasValue && !string.IsNullOrWhiteSpace(personName))
             {
                 personPartyId = await _partyWriteFacade.EnsurePersonPartyAsync(personName, null, ct);
             }
@@ -350,6 +333,9 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
 
         lead.LinkParty(organizationPartyId, personPartyId, accountId ?? lead.AccountId);
 
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
+
         var receipt = new CrmIdempotencyReceipt
         {
             Id = Guid.NewGuid(),
@@ -359,16 +345,63 @@ public sealed class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToL
             PayloadHash = payloadHash,
             TargetEntityId = lead.Id,
             StatusCode = 200,
-            ResponsePayloadJson = string.Empty,
+            ResponsePayloadJson = CRM.Application.Common.CrmIdempotencyHelper.SerializeSnapshot(dto),
             ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
         };
 
         _idempotencyStore.AddReceipt(receipt);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        var (savedPrimary, winningReceipt, raceError) = await CRM.Application.Common.CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId.Value,
+            "crm.leads.link-party",
+            idempotencyKeyHash,
+            payloadHash,
+            ct);
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-        return CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
+        if (!savedPrimary)
+        {
+            if (raceError is not null)
+                return raceError;
+
+            if (winningReceipt is not null)
+                return await BuildReplayResponseAsync(winningReceipt, leadId, tenantId.Value, callerUserId.Value, ct);
+        }
+
+        return dto;
+    }
+
+    private async Task<Result<CrmLeadDto>> BuildReplayResponseAsync(
+        CrmIdempotencyReceipt existingReceipt,
+        Guid leadId,
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct)
+    {
+        var cachedLead = await _leadRepository.GetByIdAsync(leadId, ct);
+        if (cachedLead == null || cachedLead.IsDeleted || cachedLead.TenantId != tenantId)
+        {
+            return Error.NotFound("NotFound", "Lead was not found.");
+        }
+
+        var canViewCached = await _visibilityPolicy.CanViewRecordAsync(
+            cachedLead,
+            tenantId,
+            callerUserId,
+            Array.Empty<Guid>(),
+            DateTime.UtcNow,
+            CrmGrantEntityType.Lead,
+            ct);
+
+        if (!canViewCached)
+        {
+            return Error.NotFound("NotFound", "Lead was not found.");
+        }
+
+        await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
+        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        return CrmLeadDtoMapper.MapToDto(cachedLead, replayRestricted, _idEncryption, isReplay: true);
     }
 
     private static string ComputePayloadHash(LinkPartyToLeadCommand request)

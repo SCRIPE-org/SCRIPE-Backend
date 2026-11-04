@@ -18,7 +18,7 @@ namespace CRM.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("crm")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -790,11 +790,22 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("PIPELINE_VERSION_SNAPSHOT");
 
+                    b.Property<string>("PrimaryContactRole")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("PRIMARY_CONTACT_ROLE");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .HasMaxLength(16)
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ROW_VERSION");
+
+                    b.Property<bool>("SolutionFitConfirmed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("SOLUTION_FIT_CONFIRMED");
 
                     b.Property<Guid>("StageId")
                         .HasColumnType("RAW(16)")
@@ -1331,6 +1342,121 @@ namespace CRM.Infrastructure.Migrations.Oracle
                     b.ToTable("crm_record_manager_grants", "crm");
                 });
 
+            modelBuilder.Entity("CRM.Domain.Entities.CrmSalesActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACCOUNT_ID");
+
+                    b.Property<int>("ActivityKind")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ACTIVITY_KIND");
+
+                    b.Property<string>("ActorDisplaySnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("ACTOR_DISPLAY_SNAPSHOT");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACTOR_USER_ID");
+
+                    b.Property<string>("BodyText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("BODY_TEXT");
+
+                    b.Property<Guid?>("CommunicationRefId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("COMMUNICATION_REF_ID");
+
+                    b.Property<bool>("ContainsPii")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("CONTAINS_PII");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LEAD_ID");
+
+                    b.Property<string>("MetadataJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("METADATA_JSON");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("OCCURRED_AT_UTC");
+
+                    b.Property<Guid?>("OpportunityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OPPORTUNITY_ID");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PARTY_ID");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUMMARY");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<Guid?>("WorkItemRefId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("WORK_ITEM_REF_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("LeadId");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "AccountId");
+
+                    b.HasIndex("TenantId", "LeadId");
+
+                    b.HasIndex("TenantId", "OccurredAtUtc");
+
+                    b.HasIndex("TenantId", "OpportunityId");
+
+                    b.ToTable("crm_sales_activities", "crm");
+                });
+
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -1405,6 +1531,30 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("Pipeline");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.CrmSalesActivity", b =>
+                {
+                    b.HasOne("CRM.Domain.Entities.CrmAccountPartyRef", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CRM.Domain.Entities.CrmLead", "Lead")
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CRM.Domain.Entities.CrmOpportunity", "Opportunity")
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Account");
+
+                    b.Navigation("Lead");
+
+                    b.Navigation("Opportunity");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipeline", b =>

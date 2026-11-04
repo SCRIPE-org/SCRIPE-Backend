@@ -98,16 +98,19 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
     public async Task<IReadOnlyList<CrmPartyMaskedSummaryDto>> FindCandidatePartiesAsync(string searchTerm, CrmPartyReadPurpose purpose, CancellationToken cancellationToken = default)
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        if (string.IsNullOrWhiteSpace(searchTerm))
-            return Array.Empty<CrmPartyMaskedSummaryDto>();
+        var baseQuery = _dbContext.Parties.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && !p.IsDeleted);
 
-        var term = searchTerm.Trim();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var term = searchTerm.Trim();
+            baseQuery = baseQuery.Where(p => EF.Functions.Like(p.DisplayName, $"%{term}%"));
+        }
 
-        var query = _dbContext.Parties.AsNoTracking()
-            .Where(p => p.TenantId == tenantId && !p.IsDeleted && EF.Functions.Like(p.DisplayName, $"%{term}%"))
-            .Take(20);
-
-        var parties = await query.ToListAsync(cancellationToken);
+        var parties = await baseQuery
+            .OrderBy(p => p.DisplayName)
+            .Take(50)
+            .ToListAsync(cancellationToken);
 
         return parties.Select(party => new CrmPartyMaskedSummaryDto(
             party.Id,

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using CRM.Application.Leads.DTOs;
+using CRM.Domain.Enums;
 
 namespace CRM.Application.Leads.Commands;
 
@@ -27,7 +28,8 @@ public sealed record UpdateLeadCommand(
     string? Currency = null,
     string? Notes = null,
     bool MarkWorking = false,
-    string ExpectedRowVersion = ""
+    string ExpectedRowVersion = "",
+    LeadStatus? TargetStatus = null
 ) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "CRM.Enabled";

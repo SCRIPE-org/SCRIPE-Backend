@@ -56,6 +56,50 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 PermissionResource = "venues",
                 HasFrontendScreen = true,
                 CreatedAt = utcNow
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Key = "crm.lead",
+                OwningModule = "CRM",
+                DisplayNameEn = "Lead",
+                DisplayNameAr = "العميل المحتمل",
+                PermissionResource = "crm.leads",
+                HasFrontendScreen = true,
+                CreatedAt = utcNow
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Key = "crm.account",
+                OwningModule = "CRM",
+                DisplayNameEn = "Account",
+                DisplayNameAr = "الحساب التجاري",
+                PermissionResource = "crm.accounts",
+                HasFrontendScreen = true,
+                CreatedAt = utcNow
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Key = "crm.contact",
+                OwningModule = "CRM",
+                DisplayNameEn = "Contact",
+                DisplayNameAr = "جهة الاتصال",
+                PermissionResource = "crm.contacts",
+                HasFrontendScreen = true,
+                CreatedAt = utcNow
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Key = "crm.opportunity",
+                OwningModule = "CRM",
+                DisplayNameEn = "Opportunity",
+                DisplayNameAr = "الفرصة البيعية",
+                PermissionResource = "crm.opportunities",
+                HasFrontendScreen = true,
+                CreatedAt = utcNow
             }
         };
 
@@ -119,6 +163,74 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 CreatedAt = utcNow
             };
             context.FieldGroups.Add(facilityGroup);
+        }
+
+        var crmAccountGroup = existingGroups.FirstOrDefault(g => g.StableKey == "crm_account_commercial");
+        if (crmAccountGroup == null)
+        {
+            crmAccountGroup = new FieldGroup
+            {
+                Id = Guid.NewGuid(),
+                TenantId = null,
+                EntityTypeKey = "crm.account",
+                StableKey = "crm_account_commercial",
+                LabelEn = "Commercial Sponsorship Profile",
+                LabelAr = "ملف الرعاية التجارية",
+                SortOrder = 1,
+                CreatedAt = utcNow
+            };
+            context.FieldGroups.Add(crmAccountGroup);
+        }
+
+        var crmContactGroup = existingGroups.FirstOrDefault(g => g.StableKey == "crm_contact_preferences");
+        if (crmContactGroup == null)
+        {
+            crmContactGroup = new FieldGroup
+            {
+                Id = Guid.NewGuid(),
+                TenantId = null,
+                EntityTypeKey = "crm.contact",
+                StableKey = "crm_contact_preferences",
+                LabelEn = "Stakeholder Engagement",
+                LabelAr = "تواصل أصحاب المصلحة",
+                SortOrder = 1,
+                CreatedAt = utcNow
+            };
+            context.FieldGroups.Add(crmContactGroup);
+        }
+
+        var crmLeadGroup = existingGroups.FirstOrDefault(g => g.StableKey == "crm_lead_attribution");
+        if (crmLeadGroup == null)
+        {
+            crmLeadGroup = new FieldGroup
+            {
+                Id = Guid.NewGuid(),
+                TenantId = null,
+                EntityTypeKey = "crm.lead",
+                StableKey = "crm_lead_attribution",
+                LabelEn = "Campaign Attribution",
+                LabelAr = "مصدر الحملة التسويقية",
+                SortOrder = 1,
+                CreatedAt = utcNow
+            };
+            context.FieldGroups.Add(crmLeadGroup);
+        }
+
+        var crmOpportunityGroup = existingGroups.FirstOrDefault(g => g.StableKey == "crm_opportunity_governance");
+        if (crmOpportunityGroup == null)
+        {
+            crmOpportunityGroup = new FieldGroup
+            {
+                Id = Guid.NewGuid(),
+                TenantId = null,
+                EntityTypeKey = "crm.opportunity",
+                StableKey = "crm_opportunity_governance",
+                LabelEn = "Deal Governance & Terms",
+                LabelAr = "حوكمة وشروط الصفقة",
+                SortOrder = 1,
+                CreatedAt = utcNow
+            };
+            context.FieldGroups.Add(crmOpportunityGroup);
         }
 
         // ── 3. Option Sets ──
@@ -256,6 +368,90 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 OptionsAr: null,
                 SortOrder: 2,
                 GroupId: facilityGroup?.Id
+            ),
+            new(
+                Key: "sponsorship_category",
+                EntityTypeKey: "crm.account",
+                LabelEn: "Sponsorship Category",
+                LabelAr: "فئة الرعاية",
+                Type: CustomFieldValueType.Select,
+                Required: false,
+                PlaceholderEn: "Select sponsorship tier",
+                PlaceholderAr: "اختر فئة الرعاية",
+                Options: "Official Partner\nMain Kit Sponsor\nBroadcast Sponsor\nAcademy Partner",
+                OptionsAr: "شريك رسمي\nراعي القميص الرئيسي\nراعي البث\nشريك الأكاديمية",
+                SortOrder: 1,
+                GroupId: crmAccountGroup?.Id
+            ),
+            new(
+                Key: "annual_sponsorship_budget",
+                EntityTypeKey: "crm.account",
+                LabelEn: "Annual Sponsorship Budget (USD)",
+                LabelAr: "ميزانية الرعاية السنوية (دولار)",
+                Type: CustomFieldValueType.Number,
+                Required: false,
+                PlaceholderEn: "e.g. 250000",
+                PlaceholderAr: "مثال: 250000",
+                Options: null,
+                OptionsAr: null,
+                SortOrder: 2,
+                GroupId: crmAccountGroup?.Id
+            ),
+            new(
+                Key: "preferred_contact_channel",
+                EntityTypeKey: "crm.contact",
+                LabelEn: "Preferred Contact Channel",
+                LabelAr: "قناة التواصل المفضلة",
+                Type: CustomFieldValueType.Select,
+                Required: false,
+                PlaceholderEn: "Select channel",
+                PlaceholderAr: "اختر قناة التواصل",
+                Options: "WhatsApp\nDirect Email\nExecutive Call\nIn-Person",
+                OptionsAr: "واتساب\nبريد إلكتروني مباشر\nمكالمة تنفيذية\nلقاء شخصي",
+                SortOrder: 1,
+                GroupId: crmContactGroup?.Id
+            ),
+            new(
+                Key: "campaign_source_code",
+                EntityTypeKey: "crm.lead",
+                LabelEn: "Campaign Source Code",
+                LabelAr: "رمز الحملة التسويقية",
+                Type: CustomFieldValueType.Text,
+                Required: false,
+                PlaceholderEn: "e.g. Q4-SPONSOR-SUMMIT",
+                PlaceholderAr: "مثال: Q4-SPONSOR-SUMMIT",
+                Options: null,
+                OptionsAr: null,
+                SortOrder: 1,
+                GroupId: crmLeadGroup?.Id
+            ),
+            new(
+                Key: "contract_term_months",
+                EntityTypeKey: "crm.opportunity",
+                LabelEn: "Contract Term (Months)",
+                LabelAr: "مدة العقد (بالأشهر)",
+                Type: CustomFieldValueType.Number,
+                Required: false,
+                PlaceholderEn: "e.g. 24",
+                PlaceholderAr: "مثال: 24",
+                Options: null,
+                OptionsAr: null,
+                SortOrder: 1,
+                GroupId: crmOpportunityGroup?.Id
+            ),
+            new(
+                Key: "board_approval_reference",
+                EntityTypeKey: "crm.opportunity",
+                LabelEn: "Board Approval Reference",
+                LabelAr: "مرجع موافقة مجلس الإدارة",
+                Type: CustomFieldValueType.Text,
+                Required: false,
+                PlaceholderEn: "e.g. BRD-2026-09",
+                PlaceholderAr: "مثال: BRD-2026-09",
+                Options: null,
+                OptionsAr: null,
+                SortOrder: 2,
+                GroupId: crmOpportunityGroup?.Id
             )
         };
 

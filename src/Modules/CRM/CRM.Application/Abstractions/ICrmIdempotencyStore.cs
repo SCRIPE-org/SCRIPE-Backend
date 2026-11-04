@@ -47,4 +47,9 @@ public interface ICrmIdempotencyStore
         Guid receiptId,
         DateTime replayedAtUtc,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Clears tracked entity state after a concurrent <c>DbUpdateException</c> so the winning receipt can be queried cleanly.
+    /// </summary>
+    void DiscardTrackedChangesAfterFailedSave() { }
 }

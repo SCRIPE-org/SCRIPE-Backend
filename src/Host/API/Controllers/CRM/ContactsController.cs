@@ -29,12 +29,10 @@ namespace API.Controllers.CRM;
 public class ContactsController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public ContactsController(ISender mediator, IIdEncryptionService idEncryption)
+    public ContactsController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -79,16 +77,6 @@ public class ContactsController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
-        }
-
         var command = new CreateContactCommand(
             PersonPartyId: request.PersonPartyId,
             PrimaryAccountId: request.PrimaryAccountId,
@@ -96,24 +84,35 @@ public class ContactsController : ControllerBase
             DepartmentName: request.DepartmentName,
             CommercialNotes: request.CommercialNotes,
             OwnerUserId: request.OwnerUserId,
-            OwnerTeamId: request.OwnerTeamId
+            OwnerTeamId: request.OwnerTeamId,
+            FullNameEn: request.FullNameEn,
+            FullNameAr: request.FullNameAr,
+            Email: request.Email,
+            Phone: request.Phone,
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetContactById), new { id = result.Value.Id }, result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            dto => dto.IsReplay,
+            nameof(GetContactById),
+            dto => new { id = dto.Id });
     }
 }
 
 public sealed record CreateContactRequestDto(
-    string PersonPartyId,
+    string? PersonPartyId = null,
     string? PrimaryAccountId = null,
     string? JobTitleSnapshot = null,
     string? DepartmentName = null,
     string? CommercialNotes = null,
     string? OwnerUserId = null,
-    string? OwnerTeamId = null
+    string? OwnerTeamId = null,
+    string? FullNameEn = null,
+    string? FullNameAr = null,
+    string? Email = null,
+    string? Phone = null
 );
 
 public sealed record UpdateContactRequestDto(

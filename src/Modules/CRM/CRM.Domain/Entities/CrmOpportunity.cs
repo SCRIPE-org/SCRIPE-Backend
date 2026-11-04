@@ -160,6 +160,16 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
     public string? ExitChecklistJson { get; set; }
 
     /// <summary>
+    /// Stakeholder role of primary contact confirmed during stage progression (e.g. Decision Maker, Executive Sponsor).
+    /// </summary>
+    public string? PrimaryContactRole { get; set; }
+
+    /// <summary>
+    /// Indicates whether technical/commercial solution fit has been verified during stage progression.
+    /// </summary>
+    public bool SolutionFitConfirmed { get; set; }
+
+    /// <summary>
     /// Concurrency token portable across PostgreSQL, SQL Server, and Oracle.
     /// </summary>
     public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();

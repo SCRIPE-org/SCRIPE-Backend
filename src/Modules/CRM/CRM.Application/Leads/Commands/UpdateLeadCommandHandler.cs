@@ -78,13 +78,20 @@ public sealed class UpdateLeadCommandHandler : IRequestHandler<UpdateLeadCommand
             return Error.NotFound("NotFound", "Lead was not found.");
         }
 
-        // Terminal state guard
-        if (lead.IsTerminal)
+        // Terminal state guard: Converted leads are permanently terminal; Disqualified leads can only be reopened via TargetStatus (New or Working)
+        var isReopeningDisqualified = lead.Status == LeadStatus.Disqualified &&
+                                      request.TargetStatus is LeadStatus.New or LeadStatus.Working;
+        if (lead.Status == LeadStatus.Converted || (lead.IsTerminal && !isReopeningDisqualified))
         {
             return Error.Conflict("CRM_LEAD_ALREADY_TERMINAL", "Terminal leads cannot be modified.");
         }
 
         // Optimistic concurrency check
+        if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
+        {
+            return Error.Validation("CRM_VALIDATION_FAILED", "ExpectedRowVersion is required for concurrency control.");
+        }
+
         var currentBase64 = lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
         if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
         {
@@ -141,7 +148,11 @@ public sealed class UpdateLeadCommandHandler : IRequestHandler<UpdateLeadCommand
         if (request.Currency != null) lead.Currency = request.Currency.Trim().ToUpperInvariant();
         if (request.Notes != null) lead.Notes = request.Notes.Trim();
 
-        if (request.MarkWorking && lead.Status == LeadStatus.New)
+        if (request.TargetStatus is LeadStatus.New or LeadStatus.Working)
+        {
+            lead.TransitionStage(request.TargetStatus.Value);
+        }
+        else if (request.MarkWorking)
         {
             lead.MarkWorking();
         }

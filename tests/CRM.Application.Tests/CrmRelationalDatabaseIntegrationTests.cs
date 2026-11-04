@@ -109,6 +109,14 @@ public class CrmRelationalDatabaseIntegrationTests
             };
             using var context = new PostgreSqlCRMDbContext(optionsBuilder.Options, dbOptions);
             _isDatabaseAvailable = context.Database.CanConnect();
+            if (_isDatabaseAvailable.Value)
+            {
+                var pending = context.Database.GetPendingMigrations().ToList();
+                if (pending.Any(m => m.Contains("Add_Opportunity_Stage_Gate_Fields", StringComparison.OrdinalIgnoreCase)))
+                {
+                    context.Database.ExecuteSqlRaw("DROP TABLE IF EXISTS crm.crm_sales_activities CASCADE;");
+                }
+            }
         }
         catch
         {
@@ -1142,7 +1150,6 @@ public class CrmRelationalDatabaseIntegrationTests
         using (var context = CreateContext(tenantId))
         {
             await context.Database.MigrateAsync();
-            await CRMModuleSeeder.EnsureSalesActivitiesTableAsync(context);
 
             var account = new CrmAccountPartyRef
             {

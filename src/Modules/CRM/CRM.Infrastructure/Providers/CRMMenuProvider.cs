@@ -104,6 +104,15 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         SortOrder: 6,
                         Resource: "crm.activities.read"
                     ),
+                    new(
+                        Slug: "crm-pipelines",
+                        NameEn: "Pipelines",
+                        NameAr: "مسارات المبيعات",
+                        Route: "/crm/pipelines",
+                        Icon: "GitFork",
+                        SortOrder: 7,
+                        Resource: "crm.pipelines.read"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

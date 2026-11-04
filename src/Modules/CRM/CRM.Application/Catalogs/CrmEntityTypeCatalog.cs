@@ -14,36 +14,9 @@ public sealed class CrmEntityTypeCatalog : IEntityTypeCatalog
     /// <param name="registry">Centralized entity type registry.</param>
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register(
-            key: "crm.lead",
-            owningModule: "CRM",
-            displayNameEn: "Lead",
-            displayNameAr: "العميل المحتمل",
-            permissionResource: "crm.leads",
-            hasFrontendScreen: true);
-
-        registry.Register(
-            key: "crm.account",
-            owningModule: "CRM",
-            displayNameEn: "Account",
-            displayNameAr: "الحساب التجاري",
-            permissionResource: "crm.accounts",
-            hasFrontendScreen: true);
-
-        registry.Register(
-            key: "crm.contact",
-            owningModule: "CRM",
-            displayNameEn: "Contact",
-            displayNameAr: "جهة الاتصال",
-            permissionResource: "crm.contacts",
-            hasFrontendScreen: true);
-
-        registry.Register(
-            key: "crm.opportunity",
-            owningModule: "CRM",
-            displayNameEn: "Opportunity",
-            displayNameAr: "الفرصة البيعية",
-            permissionResource: "crm.opportunities",
-            hasFrontendScreen: true);
+        registry.Register("crm.lead", "CRM", "Lead", "العميل المحتمل", "crm.leads");
+        registry.Register("crm.account", "CRM", "Account", "الحساب التجاري", "crm.accounts");
+        registry.Register("crm.contact", "CRM", "Contact", "جهة الاتصال", "crm.contacts");
+        registry.Register("crm.opportunity", "CRM", "Opportunity", "الفرصة البيعية", "crm.opportunities");
     }
 }

@@ -92,7 +92,7 @@ public sealed class UpdateDefaultPipelineCommandValidator : AbstractValidator<Up
                     .WithMessage("Probability percent must be between 0 and 100.");
 
                 stage.RuleFor(s => s.RequiredExitFields)
-                    .Must(fields => fields == null || fields.All(f => PermittedExitFieldKeys.All.Contains(f)))
+                    .Must(fields => fields == null || fields.All(PermittedExitFieldKeys.IsPermitted))
                     .WithErrorCode("CRM_VALIDATION_FAILED")
                     .WithMessage("Required exit fields contains invalid or unpermitted field keys.");
             });

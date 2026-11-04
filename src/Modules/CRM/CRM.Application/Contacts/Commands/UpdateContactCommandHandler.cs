@@ -53,11 +53,6 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         }
 
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
-        if (!decryptedId.HasValue && Guid.TryParse(request.Id, out var parsedId))
-        {
-            decryptedId = parsedId;
-        }
-
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
             return Error.Validation("CRM_CONTACT_INVALID_ID", "A valid contact identifier is required.");
@@ -99,10 +94,6 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             else
             {
                 var decAcc = _idEncryption.TryDecrypt(request.PrimaryAccountId);
-                if (!decAcc.HasValue && Guid.TryParse(request.PrimaryAccountId, out var pAcc))
-                {
-                    decAcc = pAcc;
-                }
                 if (decAcc.HasValue && decAcc.Value != Guid.Empty)
                 {
                     var acc = await _accountRepository.GetByIdAsync(decAcc.Value, ct);
@@ -133,10 +124,6 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
         {
             var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
-            if (!decOwner.HasValue && Guid.TryParse(request.OwnerUserId, out var pOwner))
-            {
-                decOwner = pOwner;
-            }
             if (decOwner.HasValue && decOwner.Value != Guid.Empty)
             {
                 contact.OwnerUserId = decOwner.Value;
@@ -146,10 +133,6 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
         {
             var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
-            if (!decTeam.HasValue && Guid.TryParse(request.OwnerTeamId, out var pTeam))
-            {
-                decTeam = pTeam;
-            }
             if (decTeam.HasValue && decTeam.Value != Guid.Empty)
             {
                 contact.OwnerTeamId = decTeam.Value;

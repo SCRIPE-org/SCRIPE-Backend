@@ -20,7 +20,8 @@ public sealed record CrmContactDto(
     string? Phone,
     string RowVersion,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    bool IsReplay = false
 );
 
 /// <summary>

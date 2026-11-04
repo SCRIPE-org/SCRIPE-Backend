@@ -82,43 +82,12 @@ public sealed class CreateLeadCommandHandler : IRequestHandler<CreateLeadCommand
 
         if (existingReceipt != null)
         {
-            if (!string.Equals(existingReceipt.PayloadHash, payloadHash, StringComparison.OrdinalIgnoreCase))
+            if (!CRM.Application.Common.CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
             {
                 return Error.Conflict("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH", "An idempotency key collision with mismatched payload was detected.");
             }
 
-            // Re-verify caller D4 visibility
-            if (!existingReceipt.TargetEntityId.HasValue)
-            {
-                return Error.NotFound("NotFound", "Lead was not found.");
-            }
-
-            var existingLead = await _leadRepository.GetByIdAsync(existingReceipt.TargetEntityId.Value, ct);
-            if (existingLead == null || existingLead.IsDeleted)
-            {
-                return Error.NotFound("NotFound", "Lead was not found.");
-            }
-
-            var callerTeamIds = Array.Empty<Guid>();
-            var canView = await _visibilityPolicy.CanViewRecordAsync(
-                existingLead,
-                tenantId.Value,
-                callerUserId.Value,
-                callerTeamIds,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Lead,
-                ct);
-
-            if (!canView)
-            {
-                // Never leak existence of records caller cannot view
-                return Error.NotFound("NotFound", "Lead was not found.");
-            }
-
-            await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-
-            var replayRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-            return CrmLeadDtoMapper.MapToDto(existingLead, replayRestrictedFields, _idEncryption, isReplay: true);
+            return await BuildReplayResponseAsync(existingReceipt, tenantId.Value, callerUserId.Value, ct);
         }
 
         // Determine owner
@@ -194,6 +163,9 @@ public sealed class CreateLeadCommandHandler : IRequestHandler<CreateLeadCommand
         // Stage both lead and receipt in a single transaction
         await _leadRepository.AddAsync(lead, ct);
 
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
+
         var receipt = new CrmIdempotencyReceipt
         {
             Id = Guid.NewGuid(),
@@ -203,16 +175,70 @@ public sealed class CreateLeadCommandHandler : IRequestHandler<CreateLeadCommand
             PayloadHash = payloadHash,
             TargetEntityId = lead.Id,
             StatusCode = 201,
-            ResponsePayloadJson = string.Empty,
+            ResponsePayloadJson = CRM.Application.Common.CrmIdempotencyHelper.SerializeSnapshot(dto),
             ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
         };
 
         _idempotencyStore.AddReceipt(receipt);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        var (savedPrimary, winningReceipt, raceError) = await CRM.Application.Common.CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId.Value,
+            "crm.leads.create",
+            idempotencyKeyHash,
+            payloadHash,
+            ct);
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-        return CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
+        if (!savedPrimary)
+        {
+            if (raceError is not null)
+                return raceError;
+
+            if (winningReceipt is not null)
+                return await BuildReplayResponseAsync(winningReceipt, tenantId.Value, callerUserId.Value, ct);
+        }
+
+        return dto;
+    }
+
+    private async Task<Result<CrmLeadDto>> BuildReplayResponseAsync(
+        CrmIdempotencyReceipt existingReceipt,
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct)
+    {
+        if (!existingReceipt.TargetEntityId.HasValue)
+        {
+            return Error.NotFound("NotFound", "Lead was not found.");
+        }
+
+        var existingLead = await _leadRepository.GetByIdAsync(existingReceipt.TargetEntityId.Value, ct);
+        if (existingLead == null || existingLead.IsDeleted)
+        {
+            return Error.NotFound("NotFound", "Lead was not found.");
+        }
+
+        var callerTeamIds = Array.Empty<Guid>();
+        var canView = await _visibilityPolicy.CanViewRecordAsync(
+            existingLead,
+            tenantId,
+            callerUserId,
+            callerTeamIds,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Lead,
+            ct);
+
+        if (!canView)
+        {
+            // Never leak existence of records caller cannot view
+            return Error.NotFound("NotFound", "Lead was not found.");
+        }
+
+        await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
+
+        var replayRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        return CrmLeadDtoMapper.MapToDto(existingLead, replayRestrictedFields, _idEncryption, isReplay: true);
     }
 
     private static string ComputePayloadHash(CreateLeadCommand request)

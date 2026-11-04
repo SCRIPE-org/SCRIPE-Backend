@@ -29,17 +29,14 @@ namespace API.Controllers.CRM;
 public class AccountsController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AccountsController"/> class.
     /// </summary>
     /// <param name="mediator">AstraFlow mediator sender.</param>
-    /// <param name="idEncryption">Identifier encryption and obfuscation service.</param>
-    public AccountsController(ISender mediator, IIdEncryptionService idEncryption)
+    public AccountsController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -62,6 +59,22 @@ public class AccountsController : ControllerBase
     }
 
     /// <summary>
+    /// Searches or lists candidate Organization or Person records from the platform directory for CRM dropdowns.
+    /// </summary>
+    [HttpGet("parties")]
+    [PermissionRequired("crm.accounts.read")]
+    public async Task<IActionResult> LookupCandidateParties(
+        [FromQuery] string? search = null,
+        [FromQuery] string? partyKind = null,
+        CancellationToken ct = default)
+    {
+        var query = new LookupCandidatePartiesQuery(Search: search, PartyKind: partyKind);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Gets a 360 overview of an account by ID including linked contacts and active opportunities.
     /// </summary>
     [HttpGet("{id}")]
@@ -75,7 +88,7 @@ public class AccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new commercial account projection linked to an organization party.
+    /// Creates a new commercial account projection linked to an organization party (or creates the organization inline).
     /// </summary>
     [HttpPost]
     [PermissionRequired("crm.accounts.create")]
@@ -84,29 +97,26 @@ public class AccountsController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
-        }
-
         var command = new CreateAccountCommand(
             PartyId: request.PartyId,
             CommercialTierCode: request.CommercialTierCode,
             PreferredCurrencyCode: request.PreferredCurrencyCode ?? "SAR",
             CommercialNotes: request.CommercialNotes,
             OwnerUserId: request.OwnerUserId,
-            OwnerTeamId: request.OwnerTeamId
+            OwnerTeamId: request.OwnerTeamId,
+            OrganizationNameEn: request.OrganizationNameEn,
+            OrganizationNameAr: request.OrganizationNameAr,
+            Email: request.Email,
+            Phone: request.Phone,
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetAccountById), new { id = result.Value.Id }, result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            dto => dto.IsReplay,
+            nameof(GetAccountById),
+            dto => new { id = dto.Id });
     }
 
     /// <summary>
@@ -137,19 +147,17 @@ public class AccountsController : ControllerBase
 /// <summary>
 /// Request payload for creating a new commercial account projection.
 /// </summary>
-/// <param name="PartyId">Encrypted or raw PartyKernel organization identifier.</param>
-/// <param name="CommercialTierCode">Commercial tier classification (default: Standard).</param>
-/// <param name="PreferredCurrencyCode">ISO-4217 currency code (default: SAR).</param>
-/// <param name="CommercialNotes">Optional commercial notes or account background.</param>
-/// <param name="OwnerUserId">Optional assigned owner user ID.</param>
-/// <param name="OwnerTeamId">Optional assigned team ID under D4/B.</param>
 public sealed record CreateAccountRequestDto(
-    string PartyId,
+    string? PartyId = null,
     string? CommercialTierCode = "Standard",
     string? PreferredCurrencyCode = "SAR",
     string? CommercialNotes = null,
     string? OwnerUserId = null,
-    string? OwnerTeamId = null
+    string? OwnerTeamId = null,
+    string? OrganizationNameEn = null,
+    string? OrganizationNameAr = null,
+    string? Email = null,
+    string? Phone = null
 );
 
 /// <summary>

@@ -1002,4 +1002,171 @@ public class OpportunityLifecycleTests
         command.Should().BeAssignableTo<IHasRestrictableFields>();
         command.RestrictableResource.Should().Be("crm.opportunities");
     }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WhenCurrentStageHasRequiredExitFieldsAndMissing_ShouldFailValidation()
+    {
+        var oppId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        discoveryStage.RequiredExitFieldsJson = "[\"estimatedAmount\",\"targetCloseDate\"]";
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Deal Missing Exit Fields",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            EstimatedAmount = 0m,
+            TargetCloseDate = null
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.qualification",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
+        result.Error.Message.Should().Contain("Estimated Deal Amount");
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WhenCurrentStageHasRequiredExitFieldsAndSuppliedInCommand_ShouldUpdateAndSucceed()
+    {
+        var oppId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        discoveryStage.RequiredExitFieldsJson = "[\"estimatedAmount\",\"targetCloseDate\"]";
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Deal Supplying Exit Fields Inline",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            EstimatedAmount = 0m,
+            TargetCloseDate = null
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var closeDate = DateTime.UtcNow.AddDays(30);
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.qualification",
+            IdempotencyKey: Guid.NewGuid().ToString(),
+            EstimatedAmount: 185000m,
+            TargetCloseDate: closeDate
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        opp.EstimatedAmount.Should().Be(185000m);
+        opp.TargetCloseDate.Should().NotBeNull();
+        opp.StageKey.Should().Be("default.qualification");
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WhenSolutionFitAndContactRoleRequired_ShouldPersistFieldsAndLogActivity()
+    {
+        var oppId = Guid.NewGuid();
+        var qualStage = _stages[1];
+        qualStage.RequiredExitFieldsJson = "[\"primaryContactRole\",\"solutionFitConfirmed\"]";
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Enterprise Stadium Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = qualStage.Id,
+            StageKey = qualStage.StageKey,
+            StageLabelEnSnapshot = qualStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            EstimatedAmount = 250000m
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var activityRepository = Substitute.For<ICrmSalesActivityRepository>();
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            activityRepository);
+
+        var missingCmd = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.solution_fit",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var failResult = await handler.Handle(missingCmd, CancellationToken.None);
+        failResult.IsSuccess.Should().BeFalse();
+        failResult.Error.Code.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
+
+        var validCmd = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.solution_fit",
+            IdempotencyKey: Guid.NewGuid().ToString(),
+            PrimaryContactRole: "Decision Maker",
+            SolutionFitConfirmed: true,
+            StageTransitionNote: "Confirmed technical architecture with VP of Operations"
+        );
+
+        var okResult = await handler.Handle(validCmd, CancellationToken.None);
+        okResult.IsSuccess.Should().BeTrue();
+        okResult.Value.PrimaryContactRole.Should().Be("Decision Maker");
+        okResult.Value.SolutionFitConfirmed.Should().BeTrue();
+        opp.ExitChecklistJson.Should().Contain("Decision Maker");
+        await activityRepository.Received(1).AddAsync(
+            Arg.Is<CrmSalesActivity>(a =>
+                a.OpportunityId == oppId &&
+                a.ActivityKind == SalesActivityKind.StageMoved &&
+                a.BodyText != null &&
+                a.BodyText.Contains("Confirmed technical architecture")),
+            Arg.Any<CancellationToken>());
+    }
 }

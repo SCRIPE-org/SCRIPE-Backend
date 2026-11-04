@@ -30,12 +30,10 @@ namespace API.Controllers.CRM;
 public class ActivitiesController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public ActivitiesController(ISender mediator, IIdEncryptionService idEncryption)
+    public ActivitiesController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -78,16 +76,6 @@ public class ActivitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
-        }
-
         var command = new CreateSalesActivityCommand(
             ActivityKind: request.ActivityKind,
             Summary: request.Summary,
@@ -96,13 +84,12 @@ public class ActivitiesController : ControllerBase
             AccountId: request.AccountId,
             OpportunityId: request.OpportunityId,
             ContainsPii: request.ContainsPii,
-            OccurredAtUtc: request.OccurredAtUtc
+            OccurredAtUtc: request.OccurredAtUtc,
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentCreatedResult(result, dto => dto.IsReplay);
     }
 
     /// <summary>
@@ -116,27 +103,16 @@ public class ActivitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        }
-
-        if (string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
-        }
-
         var command = new CreateActivityFollowUpCommand(
             ActivityId: id,
             Title: request.Title,
             Description: request.Description,
             AssigneeUserId: request.AssigneeUserId,
-            DueAtUtc: request.DueAtUtc
+            DueAtUtc: request.DueAtUtc,
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentCreatedResult(result, dto => dto.IsReplay);
     }
 }

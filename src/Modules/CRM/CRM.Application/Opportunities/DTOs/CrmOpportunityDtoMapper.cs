@@ -88,7 +88,9 @@ public static class CrmOpportunityDtoMapper
             CreatedAt: opportunity.CreatedAt,
             RowVersion: rowVersionBase64,
             MaskedFieldKeys: maskedFieldKeys,
-            IsReplay: isReplay
+            IsReplay: isReplay,
+            PrimaryContactRole: opportunity.PrimaryContactRole,
+            SolutionFitConfirmed: opportunity.SolutionFitConfirmed
         );
     }
 

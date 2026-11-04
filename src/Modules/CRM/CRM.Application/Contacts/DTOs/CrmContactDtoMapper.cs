@@ -13,7 +13,8 @@ public static class CrmContactDtoMapper
         CrmPartyMaskedSummaryDto? personSummary = null,
         CrmPartyMaskedSummaryDto? accountSummary = null,
         string? email = null,
-        string? phone = null)
+        string? phone = null,
+        bool isReplay = false)
     {
         return new CrmContactDto(
             Id: idEncryption.Encrypt(contact.Id),
@@ -32,7 +33,8 @@ public static class CrmContactDtoMapper
             Phone: phone,
             RowVersion: contact.RowVersion != null ? Convert.ToBase64String(contact.RowVersion) : string.Empty,
             CreatedAt: contact.CreatedAt,
-            ModifiedAt: contact.ModifiedAt
+            ModifiedAt: contact.ModifiedAt,
+            IsReplay: isReplay
         );
     }
 }

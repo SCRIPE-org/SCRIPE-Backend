@@ -40,5 +40,7 @@ public sealed record CrmOpportunityDto(
     DateTime CreatedAt,
     string RowVersion,
     IReadOnlyList<string> MaskedFieldKeys,
-    bool IsReplay = false
+    bool IsReplay = false,
+    string? PrimaryContactRole = null,
+    bool SolutionFitConfirmed = false
 );

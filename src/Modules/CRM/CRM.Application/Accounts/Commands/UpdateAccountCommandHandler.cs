@@ -50,11 +50,6 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
         }
 
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
-        if (!decryptedId.HasValue && Guid.TryParse(request.Id, out var parsedId))
-        {
-            decryptedId = parsedId;
-        }
-
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
             return Error.Validation("CRM_ACCOUNT_INVALID_ID", "A valid account identifier is required.");
@@ -106,10 +101,6 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
         if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
         {
             var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
-            if (!decOwner.HasValue && Guid.TryParse(request.OwnerUserId, out var pOwner))
-            {
-                decOwner = pOwner;
-            }
             if (decOwner.HasValue && decOwner.Value != Guid.Empty)
             {
                 account.OwnerUserId = decOwner.Value;
@@ -119,10 +110,6 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
         if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
         {
             var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
-            if (!decTeam.HasValue && Guid.TryParse(request.OwnerTeamId, out var pTeam))
-            {
-                decTeam = pTeam;
-            }
             if (decTeam.HasValue && decTeam.Value != Guid.Empty)
             {
                 account.OwnerTeamId = decTeam.Value;

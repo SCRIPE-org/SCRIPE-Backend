@@ -55,11 +55,6 @@ public sealed class GetAccountByIdQueryHandler : IRequestHandler<GetAccountByIdQ
         }
 
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
-        if (!decryptedId.HasValue && Guid.TryParse(request.Id, out var parsedId))
-        {
-            decryptedId = parsedId;
-        }
-
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
             return Error.Validation("CRM_ACCOUNT_INVALID_ID", "The provided account identifier is invalid.");

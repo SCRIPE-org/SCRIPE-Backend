@@ -35,7 +35,7 @@ public sealed class CRMMenuProviderTests
     }
 
     [Fact]
-    public void GetMenuItems_ShouldContainCrmGroupWithSixChildren()
+    public void GetMenuItems_ShouldContainCrmGroupWithSevenChildren()
     {
         var groups = _sut.GetMenuItems();
 
@@ -43,7 +43,7 @@ public sealed class CRMMenuProviderTests
         var group = groups.Single();
         group.Slug.Should().Be("crm-group");
         group.NameEn.Should().Be("CRM Operations");
-        group.Children.Should().HaveCount(6);
+        group.Children.Should().HaveCount(7);
     }
 
     [Fact]
@@ -82,6 +82,10 @@ public sealed class CRMMenuProviderTests
         var activities = items.Single(i => i.Slug == "crm-activities");
         activities.Route.Should().Be("/crm/activities");
         activities.Resource.Should().Be("crm.activities.read");
+
+        var pipelines = items.Single(i => i.Slug == "crm-pipelines");
+        pipelines.Route.Should().Be("/crm/pipelines");
+        pipelines.Resource.Should().Be("crm.pipelines.read");
     }
 
     [Fact]

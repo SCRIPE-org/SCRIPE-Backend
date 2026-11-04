@@ -22,7 +22,8 @@ public sealed record SalesActivityDto(
     string? ActorUserId,
     string ActorDisplaySnapshot,
     DateTime OccurredAtUtc,
-    IReadOnlyList<string> MaskedFieldKeys
+    IReadOnlyList<string> MaskedFieldKeys,
+    bool IsReplay = false
 );
 
 public sealed record CreateSalesActivityRequestDto(
@@ -46,5 +47,6 @@ public sealed record CreateActivityFollowUpRequestDto(
 public sealed record FollowUpCreatedResponseDto(
     string WorkItemRefId,
     string WorkItemStatus,
-    SalesActivityDto FollowUpActivity
+    SalesActivityDto FollowUpActivity,
+    bool IsReplay = false
 );

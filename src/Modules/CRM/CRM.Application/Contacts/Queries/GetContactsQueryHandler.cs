@@ -51,12 +51,7 @@ public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, 
         Guid? primaryAccountId = null;
         if (!string.IsNullOrWhiteSpace(request.AccountId))
         {
-            var decAcc = _idEncryption.TryDecrypt(request.AccountId);
-            if (!decAcc.HasValue && Guid.TryParse(request.AccountId, out var pAcc))
-            {
-                decAcc = pAcc;
-            }
-            primaryAccountId = decAcc;
+            primaryAccountId = _idEncryption.TryDecrypt(request.AccountId);
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
