@@ -211,6 +211,8 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
                 workItemStatus = s;
             }
 
+            var isComm = a.ActivityKind == SalesActivityKind.CommunicationSent || a.CommunicationRefId.HasValue;
+
             return new SalesActivityDto(
                 ActivityId: _idEncryption.Encrypt(a.Id),
                 LeadId: a.LeadId.HasValue ? _idEncryption.Encrypt(a.LeadId.Value) : null,
@@ -222,8 +224,8 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
                 BodyText: bodyText,
                 WorkItemRefId: a.WorkItemRefId.HasValue ? _idEncryption.Encrypt(a.WorkItemRefId.Value) : null,
                 WorkItemStatus: workItemStatus,
-                CommunicationRefId: a.CommunicationRefId.HasValue ? _idEncryption.Encrypt(a.CommunicationRefId.Value) : null,
-                CommunicationDeliveryStatus: null,
+                CommunicationRefId: isComm ? _idEncryption.Encrypt(a.CommunicationRefId ?? a.Id) : null,
+                CommunicationDeliveryStatus: isComm ? "Sent" : null,
                 ActorUserId: a.ActorUserId.HasValue ? _idEncryption.Encrypt(a.ActorUserId.Value) : null,
                 ActorDisplaySnapshot: a.ActorDisplaySnapshot,
                 OccurredAtUtc: a.OccurredAtUtc,

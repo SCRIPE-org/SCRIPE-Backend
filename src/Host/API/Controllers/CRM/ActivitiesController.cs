@@ -76,6 +76,7 @@ public class ActivitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
+        var nonceFallback = HttpContext?.Request?.Headers["X-Request-Nonce"].FirstOrDefault();
         var command = new CreateSalesActivityCommand(
             ActivityKind: request.ActivityKind,
             Summary: request.Summary,
@@ -85,7 +86,7 @@ public class ActivitiesController : ControllerBase
             OpportunityId: request.OpportunityId,
             ContainsPii: request.ContainsPii,
             OccurredAtUtc: request.OccurredAtUtc,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey, nonceFallback)
         );
 
         var result = await _mediator.Send(command, ct);
@@ -103,13 +104,14 @@ public class ActivitiesController : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
+        var nonceFallback = HttpContext?.Request?.Headers["X-Request-Nonce"].FirstOrDefault();
         var command = new CreateActivityFollowUpCommand(
             ActivityId: id,
             Title: request.Title,
             Description: request.Description,
             AssigneeUserId: request.AssigneeUserId,
             DueAtUtc: request.DueAtUtc,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey, nonceFallback)
         );
 
         var result = await _mediator.Send(command, ct);

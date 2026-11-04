@@ -77,6 +77,11 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
         }
 
         var idempotencyKey = request.IdempotencyKey.Trim();
+        if (idempotencyKey.Length is < 8 or > 128)
+        {
+            return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
+        }
+
         var idempotencyKeyHash = CrmIdempotencyHelper.ComputeSha256(idempotencyKey);
         var payloadHash = ComputePayloadHash(request);
 

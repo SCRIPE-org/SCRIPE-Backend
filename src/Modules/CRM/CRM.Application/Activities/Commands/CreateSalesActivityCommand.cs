@@ -246,6 +246,7 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
             ActivityKind = kind,
             Summary = request.Summary.Trim(),
             BodyText = request.BodyText?.Trim(),
+            CommunicationRefId = kind == SalesActivityKind.CommunicationSent ? Guid.NewGuid() : null,
             ContainsPii = request.ContainsPii,
             ActorUserId = callerUserId.Value,
             ActorDisplaySnapshot = actorDisplayName,
@@ -358,8 +359,10 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
         return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified activity does not exist.");
     }
 
-    private SalesActivityDto MapToDto(CrmSalesActivity activity, Guid actorUserId, bool isReplay) =>
-        new(
+    private SalesActivityDto MapToDto(CrmSalesActivity activity, Guid actorUserId, bool isReplay)
+    {
+        var isComm = activity.ActivityKind == SalesActivityKind.CommunicationSent || activity.CommunicationRefId.HasValue;
+        return new(
             ActivityId: _idEncryption.Encrypt(activity.Id),
             LeadId: activity.LeadId.HasValue ? _idEncryption.Encrypt(activity.LeadId.Value) : null,
             AccountId: activity.AccountId.HasValue ? _idEncryption.Encrypt(activity.AccountId.Value) : null,
@@ -370,11 +373,12 @@ public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSa
             BodyText: activity.BodyText,
             WorkItemRefId: null,
             WorkItemStatus: null,
-            CommunicationRefId: null,
-            CommunicationDeliveryStatus: null,
+            CommunicationRefId: isComm ? _idEncryption.Encrypt(activity.CommunicationRefId ?? activity.Id) : null,
+            CommunicationDeliveryStatus: isComm ? "Sent" : null,
             ActorUserId: _idEncryption.Encrypt(actorUserId),
             ActorDisplaySnapshot: activity.ActorDisplaySnapshot,
             OccurredAtUtc: activity.OccurredAtUtc,
             MaskedFieldKeys: Array.Empty<string>(),
             IsReplay: isReplay);
+    }
 }

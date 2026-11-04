@@ -113,6 +113,15 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         SortOrder: 7,
                         Resource: "crm.pipelines.read"
                     ),
+                    new(
+                        Slug: "crm-reports",
+                        NameEn: "Reports",
+                        NameAr: "التقارير والتحليلات",
+                        Route: "/crm/reports",
+                        Icon: "BarChart3",
+                        SortOrder: 8,
+                        Resource: "crm.reports.read"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
