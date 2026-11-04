@@ -101,6 +101,15 @@ public static class AcademyUatEnvironmentProvisioner
 
     public static async Task ProvisionAsync(IServiceProvider serviceProvider, CancellationToken ct = default, bool force = false)
     {
+        var env = serviceProvider.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>();
+        if (env != null &&
+            !env.IsDevelopment() &&
+            !env.EnvironmentName.Equals("Testing", StringComparison.OrdinalIgnoreCase) &&
+            !env.EnvironmentName.Equals("UAT", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Academy UAT provisioning is prohibited in environment '{env.EnvironmentName}'.");
+        }
+
         var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AcademyUatProvisioner");
 
         if (!force)
@@ -400,13 +409,7 @@ public static class AcademyUatEnvironmentProvisioner
             await context.Admins.AddAsync(superAdmin, ct);
             await context.SaveChangesAsync(ct);
         }
-        else
-        {
-            superAdmin.PasswordHash = passwordHash;
-            superAdmin.IsActive = true;
-            superAdmin.IsAccountActivated = true;
-            await context.SaveChangesAsync(ct);
-        }
+        // If superAdmin already exists, NEVER overwrite its password, active status, or account state.
 
         // Ensure SYSTEM_SUPER_ADMIN role on superadmin
         var sysSuperRole = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", ct);

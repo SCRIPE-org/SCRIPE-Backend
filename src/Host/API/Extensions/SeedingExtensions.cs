@@ -1,6 +1,10 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace API.Extensions;
 
@@ -16,6 +20,41 @@ public static class SeedingExtensions
     /// </summary>
     public static async Task<bool> ExecuteCliSeedModeAsync(this WebApplication app, string[] args)
     {
+        var isUatSeedMode = Array.Exists(
+            args,
+            arg => string.Equals(arg, "--seed-uat-academy", StringComparison.OrdinalIgnoreCase)
+        );
+
+        if (isUatSeedMode)
+        {
+            if (!app.Environment.IsDevelopment() &&
+                !app.Environment.EnvironmentName.Equals("Testing", StringComparison.OrdinalIgnoreCase) &&
+                !app.Environment.EnvironmentName.Equals("UAT", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.Error.WriteLine($"[FATAL] Academy UAT provisioning is prohibited in environment '{app.Environment.EnvironmentName}'.");
+                Environment.Exit(1);
+                return true;
+            }
+
+            try
+            {
+                using (var scope = app.Services.CreateScope())
+                {
+                    await API.Seeding.AcademyUatEnvironmentProvisioner.ProvisionAsync(scope.ServiceProvider, CancellationToken.None, force: true);
+                }
+
+                Console.WriteLine("[INFO] Academy UAT provisioning completed successfully via CLI.");
+                Environment.Exit(0);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[FATAL] Academy UAT provisioning failed: {ex.Message}");
+                Environment.Exit(1);
+                throw;
+            }
+        }
+
         var isCliSeedMode = Array.Exists(
             args,
             arg => arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)

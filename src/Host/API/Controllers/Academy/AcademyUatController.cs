@@ -7,6 +7,8 @@ using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using API.Seeding;
 using Academy.Infrastructure.Persistence;
@@ -19,27 +21,40 @@ namespace API.Controllers;
 
 /// <summary>
 /// Dedicated non-production controller to verify and manage the SCRIPE Academy UAT environment.
+/// Fail-closed: Only accessible in Development, Testing, or UAT environments to SYSTEM_SUPER_ADMIN.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/academy/admin/uat")]
 [BelongsToModule("Academy")]
+[Authorize(Roles = "SYSTEM_SUPER_ADMIN")]
 public sealed class AcademyUatController : ControllerBase
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly IHostEnvironment _environment;
 
-    public AcademyUatController(IServiceProvider serviceProvider)
+    public AcademyUatController(IServiceProvider serviceProvider, IHostEnvironment environment)
     {
         _serviceProvider = serviceProvider;
+        _environment = environment;
     }
+
+    private bool IsNonProdEnvironment() =>
+        _environment.IsDevelopment() ||
+        _environment.EnvironmentName.Equals("Testing", StringComparison.OrdinalIgnoreCase) ||
+        _environment.EnvironmentName.Equals("UAT", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Returns the live provisioning status and verification diagnostics of the UAT environment.
     /// </summary>
     [HttpGet("status")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetStatus(CancellationToken ct)
     {
+        if (!IsNonProdEnvironment())
+        {
+            return NotFound();
+        }
+
         using var scope = _serviceProvider.CreateScope();
         var idCtx = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         var orgCtx = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
@@ -115,9 +130,13 @@ public sealed class AcademyUatController : ControllerBase
     /// Diagnostics for UAT permissions and personas.
     /// </summary>
     [HttpGet("diagnostics")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetDiagnostics(CancellationToken ct)
     {
+        if (!IsNonProdEnvironment())
+        {
+            return NotFound();
+        }
+
         using var scope = _serviceProvider.CreateScope();
         var idCtx = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         var cache = scope.ServiceProvider.GetRequiredService<Core.Application.Abstractions.IAdminPermissionCache>();
@@ -156,9 +175,13 @@ public sealed class AcademyUatController : ControllerBase
     /// Explicitly triggers or refreshes the UAT environment fixtures.
     /// </summary>
     [HttpPost("provision")]
-    [AllowAnonymous]
     public async Task<IActionResult> Provision(CancellationToken ct)
     {
+        if (!IsNonProdEnvironment())
+        {
+            return NotFound();
+        }
+
         await AcademyUatEnvironmentProvisioner.ProvisionAsync(_serviceProvider, ct);
         return Ok(new { Message = "UAT Environment provisioned successfully." });
     }
