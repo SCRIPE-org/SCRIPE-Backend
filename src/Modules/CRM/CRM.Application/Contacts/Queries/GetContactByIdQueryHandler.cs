@@ -151,7 +151,7 @@ public sealed class GetContactByIdQueryHandler : IRequestHandler<GetContactByIdQ
             CommercialNotes: contact.CommercialNotes,
             Email: email,
             Phone: phone,
-            RowVersion: contact.RowVersion,
+            RowVersion: contact.RowVersion != null ? Convert.ToBase64String(contact.RowVersion) : string.Empty,
             CreatedAt: contact.CreatedAt,
             ModifiedAt: contact.ModifiedAt,
             Opportunities: oppsList

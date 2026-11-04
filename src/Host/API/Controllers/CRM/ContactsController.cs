@@ -76,8 +76,19 @@ public class ContactsController : ControllerBase
     [PermissionRequired("crm.contacts.create")]
     public async Task<IActionResult> CreateContact(
         [FromBody] CreateContactRequestDto request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
+        }
+
         var command = new CreateContactCommand(
             PersonPartyId: request.PersonPartyId,
             PrimaryAccountId: request.PrimaryAccountId,
@@ -92,31 +103,6 @@ public class ContactsController : ControllerBase
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetContactById), new { id = result.Value.Id }, result.Value)
             : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Updates commercial contact details (primary account, title, department, notes, owner).
-    /// </summary>
-    [HttpPut("{id}")]
-    [PermissionRequired("crm.contacts.update")]
-    public async Task<IActionResult> UpdateContact(
-        string id,
-        [FromBody] UpdateContactRequestDto request,
-        CancellationToken ct = default)
-    {
-        var command = new UpdateContactCommand(
-            Id: id,
-            PrimaryAccountId: request.PrimaryAccountId,
-            JobTitleSnapshot: request.JobTitleSnapshot,
-            DepartmentName: request.DepartmentName,
-            CommercialNotes: request.CommercialNotes,
-            OwnerUserId: request.OwnerUserId,
-            OwnerTeamId: request.OwnerTeamId,
-            RowVersion: request.RowVersion
-        );
-
-        var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
 
@@ -137,5 +123,5 @@ public sealed record UpdateContactRequestDto(
     string? CommercialNotes = null,
     string? OwnerUserId = null,
     string? OwnerTeamId = null,
-    byte[]? RowVersion = null
+    string? ExpectedRowVersion = null
 );

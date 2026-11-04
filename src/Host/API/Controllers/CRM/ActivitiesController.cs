@@ -75,8 +75,19 @@ public class ActivitiesController : ControllerBase
     [PermissionRequired("crm.activities.create")]
     public async Task<IActionResult> CreateActivity(
         [FromBody] CreateSalesActivityRequestDto request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
+        }
+
         var command = new CreateSalesActivityCommand(
             ActivityKind: request.ActivityKind,
             Summary: request.Summary,
@@ -102,8 +113,19 @@ public class ActivitiesController : ControllerBase
     public async Task<IActionResult> CreateFollowUp(
         string id,
         [FromBody] CreateActivityFollowUpRequestDto request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
+        }
+
         var command = new CreateActivityFollowUpCommand(
             ActivityId: id,
             Title: request.Title,

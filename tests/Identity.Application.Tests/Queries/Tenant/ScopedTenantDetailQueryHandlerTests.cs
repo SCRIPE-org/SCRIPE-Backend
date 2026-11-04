@@ -7,8 +7,9 @@ using Identity.Application.Queries.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
-
 namespace Identity.Application.Tests.Queries.Tenant;
+
+using Tenant = Identity.Domain.Entities.Tenant;
 
 public sealed class ScopedTenantDetailQueryHandlerTests
 {

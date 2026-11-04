@@ -81,8 +81,19 @@ public class AccountsController : ControllerBase
     [PermissionRequired("crm.accounts.create")]
     public async Task<IActionResult> CreateAccount(
         [FromBody] CreateAccountRequestDto request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
+        }
+
         var command = new CreateAccountCommand(
             PartyId: request.PartyId,
             CommercialTierCode: request.CommercialTierCode,
@@ -115,7 +126,7 @@ public class AccountsController : ControllerBase
             CommercialNotes: request.CommercialNotes,
             OwnerUserId: request.OwnerUserId,
             OwnerTeamId: request.OwnerTeamId,
-            RowVersion: request.RowVersion
+            ExpectedRowVersion: request.ExpectedRowVersion
         );
 
         var result = await _mediator.Send(command, ct);
@@ -149,12 +160,12 @@ public sealed record CreateAccountRequestDto(
 /// <param name="CommercialNotes">Updated commercial notes.</param>
 /// <param name="OwnerUserId">Updated assigned owner user ID.</param>
 /// <param name="OwnerTeamId">Updated assigned team ID under D4/B.</param>
-/// <param name="RowVersion">Base64 concurrency token to prevent lost updates.</param>
+/// <param name="ExpectedRowVersion">Base64 concurrency token to prevent lost updates.</param>
 public sealed record UpdateAccountRequestDto(
     string? CommercialTierCode = null,
     string? PreferredCurrencyCode = null,
     string? CommercialNotes = null,
     string? OwnerUserId = null,
     string? OwnerTeamId = null,
-    byte[]? RowVersion = null
+    string? ExpectedRowVersion = null
 );

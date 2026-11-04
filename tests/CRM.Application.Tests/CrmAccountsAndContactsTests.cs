@@ -3,14 +3,18 @@ using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
+using AstraFlow.Mediator;
 using CRM.Application.Abstractions;
 using CRM.Application.Accounts.Commands;
 using CRM.Application.Accounts.DTOs;
 using CRM.Application.Accounts.Queries;
+using CRM.Application.Activities.Commands;
+using CRM.Application.Activities.Queries;
 using CRM.Application.Authorization;
 using CRM.Application.Contacts.Commands;
 using CRM.Application.Contacts.DTOs;
 using CRM.Application.Contacts.Queries;
+using CRM.Application.Leads.Commands;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -179,7 +183,7 @@ public class CrmAccountsAndContactsTests
             CommercialTierCode: "Enterprise",
             PreferredCurrencyCode: "USD",
             CommercialNotes: "Upgraded tier",
-            RowVersion: new byte[] { 1, 2, 3 }
+            ExpectedRowVersion: Convert.ToBase64String(new byte[] { 1, 2, 3 })
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -214,7 +218,7 @@ public class CrmAccountsAndContactsTests
         var command = new UpdateAccountCommand(
             Id: accountId.ToString(),
             CommercialTierCode: "Enterprise",
-            RowVersion: new byte[] { 9, 9, 9 }
+            ExpectedRowVersion: Convert.ToBase64String(new byte[] { 9, 9, 9 })
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -389,7 +393,7 @@ public class CrmAccountsAndContactsTests
             Id: contactId.ToString(),
             JobTitleSnapshot: "Senior Director",
             DepartmentName: "Executive",
-            RowVersion: new byte[] { 4, 5, 6 }
+            ExpectedRowVersion: Convert.ToBase64String(new byte[] { 4, 5, 6 })
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -459,5 +463,95 @@ public class CrmAccountsAndContactsTests
 
         var result = validator.TestValidate(command);
         result.ShouldHaveValidationErrorFor(x => x.PersonPartyId);
+    }
+
+    [Fact]
+    public async Task UpdateContact_ConcurrencyConflict_ReturnsConflict()
+    {
+        var contactId = Guid.NewGuid();
+        var existing = new CrmContactPartyRef
+        {
+            Id = contactId,
+            TenantId = _tenantId,
+            RowVersion = new byte[] { 4, 5, 6 }
+        };
+
+        _contactRepository.GetByIdWithTrackingAsync(contactId, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var handler = new UpdateContactCommandHandler(
+            _contactRepository, _accountRepository, _unitOfWork, _visibilityPolicy, _currentUser, _idEncryption, _partyReadService);
+
+        // Client presents stale token { 9, 9, 9 }
+        var command = new UpdateContactCommand(
+            Id: contactId.ToString(),
+            JobTitleSnapshot: "Senior Director",
+            ExpectedRowVersion: Convert.ToBase64String(new byte[] { 9, 9, 9 })
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_CONCURRENCY_CONFLICT");
+    }
+
+    [Fact]
+    public void AccountCommands_ShouldImplement_ICommand_And_IRequireFeature()
+    {
+        var createCommand = new CreateAccountCommand("party-1");
+        createCommand.Should().BeAssignableTo<ICommand<CrmAccountDto>>();
+        createCommand.Should().BeAssignableTo<IRequireFeature>();
+        createCommand.RequiredFeatureName.Should().Be("CRM.Enabled");
+
+        var updateCommand = new UpdateAccountCommand("acc-1");
+        updateCommand.Should().BeAssignableTo<ICommand<CrmAccountDto>>();
+        updateCommand.Should().BeAssignableTo<IRequireFeature>();
+        updateCommand.RequiredFeatureName.Should().Be("CRM.Enabled");
+    }
+
+    [Fact]
+    public void ContactCommands_ShouldImplement_ICommand_And_IRequireFeature()
+    {
+        var createCommand = new CreateContactCommand("party-2");
+        createCommand.Should().BeAssignableTo<ICommand<CrmContactDto>>();
+        createCommand.Should().BeAssignableTo<IRequireFeature>();
+        createCommand.RequiredFeatureName.Should().Be("CRM.Enabled");
+
+        var updateCommand = new UpdateContactCommand("contact-1");
+        updateCommand.Should().BeAssignableTo<ICommand<CrmContactDto>>();
+        updateCommand.Should().BeAssignableTo<IRequireFeature>();
+        updateCommand.RequiredFeatureName.Should().Be("CRM.Enabled");
+    }
+
+    [Fact]
+    public void AssignLeadOwnerCommand_ShouldImplement_IHasRestrictableFields()
+    {
+        var command = new AssignLeadOwnerCommand("lead-1", "user-1");
+        command.Should().BeAssignableTo<IHasRestrictableFields>();
+        command.RestrictableResource.Should().Be("crm.leads");
+    }
+
+    [Fact]
+    public void SalesActivities_CommandsAndQueries_ShouldRequireActivitiesFeature()
+    {
+        var query = new GetSalesActivitiesQuery();
+        query.Should().BeAssignableTo<IRequireFeature>();
+        query.RequiredFeatureName.Should().Be("CRM.Activities.Enabled");
+
+        var createCmd = new CreateSalesActivityCommand(
+            ActivityKind: "Note",
+            Summary: "Follow-up notes"
+        );
+        createCmd.Should().BeAssignableTo<IRequireFeature>();
+        createCmd.RequiredFeatureName.Should().Be("CRM.Activities.Enabled");
+
+        var followUpCmd = new CreateActivityFollowUpCommand(
+            ActivityId: "act-1",
+            Title: "Follow-up",
+            Description: null,
+            AssigneeUserId: "user-1",
+            DueAtUtc: DateTime.UtcNow.AddDays(2)
+        );
+        followUpCmd.Should().BeAssignableTo<IRequireFeature>();
+        followUpCmd.RequiredFeatureName.Should().Be("CRM.Activities.Enabled");
     }
 }

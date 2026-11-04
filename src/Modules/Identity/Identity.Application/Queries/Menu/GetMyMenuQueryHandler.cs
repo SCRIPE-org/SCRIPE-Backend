@@ -492,7 +492,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         if (isSuperAdmin)
             return new ActionsDto(true, true, true, true);
 
-        var baseResource = GetBaseResource(resource);
+        var baseResource = MenuPermissionEvaluator.GetBaseResource(resource);
 
         return new ActionsDto(
             CanView: MenuPermissionEvaluator.HasResourceViewPermission(resource, permissions),
@@ -502,15 +502,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         );
     }
 
-    private static string? GetBaseResource(string resource)
-    {
-        var firstToken = resource.Split(['|', '&', '+'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(firstToken))
-            return null;
-
-        var dotIndex = firstToken.IndexOf('.');
-        return dotIndex > 0 ? firstToken.Substring(0, dotIndex) : firstToken;
-    }
+    private static string? GetBaseResource(string resource) =>
+        MenuPermissionEvaluator.GetBaseResource(resource);
 
     private List<MenuItemResponse> PruneEmptyParents(List<MenuItemResponse> items)
     {

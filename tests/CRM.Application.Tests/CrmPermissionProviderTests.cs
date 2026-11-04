@@ -15,7 +15,7 @@ public class CrmPermissionProviderTests
         var permissions = _provider.GetPermissions();
 
         // Assert
-        permissions.Should().HaveCount(32);
+        permissions.Should().HaveCount(33);
     }
 
     [Fact]
@@ -64,6 +64,9 @@ public class CrmPermissionProviderTests
         // Act
         var permissions = _provider.GetPermissions();
         var codes = permissions.Select(p => $"{p.Resource}.{p.Action}").ToHashSet();
+
+        // Overview operations
+        codes.Should().Contain("crm.overview.read");
 
         // Lead operations
         codes.Should().Contain("crm.leads.read");

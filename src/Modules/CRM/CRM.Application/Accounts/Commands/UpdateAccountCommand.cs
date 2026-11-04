@@ -12,8 +12,8 @@ public sealed record UpdateAccountCommand(
     string? CommercialNotes = null,
     string? OwnerUserId = null,
     string? OwnerTeamId = null,
-    byte[]? RowVersion = null
-) : IRequest<Result<CrmAccountDto>>, IRequireFeature
+    string? ExpectedRowVersion = null
+) : ICommand<CrmAccountDto>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";
 }

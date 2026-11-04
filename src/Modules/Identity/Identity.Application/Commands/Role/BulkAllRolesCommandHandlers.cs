@@ -61,7 +61,7 @@ public sealed class BulkDeleteAllRolesCommandHandler(
 
         var ids = new List<Guid>();
         var page = 1;
-        IReadOnlyList<Role> items;
+        IReadOnlyList<Identity.Domain.Entities.Role> items;
         do
         {
             (items, _) = await repository.GetPagedAsync(

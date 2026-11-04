@@ -30,7 +30,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
         ColorHue: 249,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.Both,
+        ContextScope: WorkspaceContextScope.TenantOnly,
         FeatureFlag: "CRM.Enabled",
         HomeRoute: "/crm"
     );
@@ -57,7 +57,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         Route: "/crm",
                         Icon: "LayoutDashboard",
                         SortOrder: 1,
-                        Resource: "crm.overview"
+                        Resource: "crm.overview.read"
                     ),
                     new(
                         Slug: "crm-leads",
@@ -66,7 +66,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         Route: "/crm/leads",
                         Icon: "UserPlus",
                         SortOrder: 2,
-                        Resource: "crm.leads"
+                        Resource: "crm.leads.read"
                     ),
                     new(
                         Slug: "crm-opportunities",
@@ -75,7 +75,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         Route: "/crm/opportunities",
                         Icon: "Briefcase",
                         SortOrder: 3,
-                        Resource: "crm.opportunities"
+                        Resource: "crm.opportunities.read"
                     ),
                     new(
                         Slug: "crm-accounts",
@@ -84,7 +84,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         Route: "/crm/accounts",
                         Icon: "Building2",
                         SortOrder: 4,
-                        Resource: "crm.accounts"
+                        Resource: "crm.accounts.read"
                     ),
                     new(
                         Slug: "crm-contacts",
@@ -93,7 +93,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         Route: "/crm/contacts",
                         Icon: "Users",
                         SortOrder: 5,
-                        Resource: "crm.contacts"
+                        Resource: "crm.contacts.read"
                     ),
                     new(
                         Slug: "crm-activities",
@@ -102,7 +102,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         Route: "/crm/activities",
                         Icon: "Clock",
                         SortOrder: 6,
-                        Resource: "crm.activities"
+                        Resource: "crm.activities.read"
                     ),
                 }.AsReadOnly()
             ),

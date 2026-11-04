@@ -149,18 +149,18 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<IEmailQueue>(),
             currentUser,
             Substitute.For<ILocalizer>(),
-            Options.Create(new TenancySettings()),
+            Microsoft.Extensions.Options.Options.Create(new TenancySettings()),
             Substitute.For<ITenantUrlResolver>(),
             Substitute.For<IAuditService>(),
             Substitute.For<ILogger<CreateTenantCommandHandler>>());
 
         var result = await handler.Handle(
-            new CreateTenantCommand("Root", "ROOT", null, null, null, "admin@example.test", null, "edition", null, null),
+            new CreateTenantCommand("Root", "ROOT", null, null, null, "admin@example.test", null, "edition", null, null, null, null),
             CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await tenantRepository.DidNotReceive().CodeExistsAsync(
-            Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await tenantRepository.DidNotReceive().AddAsync(
+            Arg.Any<Identity.Domain.Entities.Tenant>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

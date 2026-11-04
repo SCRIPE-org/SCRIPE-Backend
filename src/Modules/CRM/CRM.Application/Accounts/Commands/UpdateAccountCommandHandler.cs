@@ -79,9 +79,10 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
         }
 
         // Concurrency token validation
-        if (request.RowVersion != null && account.RowVersion != null)
+        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && account.RowVersion != null)
         {
-            if (!request.RowVersion.SequenceEqual(account.RowVersion))
+            var currentBase64 = Convert.ToBase64String(account.RowVersion);
+            if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
             {
                 return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The account was modified by another operation. Please refresh and retry.");
             }

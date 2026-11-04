@@ -19,7 +19,10 @@ public sealed record CreateActivityFollowUpCommand(
     string? Description,
     string AssigneeUserId,
     DateTime? DueAtUtc = null
-) : IRequest<Result<FollowUpCreatedResponseDto>>;
+) : IRequest<Result<FollowUpCreatedResponseDto>>, IRequireFeature
+{
+    public string RequiredFeatureName => "CRM.Activities.Enabled";
+}
 
 public sealed class CreateActivityFollowUpCommandHandler : IRequestHandler<CreateActivityFollowUpCommand, Result<FollowUpCreatedResponseDto>>
 {

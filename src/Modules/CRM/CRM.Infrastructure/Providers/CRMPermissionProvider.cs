@@ -16,19 +16,31 @@ public sealed class CRMPermissionProvider : IModulePermissionProvider
     /// </summary>
     public string ModuleName => "CRM";
 
-    private static readonly string[] StandardCrmRoles = ["CRM_SALES_REP", "CRM_SALES_MANAGER", "CRM_SALES_OPS_ADMIN"];
-    private static readonly string[] ManagerAndAdminRoles = ["CRM_SALES_MANAGER", "CRM_SALES_OPS_ADMIN"];
+    private static readonly string[] StandardCrmRoles = ["CRM_SALES_REP", "CRM_SALES_MANAGER", "CRM_SALES_OPS_ADMIN", "CRM_MANAGER"];
+    private static readonly string[] ManagerAndAdminRoles = ["CRM_SALES_MANAGER", "CRM_SALES_OPS_ADMIN", "CRM_MANAGER"];
     private static readonly string[] AdminOnlyRole = ["CRM_SALES_OPS_ADMIN"];
     private static readonly string[] PlatformCommercialOpsRole = ["PLATFORM_COMMERCIAL_OPS"];
 
     /// <summary>
-    /// Returns the complete immutable list of 32 PBAC permission definitions for the CRM module.
+    /// Returns the complete immutable list of 33 PBAC permission definitions for the CRM module.
     /// </summary>
-    /// <returns>Collection of 32 permission definitions.</returns>
+    /// <returns>Collection of 33 permission definitions.</returns>
     public IReadOnlyList<PermissionDefinition> GetPermissions() =>
         new List<PermissionDefinition>
         {
-            // === 1..4: crm.leads (HTTP Route/Action) ===
+            // === 1: crm.overview (HTTP Route/Action) ===
+            new(
+                Resource: "crm.overview",
+                Action: "read",
+                NameEn: "Read Overview",
+                NameAr: "قراءة النظرة العامة",
+                DescriptionEn: "View CRM dashboard overview and key metrics",
+                DescriptionAr: "عرض لوحة النظرة العامة والمؤشرات الرئيسية لإدارة علاقات العملاء",
+                Category: "CRM Overview",
+                RequiredModule: "CRM",
+                DefaultRoles: StandardCrmRoles),
+
+            // === 2..5: crm.leads (HTTP Route/Action) ===
             new(
                 Resource: "crm.leads",
                 Action: "read",

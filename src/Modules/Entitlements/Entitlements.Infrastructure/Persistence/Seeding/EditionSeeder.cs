@@ -528,6 +528,13 @@ public static class EditionSeeder
         values["CatalogPricing.Enabled"] = "true";
         values["CatalogPricing.DynamicRules.Enabled"] = "false";
         values["CatalogPricing.TaxesDiscounts.Enabled"] = "false";
+        values["CRM.Enabled"] = "true";
+        values["CRM.MaxLeads"] = "-1";
+        values["CRM.MaxOpportunities"] = "-1";
+        values["CRM.Activities.Enabled"] = "true";
+        values["CRM.MaxPipelines"] = "1";
+        values["CRM.Pipelines.Custom"] = "false";
+        values["CRM.ManagerGrants.Enabled"] = "false";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -571,6 +578,13 @@ public static class EditionSeeder
         values["CatalogPricing.Enabled"] = "true";
         values["CatalogPricing.DynamicRules.Enabled"] = "true";
         values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+        values["CRM.Enabled"] = "true";
+        values["CRM.MaxLeads"] = "-1";
+        values["CRM.MaxOpportunities"] = "-1";
+        values["CRM.Activities.Enabled"] = "true";
+        values["CRM.MaxPipelines"] = "1";
+        values["CRM.Pipelines.Custom"] = "false";
+        values["CRM.ManagerGrants.Enabled"] = "false";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -614,6 +628,13 @@ public static class EditionSeeder
         values["CatalogPricing.Enabled"] = "true";
         values["CatalogPricing.DynamicRules.Enabled"] = "true";
         values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+        values["CRM.Enabled"] = "true";
+        values["CRM.MaxLeads"] = "-1";
+        values["CRM.MaxOpportunities"] = "-1";
+        values["CRM.Activities.Enabled"] = "true";
+        values["CRM.MaxPipelines"] = "-1";
+        values["CRM.Pipelines.Custom"] = "true";
+        values["CRM.ManagerGrants.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -657,6 +678,13 @@ public static class EditionSeeder
         values["CatalogPricing.Enabled"] = "true";
         values["CatalogPricing.DynamicRules.Enabled"] = "true";
         values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+        values["CRM.Enabled"] = "true";
+        values["CRM.MaxLeads"] = "-1";
+        values["CRM.MaxOpportunities"] = "-1";
+        values["CRM.Activities.Enabled"] = "true";
+        values["CRM.MaxPipelines"] = "-1";
+        values["CRM.Pipelines.Custom"] = "true";
+        values["CRM.ManagerGrants.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -907,6 +935,15 @@ public static class EditionSeeder
             ["Entitlements.Bundles.Enabled"] = "false",
             ["Entitlements.OnboardingEngine.Enabled"] = "false",
             ["Marketplace.Reviews"] = "false",
+
+            // ── CRM Operations (Free tier) ──
+            ["CRM.Enabled"] = "false",
+            ["CRM.Pipelines.Custom"] = "false",
+            ["CRM.ManagerGrants.Enabled"] = "false",
+            ["CRM.Activities.Enabled"] = "false",
+            ["CRM.MaxPipelines"] = "0",
+            ["CRM.MaxLeads"] = "0",
+            ["CRM.MaxOpportunities"] = "0",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -1145,6 +1182,15 @@ public static class EditionSeeder
             ["Entitlements.Bundles.Enabled"] = "false",
             ["Entitlements.OnboardingEngine.Enabled"] = "true",
             ["Marketplace.Reviews"] = "false",
+
+            // ── CRM Operations (Standard tier) ──
+            ["CRM.Enabled"] = "false",
+            ["CRM.Pipelines.Custom"] = "false",
+            ["CRM.ManagerGrants.Enabled"] = "false",
+            ["CRM.Activities.Enabled"] = "false",
+            ["CRM.MaxPipelines"] = "0",
+            ["CRM.MaxLeads"] = "0",
+            ["CRM.MaxOpportunities"] = "0",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -1602,6 +1648,15 @@ public static class EditionSeeder
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "false",
             ["Finance.Enabled"] = "false",
             ["Finance.OnlineGateways.Enabled"] = "false",
+
+            // ── CRM Operations (Free tier) ──
+            ["CRM.Enabled"] = "false",
+            ["CRM.Pipelines.Custom"] = "false",
+            ["CRM.ManagerGrants.Enabled"] = "false",
+            ["CRM.Activities.Enabled"] = "false",
+            ["CRM.MaxPipelines"] = "0",
+            ["CRM.MaxLeads"] = "0",
+            ["CRM.MaxOpportunities"] = "0",
         };
     }
 
@@ -1785,6 +1840,15 @@ public static class EditionSeeder
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "false",
             ["Finance.Enabled"] = "false",
             ["Finance.OnlineGateways.Enabled"] = "false",
+
+            // ── CRM Operations (Standard tier) ──
+            ["CRM.Enabled"] = "false",
+            ["CRM.Pipelines.Custom"] = "false",
+            ["CRM.ManagerGrants.Enabled"] = "false",
+            ["CRM.Activities.Enabled"] = "false",
+            ["CRM.MaxPipelines"] = "0",
+            ["CRM.MaxLeads"] = "0",
+            ["CRM.MaxOpportunities"] = "0",
         };
     }
 

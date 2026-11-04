@@ -40,6 +40,9 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         _passwordValidator
             .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
         _handler = new ResetAdminPasswordCommandHandler(
             _adminRepository,
             _idEncryption,

@@ -13,7 +13,8 @@ public sealed record AssignLeadOwnerCommand(
     string? OwnerTeamId = null,
     string? AssignmentReason = null,
     string ExpectedRowVersion = ""
-) : ICommand<CrmLeadDto>, IRequireFeature
+) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "CRM.Enabled";
+    public string RestrictableResource => "crm.leads";
 }

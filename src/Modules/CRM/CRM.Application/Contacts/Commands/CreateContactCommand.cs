@@ -13,7 +13,7 @@ public sealed record CreateContactCommand(
     string? CommercialNotes = null,
     string? OwnerUserId = null,
     string? OwnerTeamId = null
-) : IRequest<Result<CrmContactDto>>, IRequireFeature
+) : ICommand<CrmContactDto>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";
 }

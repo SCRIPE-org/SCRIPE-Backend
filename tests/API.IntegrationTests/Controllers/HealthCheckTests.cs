@@ -42,6 +42,6 @@ public class HealthCheckTests : BaseIntegrationTest
         root.TryGetProperty("status", out _).Should().BeTrue();
         root.TryGetProperty("duration", out _).Should().BeTrue();
         root.TryGetProperty("checks", out _).Should().BeFalse();
-        root.ToString().Should().NotContain("astraflow", StringComparison.OrdinalIgnoreCase);
+        root.ToString().Should().NotContainEquivalentOf("astraflow");
     }
 }

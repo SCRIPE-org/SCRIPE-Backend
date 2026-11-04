@@ -18,7 +18,10 @@ public sealed record GetSalesActivitiesQuery(
     int Page = 1,
     int PageSize = 20,
     IReadOnlyCollection<Guid>? CallerTeamIds = null
-) : IRequest<Result<PagedResult<SalesActivityDto>>>;
+) : IRequest<Result<PagedResult<SalesActivityDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "CRM.Activities.Enabled";
+}
 
 public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesActivitiesQuery, Result<PagedResult<SalesActivityDto>>>
 {

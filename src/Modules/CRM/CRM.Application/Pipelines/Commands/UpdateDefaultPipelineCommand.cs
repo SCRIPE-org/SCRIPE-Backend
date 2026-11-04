@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Pipelines.DTOs;
 
@@ -12,4 +13,7 @@ public record UpdateDefaultPipelineCommand(
     string? NameAr,
     IReadOnlyList<UpdatePipelineStageItemDto> Stages,
     string ExpectedRowVersion
-) : IRequest<Result<PipelineDefinitionDto>>;
+) : IRequest<Result<PipelineDefinitionDto>>, IRequireFeature
+{
+    public string RequiredFeatureName => "CRM.Enabled";
+}

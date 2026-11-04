@@ -18,7 +18,7 @@ public sealed record CrmContactDto(
     string? CommercialNotes,
     string? Email,
     string? Phone,
-    byte[]? RowVersion,
+    string RowVersion,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );
@@ -41,7 +41,7 @@ public sealed record CrmContactContextDto(
     string? CommercialNotes,
     string? Email,
     string? Phone,
-    byte[]? RowVersion,
+    string RowVersion,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
     IReadOnlyList<CrmContactOpportunityItemDto> Opportunities

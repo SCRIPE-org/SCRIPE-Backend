@@ -56,7 +56,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         var enterpriseEdition = editions.FirstOrDefault(e => e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)) ?? editions.First();
         var ultraEdition = editions.FirstOrDefault(e => e.Name.Contains("ultra", StringComparison.OrdinalIgnoreCase)) ?? editions.First();
         var proEdition = editions.FirstOrDefault(e => e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase)) ?? editions.First();
-        var freeEdition = editions.FirstOrDefault(e => e.Name.Contains("free", StringComparison.OrdinalIgnoreCase)) ?? editions.Last();
+        var freeEdition = editions.FirstOrDefault(e => e.Name.Contains("starter", StringComparison.OrdinalIgnoreCase) || e.Name.Contains("free", StringComparison.OrdinalIgnoreCase)) ?? editions.First();
 
         var subscriptions = new[]
         {
@@ -129,6 +129,13 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 };
                 await context.TenantSubscriptions.AddAsync(newSub, ct);
                 logger.LogInformation("Seeded Subscription: Tenant {TenantId} -> Edition {EditionId} ({Status})", sub.TenantId, sub.EditionId, sub.Status);
+            }
+            else if (existing.EditionId != sub.EditionId)
+            {
+                existing.EditionId = sub.EditionId;
+                existing.Type = sub.Type;
+                existing.Status = sub.Status;
+                logger.LogInformation("Updated Subscription: Tenant {TenantId} -> Edition {EditionId} ({Status})", sub.TenantId, sub.EditionId, sub.Status);
             }
         }
 

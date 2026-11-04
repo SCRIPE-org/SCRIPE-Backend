@@ -10,6 +10,8 @@ using NSubstitute;
 
 namespace Identity.Application.Tests.Queries.Tenant;
 
+using Tenant = Identity.Domain.Entities.Tenant;
+
 public sealed class GetTenantChildrenScopeAuthorizationTests
 {
     private static readonly Guid ParentTenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");

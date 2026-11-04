@@ -69,7 +69,7 @@ public class OpportunitiesController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         var query = new GetOpportunityByIdQuery(id);
@@ -140,7 +140,7 @@ public class OpportunitiesController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))
@@ -189,7 +189,7 @@ public class OpportunitiesController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))
@@ -234,7 +234,7 @@ public class OpportunitiesController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))
@@ -278,7 +278,7 @@ public class OpportunitiesController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))
@@ -333,7 +333,7 @@ public class OpportunitiesController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))

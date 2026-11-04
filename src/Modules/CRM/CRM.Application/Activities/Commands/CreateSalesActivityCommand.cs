@@ -19,7 +19,10 @@ public sealed record CreateSalesActivityCommand(
     string? OpportunityId = null,
     bool ContainsPii = false,
     DateTime? OccurredAtUtc = null
-) : IRequest<Result<SalesActivityDto>>;
+) : IRequest<Result<SalesActivityDto>>, IRequireFeature
+{
+    public string RequiredFeatureName => "CRM.Activities.Enabled";
+}
 
 public sealed class CreateSalesActivityCommandHandler : IRequestHandler<CreateSalesActivityCommand, Result<SalesActivityDto>>
 {

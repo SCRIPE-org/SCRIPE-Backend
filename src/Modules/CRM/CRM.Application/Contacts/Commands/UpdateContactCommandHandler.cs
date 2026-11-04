@@ -81,9 +81,10 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             return Error.Forbidden("CRM_CONTACT_ACCESS_DENIED", "You do not have permission to modify this contact.");
         }
 
-        if (request.RowVersion != null && contact.RowVersion != null)
+        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && contact.RowVersion != null)
         {
-            if (!request.RowVersion.SequenceEqual(contact.RowVersion))
+            var currentBase64 = Convert.ToBase64String(contact.RowVersion);
+            if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
             {
                 return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The contact was modified by another operation. Please refresh and retry.");
             }

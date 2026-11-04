@@ -68,7 +68,7 @@ public class LeadsController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         var query = new GetLeadByIdQuery(decryptedId.Value);
@@ -95,7 +95,7 @@ public class LeadsController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
-            return BadRequest(new ErrorResponse(400, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
         }
 
         var trimmedKey = idempotencyKey.Trim();
@@ -163,7 +163,7 @@ public class LeadsController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
@@ -211,7 +211,7 @@ public class LeadsController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
@@ -245,12 +245,17 @@ public class LeadsController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
             idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
         }
 
         var command = new QualifyLeadCommand(
@@ -281,12 +286,17 @@ public class LeadsController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
             idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
         }
 
         var command = new LinkPartyToLeadCommand(
@@ -318,12 +328,17 @@ public class LeadsController : ControllerBase
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return BadRequest(new ErrorResponse(400, "CRM_INVALID_ENCRYPTED_ID", "The specified ID is invalid or malformed."));
+            return NotFound(new ErrorResponse(404, "CRM_RECORD_NOT_FOUND", "The specified record does not exist or is out of scope."));
         }
 
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
             idempotencyKey = Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, new ErrorResponse(422, "CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required."));
         }
 
         var command = new ConvertLeadToOpportunityCommand(

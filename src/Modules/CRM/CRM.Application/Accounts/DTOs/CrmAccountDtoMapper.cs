@@ -27,7 +27,7 @@ public static class CrmAccountDtoMapper
             CommercialNotes: account.CommercialNotes,
             LinkedContactsCount: linkedContactsCount,
             ActiveOpportunitiesCount: activeOpportunitiesCount,
-            RowVersion: account.RowVersion,
+            RowVersion: account.RowVersion != null ? Convert.ToBase64String(account.RowVersion) : string.Empty,
             CreatedAt: account.CreatedAt,
             ModifiedAt: account.ModifiedAt
         );

@@ -12,7 +12,7 @@ public sealed record CreateAccountCommand(
     string? CommercialNotes = null,
     string? OwnerUserId = null,
     string? OwnerTeamId = null
-) : IRequest<Result<CrmAccountDto>>, IRequireFeature
+) : ICommand<CrmAccountDto>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";
 }

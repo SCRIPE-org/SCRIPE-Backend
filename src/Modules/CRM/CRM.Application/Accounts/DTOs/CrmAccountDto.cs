@@ -18,7 +18,7 @@ public sealed record CrmAccountDto(
     string? CommercialNotes,
     int LinkedContactsCount,
     int ActiveOpportunitiesCount,
-    byte[]? RowVersion,
+    string RowVersion,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );
@@ -37,7 +37,7 @@ public sealed record CrmAccount360Dto(
     string? OwnerUserId,
     string? OwnerTeamId,
     string? CommercialNotes,
-    byte[]? RowVersion,
+    string RowVersion,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
     IReadOnlyList<CrmAccountContactItemDto> Contacts,

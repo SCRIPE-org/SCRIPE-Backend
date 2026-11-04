@@ -22,7 +22,6 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly ITenantProvisioner? _tenantProvisioner;
     private readonly ICrmSalesActivityRepository? _activityRepository;
 
     public CloseOpportunityCommandHandler(
@@ -33,7 +32,6 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ITenantProvisioner? tenantProvisioner = null,
         ICrmSalesActivityRepository? activityRepository = null)
     {
         _opportunityRepository = opportunityRepository;
@@ -43,7 +41,6 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
-        _tenantProvisioner = tenantProvisioner;
         _activityRepository = activityRepository;
     }
 
@@ -205,63 +202,24 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
 
             var closeNotes = request.CloseNotes.Trim();
 
-            // HQ New SaaS fulfillment: if provisioning details are supplied and caller is platform/HQ, trigger tenant creation
-            if (isPlatformOrHq &&
-                request.HqOutcomeKind == HqOutcomeKind.NewSaaS &&
-                !string.IsNullOrWhiteSpace(request.ProvisioningEditionId) &&
-                _tenantProvisioner != null)
+            // Zero Side-Effect Invariant (Decision D6/C & §7.2): Won records ClosedWon activity in sales activity repository ONLY
+            if (_activityRepository != null)
             {
-                var tenantName = !string.IsNullOrWhiteSpace(request.ProvisioningTenantName)
-                    ? request.ProvisioningTenantName.Trim()
-                    : opportunity.Title;
-                var adminEmail = !string.IsNullOrWhiteSpace(request.ProvisioningAdminEmail)
-                    ? request.ProvisioningAdminEmail.Trim()
-                    : $"admin@{NormalizeSubdomain(tenantName).ToLowerInvariant()}.example";
-
-                TenantProvisionResult provisionResult;
-                try
+                var wonActivity = new CrmSalesActivity
                 {
-                    provisionResult = await _tenantProvisioner.ProvisionAsync(
-                        name: tenantName,
-                        code: request.ProvisioningTenantCode,
-                        adminEmail: adminEmail,
-                        encryptedEditionId: request.ProvisioningEditionId,
-                        subscriptionType: request.ProvisioningSubscriptionType,
-                        currency: opportunity.CurrencyCode,
-                        description: $"Provisioned from CRM Opportunity — {opportunity.Title}",
-                        negotiatedAmount: opportunity.EstimatedAmount,
-                        negotiatedCurrency: opportunity.CurrencyCode,
-                        ct: ct,
-                        skipPayment: true);
-                }
-                catch (Exception ex)
-                {
-                    return Error.Problem("CRM_PROVISIONING_FAILED", $"Tenant creation failed: {ex.Message}");
-                }
-
-                var decryptedProvisionedTenantId = _idEncryption.TryDecrypt(provisionResult.TenantId);
-                if (decryptedProvisionedTenantId.HasValue && decryptedProvisionedTenantId.Value != Guid.Empty)
-                {
-                    targetExistingTenantId = decryptedProvisionedTenantId.Value;
-                }
-
-                closeNotes = $"{closeNotes}\n[Tenant Provisioned: {provisionResult.TenantId} (Admin: {provisionResult.AdminEmail}, Setup URL: {provisionResult.AccountSetupUrl})]";
-
-                if (_activityRepository != null)
-                {
-                    var provActivity = new CrmSalesActivity
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId.Value,
-                        OpportunityId = opportunity.Id,
-                        ActivityKind = SalesActivityKind.ClosedWon,
-                        Summary = $"New SaaS Tenant provisioned: {tenantName} ({provisionResult.TenantId})",
-                        BodyText = $"Admin: {provisionResult.AdminEmail}\nSetup URL: {provisionResult.AccountSetupUrl}",
-                        ActorDisplaySnapshot = _currentUser.Username ?? "Platform Sales Admin",
-                        OccurredAtUtc = DateTime.UtcNow
-                    };
-                    await _activityRepository.AddAsync(provActivity, ct);
-                }
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    OpportunityId = opportunity.Id,
+                    PartyId = opportunity.PartyId,
+                    ActivityKind = SalesActivityKind.ClosedWon,
+                    Summary = $"Opportunity Closed Won: {opportunity.Title}",
+                    BodyText = closeNotes,
+                    ActorUserId = callerUserId.Value,
+                    ActorDisplaySnapshot = _currentUser.Username ?? "CRM User",
+                    OccurredAtUtc = closedAtUtc,
+                    IsActive = true
+                };
+                await _activityRepository.AddAsync(wonActivity, ct);
             }
 
             toStageKey = "default.closed_won";
@@ -379,15 +337,5 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
         return Convert.ToHexString(bytes).ToLowerInvariant();
-    }
-
-    private static string NormalizeSubdomain(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return "workspace";
-        var text = value.Trim().ToLowerInvariant();
-        text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", "-");
-        text = System.Text.RegularExpressions.Regex.Replace(text, @"[^a-z0-9-]", "");
-        text = text.Trim('-');
-        return string.IsNullOrWhiteSpace(text) ? "workspace" : (text.Length > 63 ? text[..63] : text);
     }
 }

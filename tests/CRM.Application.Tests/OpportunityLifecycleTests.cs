@@ -911,12 +911,11 @@ public class OpportunityLifecycleTests
     }
 
     [Fact]
-    public async Task CloseOpportunity_HqWon_WithNewSaaS_TriggersTenantProvisioning_AndRecordsActivity()
+    public async Task CloseOpportunity_HqWon_WithNewSaaS_RecordsWonActivity_AndZeroTenantProvisioningSideEffects()
     {
         var oppId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
         var currentVersion = Guid.NewGuid().ToByteArray();
-        var provisionedTenantId = Guid.NewGuid();
 
         var opp = new CrmOpportunity
         {
@@ -945,28 +944,6 @@ public class OpportunityLifecycleTests
         hqUser.HasPermission("crm.opportunities.close").Returns(true);
         hqUser.HasPermission("provider.sales.fulfillment.request").Returns(true);
 
-        var tenantProvisioner = Substitute.For<ITenantProvisioner>();
-        tenantProvisioner.ProvisionAsync(
-            Arg.Any<string>(),
-            Arg.Any<string?>(),
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<decimal?>(),
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(),
-            Arg.Any<bool>()
-        ).Returns(new TenantProvisionResult(
-            $"enc_{provisionedTenantId}",
-            "enc_admin",
-            "admin",
-            "admin@alahly.example",
-            "https://app.scripe.org/setup",
-            "enc_sub"
-        ));
-
         var activityRepo = Substitute.For<ICrmSalesActivityRepository>();
 
         var handler = new CloseOpportunityCommandHandler(
@@ -977,7 +954,6 @@ public class OpportunityLifecycleTests
             _visibilityPolicy,
             _idEncryption,
             _restrictedFieldsResolver,
-            tenantProvisioner,
             activityRepo
         );
 
@@ -1002,30 +978,17 @@ public class OpportunityLifecycleTests
         result.Value.Should().NotBeNull();
         result.Value!.Status.Should().Be(OpportunityStatus.Won);
 
-        await tenantProvisioner.Received(1).ProvisionAsync(
-            "Al-Ahly Sports Academy",
-            "ALAHLY",
-            "admin@alahly.example",
-            "sports-enterprise",
-            "Commercial",
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<decimal?>(),
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(),
-            Arg.Any<bool>()
-        );
-
         await activityRepo.Received(1).AddAsync(
             Arg.Is<CrmSalesActivity>(a =>
                 a.OpportunityId == oppId &&
                 a.ActivityKind == SalesActivityKind.ClosedWon &&
-                a.Summary.Contains("Al-Ahly Sports Academy")
+                a.Summary.Contains("Enterprise Deal")
             ),
             Arg.Any<CancellationToken>()
         );
 
-        opp.CloseNotes.Should().Contain("Tenant Provisioned");
+        opp.Status.Should().Be(OpportunityStatus.Won);
+        opp.CloseNotes.Should().Be("Enterprise contract signed.");
     }
 
     [Fact]

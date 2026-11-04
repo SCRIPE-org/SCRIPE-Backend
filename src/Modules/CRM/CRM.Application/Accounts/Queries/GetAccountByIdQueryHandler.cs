@@ -159,7 +159,7 @@ public sealed class GetAccountByIdQueryHandler : IRequestHandler<GetAccountByIdQ
             OwnerUserId: account.OwnerUserId.HasValue ? _idEncryption.Encrypt(account.OwnerUserId.Value) : null,
             OwnerTeamId: account.OwnerTeamId.HasValue ? _idEncryption.Encrypt(account.OwnerTeamId.Value) : null,
             CommercialNotes: account.CommercialNotes,
-            RowVersion: account.RowVersion,
+            RowVersion: account.RowVersion != null ? Convert.ToBase64String(account.RowVersion) : string.Empty,
             CreatedAt: account.CreatedAt,
             ModifiedAt: account.ModifiedAt,
             Contacts: contactsDtoList,
