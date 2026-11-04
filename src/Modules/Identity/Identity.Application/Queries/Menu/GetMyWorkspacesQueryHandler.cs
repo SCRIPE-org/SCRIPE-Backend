@@ -182,7 +182,7 @@ public sealed class GetMyWorkspacesQueryHandler
                 {
                     accessibleItemCount = leafItems.Count(m =>
                         string.IsNullOrEmpty(m.Resource) || // No resource = always visible
-                        adminPermissions.Contains($"{m.Resource}.view")
+                        MenuPermissionEvaluator.HasResourceViewPermission(m.Resource, adminPermissions)
                     );
                     if (accessibleItemCount == 0)
                         continue; // Skip — zero accessible menu items in this workspace

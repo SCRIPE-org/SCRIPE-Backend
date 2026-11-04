@@ -244,5 +244,130 @@ public sealed class GetMyMenuQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.WorkspaceGroups.Should().NotContain(g => g.WorkspaceKey == workspace.Key);
     }
+
+    [Fact]
+    public async Task Handle_ExcludesTenantsMenuItem_WhenUserHasOnlyTenantsViewSelf_AndItemRequiresTenantsView()
+    {
+        // WP1 Acceptance: Menu items requiring "tenants" must NOT be visible to a caller
+        // holding only "tenants.view_self".
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        var tenantsItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "tenants",
+            NameEn = "Tenants",
+            NameAr = "المستأجرون",
+            Href = "/tenants",
+            Order = 1,
+            WorkspaceId = workspace.Id,
+            Resource = "tenants", // Evaluates to "tenants.view"
+            RequiresPlatformContext = true,
+        };
+
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { tenantsItem });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        _currentUser.ClaimTenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MenuItems.Should().NotContain(m => m.Slug == "tenants");
+    }
+
+    [Fact]
+    public async Task Handle_IncludesTenantsMenuItem_WhenUserHasTenantsView_InPlatformContext()
+    {
+        // When user has explicit `tenants.view` in platform context, `/tenants` menu item is visible.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        var tenantsItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "tenants",
+            NameEn = "Tenants",
+            NameAr = "المستأجرون",
+            Href = "/tenants",
+            Order = 1,
+            WorkspaceId = workspace.Id,
+            Resource = "tenants", // Evaluates to "tenants.view"
+            RequiresPlatformContext = true,
+        };
+
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { tenantsItem });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(new[] { "tenants.view" });
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        _currentUser.ClaimTenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "tenants");
+    }
+
+    [Fact]
+    public async Task Handle_IncludesOverviewMenuItem_WhenResourceIsNull_ForAnyAuthenticatedUser()
+    {
+        // An authenticated landing page with Resource = null (/overview) is visible to
+        // any authenticated user, even without dashboard.view or tenants.view permissions.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        var overviewItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "overview",
+            NameEn = "Overview",
+            NameAr = "نظرة عامة",
+            Href = "/overview",
+            Order = 1,
+            WorkspaceId = workspace.Id,
+            Resource = null,
+        };
+
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { overviewItem });
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.Permissions.Returns(Array.Empty<string>());
+
+        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "overview");
+    }
 }
 

@@ -53,8 +53,8 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         }
 
         var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(adminId);
-        var username = context.User.FindFirst(ClaimTypes.Name)?.Value;
-        if (isProtected || string.Equals(username, "superadmin", StringComparison.OrdinalIgnoreCase))
+
+        if (isProtected)
         {
             context.Succeed(requirement);
             return;

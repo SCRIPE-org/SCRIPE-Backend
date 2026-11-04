@@ -25,7 +25,7 @@ public static class CoreServiceRegistration
         builder.Services.AddInfrastructureServices(builder);
 
         // S0.17: Forwarded Headers — makes RemoteIpAddress return real client IP behind reverse proxies
-        builder.Services.AddForwardedHeadersConfiguration();
+        builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
 
         // Add CORS Configuration (Development vs Production policies)
         builder.Services.AddCorsConfiguration(builder.Configuration);
@@ -38,7 +38,7 @@ public static class CoreServiceRegistration
 
         // OpenTelemetry Observability (tracing, metrics, log correlation)
         builder.Services.AddScripeObservability(builder.Configuration);
-        builder.Services.AddCoreInfrastructure(builder.Configuration);
+        builder.Services.AddCoreInfrastructure(builder.Configuration, builder.Environment);
 
         // Blob Storage Abstraction (Phase 10) — Local, Azure, S3 or MinIO by config
         builder.Services.AddBlobStorage(builder.Configuration);

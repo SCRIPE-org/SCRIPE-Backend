@@ -374,7 +374,6 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 FaviconUrl = "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=32&h=32&fit=crop",
                 TermsOfServiceUrl = "https://alahlyclub.com/terms",
                 PrivacyPolicyUrl = "https://alahlyclub.com/privacy",
-                CustomDomain = "academy.alahlyclub.com"
             },
             new
             {
@@ -398,7 +397,6 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 FaviconUrl = "https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=32&h=32&fit=crop",
                 TermsOfServiceUrl = "https://cityfootball.com/terms",
                 PrivacyPolicyUrl = "https://cityfootball.com/privacy",
-                CustomDomain = "performance.cityfootball.com"
             },
             new
             {
@@ -422,7 +420,6 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 FaviconUrl = "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=32&h=32&fit=crop",
                 TermsOfServiceUrl = "https://desertfalcons.ae/terms",
                 PrivacyPolicyUrl = "https://desertfalcons.ae/privacy",
-                CustomDomain = "padel.desertfalcons.ae"
             },
             new
             {
@@ -446,7 +443,6 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 FaviconUrl = "https://images.unsplash.com/photo-1519315901367-f34ff9154487?w=32&h=32&fit=crop",
                 TermsOfServiceUrl = "https://apexcomplex.com/terms",
                 PrivacyPolicyUrl = "https://apexcomplex.com/privacy",
-                CustomDomain = "aquatics.apexcomplex.com"
             },
             new
             {
@@ -470,7 +466,6 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 FaviconUrl = "https://images.unsplash.com/photo-1517649763962-0c623266ddc0?w=32&h=32&fit=crop",
                 TermsOfServiceUrl = "https://communitysports.org/terms",
                 PrivacyPolicyUrl = "https://communitysports.org/privacy",
-                CustomDomain = "hub.communitysports.org"
             }
         };
 
@@ -544,52 +539,53 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 settings.PrivacyPolicyUrl = def.PrivacyPolicyUrl;
             }
 
-            // ── Multi-Domain Architecture (Primary Subdomain, Short Subdomain, Local Dev, and Custom Domain) ──
-            var sub = def.Code.ToLowerInvariant();
-            var domainsToSeed = new[]
+            // ── Single Real Subdomain Mandate: {tenant_code}.admin.scripe.org ──
+            var sub = def.Code.Trim().ToLowerInvariant();
+            var realSubdomain = $"{sub}.admin.scripe.org";
+
+            // Purge ANY non-canonical/dev/custom domains for this tenant
+            var extraneousDomains = await context.TenantDomains
+                .IgnoreQueryFilters()
+                .Where(td => td.TenantId == def.Id && td.Domain != realSubdomain)
+                .ToListAsync(ct);
+
+            if (extraneousDomains.Count > 0)
             {
-                new { Domain = $"{sub}.admin.scripe.org", Type = "auto", IsPrimary = true },
-                new { Domain = $"{sub}.scripe.org", Type = "auto", IsPrimary = false },
-                new { Domain = $"{sub}.localhost", Type = "auto", IsPrimary = false },
-                new { Domain = def.CustomDomain, Type = "custom", IsPrimary = false }
-            };
+                context.TenantDomains.RemoveRange(extraneousDomains);
+                logger.LogInformation("Purged {Count} non-standard domain(s) for tenant {Code}", extraneousDomains.Count, def.Code);
+            }
 
-            foreach (var d in domainsToSeed)
+            var existingDomain = await context.TenantDomains
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(td => td.TenantId == def.Id && td.Domain == realSubdomain, ct);
+
+            if (existingDomain == null)
             {
-                if (string.IsNullOrWhiteSpace(d.Domain)) continue;
-                var domainNormalized = d.Domain.Trim().ToLowerInvariant();
-
-                var existingDomain = await context.TenantDomains.IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(td => td.Domain == domainNormalized, ct);
-
-                if (existingDomain == null)
+                var tenantDomain = new TenantDomain
                 {
-                    var tenantDomain = new TenantDomain
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = def.Id,
-                        Domain = domainNormalized,
-                        Type = d.Type,
-                        IsPrimary = d.IsPrimary,
-                        IsVerified = true,
-                        VerificationToken = $"nxr_{Guid.NewGuid():N}",
-                        VerifiedAt = DateTime.UtcNow.AddMonths(-9),
-                        CreatedBy = DevSeedConstants.PlatformSuperAdminId,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
-                    };
-                    await context.TenantDomains.AddAsync(tenantDomain, ct);
-                    logger.LogInformation("Seeded Tenant Domain: {Domain} for {Code} ({Type}, Primary={IsPrimary})", domainNormalized, def.Code, d.Type, d.IsPrimary);
-                }
-                else
-                {
-                    existingDomain.TenantId = def.Id;
-                    existingDomain.IsVerified = true;
-                    existingDomain.VerifiedAt ??= DateTime.UtcNow.AddMonths(-9);
-                    if (d.IsPrimary)
-                    {
-                        existingDomain.IsPrimary = true;
-                    }
-                }
+                    Id = Guid.NewGuid(),
+                    TenantId = def.Id,
+                    Domain = realSubdomain,
+                    Type = "auto",
+                    IsPrimary = true,
+                    IsVerified = true,
+                    VerificationToken = $"nxr_{Guid.NewGuid():N}",
+                    VerifiedAt = DateTime.UtcNow.AddMonths(-9),
+                    CreatedBy = DevSeedConstants.PlatformSuperAdminId,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-10)
+                };
+                await context.TenantDomains.AddAsync(tenantDomain, ct);
+                logger.LogInformation("Seeded Tenant Subdomain: {Domain} for {Code} (Primary=true, Type=auto)", realSubdomain, def.Code);
+            }
+            else
+            {
+                existingDomain.Domain = realSubdomain;
+                existingDomain.Type = "auto";
+                existingDomain.IsPrimary = true;
+                existingDomain.IsVerified = true;
+                existingDomain.VerifiedAt ??= DateTime.UtcNow.AddMonths(-9);
+                existingDomain.IsDeleted = false;
+                existingDomain.DeletedAt = null;
             }
         }
 

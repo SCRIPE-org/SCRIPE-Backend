@@ -20,6 +20,8 @@ public sealed class TenantPermissionManagerTests
     private readonly ITenantPermissionRepository _tenantPermRepo =
         Substitute.For<ITenantPermissionRepository>();
     private readonly IPermissionRepository _permissionRepo = Substitute.For<IPermissionRepository>();
+    private readonly IRolePermissionRepository _rolePermissionRepo =
+        Substitute.For<IRolePermissionRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ILogger<TenantPermissionManager> _logger =
         Substitute.For<ILogger<TenantPermissionManager>>();
@@ -31,7 +33,13 @@ public sealed class TenantPermissionManagerTests
 
     public TenantPermissionManagerTests()
     {
-        _manager = new TenantPermissionManager(_tenantPermRepo, _permissionRepo, _unitOfWork, _logger);
+        _manager = new TenantPermissionManager(
+            _tenantPermRepo,
+            _permissionRepo,
+            _rolePermissionRepo,
+            _unitOfWork,
+            _logger
+        );
 
         // Both permissions belong to an enabled module and both their RequiredFeature flags
         // are "true" for this tenant — the only thing distinguishing them is PlatformOnly.
@@ -116,5 +124,58 @@ public sealed class TenantPermissionManagerTests
         added.Should().NotBeNull();
         added!.Select(p => p.PermissionId).Should().NotContain(_platformOnlyPermId);
         added.Select(p => p.PermissionId).Should().Contain(_tenantSelfServicePermId);
+    }
+
+    [Fact]
+    public async Task SyncPermissionsForModulesAsync_ShouldPreserveTenantRoleAssignments_WhenPermissionsAreRevoked()
+    {
+        // Setup: tenant currently has tenantSelfServicePermId in capability pool
+        _tenantPermRepo.GetPermissionIdsForTenantAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { _tenantSelfServicePermId });
+
+        // Module sync without that module or feature => target is empty, so tenantSelfServicePermId is in toRemove
+        var effectiveFeatures = new Dictionary<string, string>();
+
+        await _manager.SyncPermissionsForModulesAsync(
+            _tenantId, ["Entitlements"], effectiveFeatures, _adminId, CancellationToken.None);
+
+        // 1. Must remove from tenant capability pool
+        await _tenantPermRepo.Received(1).HardDeletePermissionsFromTenantsAsync(
+            Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(_tenantId)),
+            Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(_tenantSelfServicePermId)),
+            Arg.Any<CancellationToken>());
+
+        // 2. Must NOT destroy configured role assignments (role configurations are preserved across downgrades)
+        await _rolePermissionRepo.DidNotReceiveWithAnyArgs().HardDeletePermissionsFromTenantRolesAsync(
+            default!,
+            default!,
+            default);
+    }
+
+    [Fact]
+    public async Task SyncBundlePermissionsAsync_ShouldPreserveTenantRoleAssignments_WhenBundleDenied()
+    {
+        _tenantPermRepo.GetPermissionIdsForTenantAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { _tenantSelfServicePermId });
+
+        _permissionRepo.GetIdsByCodesAsync(Arg.Any<IReadOnlySet<string>>(), Arg.Any<CancellationToken>())
+            .Returns([_tenantSelfServicePermId]);
+
+        await _manager.SyncBundlePermissionsAsync(
+            _tenantId,
+            new HashSet<string>(),
+            new HashSet<string> { "tenants.self_service" },
+            _adminId,
+            CancellationToken.None);
+
+        await _tenantPermRepo.Received(1).HardDeletePermissionsFromTenantsAsync(
+            Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(_tenantId)),
+            Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(_tenantSelfServicePermId)),
+            Arg.Any<CancellationToken>());
+
+        await _rolePermissionRepo.DidNotReceiveWithAnyArgs().HardDeletePermissionsFromTenantRolesAsync(
+            default!,
+            default!,
+            default);
     }
 }

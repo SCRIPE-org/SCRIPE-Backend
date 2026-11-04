@@ -21,6 +21,8 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         Substitute.For<IPermissionRepository>();
     private readonly IRolePermissionRepository _rolePermissionRepository =
         Substitute.For<IRolePermissionRepository>();
+    private readonly ITenantPermissionRepository _tenantPermissionRepository =
+        Substitute.For<ITenantPermissionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -219,12 +221,100 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
             .GetRequiredFieldKeysAsync(default!, default);
     }
 
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenTenantRoleIsAssignedPermissionThatTenantLacks()
+    {
+        var tenantId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var permissionId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
+        _currentUser.Permissions.Returns(new[] { "venues.create" });
+
+        var role = new Role
+        {
+            Id = roleId,
+            TenantId = tenantId,
+            Code = "CustomVenueRole",
+            NameEn = "Custom Venue Role",
+            NameAr = "Custom Venue Role"
+        };
+        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
+        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _permissionRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new Permission { Id = permissionId, Resource = "venues", Action = "create", PlatformOnly = false } });
+
+        // Tenant does NOT have permissionId in its active pool
+        _tenantPermissionRepository.GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new List<Guid>());
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new AssignPermissionsToRoleCommand(
+                "role-token",
+                new[] { new PermissionAssignment("permission-token", null, null) }
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSucceed_WhenTenantRoleIsAssignedPermissionThatTenantPossesses()
+    {
+        var tenantId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var permissionId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
+        _currentUser.Permissions.Returns(new[] { "venues.create" });
+
+        var role = new Role
+        {
+            Id = roleId,
+            TenantId = tenantId,
+            Code = "CustomVenueRole",
+            NameEn = "Custom Venue Role",
+            NameAr = "Custom Venue Role"
+        };
+        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
+        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _permissionRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new Permission { Id = permissionId, Resource = "venues", Action = "create", PlatformOnly = false } });
+        _rolePermissionRepository.GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(new List<RolePermission>());
+
+        // Tenant DOES have permissionId in its active pool
+        _tenantPermissionRepository.GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { permissionId });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new AssignPermissionsToRoleCommand(
+                "role-token",
+                new[] { new PermissionAssignment("permission-token", null, null) }
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
     private AssignPermissionsToRoleCommandHandler CreateHandler()
     {
         return new AssignPermissionsToRoleCommandHandler(
             _roleRepository,
             _permissionRepository,
             _rolePermissionRepository,
+            _tenantPermissionRepository,
             _idEncryption,
             _unitOfWork,
             _currentUser,

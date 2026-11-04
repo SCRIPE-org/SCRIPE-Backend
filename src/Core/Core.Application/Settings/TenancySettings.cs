@@ -20,7 +20,7 @@ public sealed class TenancySettings
     /// Default: "scripe.org" → tenants get "{code}.scripe.org".
     /// Change this per deployment (e.g. "scripe.org", "myplatform.dev").
     /// </summary>
-    public string PlatformDomain { get; init; } = "scripe.org";
+    public string PlatformDomain { get; init; } = "admin.scripe.org";
 
     /// <summary>
     /// CNAME target that custom domains should point to.

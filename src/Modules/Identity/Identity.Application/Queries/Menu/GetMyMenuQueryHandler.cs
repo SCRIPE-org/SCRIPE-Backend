@@ -251,7 +251,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     {
                         accessibleItemCount = leafItems.Count(m =>
                             string.IsNullOrEmpty(m.Resource) ||
-                            adminPermissions.Contains($"{m.Resource}.view")
+                            MenuPermissionEvaluator.HasResourceViewPermission(m.Resource, adminPermissions)
                         );
                         if (accessibleItemCount == 0)
                             continue; // Skip — zero accessible menu items in this workspace
@@ -428,8 +428,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
         if (!string.IsNullOrEmpty(item.Resource))
         {
-            var viewPermission = $"{item.Resource}.view";
-            if (!permissions.Contains(viewPermission))
+
+            if (!MenuPermissionEvaluator.HasResourceViewPermission(item.Resource, permissions))
                 return false;
         }
 
@@ -492,12 +492,24 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         if (isSuperAdmin)
             return new ActionsDto(true, true, true, true);
 
+        var baseResource = GetBaseResource(resource);
+
         return new ActionsDto(
-            CanView: permissions.Contains($"{resource}.view"),
-            CanCreate: permissions.Contains($"{resource}.create"),
-            CanUpdate: permissions.Contains($"{resource}.update"),
-            CanDelete: permissions.Contains($"{resource}.delete")
+            CanView: MenuPermissionEvaluator.HasResourceViewPermission(resource, permissions),
+            CanCreate: !string.IsNullOrEmpty(baseResource) && permissions.Contains($"{baseResource}.create"),
+            CanUpdate: !string.IsNullOrEmpty(baseResource) && permissions.Contains($"{baseResource}.update"),
+            CanDelete: !string.IsNullOrEmpty(baseResource) && permissions.Contains($"{baseResource}.delete")
         );
+    }
+
+    private static string? GetBaseResource(string resource)
+    {
+        var firstToken = resource.Split(['|', '&', '+'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(firstToken))
+            return null;
+
+        var dotIndex = firstToken.IndexOf('.');
+        return dotIndex > 0 ? firstToken.Substring(0, dotIndex) : firstToken;
     }
 
     private List<MenuItemResponse> PruneEmptyParents(List<MenuItemResponse> items)

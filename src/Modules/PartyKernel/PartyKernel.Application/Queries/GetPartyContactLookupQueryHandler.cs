@@ -28,7 +28,7 @@ public sealed class GetPartyContactLookupQueryHandler(
         }
 
         if (request.Page < 1 || request.PageSize is < 1 or > PagedResult<PartyContactLookupResponse>.MaxPageSize ||
-            (long)(request.Page - 1) > int.MaxValue / request.PageSize || request.Search?.Length > 300)
+            (long)(request.Page - 1) > int.MaxValue / request.PageSize || request.Search?.Length > EntityLookupRequest.MaxSearchLength)
         {
             return Error.Validation(ErrorCodes.ValidationFailed, "Invalid lookup paging or search value.");
         }
@@ -56,15 +56,16 @@ public sealed class GetPartyContactLookupQueryHandler(
                 "Party name lookup is unavailable because a required identity field is restricted.");
         }
 
-        var (items, totalCount) = await reader.SearchAsync(
+        var page = await reader.SearchAsync(
             tenantId.Value, request.Type, request.Page, request.PageSize, request.Search, ct);
-        var projected = items.Select(item => new PartyContactLookupResponse(
+        var projected = page.Items.Select(item => new PartyContactLookupResponse(
             idEncryption.Encrypt(item.PartyId),
             item.Type.ToString(),
             item.DisplayName,
             item.FullName,
             item.LegalName)).ToList();
 
-        return new PagedResult<PartyContactLookupResponse>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<PartyContactLookupResponse>(
+            projected, page.TotalCount, request.Page, request.PageSize, page.MayHaveMoreResults);
     }
 }

@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<IPartyTenantUsageStore, PartyTenantUsageStore>();
         services.AddScoped<IPartyIdentityAuditReader, PartyIdentityAuditReader>();
         services.AddScoped<IPartyContactLookupReader, PartyContactLookupReader>();
+        services.AddScoped<IPartyEntityLookupReader, PartyEntityLookupReader>();
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IPartyReader, PartyReader>();
