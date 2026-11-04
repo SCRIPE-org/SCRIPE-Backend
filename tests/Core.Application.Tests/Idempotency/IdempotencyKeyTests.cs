@@ -81,4 +81,16 @@ public sealed class IdempotencyKeyTests
         baseline.ToStorageKey().Should().NotBe(differentOperation.ToStorageKey());
         baseline.ToStorageKey().Should().NotBe(differentKey.ToStorageKey());
     }
+
+    [Fact]
+    public void Fingerprint_ComputeFromFields_ProducesDeterministicLowercaseHex()
+    {
+        var h1 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "party-1", 100.50m, true);
+        var h2 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "  party-1  ", 100.5000m, true);
+        var h3 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "party-2", 100.50m, true);
+
+        h1.Should().HaveLength(64);
+        IdempotencyFingerprint.HashesMatch(h1, h2).Should().BeTrue();
+        IdempotencyFingerprint.HashesMatch(h1, h3).Should().BeFalse();
+    }
 }

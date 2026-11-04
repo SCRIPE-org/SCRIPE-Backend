@@ -304,7 +304,7 @@ public sealed class CancelGuestReservationCommandHandler
                     return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.changeOperationConcurrent"]);
                 }
 
-                return Result.Success(receipt.Response);
+                return Result.Replay(receipt.Response);
             }
         }
 

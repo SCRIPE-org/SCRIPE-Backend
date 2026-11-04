@@ -1,4 +1,4 @@
-﻿namespace CatalogPricing.Application.DTOs;
+namespace CatalogPricing.Application.DTOs;
 
 /// <summary>
 /// Represents the ConfigureResourceRentalPriceRequest type.
@@ -13,7 +13,7 @@ public sealed record ConfigureResourceRentalPriceRequest(
     int? MaxDurationMinutes,
     int? IncrementMinutes,
     string? TaxCategoryId,
-    string IdempotencyKey);
+    string? IdempotencyKey = null);
 
 /// <summary>Authoritative, current standard-rate configuration for one schedulable resource.</summary>
 /// <summary>

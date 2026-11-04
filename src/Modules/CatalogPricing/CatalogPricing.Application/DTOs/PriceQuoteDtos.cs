@@ -1,4 +1,4 @@
-﻿using CatalogPricing.Domain.Entities;
+using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Application.DTOs;
 
@@ -14,7 +14,7 @@ public sealed record CalculatePriceQuoteRequest(
     DateTime RequestedEndUtc,
     string CurrencyCode,
     DateTime ExpiresAtUtc,
-    string IdempotencyKey);
+    string? IdempotencyKey = null);
 
 /// <summary>
 /// Represents the PriceQuoteLineResponse type.
@@ -64,7 +64,7 @@ public sealed record PriceQuoteResponse(
 public sealed record OverridePriceQuoteRequest(
     decimal AdjustmentAmount,
     string Reason,
-    string IdempotencyKey);
+    string? IdempotencyKey = null);
 
 /// <summary>
 /// Represents the PriceQuoteOverrideResponse type.

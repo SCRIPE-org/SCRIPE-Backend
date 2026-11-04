@@ -61,8 +61,8 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
         // Execute the handler first
         var response = await next();
 
-        // Only dispatch on success
-        if (response is not Result result || !result.IsSuccess)
+        // Only dispatch on fresh success (never re-dispatch webhooks on idempotent replay)
+        if (response is not Result result || !result.IsSuccess || result.IsReplay())
             return response;
 
         // Resolve the event type
@@ -142,7 +142,8 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
 
             // Skip interface implementation properties
             if (prop.Name is "WebhookEventType" or "CachePrefixesToInvalidate"
-                or "RequiredFeatureName" or "FeatureName" or "CheckType")
+                or "RequiredFeatureName" or "FeatureName" or "CheckType" or "IdempotencyKey"
+                or "UsesModuleReceiptStore" or "AllowNonceFallback" or "OperationKey")
                 continue;
 
             try

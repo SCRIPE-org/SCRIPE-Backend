@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using CatalogPricing.Application.DTOs;
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace CatalogPricing.Application.Commands;
 
@@ -13,7 +14,8 @@ public sealed record OverridePriceQuoteCommand(
     decimal AdjustmentAmount,
     string Reason,
     string IdempotencyKey)
-    : ICommand<PriceQuoteOverrideResponse>, IRequireFeature
+    : ICommand<PriceQuoteOverrideResponse>, IRequireFeature, IIdempotentCommand
 {
+    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

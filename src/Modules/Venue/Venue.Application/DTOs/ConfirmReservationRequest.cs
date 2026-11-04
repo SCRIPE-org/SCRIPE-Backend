@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
@@ -7,7 +7,7 @@ namespace Venue.Application.DTOs;
 /// Represents the ConfirmReservationRequest type.
 /// </summary>
 public sealed record ConfirmReservationRequest(
-    [Required] string IdempotencyKey,
+    string? IdempotencyKey,
     /// <summary>Encrypted CatalogPricing quote id. Confirmation always captures and binds an
     /// immutable commercial snapshot; payment is not a confirmation prerequisite.</summary>
     [Required] string PriceQuoteId

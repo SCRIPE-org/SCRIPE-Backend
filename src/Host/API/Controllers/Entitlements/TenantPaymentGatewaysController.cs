@@ -16,7 +16,8 @@ using Microsoft.AspNetCore.RateLimiting;
 
 using API.Extensions;
 using Core.Infrastructure.Architecture;
-namespace Host.API.Controllers.Entitlements;
+
+namespace API.Controllers;
 
 /// <summary>
 /// Manages tenant-specific payment gateway configurations.

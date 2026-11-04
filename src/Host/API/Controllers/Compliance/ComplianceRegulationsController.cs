@@ -78,7 +78,7 @@ public class ComplianceRegulationsController(
     {
         var regulationId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (regulationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid regulation ID format." });
+            return this.BadRequestError("Invalid regulation ID format.");
         var command = new UpdateRegulationCommand(
             regulationId, request.Code, request.Name, request.Jurisdiction, request.DsrDeadlineDays,
             request.DefaultRetentionJson, request.ReferenceUrl, request.IsActive);
@@ -95,7 +95,7 @@ public class ComplianceRegulationsController(
     {
         var regulationId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (regulationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid regulation ID format." });
+            return this.BadRequestError("Invalid regulation ID format.");
         var result = await mediator.Send(new DeleteRegulationCommand(regulationId), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -110,7 +110,7 @@ public class ComplianceRegulationsController(
     {
         var regulationId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (regulationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid regulation ID format." });
+            return this.BadRequestError("Invalid regulation ID format.");
         var command = new AddConsentPurposeCommand(
             regulationId, request.Key, request.Name, request.Description,
             request.LegalBasis, request.IsRequired, request.SortOrder);
@@ -128,7 +128,7 @@ public class ComplianceRegulationsController(
     {
         var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? Guid.Empty;
         if (decryptedPurposeId == Guid.Empty)
-            return BadRequest(new { error = "Invalid purpose ID format." });
+            return this.BadRequestError("Invalid purpose ID format.");
         var command = new UpdateConsentPurposeCommand(
             decryptedPurposeId, request.Key, request.Name, request.Description,
             request.LegalBasis, request.IsRequired, request.SortOrder);
@@ -145,7 +145,7 @@ public class ComplianceRegulationsController(
     {
         var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? Guid.Empty;
         if (decryptedPurposeId == Guid.Empty)
-            return BadRequest(new { error = "Invalid purpose ID format." });
+            return this.BadRequestError("Invalid purpose ID format.");
         var result = await mediator.Send(new RemoveConsentPurposeCommand(decryptedPurposeId), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }

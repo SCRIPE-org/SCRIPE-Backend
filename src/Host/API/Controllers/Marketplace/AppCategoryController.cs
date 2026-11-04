@@ -47,7 +47,7 @@ public class AppCategoryController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid category ID." });
+            return this.NotFoundError("Invalid category ID.");
         var result = await mediator.Send(new GetAppCategoryByIdQuery(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
@@ -83,7 +83,7 @@ public class AppCategoryController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid category ID." });
+            return this.BadRequestError("Invalid category ID.");
         var command = new UpdateAppCategoryCommand(
             decryptedId.Value, request.NameEn, request.NameAr, request.Slug,
             request.Icon, request.Description, request.SortOrder);
@@ -103,7 +103,7 @@ public class AppCategoryController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid category ID." });
+            return this.BadRequestError("Invalid category ID.");
         var result = await mediator.Send(new DeleteAppCategoryCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();

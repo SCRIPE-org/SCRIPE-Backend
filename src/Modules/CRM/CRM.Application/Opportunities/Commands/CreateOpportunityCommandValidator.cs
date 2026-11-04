@@ -26,7 +26,8 @@ public sealed class CreateOpportunityCommandValidator : AbstractValidator<Create
         {
             RuleFor(x => x.DirectCreateRationale)
                 .NotEmpty().WithMessage("Direct opportunity creation rationale is required when LeadId is not supplied (D2=B).")
-                .MinimumLength(10).WithMessage("Direct create rationale must be at least 10 characters.")
+                .Must(r => !string.IsNullOrWhiteSpace(r) && r.Trim().Length >= 10)
+                .WithMessage("Direct create rationale must be at least 10 characters.")
                 .MaximumLength(1000).WithMessage("Direct create rationale cannot exceed 1000 characters.");
         });
     }

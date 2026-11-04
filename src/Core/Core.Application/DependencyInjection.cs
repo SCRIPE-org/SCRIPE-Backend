@@ -6,6 +6,7 @@ using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Diagnostics;
+using Core.Application.Idempotency;
 using Core.Application.Mapping.Resolvers;
 using Core.Application.Security;
 using Core.Application.Services;
@@ -46,6 +47,10 @@ public static class ApplicationServiceExtensions
             services.AddOptions<ScripeAstraFlowDiagnosticsOptions>();
         }
 
+        // ── Request-Scoped Idempotency Context & Engine ────────────────────────
+        services.AddScoped<IIdempotencyContext, IdempotencyContext>();
+        services.AddScoped(typeof(IdempotencyBehavior<,>));
+
         // ── AstraFlow Mediator (v1.6.0 builder-based registration) ────────────
         // ORDERING IS SECURITY-CRITICAL. Post-handler unwinds in reverse.
         // DO NOT reorder without a full security review.
@@ -57,6 +62,7 @@ public static class ApplicationServiceExtensions
                 builder.AddOpenBehavior(typeof(LoggingBehavior<,>));
 
                 // 2. Validation  — reject invalid input before touching domain
+                //                  (hydrates IdempotencyKey from IIdempotencyContext before validating)
                 builder.AddOpenBehavior(typeof(ValidationBehavior<,>));
 
                 // 3. FeatureCheck — edition/quota gate before business logic
@@ -65,14 +71,16 @@ public static class ApplicationServiceExtensions
                 // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
                 builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
 
-                // 5. WebhookDispatch — fire-after-success dispatch on writes
+                // 5. WebhookDispatch — fire-after-success dispatch on writes (skips idempotent replays)
                 builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
 
-                // 6. Caching     — innermost: cache hit bypasses handler entirely
+                // 6. Caching     — innermost: cache hit bypasses handler entirely;
+                //                  mutating commands delegate through IdempotencyBehavior<,>
                 builder.AddOpenBehavior(typeof(CachingBehavior<,>));
 
                 // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
                 services.AddScoped(typeof(IRequestPreProcessor<>), typeof(RequestTimingPreProcessor<>));
+                services.AddScoped(typeof(IRequestPreProcessor<>), typeof(IdempotencyPreProcessor<>));
 
                 // ── Post-Processors ────────────────────────────────────────────
                 services.AddScoped(typeof(IRequestPostProcessor<>), typeof(CacheWarmingPostProcessor<>));

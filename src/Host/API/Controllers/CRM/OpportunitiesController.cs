@@ -77,7 +77,6 @@ public class OpportunitiesController : ControllerBase
     [PermissionRequired("crm.opportunities.create")]
     public async Task<IActionResult> CreateOpportunity(
         [FromBody] CreateOpportunityRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new CreateOpportunityCommand(
@@ -93,8 +92,7 @@ public class OpportunitiesController : ControllerBase
             OwnerUserId: request.OwnerUserId,
             OwnerTeamId: request.OwnerTeamId,
             DirectCreateSource: request.DirectCreateSource,
-            DirectCreateRationale: request.DirectCreateRationale,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            DirectCreateRationale: request.DirectCreateRationale
         );
 
         var result = await _mediator.Send(command, ct);
@@ -113,7 +111,6 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> UpdateOpportunity(
         string id,
         [FromBody] UpdateOpportunityRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new UpdateOpportunityCommand(
@@ -125,8 +122,7 @@ public class OpportunitiesController : ControllerBase
             DealKind: request.DealKind,
             AccountId: request.AccountId,
             PartyId: request.PartyId,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            ExpectedRowVersion: request.ExpectedRowVersion
         );
 
         var result = await _mediator.Send(command, ct);
@@ -141,7 +137,6 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> AssignOpportunityOwner(
         string id,
         [FromBody] AssignOpportunityOwnerRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new AssignOpportunityOwnerCommand(
@@ -149,8 +144,7 @@ public class OpportunitiesController : ControllerBase
             OwnerUserId: request.OwnerUserId,
             OwnerTeamId: request.OwnerTeamId,
             AssignmentReason: request.AssignmentReason,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            ExpectedRowVersion: request.ExpectedRowVersion
         );
 
         var result = await _mediator.Send(command, ct);
@@ -165,7 +159,6 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> MoveOpportunityStage(
         string id,
         [FromBody] MoveOpportunityStageRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new MoveOpportunityStageCommand(
@@ -173,7 +166,6 @@ public class OpportunitiesController : ControllerBase
             TargetStageKey: request.TargetStageKey,
             Reason: request.Reason,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey),
             PartyId: request.PartyId,
             AccountId: request.AccountId,
             EstimatedAmount: request.EstimatedAmount,
@@ -195,7 +187,6 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> CloseOpportunity(
         string id,
         [FromBody] CloseOpportunityRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new CloseOpportunityCommand(
@@ -209,7 +200,6 @@ public class OpportunitiesController : ControllerBase
             CloseNotes: request.CloseNotes,
             ApprovalEvidenceRef: request.ApprovalEvidenceRef,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey),
             ProvisioningTenantName: request.ProvisioningTenantName,
             ProvisioningTenantCode: request.ProvisioningTenantCode,
             ProvisioningAdminEmail: request.ProvisioningAdminEmail,
@@ -229,14 +219,12 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> ReopenOpportunity(
         string id,
         [FromBody] ReopenOpportunityRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new ReopenOpportunityCommand(
             OpportunityId: id,
             Reason: request.Reason,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            ExpectedRowVersion: request.ExpectedRowVersion
         );
 
         var result = await _mediator.Send(command, ct);

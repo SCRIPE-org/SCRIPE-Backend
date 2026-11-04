@@ -21,14 +21,10 @@ public sealed class GetRegulationByIdQueryHandler(
     {
         RegulationProfile? found = null;
 
-        // Try decrypting first (preferred)
+        // Try decrypting first (preferred), then fall back to regulation code
         var decrypted = enc.TryDecrypt(request.Id);
         if (decrypted.HasValue)
             found = await regulationRepo.GetByIdAsync(decrypted.Value, ct);
-
-        // Fall back to GUID parse (legacy) then by code
-        if (found is null && Guid.TryParse(request.Id, out var guid))
-            found = await regulationRepo.GetByIdAsync(guid, ct);
 
         if (found is null)
             found = await regulationRepo.GetByCodeAsync(request.Id.ToUpperInvariant(), ct);

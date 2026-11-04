@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace PartyKernel.Application.Commands;
 
@@ -13,8 +14,9 @@ string DisplayName,
 Guid? LinkedAdminId,
 Guid? LinkedUserId,
 string? IdempotencyKey = null
-) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:"];
     public string RestrictableResource => "parties";

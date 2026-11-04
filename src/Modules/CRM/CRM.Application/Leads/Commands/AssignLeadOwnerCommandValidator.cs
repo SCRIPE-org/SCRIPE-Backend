@@ -22,5 +22,9 @@ public sealed class AssignLeadOwnerCommandValidator : AbstractValidator<AssignLe
         RuleFor(x => x.AssignmentReason)
             .MaximumLength(500).WithMessage("Assignment reason cannot exceed 500 characters.")
             .When(x => !string.IsNullOrEmpty(x.AssignmentReason));
+
+        RuleFor(x => x.IdempotencyKey)
+            .MaximumLength(255).WithMessage("IdempotencyKey cannot exceed 255 characters.")
+            .When(x => !string.IsNullOrEmpty(x.IdempotencyKey));
     }
 }

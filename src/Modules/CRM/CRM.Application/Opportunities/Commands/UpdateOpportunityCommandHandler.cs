@@ -138,6 +138,16 @@ public sealed class UpdateOpportunityCommandHandler : IRequestHandler<UpdateOppo
             return Error.Validation("CRM_OPPORTUNITY_CLOSED", "Cannot update a closed opportunity.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.Title))
+        {
+            return Error.Validation("CRM_VALIDATION_FAILED", "Title is required.");
+        }
+
+        if (request.EstimatedAmount < 0m)
+        {
+            return Error.Validation("CRM_VALIDATION_FAILED", "Estimated amount cannot be negative.");
+        }
+
         var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
                        ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
@@ -145,14 +155,46 @@ public sealed class UpdateOpportunityCommandHandler : IRequestHandler<UpdateOppo
         var currentStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == opportunity.StageKey);
         var isProposalOrLater = proposalStage != null && currentStage != null && currentStage.SortOrder >= proposalStage.SortOrder;
 
+        var traversedExitFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (currentStage != null)
+        {
+            var priorStages = pipeline.Stages
+                .Where(s => s.SortOrder < currentStage.SortOrder && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson));
+            foreach (var priorStage in priorStages)
+            {
+                try
+                {
+                    var fields = JsonSerializer.Deserialize<List<string>>(priorStage.RequiredExitFieldsJson!);
+                    if (fields != null)
+                    {
+                        foreach (var f in fields)
+                        {
+                            if (!string.IsNullOrWhiteSpace(f))
+                            {
+                                traversedExitFields.Add(f.Trim());
+                            }
+                        }
+                    }
+                }
+                catch (JsonException)
+                {
+                    // Ignore malformed legacy JSON
+                }
+            }
+        }
+
+        var requiresPartyInCurrentStage = isProposalOrLater
+                                          || (currentStage?.RequiresVerifiedParty(proposalStage?.SortOrder ?? 4) ?? false)
+                                          || traversedExitFields.Contains("partyId");
+
         Guid? newPartyId = opportunity.PartyId;
         if (request.PartyId != null)
         {
             if (string.IsNullOrWhiteSpace(request.PartyId))
             {
-                if (isProposalOrLater)
+                if (requiresPartyInCurrentStage)
                 {
-                    return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "Cannot remove Party link once an opportunity has reached Proposal or later stage.");
+                    return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "Cannot remove Party link once an opportunity has reached a stage requiring a verified Party.");
                 }
                 newPartyId = null;
             }
@@ -171,6 +213,10 @@ public sealed class UpdateOpportunityCommandHandler : IRequestHandler<UpdateOppo
         {
             if (string.IsNullOrWhiteSpace(request.AccountId))
             {
+                if (requiresPartyInCurrentStage && opportunity.AccountId.HasValue)
+                {
+                    return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "Cannot remove Account link once an opportunity has reached a stage requiring a verified Party.");
+                }
                 newAccountId = null;
             }
             else
@@ -186,6 +232,16 @@ public sealed class UpdateOpportunityCommandHandler : IRequestHandler<UpdateOppo
                     }
                 }
             }
+        }
+
+        if (traversedExitFields.Contains("estimatedAmount") && request.EstimatedAmount <= 0m)
+        {
+            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Estimated Deal Amount (> 0) cannot be cleared after exiting a stage that requires it.");
+        }
+
+        if (traversedExitFields.Contains("targetCloseDate") && !request.TargetCloseDate.HasValue)
+        {
+            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Target Close Date cannot be cleared after exiting a stage that requires it.");
         }
 
         opportunity.Title = request.Title.Trim();

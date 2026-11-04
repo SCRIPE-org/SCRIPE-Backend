@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Venue.Application.DTOs;
 using Venue.Application.Services;
 
@@ -18,8 +19,12 @@ public sealed record ExchangeGuestSessionCommand(
 public sealed record CancelGuestReservationCommand(
     GuestSessionData Session,
     string? Reason,
-    string? IdempotencyKey) : ICommand<CancelGuestReservationResponse>, IInvalidatesCache, IRequireFeature
+    string? IdempotencyKey = null) : ICommand<CancelGuestReservationResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; set; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+    public string IdempotencyOperationKey => "Venue.GuestCancelReservation";
+    public bool HasCustomIdempotencyStore => true;
+
     public string RequiredFeatureName => "Venue.GuestExperience.Enabled";
 
     public string[] CachePrefixesToInvalidate => ["Reservations:"];

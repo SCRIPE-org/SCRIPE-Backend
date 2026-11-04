@@ -130,8 +130,7 @@ public static class DependencyInjection
         else
         {
             var identityUrl = configuration["ServiceDiscovery:Services:Identity"] ?? "http://localhost:5001";
-            var internalKey = configuration[InternalServiceOnlyFilter.InternalApiKeyConfigPath]
-                ?? "SCRIPE_DEV_INTERNAL_KEY_not_for_production";
+            var internalKey = InternalApiKeyProvider.Resolve(configuration);
 
             // Register the request signer as a transient so each HttpClient factory call gets its own instance
             services.AddTransient(_ => new Security.InternalServiceRequestSigner(internalKey));
@@ -179,8 +178,7 @@ public static class DependencyInjection
         else
         {
             var entitlementsUrl = configuration["ServiceDiscovery:Services:Entitlements"] ?? "http://localhost:5004";
-            var internalKey = configuration[InternalServiceOnlyFilter.InternalApiKeyConfigPath]
-                ?? "SCRIPE_DEV_INTERNAL_KEY_not_for_production";
+            var internalKey = InternalApiKeyProvider.Resolve(configuration);
 
             // Signer may already be registered from the Identity block above; AddTransient is idempotent
             services.AddTransient(_ => new Security.InternalServiceRequestSigner(internalKey));

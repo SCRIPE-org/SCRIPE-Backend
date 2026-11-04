@@ -1,4 +1,5 @@
-
+using Microsoft.AspNetCore.RateLimiting;
+using Asp.Versioning;
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcProfileClaims;
@@ -24,7 +25,9 @@ namespace API.Controllers;
 /// - Secure CSRF Consent Ticket pattern protects the POST endpoint
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [BelongsToModule("Auth")]
+[EnableRateLimiting("Login")]
 public class OidcServerController : ControllerBase
 {
     private readonly IOpenIddictApplicationManager _applicationManager;

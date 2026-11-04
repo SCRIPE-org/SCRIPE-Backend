@@ -11,8 +11,9 @@ public sealed record ReopenOpportunityCommand(
     string Reason,
     string ExpectedRowVersion = "",
     string IdempotencyKey = ""
-) : ICommand<CrmOpportunityDto>, IRequireFeature, IHasRestrictableFields
+) : ICommand<CrmOpportunityDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand
 {
+    public string IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.opportunities";
 }

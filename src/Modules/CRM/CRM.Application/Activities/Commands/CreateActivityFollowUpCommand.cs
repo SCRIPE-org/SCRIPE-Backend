@@ -23,8 +23,10 @@ public sealed record CreateActivityFollowUpCommand(
     string AssigneeUserId,
     DateTime? DueAtUtc = null,
     string? IdempotencyKey = null
-) : IRequest<Result<FollowUpCreatedResponseDto>>, IRequireFeature
+) : IRequest<Result<FollowUpCreatedResponseDto>>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey, allowNonceFallback: true);
+    public bool AllowNonceFallback => true;
     public string RequiredFeatureName => "CRM.Activities.Enabled";
 }
 

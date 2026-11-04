@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using API.Controllers;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -134,8 +134,8 @@ public sealed class PartyApiIdBoundaryTests
     private Task<IActionResult> Create(ISender sender, string kind) => kind switch
     {
         "party" => CreateLegacyParty(sender),
-        "person" => new PartiesController(sender, _ids, Substitute.For<ICurrentUser>()).CreatePerson(new CreatePersonRequest { FullName = "Name" }, "same-key"),
-        "organization" => new PartiesController(sender, _ids, Substitute.For<ICurrentUser>()).CreateOrganization(new CreateOrganizationRequest { LegalName = "Name" }, "same-key"),
+        "person" => new PartiesController(sender, _ids, Substitute.For<ICurrentUser>()).CreatePerson(new CreatePersonRequest { FullName = "Name" }),
+        "organization" => new PartiesController(sender, _ids, Substitute.For<ICurrentUser>()).CreateOrganization(new CreateOrganizationRequest { LegalName = "Name" }),
         "person-profile" => new PartyPeopleController(sender, _ids).Create(new CreatePartyPersonRequest { PartyId = _ids.Encrypt(Guid.NewGuid()), FirstName = "Name", LastName = "Name" }),
         "organization-profile" => new PartyOrganizationsController(sender, _ids).Create(new CreatePartyOrganizationRequest { PartyId = _ids.Encrypt(Guid.NewGuid()), LegalName = "Name" }),
         _ => throw new ArgumentOutOfRangeException(nameof(kind))

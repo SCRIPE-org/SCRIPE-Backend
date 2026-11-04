@@ -1416,5 +1416,407 @@ public class LeadQualificationAndConversionTests
             Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task RevertConvertedLead_WhenLinkedDealIsInInitialStageAndUnprogressed_ShouldSoftDeleteDealAndRevertLeadToQualified()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var rowVersion = Guid.NewGuid().ToByteArray();
+
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Reversible Converted Lead",
+            Status = LeadStatus.Converted,
+            ConvertedOpportunityId = oppId,
+            ConvertedAtUtc = DateTime.UtcNow.AddMinutes(-10),
+            RowVersion = rowVersion
+        };
+
+        var unprogressedOpp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            LeadId = leadId,
+            Title = "Initial Discovery Deal",
+            StageKey = "default.discovery",
+            StageLabelEnSnapshot = "Discovery",
+            Status = OpportunityStatus.Open,
+            IsDeleted = false,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(unprogressedOpp);
+        _opportunityRepository.GetStageHistoryAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(new List<CrmOpportunityStageHistory>
+            {
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    OpportunityId = oppId,
+                    ToStageKey = "default.discovery",
+                    TransitionKind = OpportunityStageTransitionKind.Created
+                }
+            });
+
+        var handler = new UpdateLeadCommandHandler(
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _idempotencyStore,
+            _opportunityRepository,
+            _pipelineRepository);
+
+        var command = new UpdateLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            TargetStatus: LeadStatus.Qualified,
+            ExpectedRowVersion: Convert.ToBase64String(rowVersion),
+            IdempotencyKey: "idem_revert_converted_unprogressed");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Status.Should().Be(LeadStatus.Qualified);
+        result.Value.ConvertedOpportunityId.Should().BeNull();
+        lead.Status.Should().Be(LeadStatus.Qualified);
+        lead.ConvertedOpportunityId.Should().BeNull();
+        lead.ConvertedAtUtc.Should().BeNull();
+        unprogressedOpp.IsDeleted.Should().BeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RevertConvertedLead_WhenLinkedDealHasProgressedInPipeline_ShouldBlockRollbackWithConflict()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var rowVersion = Guid.NewGuid().ToByteArray();
+
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Progressed Deal Lead",
+            Status = LeadStatus.Converted,
+            ConvertedOpportunityId = oppId,
+            ConvertedAtUtc = DateTime.UtcNow.AddHours(-2),
+            RowVersion = rowVersion
+        };
+
+        var progressedOpp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            LeadId = leadId,
+            Title = "Progressed Proposal Deal",
+            StageKey = "default.proposal",
+            StageLabelEnSnapshot = "Proposal",
+            Status = OpportunityStatus.Open,
+            IsDeleted = false,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(progressedOpp);
+        _opportunityRepository.GetStageHistoryAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(new List<CrmOpportunityStageHistory>
+            {
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    OpportunityId = oppId,
+                    ToStageKey = "default.discovery",
+                    TransitionKind = OpportunityStageTransitionKind.Created
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    OpportunityId = oppId,
+                    FromStageKey = "default.discovery",
+                    ToStageKey = "default.proposal",
+                    TransitionKind = OpportunityStageTransitionKind.OverrideSkipForward
+                }
+            });
+
+        var handler = new UpdateLeadCommandHandler(
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _idempotencyStore,
+            _opportunityRepository,
+            _pipelineRepository);
+
+        var command = new UpdateLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            TargetStatus: LeadStatus.Qualified,
+            ExpectedRowVersion: Convert.ToBase64String(rowVersion),
+            IdempotencyKey: "idem_revert_converted_progressed");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_LEAD_CONVERTED_DEAL_PROGRESSED");
+        result.Error.Message.Should().Contain("Progressed Proposal Deal");
+        result.Error.Message.Should().Contain("Proposal");
+        lead.Status.Should().Be(LeadStatus.Converted);
+        lead.ConvertedOpportunityId.Should().Be(oppId);
+        progressedOpp.IsDeleted.Should().BeFalse();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task QualifyLead_WhenLeadWasDisqualified_ShouldAllowRequalificationAndClearDisqualificationFields()
+    {
+        // Arrange
+        var leadId = Guid.NewGuid();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Previously Disqualified Lead",
+            Status = LeadStatus.Disqualified,
+            QualificationDecision = QualificationDecision.Disqualified,
+            DisqualificationReasonCode = "TIMING",
+            DisqualificationReason = "Deferred to Q4",
+            DisqualifiedAtUtc = DateTime.UtcNow.AddDays(-10),
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = new QualifyLeadCommandHandler(
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new QualifyLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            Decision: QualificationDecision.Qualified,
+            DisqualificationReasonCode: null,
+            DisqualificationReason: null,
+            QualificationNotes: "Q4 budget approved — re-qualified",
+            ExpectedRowVersion: "",
+            IdempotencyKey: "idem_requalify_disqualified");
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        lead.Status.Should().Be(LeadStatus.Qualified);
+        lead.QualificationDecision.Should().Be(QualificationDecision.Qualified);
+        lead.DisqualificationReasonCode.Should().BeNull();
+        lead.DisqualificationReason.Should().BeNull();
+        lead.DisqualifiedAtUtc.Should().BeNull();
+        lead.QualificationNotes.Should().Be("Q4 budget approved — re-qualified");
+    }
+
+    [Fact]
+    public async Task RevertConvertedLead_AfterLinkedDealWasProgressedAndRolledBackToInitialDiscoveryStage_ShouldAllowRevertAndSoftDeleteDeal()
+    {
+        var leadId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var rowVersion = Guid.NewGuid().ToByteArray();
+
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Deal Rolled Back To Discovery Lead",
+            Status = LeadStatus.Converted,
+            ConvertedOpportunityId = oppId,
+            ConvertedAtUtc = DateTime.UtcNow.AddHours(-1),
+            RowVersion = rowVersion
+        };
+
+        var rolledBackOpp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            LeadId = leadId,
+            Title = "Deal Returned To Discovery",
+            StageKey = "default.discovery",
+            StageLabelEnSnapshot = "Discovery",
+            Status = OpportunityStatus.Open,
+            IsDeleted = false,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(rolledBackOpp);
+
+        var handler = new UpdateLeadCommandHandler(
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _idempotencyStore,
+            _opportunityRepository,
+            _pipelineRepository);
+
+        var command = new UpdateLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            TargetStatus: LeadStatus.Qualified,
+            ExpectedRowVersion: Convert.ToBase64String(rowVersion),
+            IdempotencyKey: "idem_revert_after_deal_rollback");
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        lead.Status.Should().Be(LeadStatus.Qualified);
+        lead.ConvertedOpportunityId.Should().BeNull();
+        rolledBackOpp.IsDeleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ConvertLead_WithUnknownTargetStageKey_ShouldFailValidationInsteadOfSilentFallback()
+    {
+        var leadId = Guid.NewGuid();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Qualified Lead With Invalid Stage Target",
+            Status = LeadStatus.Qualified,
+            VerifiedPartyId = Guid.NewGuid(),
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = new ConvertLeadToOpportunityCommandHandler(
+            _leadRepository,
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _contactPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _partyWriteFacade);
+
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OpportunityTitle: "Invalid Stage Deal",
+            EstimatedAmount: 45000m,
+            CurrencyCode: "SAR",
+            TargetStageKey: "bogus.unknown_stage",
+            TargetCloseDate: null,
+            DealKind: DealKind.NewBusiness,
+            DirectCreateRationale: null,
+            ExpectedRowVersion: Convert.ToBase64String(lead.RowVersion),
+            IdempotencyKey: "idem_convert_unknown_stage");
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_VALIDATION_FAILED");
+        result.Error.Message.Should().Contain("bogus.unknown_stage");
+    }
+
+    [Theory]
+    [InlineData(LeadStatus.Converted)]
+    [InlineData(LeadStatus.Disqualified)]
+    public async Task UpdateLead_WithTerminalTargetStatus_ShouldRejectBypassWithValidationError(LeadStatus terminalTarget)
+    {
+        var leadId = Guid.NewGuid();
+        var rowVersion = Guid.NewGuid().ToByteArray();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Working Lead Bypassing Endpoint",
+            Status = LeadStatus.Working,
+            RowVersion = rowVersion
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = new UpdateLeadCommandHandler(
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _idempotencyStore,
+            _opportunityRepository,
+            _pipelineRepository);
+
+        var command = new UpdateLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            TargetStatus: terminalTarget,
+            ExpectedRowVersion: Convert.ToBase64String(rowVersion),
+            IdempotencyKey: "idem_update_terminal_bypass_" + terminalTarget);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_VALIDATION_FAILED");
+        lead.Status.Should().Be(LeadStatus.Working);
+    }
+
+    [Fact]
+    public async Task UpdateLead_WithNegativeEstimatedValue_ShouldRejectWithValidationError()
+    {
+        var leadId = Guid.NewGuid();
+        var rowVersion = Guid.NewGuid().ToByteArray();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Negative Value Attack Lead",
+            Status = LeadStatus.Working,
+            EstimatedValue = 50000m,
+            RowVersion = rowVersion
+        };
+
+        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+
+        var handler = new UpdateLeadCommandHandler(
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _idempotencyStore,
+            _opportunityRepository,
+            _pipelineRepository);
+
+        var command = new UpdateLeadCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            EstimatedValue: -100m,
+            ExpectedRowVersion: Convert.ToBase64String(rowVersion),
+            IdempotencyKey: "idem_update_neg_val");
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_VALIDATION_FAILED");
+        lead.EstimatedValue.Should().Be(50000m);
+    }
+
     #endregion
 }

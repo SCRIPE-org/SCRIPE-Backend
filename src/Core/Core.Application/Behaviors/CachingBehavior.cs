@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Core.Application.Common;
@@ -9,7 +10,10 @@ namespace Core.Application.Behaviors;
 /// <summary>
 /// AstraFlow pipeline behavior for automatic caching via ICacheService (Redis or InMemory).
 /// - For ICacheable requests: Returns cached response or executes and caches.
-/// - For IInvalidatesCache requests: Executes and then invalidates specified cache keys/prefixes.
+/// - For mutating commands: Coordinates with <see cref="IdempotencyBehavior{TRequest,TResponse}"/>
+///   for universal command deduplication and replay signaling.
+/// - For IInvalidatesCache requests: Executes and then invalidates specified cache keys/prefixes
+///   on fresh mutations (skipping redundant invalidation on idempotent replay).
 /// </summary>
 public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
@@ -17,17 +21,20 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
     private readonly ICacheService _cache;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<CachingBehavior<TRequest, TResponse>> _logger;
+    private readonly IServiceProvider? _serviceProvider;
     private static readonly TimeSpan DefaultExpiration = TimeSpan.FromMinutes(5);
 
     public CachingBehavior(
         ICacheService cache,
         ICurrentUser currentUser,
-        ILogger<CachingBehavior<TRequest, TResponse>> logger
+        ILogger<CachingBehavior<TRequest, TResponse>> logger,
+        IServiceProvider? serviceProvider = null
     )
     {
         _cache = cache;
         _currentUser = currentUser;
         _logger = logger;
+        _serviceProvider = serviceProvider;
     }
 
     public async Task<TResponse> Handle(
@@ -42,11 +49,23 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
             return await HandleCacheable(cacheable, next, cancellationToken);
         }
 
-        // Execute the request
-        var result = await next();
+        // Execute the request (delegating through IdempotencyBehavior for mutating commands when registered)
+        TResponse result;
+        var idempotencyBehavior = _serviceProvider?.GetService<IdempotencyBehavior<TRequest, TResponse>>();
+        if (idempotencyBehavior is not null)
+        {
+            result = await idempotencyBehavior.Handle(request, next, cancellationToken);
+        }
+        else
+        {
+            result = await next();
+        }
 
-        // Handle cache invalidation (write operations)
-        if (request is IInvalidatesCache invalidator)
+        // Handle cache invalidation (write operations — skip on idempotent replay)
+        if (
+            request is IInvalidatesCache invalidator
+            && (result is not Result res || !res.IsReplay())
+        )
         {
             await HandleInvalidation(invalidator, cancellationToken);
         }

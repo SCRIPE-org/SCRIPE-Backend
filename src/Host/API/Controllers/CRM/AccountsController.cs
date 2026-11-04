@@ -94,7 +94,6 @@ public class AccountsController : ControllerBase
     [PermissionRequired("crm.accounts.create")]
     public async Task<IActionResult> CreateAccount(
         [FromBody] CreateAccountRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new CreateAccountCommand(
@@ -107,8 +106,7 @@ public class AccountsController : ControllerBase
             OrganizationNameEn: request.OrganizationNameEn,
             OrganizationNameAr: request.OrganizationNameAr,
             Email: request.Email,
-            Phone: request.Phone,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            Phone: request.Phone
         );
 
         var result = await _mediator.Send(command, ct);
@@ -120,7 +118,7 @@ public class AccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Updates commercial account details (tier, currency, notes, owner).
+    /// Updates commercial account details (tier, currency, notes, owner) with durable idempotency.
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("crm.accounts.update")]
@@ -140,7 +138,7 @@ public class AccountsController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }
 

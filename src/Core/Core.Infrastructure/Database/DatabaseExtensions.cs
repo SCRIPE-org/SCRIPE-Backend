@@ -105,6 +105,9 @@ public static class DatabaseExtensions
             EnableRetryOnFailure = options.EnableRetryOnFailure,
             MaxRetryCount = options.MaxRetryCount,
             CommandTimeout = options.CommandTimeout,
+            EnableSensitiveDataLogging = options.EnableSensitiveDataLogging,
+            AllowSensitiveDataLoggingInProduction = options.AllowSensitiveDataLoggingInProduction,
+            EnableDetailedErrors = options.EnableDetailedErrors,
         };
 
         // Register the module-specific DatabaseOptions so BaseDbContext gets the correct
@@ -235,6 +238,9 @@ public static class DatabaseExtensions
             EnableRetryOnFailure = options.EnableRetryOnFailure,
             MaxRetryCount = options.MaxRetryCount,
             CommandTimeout = options.CommandTimeout,
+            EnableSensitiveDataLogging = options.EnableSensitiveDataLogging,
+            AllowSensitiveDataLoggingInProduction = options.AllowSensitiveDataLoggingInProduction,
+            EnableDetailedErrors = options.EnableDetailedErrors,
         };
 
         // 1. Register the appropriate derived DbContext
@@ -386,7 +392,7 @@ public static class DatabaseExtensions
         }
 
         // Common configuration
-        if (dbOptions.CommandTimeout > 0)
+        if (dbOptions.EnableDetailedErrors)
         {
             options.EnableDetailedErrors();
         }
@@ -397,9 +403,11 @@ public static class DatabaseExtensions
             warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)
                     .Log(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 
-#if DEBUG
-        options.EnableSensitiveDataLogging();
-#endif
+        // Configuration-driven (never compile-time): off by default, guarded in Production.
+        if (dbOptions.IsSensitiveDataLoggingEffective)
+        {
+            options.EnableSensitiveDataLogging();
+        }
     }
 
     private static void ConfigureSqlServer(

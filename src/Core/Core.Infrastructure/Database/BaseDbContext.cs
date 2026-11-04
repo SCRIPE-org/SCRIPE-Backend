@@ -205,18 +205,26 @@ public abstract class BaseDbContext : DbContext
     // SaveChanges — Auditing + Outbox Capture (same transaction)
     // ══════════════════════════════════════════════════════════════
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
     {
         CaptureOutboxMessages();
         HandleAuditableEntities();
-        return base.SaveChangesAsync(cancellationToken);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    public override int SaveChanges()
+    public override int SaveChanges() =>
+        SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         CaptureOutboxMessages();
         HandleAuditableEntities();
-        return base.SaveChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     /// <summary>
@@ -317,11 +325,13 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     public async Task EnsureSchemaCreatedAsync(CancellationToken cancellationToken = default)
     {
-        var schema = Schema;
+        // DDL identifiers cannot be parameterized: allow-list validate before interpolating.
+        var schema = SqlIdentifier.RequireOptional(Schema);
 
         if (string.IsNullOrWhiteSpace(schema))
             return;
 
+#pragma warning disable EF1002 // schema validated by SqlIdentifier above
         if (Provider == DatabaseProvider.PostgreSql)
         {
             await Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS \"{schema}\";", cancellationToken);
@@ -335,6 +345,7 @@ public abstract class BaseDbContext : DbContext
                 END
                 """, cancellationToken);
         }
+#pragma warning restore EF1002
     }
 
     /// <summary>

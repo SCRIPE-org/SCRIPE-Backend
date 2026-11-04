@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
@@ -6,5 +6,5 @@ namespace Venue.Application.DTOs;
 /// Represents the CancelReservationRequest type.
 /// </summary>
 public sealed record CancelReservationRequest(
-    [Required] string IdempotencyKey,
+    string? IdempotencyKey,
     [Required, MaxLength(1000)] string Reason);

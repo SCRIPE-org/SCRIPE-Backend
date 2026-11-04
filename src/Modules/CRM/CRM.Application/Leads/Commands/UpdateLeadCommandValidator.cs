@@ -85,5 +85,15 @@ public sealed class UpdateLeadCommandValidator : AbstractValidator<UpdateLeadCom
         RuleFor(x => x.Notes)
             .MaximumLength(4000).WithMessage("Notes cannot exceed 4000 characters.")
             .When(x => !string.IsNullOrEmpty(x.Notes));
+
+        RuleFor(x => x.IdempotencyKey)
+            .MaximumLength(255).WithMessage("IdempotencyKey cannot exceed 255 characters.")
+            .When(x => !string.IsNullOrEmpty(x.IdempotencyKey));
+
+        RuleFor(x => x.TargetStatus)
+            .Must(status => status is not (CRM.Domain.Enums.LeadStatus.Converted or CRM.Domain.Enums.LeadStatus.Disqualified))
+            .When(x => x.TargetStatus.HasValue)
+            .WithErrorCode("CRM_VALIDATION_FAILED")
+            .WithMessage("Cannot transition lead directly to Converted or Disqualified via update; use the dedicated convert or qualify endpoints.");
     }
 }

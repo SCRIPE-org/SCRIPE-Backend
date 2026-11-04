@@ -105,28 +105,26 @@ public class ReservationsController : ControllerBase
           CancellationToken ct = default)
     {
         var command = new CreateBookingDraftCommand(
-        request.ResourceId,
-        request.CustomerPartyId,
-        request.BookerPartyId,
-        request.PayerPartyId,
-        request.RequestedStartUtc,
-        request.RequestedEndUtc,
-        request.Quantity,
-        request.IdempotencyKey
+            request.ResourceId,
+            request.CustomerPartyId,
+            request.BookerPartyId,
+            request.PayerPartyId,
+            request.RequestedStartUtc,
+            request.RequestedEndUtc,
+            request.Quantity,
+            request.IdempotencyKey
         );
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Created($"/api/v1/reservations/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/reservations/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null);
     }
 
     /// <summary>
-    /// T06 � confirm a held reservation. Converts the owning BookingHold (Active ? Converted) and
+    /// T06  confirm a held reservation. Converts the owning BookingHold (Active ? Converted) and
     /// transitions the Reservation (Held ? Confirmed) in one transaction, then moves the tenant's
     /// quota slot from reserved to used. Idempotent on <c>IdempotencyKey</c>: replaying a key returns
     /// the original result without reconfirming.
@@ -143,16 +141,14 @@ public class ReservationsController : ControllerBase
           [FromBody] ConfirmReservationRequest request,
           CancellationToken ct = default)
     {
-        var command = new ConfirmReservationCommand(id, request.IdempotencyKey, request.PriceQuoteId);
+        var command = new ConfirmReservationCommand(id, request.IdempotencyKey ?? string.Empty, request.PriceQuoteId);
 
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>T09 � mark a Confirmed reservation as CheckedIn.</summary>
+    /// <summary>T09  mark a Confirmed reservation as CheckedIn.</summary>
     [HttpPost("{id}/check-in")]
     [PermissionRequired("reservations.check-in")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
@@ -166,14 +162,12 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(
-            new CheckInReservationCommand(id, request.IdempotencyKey), ct);
+            new CheckInReservationCommand(id, request.IdempotencyKey ?? string.Empty), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>T10 � complete a CheckedIn reservation and release its capacity.</summary>
+    /// <summary>T10  complete a CheckedIn reservation and release its capacity.</summary>
     [HttpPost("{id}/complete")]
     [PermissionRequired("reservations.complete")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
@@ -187,15 +181,13 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(
-            new CompleteReservationCommand(id, request.IdempotencyKey), ct);
+            new CompleteReservationCommand(id, request.IdempotencyKey ?? string.Empty), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
-    /// T12 � mark a Confirmed reservation as NoShow, preserving the operator's mandatory reason and
+    /// T12  mark a Confirmed reservation as NoShow, preserving the operator's mandatory reason and
     /// releasing capacity in the same RSB transaction.
     /// </summary>
     [HttpPost("{id}/no-show")]
@@ -211,14 +203,12 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(
-            new MarkReservationNoShowCommand(id, request.IdempotencyKey, request.Reason), ct);
+            new MarkReservationNoShowCommand(id, request.IdempotencyKey ?? string.Empty, request.Reason), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>T13 � cancel an eligible pre-arrival reservation, release current capacity, and
+    /// <summary>T13  cancel an eligible pre-arrival reservation, release current capacity, and
     /// preserve the required operational reason. CheckedIn cancellation is the separate T17 flow.</summary>
     [HttpPost("{id}/cancel")]
     [PermissionRequired("reservations.cancel")]
@@ -226,11 +216,11 @@ public class ReservationsController : ControllerBase
     public async Task<IActionResult> CancelReservation(string id, [FromBody] CancelReservationRequest request,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new CancelReservationCommand(id, request.IdempotencyKey, request.Reason), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        var result = await _mediator.Send(new CancelReservationCommand(id, request.IdempotencyKey ?? string.Empty, request.Reason), ct);
+        return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>T14 � atomically move a Confirmed reservation to another interval on its current resource.</summary>
+    /// <summary>T14  atomically move a Confirmed reservation to another interval on its current resource.</summary>
     [HttpPost("{id}/reschedule")]
     [PermissionRequired("reservations.reschedule")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
@@ -238,11 +228,11 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new RescheduleReservationCommand(
-            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey, request.PriceQuoteId), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey ?? string.Empty, request.PriceQuoteId), ct);
+        return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>T15 � atomically move a Confirmed reservation to another resource at its current interval.</summary>
+    /// <summary>T15  atomically move a Confirmed reservation to another resource at its current interval.</summary>
     [HttpPost("{id}/change-resource")]
     [PermissionRequired("reservations.change-resource")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
@@ -250,8 +240,8 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new ChangeReservationResourceCommand(
-            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey, request.PriceQuoteId), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey ?? string.Empty, request.PriceQuoteId), ct);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>Generate or re-issue a secure guest link for this reservation.</summary>

@@ -71,13 +71,12 @@ public class LeadsController : ControllerBase
 
     /// <summary>
     /// Creates a new CRM Lead under authenticated tenant context with caller as owner.
-    /// Enforces idempotency via Idempotency-Key / X-Idempotency-Key header.
+    /// Enforces idempotency via the unified idempotency pipeline.
     /// </summary>
     [HttpPost]
     [PermissionRequired("crm.leads.create")]
     public async Task<IActionResult> CreateLead(
         [FromBody] CreateLeadRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new CreateLeadCommand(
@@ -100,8 +99,7 @@ public class LeadsController : ControllerBase
             Notes: request.Notes,
             AssignedTeamId: null,
             OwnerUserId: request.OwnerUserId,
-            OwnerTeamId: request.OwnerTeamId ?? request.AssignedTeamId,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            OwnerTeamId: request.OwnerTeamId ?? request.AssignedTeamId
         );
 
         var result = await _mediator.Send(command, ct);
@@ -113,7 +111,7 @@ public class LeadsController : ControllerBase
     }
 
     /// <summary>
-    /// Updates an existing CRM lead with optimistic concurrency and terminal state protection.
+    /// Updates an existing CRM lead with optimistic concurrency, terminal state protection, and durable idempotency.
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("crm.leads.update")]
@@ -147,11 +145,11 @@ public class LeadsController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
 
     /// <summary>
-    /// Assigns a new owner user or team to a CRM lead.
+    /// Assigns a new owner user or team to a CRM lead with durable idempotency.
     /// </summary>
     [HttpPut("{id}/owner")]
     [PermissionRequired("crm.records.assign")]
@@ -169,7 +167,7 @@ public class LeadsController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
 
     /// <summary>
@@ -180,7 +178,6 @@ public class LeadsController : ControllerBase
     public async Task<IActionResult> QualifyLead(
         string id,
         [FromBody] QualifyLeadRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new QualifyLeadCommand(
@@ -189,8 +186,7 @@ public class LeadsController : ControllerBase
             DisqualificationReasonCode: request.DisqualificationReasonCode,
             DisqualificationReason: request.DisqualificationReason,
             QualificationNotes: request.QualificationNotes,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            ExpectedRowVersion: request.ExpectedRowVersion
         );
 
         var result = await _mediator.Send(command, ct);
@@ -205,7 +201,6 @@ public class LeadsController : ControllerBase
     public async Task<IActionResult> LinkParty(
         string id,
         [FromBody] LinkPartyToLeadRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new LinkPartyToLeadCommand(
@@ -214,8 +209,7 @@ public class LeadsController : ControllerBase
             PersonPartyId: request.PersonPartyId,
             AccountId: request.AccountId,
             CreateMissingParties: request.CreateMissingParties,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            ExpectedRowVersion: request.ExpectedRowVersion
         );
 
         var result = await _mediator.Send(command, ct);
@@ -231,7 +225,6 @@ public class LeadsController : ControllerBase
     public async Task<IActionResult> ConvertLead(
         string id,
         [FromBody] ConvertLeadRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new ConvertLeadToOpportunityCommand(
@@ -243,8 +236,7 @@ public class LeadsController : ControllerBase
             TargetCloseDate: request.TargetCloseDate,
             DealKind: request.DealKind,
             DirectCreateRationale: request.DirectCreateRationale,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            ExpectedRowVersion: request.ExpectedRowVersion
         );
 
         var result = await _mediator.Send(command, ct);

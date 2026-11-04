@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
@@ -8,5 +8,5 @@ namespace Venue.Application.DTOs;
 /// </summary>
 public sealed record CreateHoldRequest(
     [Required] string ReservationId,
-    [Required] string IdempotencyKey
+    string? IdempotencyKey = null
 );

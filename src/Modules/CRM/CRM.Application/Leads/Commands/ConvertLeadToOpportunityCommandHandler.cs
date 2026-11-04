@@ -166,14 +166,20 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
             }
         }
 
+        if (request.EstimatedAmount < 0m)
+        {
+            return Error.Validation("CRM_VALIDATION_FAILED", "Estimated amount cannot be negative.");
+        }
+
         if (lead.Status is LeadStatus.New or LeadStatus.Working)
         {
             lead.Qualify(callerUserId.Value, "Qualified upon conversion to opportunity.");
         }
 
         var pipeline = await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
-        var targetStageKey = !string.IsNullOrWhiteSpace(request.TargetStageKey)
-            ? request.TargetStageKey.Trim()
+        var hasExplicitTargetStage = !string.IsNullOrWhiteSpace(request.TargetStageKey);
+        var targetStageKey = hasExplicitTargetStage
+            ? request.TargetStageKey!.Trim()
             : "default.discovery";
 
         if (targetStageKey is "default.closed_won" or "default.closed_lost")
@@ -181,8 +187,10 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
             return Error.Validation("CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT", "Closed Won and Closed Lost are terminal outcomes, not active stages.");
         }
 
-        var stage = pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
-                    ?? pipeline.Stages.OrderBy(s => s.SortOrder).FirstOrDefault();
+        var stage = hasExplicitTargetStage
+            ? pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
+            : (pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
+               ?? pipeline.Stages.OrderBy(s => s.SortOrder).FirstOrDefault());
 
         if (stage == null)
         {
@@ -247,14 +255,62 @@ public sealed class ConvertLeadToOpportunityCommandHandler : IRequestHandler<Con
             }
         }
 
+        var effectivePartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
+
         // PD-1 Non-Bypassable Party Gate:
         var proposalStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == "default.proposal");
         if (proposalStage != null && stage.SortOrder >= proposalStage.SortOrder)
         {
-            var verifiedPartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
-            if (!verifiedPartyId.HasValue)
+            if (!effectivePartyId.HasValue)
             {
                 return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "A verified canonical Party must be linked before advancing to Proposal, closing Won, or requesting fulfillment.");
+            }
+        }
+
+        // Enforce configured RequiredExitFieldsJson on any prior stages traversed when converting directly past the initial stage
+        var priorStages = pipeline.Stages
+            .Where(s => s.SortOrder < stage.SortOrder && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson))
+            .OrderBy(s => s.SortOrder);
+
+        foreach (var priorStage in priorStages)
+        {
+            try
+            {
+                var exitFields = JsonSerializer.Deserialize<List<string>>(priorStage.RequiredExitFieldsJson!);
+                if (exitFields is { Count: > 0 })
+                {
+                    foreach (var field in exitFields)
+                    {
+                        if (string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase) && !effectivePartyId.HasValue)
+                        {
+                            return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", $"A verified Account or Contact must be linked before exiting stage '{priorStage.LabelEn}'.");
+                        }
+
+                        if (string.Equals(field, "estimatedAmount", StringComparison.OrdinalIgnoreCase) && request.EstimatedAmount <= 0m)
+                        {
+                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Estimated Deal Amount is required before exiting stage '{priorStage.LabelEn}'.");
+                        }
+
+                        if (string.Equals(field, "targetCloseDate", StringComparison.OrdinalIgnoreCase) && !request.TargetCloseDate.HasValue)
+                        {
+                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Target Close Date is required before exiting stage '{priorStage.LabelEn}'.");
+                        }
+
+                        if (string.Equals(field, "primaryContactRole", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Primary Contact Role is required before exiting stage '{priorStage.LabelEn}'.");
+                        }
+
+                        if (string.Equals(field, "solutionFitConfirmed", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Solution Fit Confirmed is required before exiting stage '{priorStage.LabelEn}'.");
+                        }
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                // Ignore malformed JSON in legacy stage rows
             }
         }
 

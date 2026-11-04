@@ -130,7 +130,7 @@ public sealed class WorkspacesController : ControllerBase
     {
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { message = "Invalid workspace ID." });
+            return this.BadRequestError("Invalid workspace ID.");
 
         var command = new UpdateWorkspaceCommand(
             decryptedId.Value,
@@ -167,7 +167,7 @@ public sealed class WorkspacesController : ControllerBase
     {
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { message = "Invalid workspace ID." });
+            return this.BadRequestError("Invalid workspace ID.");
         var result = await _mediator.Send(new DeleteWorkspaceCommand(decryptedId.Value));
 
         if (result.IsFailure)
@@ -193,7 +193,7 @@ public sealed class WorkspacesController : ControllerBase
         {
             var decryptedItemId = _idEncryption.TryDecrypt(i.Id);
             if (decryptedItemId is null || decryptedItemId == Guid.Empty)
-                return BadRequest(new { message = "Invalid workspace ID in reorder list." });
+                return this.BadRequestError("Invalid workspace ID in reorder list.");
             items.Add((decryptedItemId.Value, i.SortOrder));
         }
 

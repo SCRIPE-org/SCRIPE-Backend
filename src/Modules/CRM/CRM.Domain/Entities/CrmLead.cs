@@ -227,7 +227,7 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
 
     public void Qualify(Guid? qualifiedByUserId = null, string? notes = null)
     {
-        if (IsTerminal)
+        if (Status == LeadStatus.Converted)
         {
             throw new InvalidOperationException($"Cannot qualify lead in terminal state {Status}.");
         }
@@ -235,7 +235,13 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
         QualificationDecision = Enums.QualificationDecision.Qualified;
         QualifiedAtUtc = DateTime.UtcNow;
         QualifiedByUserId = qualifiedByUserId;
-        QualificationNotes = notes;
+        if (notes != null)
+        {
+            QualificationNotes = notes;
+        }
+        DisqualificationReason = null;
+        DisqualificationReasonCode = null;
+        DisqualifiedAtUtc = null;
         AdvanceRowVersion();
     }
 
@@ -289,6 +295,69 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
         AdvanceRowVersion();
     }
 
+    public void RevertConversion(LeadStatus targetStatus, Guid? actorUserId = null, string? notes = null, string? disqualificationReason = null, string? disqualificationReasonCode = null)
+    {
+        if (Status != LeadStatus.Converted)
+        {
+            throw new InvalidOperationException($"Cannot revert conversion on lead in state {Status}.");
+        }
+
+        ConvertedOpportunityId = null;
+        ConvertedAtUtc = null;
+
+        if (targetStatus == LeadStatus.Qualified)
+        {
+            Status = LeadStatus.Qualified;
+            QualificationDecision = Enums.QualificationDecision.Qualified;
+            QualifiedAtUtc ??= DateTime.UtcNow;
+            if (actorUserId.HasValue)
+            {
+                QualifiedByUserId = actorUserId;
+            }
+            if (!string.IsNullOrWhiteSpace(notes))
+            {
+                QualificationNotes = notes;
+            }
+            DisqualificationReason = null;
+            DisqualificationReasonCode = null;
+            DisqualifiedAtUtc = null;
+        }
+        else if (targetStatus == LeadStatus.Working)
+        {
+            Status = LeadStatus.Working;
+            QualificationDecision = null;
+            QualifiedAtUtc = null;
+            QualifiedByUserId = null;
+            DisqualificationReason = null;
+            DisqualificationReasonCode = null;
+            DisqualifiedAtUtc = null;
+        }
+        else if (targetStatus == LeadStatus.New)
+        {
+            Status = LeadStatus.New;
+            QualificationDecision = null;
+            QualifiedAtUtc = null;
+            QualifiedByUserId = null;
+            DisqualificationReason = null;
+            DisqualificationReasonCode = null;
+            DisqualifiedAtUtc = null;
+        }
+        else if (targetStatus == LeadStatus.Disqualified)
+        {
+            Status = LeadStatus.Disqualified;
+            QualificationDecision = Enums.QualificationDecision.Disqualified;
+            DisqualificationReason = disqualificationReason ?? disqualificationReasonCode ?? "Reverted and disqualified";
+            DisqualificationReasonCode = disqualificationReasonCode;
+            DisqualifiedAtUtc = DateTime.UtcNow;
+            if (!string.IsNullOrWhiteSpace(notes))
+            {
+                QualificationNotes = notes;
+            }
+        }
+
+        AdvanceRowVersion();
+    }
+
     public void MarkWorking()
     {
         if (Status is LeadStatus.New or LeadStatus.Qualified or LeadStatus.Disqualified)
@@ -299,6 +368,8 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
                 QualificationDecision = null;
                 QualifiedAtUtc = null;
                 QualifiedByUserId = null;
+                DisqualificationReason = null;
+                DisqualificationReasonCode = null;
                 DisqualifiedAtUtc = null;
             }
             AdvanceRowVersion();
@@ -322,6 +393,18 @@ public class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedReco
             QualificationDecision = null;
             QualifiedAtUtc = null;
             QualifiedByUserId = null;
+            DisqualificationReason = null;
+            DisqualificationReasonCode = null;
+            DisqualifiedAtUtc = null;
+            AdvanceRowVersion();
+        }
+        else if (targetStatus == LeadStatus.Qualified)
+        {
+            Status = LeadStatus.Qualified;
+            QualificationDecision = Enums.QualificationDecision.Qualified;
+            QualifiedAtUtc ??= DateTime.UtcNow;
+            DisqualificationReason = null;
+            DisqualificationReasonCode = null;
             DisqualifiedAtUtc = null;
             AdvanceRowVersion();
         }

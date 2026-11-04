@@ -31,6 +31,11 @@ public sealed class UpdateDefaultPipelineCommandValidator : AbstractValidator<Up
             .NotEmpty()
             .WithMessage("Expected row version is required for concurrency control.");
 
+        RuleFor(x => x.IdempotencyKey)
+            .MaximumLength(255)
+            .WithMessage("IdempotencyKey cannot exceed 255 characters.")
+            .When(x => !string.IsNullOrEmpty(x.IdempotencyKey));
+
         RuleFor(x => x.Stages)
             .NotNull()
             .WithMessage("Stages collection is required.")

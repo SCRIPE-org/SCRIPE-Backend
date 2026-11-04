@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -37,9 +37,14 @@ public sealed record AssignEditionCommand(
     /// <summary>
     /// Currency for the negotiated amount. Null = falls back to Currency field.
     /// </summary>
-    string? NegotiatedCurrency = null
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
+    string? NegotiatedCurrency = null,
+    /// <summary>
+    /// Optional caller-supplied idempotency key for safe retries.
+    /// </summary>
+    string? IdempotencyKey = null
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter, Core.Application.Idempotency.IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string RequiredFeatureName => "Entitlements.Subscriptions.Enabled";
     public string WebhookEventType => "subscription.created";

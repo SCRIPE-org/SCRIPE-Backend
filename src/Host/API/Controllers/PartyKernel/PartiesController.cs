@@ -167,25 +167,28 @@ public class PartiesController : ControllerBase
     [PermissionRequired("party-organizations.create")]
     public async Task<IActionResult> CreateOrganization(
         [FromBody] CreateOrganizationRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.LegalName : request.DisplayName;
         var result = await _mediator.Send(
-            new CreateOrganizationCommand(request.LegalName, displayName, idempotencyKey, null, null, request.TaxId), ct);
+            new CreateOrganizationCommand(request.LegalName, displayName, TaxId: request.TaxId), ct);
         if (!result.IsSuccess)
         {
             return this.ErrorResult(result.Error);
         }
 
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return CreatedAtAction(nameof(GetProfile), new { id = encryptedId }, new
-        {
-            id = encryptedId,
-            type = "Organization",
-            displayName,
-            legalName = request.LegalName
-        });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetProfile),
+            new { id = encryptedId },
+            new
+            {
+                id = encryptedId,
+                type = "Organization",
+                displayName,
+                legalName = request.LegalName
+            });
     }
 
     /// <summary>Update an Organization's canonical legal name, display name, and tax identifier.</summary>
@@ -224,12 +227,11 @@ public class PartiesController : ControllerBase
     [PermissionRequired("party-people.create")]
     public async Task<IActionResult> CreatePerson(
         [FromBody] CreatePersonRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new CreatePersonCommand(
             request.FullName, request.DisplayName, request.GivenName,
-            request.MiddleNames, request.FamilyName, idempotencyKey,
+            request.MiddleNames, request.FamilyName, null,
             null, null, request.DateOfBirth, request.IsMinor);
         var result = await _mediator.Send(command, ct);
         if (!result.IsSuccess)
@@ -239,16 +241,20 @@ public class PartiesController : ControllerBase
 
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.FullName : request.DisplayName;
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return CreatedAtAction(nameof(GetProfile), new { id = encryptedId }, new
-        {
-            id = encryptedId,
-            type = "Person",
-            displayName,
-            fullName = request.FullName,
-            givenName = string.IsNullOrWhiteSpace(request.GivenName) ? null : request.GivenName,
-            middleNames = string.IsNullOrWhiteSpace(request.MiddleNames) ? null : request.MiddleNames,
-            familyName = string.IsNullOrWhiteSpace(request.FamilyName) ? null : request.FamilyName
-        });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetProfile),
+            new { id = encryptedId },
+            new
+            {
+                id = encryptedId,
+                type = "Person",
+                displayName,
+                fullName = request.FullName,
+                givenName = string.IsNullOrWhiteSpace(request.GivenName) ? null : request.GivenName,
+                middleNames = string.IsNullOrWhiteSpace(request.MiddleNames) ? null : request.MiddleNames,
+                familyName = string.IsNullOrWhiteSpace(request.FamilyName) ? null : request.FamilyName
+            });
     }
 
     /// <summary>Update a Person's canonical name and optional structured name components.</summary>
@@ -286,7 +292,6 @@ public class PartiesController : ControllerBase
     [PermissionRequired("parties.create")]
     public async Task<IActionResult> Create(
           [FromBody] CreatePartyRequest request,
-          [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
           CancellationToken ct = default)
     {
         // Keep this route available for external compatibility while making its status explicit.
@@ -321,11 +326,10 @@ public class PartiesController : ControllerBase
         }
 
         var command = new CreatePartyCommand(
-        partyType,
-        request.DisplayName,
-        linkedAdminId,
-            linkedUserId,
-            idempotencyKey
+            partyType,
+            request.DisplayName,
+            linkedAdminId,
+            linkedUserId
         );
         var result = await _mediator.Send(command, ct);
 
@@ -335,7 +339,11 @@ public class PartiesController : ControllerBase
         }
 
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetById),
+            new { id = encryptedId },
+            new { id = encryptedId });
     }
 
     /// <summary>

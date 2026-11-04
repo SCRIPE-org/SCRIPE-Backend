@@ -1,4 +1,5 @@
-﻿using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
+using Asp.Versioning;
+using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 using Entitlements.Application.Commands.Promotions.DeleteEditionPromotion;
 using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 using Entitlements.Application.Commands.Promotions.ValidatePromoCode;
@@ -21,6 +22,7 @@ namespace API.Controllers;
 /// Endpoints nested under editions: /api/v1/editions/{editionId}/promotions
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/v1/editions/{editionId}/promotions")]
 [BelongsToModule("Entitlements")]
 [Authorize]

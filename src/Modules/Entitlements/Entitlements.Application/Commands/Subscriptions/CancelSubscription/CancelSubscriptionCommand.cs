@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -29,9 +29,11 @@ public sealed record CancelSubscriptionCommand(
     string? Reason,
     bool UseFallback = false,
     RefundType RefundType = RefundType.None,
-    decimal? CustomRefundAmount = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields
+    decimal? CustomRefundAmount = null,
+    string? IdempotencyKey = null
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.cancelled";
 

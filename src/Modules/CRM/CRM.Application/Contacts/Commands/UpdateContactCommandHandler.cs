@@ -4,6 +4,7 @@ using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.Contacts.DTOs;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
@@ -12,6 +13,8 @@ namespace CRM.Application.Contacts.Commands;
 
 public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactCommand, Result<CrmContactDto>>
 {
+    public const string OperationKey = "crm.contacts.update";
+
     private readonly ICrmContactPartyRefRepository _contactRepository;
     private readonly ICrmAccountPartyRefRepository _accountRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
@@ -19,6 +22,7 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmIdempotencyStore? _idempotencyStore;
 
     public UpdateContactCommandHandler(
         ICrmContactPartyRefRepository contactRepository,
@@ -27,7 +31,8 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService)
+        ICrmPartyReadService partyReadService,
+        ICrmIdempotencyStore? idempotencyStore = null)
     {
         _contactRepository = contactRepository;
         _accountRepository = accountRepository;
@@ -36,6 +41,7 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _partyReadService = partyReadService;
+        _idempotencyStore = idempotencyStore;
     }
 
     public async Task<Result<CrmContactDto>> Handle(UpdateContactCommand request, CancellationToken ct)
@@ -56,6 +62,39 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
             return Error.Validation("CRM_CONTACT_INVALID_ID", "A valid contact identifier is required.");
+        }
+
+        string keyHash = string.Empty;
+        string payloadHash = string.Empty;
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var trimmedKey = request.IdempotencyKey.Trim();
+            if (trimmedKey.Length > 255)
+            {
+                return Error.Validation("CRM_VALIDATION_FAILED", "IdempotencyKey cannot exceed 255 characters.");
+            }
+
+            keyHash = CrmIdempotencyHelper.ComputeSha256(trimmedKey);
+            payloadHash = ComputePayloadHash(decryptedId.Value, request);
+
+            if (_idempotencyStore is not null)
+            {
+                var existingReceipt = await _idempotencyStore.GetReceiptAsync(
+                    tenantId.Value,
+                    OperationKey,
+                    keyHash,
+                    ct);
+
+                if (existingReceipt is not null)
+                {
+                    if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
+                    {
+                        return CrmIdempotencyHelper.PayloadMismatchError();
+                    }
+
+                    return await RehydrateReplayResponseAsync(existingReceipt, decryptedId.Value, ct);
+                }
+            }
         }
 
         var contact = await _contactRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct);
@@ -144,8 +183,47 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         contact.ModifiedBy = callerUserId.Value;
 
         _contactRepository.Update(contact);
-        await _unitOfWork.SaveChangesAsync(ct);
 
+        var responseDto = await BuildContactDtoAsync(contact, ct);
+
+        if (!string.IsNullOrEmpty(keyHash) && _idempotencyStore is not null)
+        {
+            var receipt = new CrmIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                OperationKey = OperationKey,
+                IdempotencyKeyHash = keyHash,
+                PayloadHash = payloadHash,
+                TargetEntityId = contact.Id,
+                StatusCode = 200,
+                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(responseDto),
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+                ReplayCount = 0
+            };
+            _idempotencyStore.AddReceipt(receipt);
+        }
+
+        var raceOutcome = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId.Value,
+            OperationKey,
+            keyHash,
+            payloadHash,
+            winningReceipt => RehydrateReplayResponseAsync(winningReceipt, decryptedId.Value, ct),
+            ct);
+
+        if (raceOutcome.HasValue)
+        {
+            return raceOutcome.Value;
+        }
+
+        return responseDto;
+    }
+
+    private async Task<CrmContactDto> BuildContactDtoAsync(CrmContactPartyRef contact, CancellationToken ct)
+    {
         CrmPartyMaskedSummaryDto? personSummary = null;
         CrmPartyMaskedSummaryDto? accountSummary = null;
         string? email = null;
@@ -172,5 +250,46 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         }
 
         return CrmContactDtoMapper.MapToDto(contact, _idEncryption, personSummary, accountSummary, email, phone);
+    }
+
+    private async Task<Result<CrmContactDto>> RehydrateReplayResponseAsync(
+        CrmIdempotencyReceipt receipt,
+        Guid fallbackContactId,
+        CancellationToken ct)
+    {
+        if (_idempotencyStore is not null)
+        {
+            await _idempotencyStore.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
+        }
+
+        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmContactDto>(receipt.ResponsePayloadJson);
+        if (cachedDto is not null)
+        {
+            return Result.Replay(cachedDto);
+        }
+
+        var targetId = receipt.TargetEntityId ?? fallbackContactId;
+        var existingContact = await _contactRepository.GetByIdWithTrackingAsync(targetId, ct);
+        if (existingContact is not null)
+        {
+            return Result.Replay(await BuildContactDtoAsync(existingContact, ct));
+        }
+
+        return Error.NotFound("CRM_CONTACT_NOT_FOUND", "The specified commercial contact does not exist.");
+    }
+
+    private static string ComputePayloadHash(Guid contactId, UpdateContactCommand request)
+    {
+        var raw = string.Join(
+            "|",
+            contactId.ToString("N"),
+            request.PrimaryAccountId?.Trim() ?? string.Empty,
+            request.JobTitleSnapshot?.Trim() ?? string.Empty,
+            request.DepartmentName?.Trim() ?? string.Empty,
+            request.CommercialNotes?.Trim() ?? string.Empty,
+            request.OwnerUserId?.Trim() ?? string.Empty,
+            request.OwnerTeamId?.Trim() ?? string.Empty);
+
+        return CrmIdempotencyHelper.ComputeSha256(raw);
     }
 }

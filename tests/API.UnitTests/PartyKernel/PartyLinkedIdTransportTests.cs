@@ -28,6 +28,10 @@ public sealed class PartyLinkedIdTransportTests
         sender.Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>())
             .Returns(Core.Application.Common.Result.Success(Guid.NewGuid()));
 
+        var ambient = new Core.Application.Idempotency.IdempotencyContext();
+        ambient.SetIdempotencyKey("stable-create-key");
+        using var _ = Core.Application.Idempotency.IdempotencyContext.BeginAmbientScope(ambient);
+
         var controller = CreateController(sender, ids, currentUser);
         var result = await controller.Create(new CreatePartyRequest
         {
@@ -35,7 +39,7 @@ public sealed class PartyLinkedIdTransportTests
             DisplayName = "Mina",
             LinkedAdminId = "admin-token",
             LinkedUserId = "user-token"
-        }, "stable-create-key");
+        });
 
         Assert.IsType<CreatedAtActionResult>(result);
         await sender.Received(1).Send(

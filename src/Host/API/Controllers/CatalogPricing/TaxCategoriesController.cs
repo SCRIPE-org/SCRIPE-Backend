@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Asp.Versioning;
 using API.Extensions;
 using AstraFlow.Mediator;
@@ -14,6 +15,7 @@ namespace API.Controllers.CatalogPricing;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/catalog-pricing/tax-categories")]
 [BelongsToModule("CatalogPricing")]
+[EnableRateLimiting("per-user")]
 public sealed class TaxCategoriesController(ISender mediator) : ControllerBase
 {
     [HttpGet]

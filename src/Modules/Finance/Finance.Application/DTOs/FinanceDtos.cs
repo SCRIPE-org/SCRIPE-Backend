@@ -1,4 +1,4 @@
-﻿using Finance.Domain.Entities;
+using Finance.Domain.Entities;
 
 namespace Finance.Application.DTOs;
 
@@ -16,7 +16,8 @@ public sealed record IssueCustomerInvoiceRequest(
     DateTime? DueAtUtc,
     string? Source,
     string? SourceReference,
-    IReadOnlyList<FinanceInvoiceLineInput> Lines);
+    IReadOnlyList<FinanceInvoiceLineInput> Lines,
+    string? IdempotencyKey = null);
 
 /// <summary>
 /// Represents the RecordExternalPaymentRequest type.
@@ -29,7 +30,7 @@ public sealed record RecordExternalPaymentRequest(
     PaymentMethod Method,
     string CurrencyCode,
     decimal Amount,
-    string IdempotencyKey,
+    string? IdempotencyKey,
     string? ExternalReference,
     string? Reason);
 
@@ -39,12 +40,12 @@ public sealed record RecordExternalPaymentRequest(
 public sealed record AllocatePaymentRequest(
     string InvoiceId,
     decimal Amount,
-    string IdempotencyKey);
+    string? IdempotencyKey = null);
 
 /// <summary>
 /// Represents the IssuePaymentReceiptRequest type.
 /// </summary>
-public sealed record IssuePaymentReceiptRequest(string IdempotencyKey, string? Notes);
+public sealed record IssuePaymentReceiptRequest(string? IdempotencyKey, string? Notes = null);
 
 /// <summary>
 /// Represents the RefundPaymentRequest type.
@@ -52,7 +53,7 @@ public sealed record IssuePaymentReceiptRequest(string IdempotencyKey, string? N
 public sealed record RefundPaymentRequest(
     string InvoiceId,
     decimal Amount,
-    string IdempotencyKey,
+    string? IdempotencyKey,
     string Reason,
     string? ExternalReference);
 

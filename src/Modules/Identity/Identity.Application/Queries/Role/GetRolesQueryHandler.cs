@@ -63,7 +63,7 @@ public sealed class GetRolesQueryHandler
                 || (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value)))
                 return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
         }
-        else if ((request.Strict || accessibleTenantIds is null) && !_currentUser.CanAccessTenant(null))
+        else if ((request.Strict || accessibleTenantIds is null || !_currentUser.TenantId.HasValue) && !_currentUser.CanAccessTenant(null))
         {
             return Error.NotFound(ErrorCodes.NotFound, "Roles not found");
         }

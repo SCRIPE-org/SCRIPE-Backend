@@ -17,7 +17,8 @@ public sealed record CreateAccountCommand(
     string? Email = null,
     string? Phone = null,
     string? IdempotencyKey = null
-) : ICommand<CrmAccountDto>, IRequireFeature
+) : ICommand<CrmAccountDto>, IRequireFeature, Core.Application.Idempotency.IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
 }

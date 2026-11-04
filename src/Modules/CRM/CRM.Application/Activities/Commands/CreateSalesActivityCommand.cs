@@ -23,8 +23,10 @@ public sealed record CreateSalesActivityCommand(
     bool ContainsPii = false,
     DateTime? OccurredAtUtc = null,
     string? IdempotencyKey = null
-) : IRequest<Result<SalesActivityDto>>, IRequireFeature
+) : IRequest<Result<SalesActivityDto>>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey, allowNonceFallback: true);
+    public bool AllowNonceFallback => true;
     public string RequiredFeatureName => "CRM.Activities.Enabled";
 }
 

@@ -47,7 +47,7 @@ public class PipelinesController : ControllerBase
 
     /// <summary>
     /// Updates the tenant's default commercial pipeline labels, stage properties, and ordering.
-    /// Enforces RowVersion concurrency, immutable 5-stage set, and Reorder Party Protection.
+    /// Enforces RowVersion concurrency, immutable 5-stage set, Reorder Party Protection, and durable idempotency.
     /// </summary>
     [HttpPut("default")]
     [PermissionRequired("crm.pipelines.manage")]
@@ -63,6 +63,6 @@ public class PipelinesController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

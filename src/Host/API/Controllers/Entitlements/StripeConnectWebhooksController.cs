@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 using API.Extensions;
 using Core.Infrastructure.Architecture;
@@ -31,6 +32,7 @@ namespace API.Controllers;
 /// IMPORTANT: Must return 200 quickly — Stripe retries on non-2xx.
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/stripe-connect-webhooks")]
 [BelongsToModule("Entitlements")]
 [EnableRateLimiting("webhook")]
@@ -66,7 +68,7 @@ public class StripeConnectWebhooksController : ControllerBase
                 "Connect webhook rejected: missing Stripe-Signature header from {SourceIp}",
                 sourceIp
             );
-            return BadRequest(new { error = "Missing Stripe-Signature header" });
+            return this.BadRequestError("Missing Stripe-Signature header");
         }
 
         var result = await _mediator.Send(

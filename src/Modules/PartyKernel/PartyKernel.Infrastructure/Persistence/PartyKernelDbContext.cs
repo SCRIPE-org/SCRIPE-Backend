@@ -163,6 +163,7 @@ public abstract class PartyKernelDbContext : BaseDbContext
         ChangeTracker.DetectChanges();
         var partyEntries = ChangeTracker.Entries<Party>()
             .Where(entry => entry.State == EntityState.Added ||
+                entry.State == EntityState.Deleted ||
                 (entry.State == EntityState.Modified &&
                  (entry.Property(party => party.DisplayName).IsModified ||
                   entry.Property(party => party.Type).IsModified ||
@@ -172,6 +173,7 @@ public abstract class PartyKernelDbContext : BaseDbContext
             .ToArray();
         var personEntries = ChangeTracker.Entries<PartyPerson>()
             .Where(entry => entry.State == EntityState.Added ||
+                entry.State == EntityState.Deleted ||
                 (entry.State == EntityState.Modified &&
                  (entry.Property(person => person.FullName).IsModified ||
                   entry.Property(person => person.FirstName).IsModified ||
@@ -185,6 +187,7 @@ public abstract class PartyKernelDbContext : BaseDbContext
             .ToArray();
         var organizationEntries = ChangeTracker.Entries<PartyOrganization>()
             .Where(entry => entry.State == EntityState.Added ||
+                entry.State == EntityState.Deleted ||
                 (entry.State == EntityState.Modified &&
                  (entry.Property(organization => organization.LegalName).IsModified ||
                   entry.Property(organization => organization.TenantId).IsModified ||
@@ -211,6 +214,19 @@ public abstract class PartyKernelDbContext : BaseDbContext
             .Where(term => affectedPartyIds.Contains(term.PartyId))
             .ToListAsync(cancellationToken);
         PartyLookupSearchTerms.RemoveRange(existingTerms);
+
+        var deletedPartyIds = partyEntries
+            .Where(entry => entry.State == EntityState.Deleted)
+            .Select(entry => entry.Entity.Id)
+            .ToHashSet();
+        var deletedPersonPartyIds = personEntries
+            .Where(entry => entry.State == EntityState.Deleted)
+            .Select(entry => entry.Entity.PartyId)
+            .ToHashSet();
+        var deletedOrganizationPartyIds = organizationEntries
+            .Where(entry => entry.State == EntityState.Deleted)
+            .Select(entry => entry.Entity.PartyId)
+            .ToHashSet();
 
         var trackedPartyIds = ChangeTracker.Entries<Party>()
             .Where(entry => affectedPartyIds.Contains(entry.Entity.Id))
@@ -265,13 +281,16 @@ public abstract class PartyKernelDbContext : BaseDbContext
         var terms = new List<PartyLookupSearchTerm>();
         foreach (var partyId in affectedPartyIds)
         {
-            if (!roots.TryGetValue(partyId, out var party) ||
+            if (deletedPartyIds.Contains(partyId) ||
+                !roots.TryGetValue(partyId, out var party) ||
                 party.IsDeleted || !party.IsActive ||
                 party.Type is not (Domain.Enums.PartyType.Person or Domain.Enums.PartyType.Organization))
                 continue;
 
             AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "display", party.DisplayName);
-            if (party.Type == Domain.Enums.PartyType.Person && people.TryGetValue(partyId, out var person) &&
+            if (party.Type == Domain.Enums.PartyType.Person &&
+                !deletedPersonPartyIds.Contains(partyId) &&
+                people.TryGetValue(partyId, out var person) &&
                 !person.IsDeleted && person.IsActive && person.TenantId == party.TenantId)
             {
                 AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "full", person.FullName);
@@ -282,6 +301,7 @@ public abstract class PartyKernelDbContext : BaseDbContext
                 AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "last", person.LastName);
             }
             else if (party.Type == Domain.Enums.PartyType.Organization &&
+                     !deletedOrganizationPartyIds.Contains(partyId) &&
                      organizations.TryGetValue(partyId, out var organization) &&
                      !organization.IsDeleted && organization.IsActive && organization.TenantId == party.TenantId)
             {

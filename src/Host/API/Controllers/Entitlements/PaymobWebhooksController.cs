@@ -1,3 +1,5 @@
+using Asp.Versioning;
+using API.Extensions;
 using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 using Core.Infrastructure.Architecture;
 
@@ -24,6 +26,7 @@ namespace API.Controllers;
 /// - Transaction refunded → refund processed
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/paymob-webhooks")]
 [BelongsToModule("Entitlements")]
 [EnableRateLimiting("webhook")]
@@ -53,7 +56,7 @@ public class PaymobWebhooksController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(hmac))
         {
-            return BadRequest(new { error = "Missing Paymob HMAC signature" });
+            return this.BadRequestError("Missing Paymob HMAC signature");
         }
 
         var result = await _mediator.Send(
@@ -78,7 +81,7 @@ public class PaymobWebhooksController : ControllerBase
         // would only be able to pick one status per ErrorType. See ProcessPaymobWebhookCommandHandler
         // for the Error sources.
         if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent" or "Webhook.InvalidTenantContext")
-            return BadRequest(new { error = "Invalid Paymob webhook" });
+            return this.BadRequestError("Invalid Paymob webhook");
 
         if (result.Error.Code is "Billing.DirectCheckoutFulfillmentFailed" or "Billing.DirectCheckoutRecoveryFailed")
             return Ok(new { received = true, requiresReview = true });

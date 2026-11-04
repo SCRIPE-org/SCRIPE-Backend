@@ -47,6 +47,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
     private readonly ILogger<CreateTenantCommandHandler> _logger;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
     private readonly ITenantCryptographicProvisioner? _cryptoProvisioner;
+    private readonly ITenantSubscriptionManager? _subscriptionManager;
+    private readonly ISender? _mediator;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -66,7 +68,9 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         IAuditService auditService,
         ILogger<CreateTenantCommandHandler> logger,
         ISetupAccountCustomFieldService? customFieldService = null,
-        ITenantCryptographicProvisioner? cryptoProvisioner = null
+        ITenantCryptographicProvisioner? cryptoProvisioner = null,
+        ITenantSubscriptionManager? subscriptionManager = null,
+        ISender? mediator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -87,6 +91,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         _logger = logger;
         _customFieldService = customFieldService;
         _cryptoProvisioner = cryptoProvisioner;
+        _subscriptionManager = subscriptionManager;
+        _mediator = mediator;
     }
 
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -445,6 +451,42 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
             }
         }
 
+        var encryptedTenantId = _idEncryption.Encrypt(tenant.Id);
+        string? subscriptionId = null;
+        if (request.AssignEditionOnCreate && !string.IsNullOrWhiteSpace(request.EditionId) && _subscriptionManager is not null)
+        {
+            var assignResult = await _subscriptionManager.AssignEditionAsync(
+                tenantId: encryptedTenantId,
+                editionId: request.EditionId,
+                subscriptionType: request.SubscriptionType,
+                endDate: null,
+                currency: string.IsNullOrWhiteSpace(request.Currency) ? "USD" : request.Currency,
+                skipPayment: request.SkipPayment,
+                negotiatedAmount: request.NegotiatedAmount,
+                negotiatedCurrency: request.NegotiatedCurrency,
+                ct: ct,
+                promoCode: request.PromoCode,
+                promotionId: request.PromotionId);
+
+            if (assignResult.IsSuccess)
+            {
+                subscriptionId = assignResult.Value;
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "Edition assignment failed for Tenant {TenantId}: {Error} — rolling back tenant creation",
+                    encryptedTenantId, assignResult.Error.Message);
+
+                if (_mediator is not null)
+                {
+                    await _mediator.Send(new RollbackTenantCreationCommand(encryptedTenantId), ct);
+                }
+
+                return assignResult.Error;
+            }
+        }
+
         // === BUILD ACCOUNT SETUP URL (subdomain-aware: production vs dev) ===
         // Production: https://acme.scripe.org/setup-account?token=...
         // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
@@ -490,8 +532,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
             await _auditService.LogSecurityEventAsync(
                 "tenant.admin_created",
                 $"Tenant '{tenant.Name}' ({tenant.Code}) created by admin {_currentUser.Id}. " +
-                $"AdminUser: {adminUsername}. " +
-                $"Edition will be assigned by controller after this handler returns.",
+                $"AdminUser: {adminUsername}.",
                 ct);
         }
         catch (Exception auditEx)
@@ -501,15 +542,13 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                 tenant.Id);
         }
 
-        // NOTE: SubscriptionId is null here — the TenantsController dispatches AssignEditionCommand
-        // after this handler returns and fills in the final SubscriptionId in the response.
         return new CreateTenantResult(
-            TenantId: _idEncryption.Encrypt(tenant.Id),
+            TenantId: encryptedTenantId,
             AdminId: _idEncryption.Encrypt(superAdminUser.Id),
             AdminUsername: adminUsername,
             AdminEmail: request.AdminEmail.Trim().ToLowerInvariant(),
             AccountSetupUrl: accountSetupUrl,
-            SubscriptionId: null,
+            SubscriptionId: subscriptionId,
             EditionAssignmentError: null
         );
     }

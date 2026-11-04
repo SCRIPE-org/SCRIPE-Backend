@@ -30,8 +30,9 @@ public sealed record CreateLeadCommand(
     string? OwnerUserId = null,
     string? OwnerTeamId = null,
     string? IdempotencyKey = null
-) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields
+) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.leads";
 }

@@ -22,6 +22,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [Authorize]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 public class OnboardingRulesController : ControllerBase
 {
     private readonly ISender _mediator;

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using CRM.Application.Contacts.DTOs;
 
 namespace CRM.Application.Contacts.Commands;
@@ -13,8 +14,10 @@ public sealed record UpdateContactCommand(
     string? CommercialNotes = null,
     string? OwnerUserId = null,
     string? OwnerTeamId = null,
-    string? ExpectedRowVersion = null
-) : ICommand<CrmContactDto>, IRequireFeature
+    string? ExpectedRowVersion = null,
+    string? IdempotencyKey = null
+) : ICommand<CrmContactDto>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
 }

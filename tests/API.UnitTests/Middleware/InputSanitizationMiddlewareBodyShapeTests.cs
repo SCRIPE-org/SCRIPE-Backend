@@ -223,11 +223,10 @@ public class InputSanitizationMiddlewareBodyShapeTests
     // the two must stay together -- either alone is worse than neither.
 
     [Theory]
-    [InlineData("/api/v1/leads/3f2504e0-4f89-11d3-9a0c-0305e82c3301/send-email", "bodyHtml")]
-    [InlineData("/api/v1/leads/3f2504e0-4f89-11d3-9a0c-0305e82c3301/status", "emailBodyOverride")]
     [InlineData("/api/v1/emails/send", "body")]
     [InlineData("/api/v1/emails/send", "signatureHtml")]
     [InlineData("/api/v1/emails/send-bulk", "body")]
+    [InlineData("/api/v1/emails/send-bulk", "signatureHtml")]
     public async Task An_html_bearing_field_on_its_own_route_keeps_its_markup(string path, string field)
     {
         const string html = "<p>Hello <b>Ahmed</b></p>";
@@ -239,14 +238,14 @@ public class InputSanitizationMiddlewareBodyShapeTests
     }
 
     [Theory]
-    [InlineData("BodyHtml")]
-    [InlineData("bodyhtml")]
-    [InlineData("BODYHTML")]
+    [InlineData("SignatureHtml")]
+    [InlineData("signaturehtml")]
+    [InlineData("SIGNATUREHTML")]
     public async Task The_carve_out_matches_a_field_name_case_insensitively(string field)
     {
         // Found by mutation testing: every other carve-out test sends the exact casing declared in
         // HtmlBearingRoutes, so an ordinal comparer passed all of them. MVC binds JSON properties
-        // case-insensitively, so a client sending "BodyHtml" reaches the same handler -- and under an
+        // case-insensitively, so a client sending "SignatureHtml" reaches the same handler -- and under an
         // ordinal match its markup would be stripped while the handler still bound the field and
         // still called the allowlist sanitizer on an already-flattened string. Exactly the defect
         // this change set exists to remove, reintroduced for one spelling.
@@ -254,7 +253,7 @@ public class InputSanitizationMiddlewareBodyShapeTests
 
         var body = await Run(
             $$"""{"{{field}}":"{{html}}"}""",
-            path: "/api/v1/leads/3f2504e0-4f89-11d3-9a0c-0305e82c3301/send-email");
+            path: "/api/v1/emails/send");
 
         using var doc = JsonDocument.Parse(body);
         doc.RootElement.GetProperty(field).GetString().Should().Be(html);
@@ -277,12 +276,12 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // The carve-out is per field, not per route. A subject line has no reason to carry markup,
         // and nothing downstream sanitizes it.
         var body = await Run(
-            """{"subject":"<script>alert(1)</script>Welcome","bodyHtml":"<p>Hi</p>"}""",
-            path: "/api/v1/leads/3f2504e0-4f89-11d3-9a0c-0305e82c3301/send-email");
+            """{"subject":"<script>alert(1)</script>Welcome","body":"<p>Hi</p>"}""",
+            path: "/api/v1/emails/send");
 
         using var doc = JsonDocument.Parse(body);
         doc.RootElement.GetProperty("subject").GetString().Should().Be("alert(1)Welcome");
-        doc.RootElement.GetProperty("bodyHtml").GetString().Should().Be("<p>Hi</p>");
+        doc.RootElement.GetProperty("body").GetString().Should().Be("<p>Hi</p>");
     }
 
     [Theory]
@@ -457,8 +456,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
     [Theory]
     [InlineData("/api/v1/emails/send", "body")]
     [InlineData("/api/v1/emails/send", "signatureHtml")]
-    [InlineData("/api/v1/leads/3f2504e0-4f89-11d3-9a0c-0305e82c3301/send-email", "bodyHtml")]
-    [InlineData("/api/v1/leads/3f2504e0-4f89-11d3-9a0c-0305e82c3301/status", "emailBodyOverride")]
+    [InlineData("/api/v1/emails/send-bulk", "body")]
+    [InlineData("/api/v1/emails/send-bulk", "signatureHtml")]
     public async Task A_bare_name_entry_still_matches_at_any_nesting_depth(string path, string field)
     {
         // The point of this one is the nesting. Every other carve-out test sends the field at the root

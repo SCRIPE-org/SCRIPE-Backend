@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -75,7 +75,7 @@ public class CommissionsController : ControllerBase
 
         // OWASP A04: Prevent unbounded date range queries — max 1 year
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
-            return BadRequest(new { error = "Date range must not exceed 1 year." });
+            return this.BadRequestError("Date range must not exceed 1 year.");
 
         var result = await _mediator.Send(
             new GetAllCommissionsQuery(page, pageSize, status, fromDate, toDate),
@@ -104,7 +104,7 @@ public class CommissionsController : ControllerBase
         pageSize = Math.Min(pageSize, 100);
 
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
-            return BadRequest(new { error = "Date range must not exceed 1 year." });
+            return this.BadRequestError("Date range must not exceed 1 year.");
 
         var result = await _mediator.Send(
             new GetTenantCommissionsQuery(tenantId, page, pageSize, status, fromDate, toDate),
@@ -170,7 +170,7 @@ public class CommissionsController : ControllerBase
     )
     {
         if (request == null)
-            return BadRequest(new { error = "Request body is required." });
+            return this.BadRequestError("Request body is required.");
 
         var result = await _mediator.Send(new UpdateGlobalCommissionRateCommand(request.Rate), ct);
 

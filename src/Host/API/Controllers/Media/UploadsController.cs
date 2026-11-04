@@ -1,4 +1,5 @@
-﻿using API.Extensions;
+using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -63,6 +64,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/uploads")]
 [Authorize]
 [BelongsToModule("Media")]
+[EnableRateLimiting("per-user")]
 public class UploadsController : ControllerBase
 {
     private readonly IUploadService _uploadService;
@@ -147,19 +149,15 @@ public class UploadsController : ControllerBase
         CancellationToken ct)
     {
         if (file == null || file.Length == 0)
-            return BadRequest(new { error = "No file provided." });
+            return this.BadRequestError("No file provided.");
 
         if (file.Length > MaxImageSize)
-            return BadRequest(new { error = "File exceeds 2 MB limit." });
+            return this.BadRequestError("File exceeds 2 MB limit.");
 
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedImageExtensions.Contains(ext))
-            return BadRequest(
-                new
-                {
-                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}",
-                }
-            );
+            return this.BadRequestError(
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}");
 
         // Resolved BEFORE a single byte is written. An owner pair naming a record
         // this caller may not write to must not leave a file on disk it can then
@@ -230,19 +228,15 @@ public class UploadsController : ControllerBase
         CancellationToken ct)
     {
         if (file == null || file.Length == 0)
-            return BadRequest(new { error = "No file provided." });
+            return this.BadRequestError("No file provided.");
 
         if (file.Length > MaxVideoSize)
-            return BadRequest(new { error = "File exceeds 50 MB limit." });
+            return this.BadRequestError("File exceeds 50 MB limit.");
 
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedVideoExtensions.Contains(ext))
-            return BadRequest(
-                new
-                {
-                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedVideoExtensions)}",
-                }
-            );
+            return this.BadRequestError(
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedVideoExtensions)}");
 
         // Before the storage write — see UploadImage.
         var resolvedOwner = await ResolveUploadOwnerAsync(owner, ct);
@@ -346,7 +340,7 @@ public class UploadsController : ControllerBase
                 : "ownerEntityId";
             return new ResolvedUploadOwner(
                 null,
-                BadRequest(new { error = _l["validation.required", new { field = missingField }] }));
+                this.BadRequestError(_l["validation.required", new { field = missingField }]));
         }
 
         var entityType = _entityTypes.Get(form.OwnerEntityTypeKey!);
@@ -414,7 +408,7 @@ public class UploadsController : ControllerBase
     )
     {
         if (request.Chunk == null || request.Chunk.Length == 0)
-            return BadRequest("Invalid chunk");
+            return this.BadRequestError("Invalid chunk");
 
         using var stream = request.Chunk.OpenReadStream();
         await _uploadService.UploadChunkAsync(uploadId, stream, request.Offset);

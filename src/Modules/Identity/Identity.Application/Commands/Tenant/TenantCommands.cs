@@ -1,4 +1,4 @@
-﻿using Core.Application.Caching;
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 
@@ -48,7 +48,10 @@ public sealed record CreateTenantCommand(
     string? AdminPhoneNumber = null,
 
     // Step 8: Administrator Custom Field Values
-    Dictionary<string, object?>? AdminCustomFieldValues = null
+    Dictionary<string, object?>? AdminCustomFieldValues = null,
+
+    // Step 9: Orchestrate edition assignment + compensating rollback inside handler when requested
+    bool AssignEditionOnCreate = false
 ) : ICommand<CreateTenantResult>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant.created";

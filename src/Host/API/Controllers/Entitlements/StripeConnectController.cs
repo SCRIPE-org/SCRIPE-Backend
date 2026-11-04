@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Commands.Connect.CreateConnectAccount;
+using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 using Entitlements.Application.Queries.Commissions.GetEligibleTenantsForConnect;
@@ -116,7 +116,7 @@ public class StripeConnectController : ControllerBase
     )
     {
         if (request == null || string.IsNullOrWhiteSpace(request.TenantId))
-            return BadRequest(new { error = "TenantId is required." });
+            return this.BadRequestError("TenantId is required.");
 
         var result = await _mediator.Send(new CreateConnectAccountCommand(request.TenantId), ct);
 
@@ -177,7 +177,7 @@ public class StripeConnectController : ControllerBase
     )
     {
         if (request == null)
-            return BadRequest(new { error = "Request body is required." });
+            return this.BadRequestError("Request body is required.");
 
         var result = await _mediator.Send(
             new UpdateTenantCommissionRateCommand(tenantId, request.Rate), ct);

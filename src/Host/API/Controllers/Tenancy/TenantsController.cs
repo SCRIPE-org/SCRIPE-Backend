@@ -1,5 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -28,6 +28,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Identity")]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 public class TenantsController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -507,97 +508,15 @@ public class TenantsController : ControllerBase
             CountryCode: request.CountryCode,
             TimeZone: request.TimeZone,
             OrganizationType: request.OrganizationType,
-            AdminCustomFieldValues: request.AdminCustomFieldValues
+            AdminCustomFieldValues: request.AdminCustomFieldValues,
+            AssignEditionOnCreate: true
         );
 
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        // ── Assign edition if provided (bridges Identity → Entitlements) ──
-        // GAP-EDITION-ROLLBACK FIX: a tenant with an EditionId that fails to assign
-        // must NOT be left behind. Without a subscription, no permissions/features/quotas
-        // ever resolve (FeatureChecker.IsEnabledAsync fails closed, but GetLimitAsync
-        // fails OPEN to -1/unlimited) — a silently-broken, quota-bypassing tenant.
-        // On any failure below, roll back everything CreateTenantCommand just created
-        // and return an error instead of 201.
-        string? subscriptionId = null;
-        if (!string.IsNullOrWhiteSpace(request.EditionId))
-        {
-            // Parse SubscriptionType — if null/empty, pass null so the handler
-            // auto-resolves the first type the edition permits.
-            // Only hard-reject if the string is non-empty but doesn't match any enum value.
-            Entitlements.Domain.Entities.SubscriptionType? subType = null;
-            bool typeParseOk = true;
-            if (!string.IsNullOrWhiteSpace(request.SubscriptionType))
-            {
-                typeParseOk = Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(
-                    request.SubscriptionType, true, out var parsed);
-                if (typeParseOk) subType = parsed;
-            }
-
-            if (!typeParseOk)
-            {
-                _logger.LogWarning(
-                    "Invalid SubscriptionType '{Type}' for tenant {TenantId}, rolling back tenant creation",
-                    request.SubscriptionType, result.Value.TenantId);
-
-                await _mediator.Send(new RollbackTenantCreationCommand(result.Value.TenantId));
-
-                return this.ErrorResult(Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    $"Invalid subscription type '{request.SubscriptionType}'. Tenant was not created."));
-            }
-
-            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
-                ? cur
-                : Core.Domain.Enums.Currency.USD;
-
-            var assignCmd = new AssignEditionCommand(
-                TenantId: result.Value.TenantId,
-                EditionId: request.EditionId,
-                Type: subType,
-                EndDate: null,
-                Currency: currency,
-                PromoCode: request.PromoCode,
-                PromotionId: request.PromotionId,
-                SkipPayment: request.SkipPayment
-            );
-
-            var assignResult = await _mediator.Send(assignCmd);
-            if (assignResult.IsSuccess)
-            {
-                subscriptionId = assignResult.Value;
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "Edition assignment failed for Tenant {TenantId}: {Error} — rolling back tenant creation",
-                    result.Value.TenantId, assignResult.Error.Message);
-
-                await _mediator.Send(new RollbackTenantCreationCommand(result.Value.TenantId));
-
-                return this.ErrorResult(assignResult.Error);
-            }
-        }
-
-        // Return result with subscription ID from edition assignment.
-        // EditionAssignmentError is always null here now — any assignment failure
-        // above rolls back the tenant and returns an error response instead.
-        var finalResult = new CreateTenantResult(
-            result.Value.TenantId,
-            result.Value.AdminId,
-            result.Value.AdminUsername,
-            result.Value.AdminEmail,
-            result.Value.AccountSetupUrl,
-            subscriptionId,
-            EditionAssignmentError: null
-        );
-
-        return Created($"/api/tenants/{finalResult.TenantId}", finalResult);
+        return result.IsSuccess
+            ? Created($"/api/tenants/{result.Value.TenantId}", result.Value)
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -686,10 +605,9 @@ public class TenantsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UploadLogo(string id, IFormFile file)
     {
-        // Raw parameter guard — no mediator call yet, result.Error not involved.
         if (file == null || file.Length == 0)
         {
-            return BadRequest(new { error = "No file uploaded" });
+            return this.BadRequestError("No file uploaded");
         }
 
         using var stream = file.OpenReadStream();
@@ -701,5 +619,4 @@ public class TenantsController : ControllerBase
             ? Ok(new { url = result.Value })
             : this.ErrorResult(result.Error);
     }
-
 }

@@ -132,6 +132,11 @@ public sealed class ReopenOpportunityCommandHandler : IRequestHandler<ReopenOppo
             return Error.Validation("CRM_OPPORTUNITY_NOT_CLOSED", "Cannot reopen an opportunity that is not closed.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length < 5)
+        {
+            return Error.Validation("CRM_VALIDATION_FAILED", "Reopen reason must be at least 5 characters.");
+        }
+
         var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
                        ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 

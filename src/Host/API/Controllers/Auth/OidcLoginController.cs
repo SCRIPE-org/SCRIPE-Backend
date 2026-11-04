@@ -1,4 +1,5 @@
-
+using Microsoft.AspNetCore.RateLimiting;
+using Asp.Versioning;
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcIdentity;
@@ -25,7 +26,9 @@ namespace API.Controllers;
 /// 7. Refresh cookie exists → creates OidcSession → back to /connect/authorize
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [BelongsToModule("Auth")]
+[EnableRateLimiting("Login")]
 public class OidcLoginController : ControllerBase
 {
     private readonly ISender _mediator;

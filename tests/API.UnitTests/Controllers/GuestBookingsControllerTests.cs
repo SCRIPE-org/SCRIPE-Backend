@@ -102,8 +102,8 @@ public sealed class GuestBookingsControllerTests
 
         // Must reject with 401 Unauthorized
         var unauthorizedResult = result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
-        var problemDetails = unauthorizedResult.Value.Should().BeOfType<ProblemDetails>().Subject;
-        problemDetails.Status.Should().Be(StatusCodes.Status401Unauthorized);
+        var errorResponse = unauthorizedResult.Value.Should().BeOfType<ErrorResponse>().Subject;
+        errorResponse.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
 
         // Mediator should never be reached
         await _mediator.DidNotReceive().Send(Arg.Any<CancelGuestReservationCommand>(), Arg.Any<CancellationToken>());

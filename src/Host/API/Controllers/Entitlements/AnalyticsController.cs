@@ -28,6 +28,7 @@ namespace API.Controllers;
 /// Part of the Entitlements module.
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/analytics")]
 [BelongsToModule("Entitlements")]
 [Authorize]
@@ -287,7 +288,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
         {
             decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
             if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-                return BadRequest(new { error = "Invalid tenant ID." });
+                return this.BadRequestError("Invalid tenant ID.");
         }
 
         var result = await mediator.Send(
@@ -341,7 +342,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
         {
             decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
             if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-                return BadRequest(new { error = "Invalid tenant ID." });
+                return this.BadRequestError("Invalid tenant ID.");
         }
 
         var result = await mediator.Send(

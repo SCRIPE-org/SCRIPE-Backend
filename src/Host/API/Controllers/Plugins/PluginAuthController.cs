@@ -38,7 +38,7 @@ public class PluginAuthController(
     {
         var installationIdOpt = idEncryption.TryDecrypt(request.InstallationId);
         if (installationIdOpt == null)
-            return BadRequest(new { error = "Invalid installation ID format." });
+            return this.BadRequestError("Invalid installation ID format.");
 
         var installationId = installationIdOpt.Value;
 

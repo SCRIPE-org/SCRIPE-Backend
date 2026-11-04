@@ -1169,4 +1169,438 @@ public class OpportunityLifecycleTests
                 a.BodyText.Contains("Confirmed technical architecture")),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task MoveOpportunityStage_SkipForward_WhenIntermediateStageHasRequiredExitFields_ShouldEnforceTraversedGates()
+    {
+        var oppId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        var qualStage = _stages[1];
+        var solFitStage = _stages[2];
+
+        discoveryStage.RequiredExitFieldsJson = "[\"estimatedAmount\"]";
+        qualStage.RequiredExitFieldsJson = "[\"primaryContactRole\"]";
+        solFitStage.RequiredExitFieldsJson = "[\"solutionFitConfirmed\"]";
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Deal Skipping From Discovery To Proposal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            PartyId = partyId,
+            EstimatedAmount = 150000m,
+            PrimaryContactRole = null,
+            SolutionFitConfirmed = false
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+        _currentUser.HasPermission("crm.opportunities.stage.override").Returns(true);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        // Attempt 1: Missing intermediate stage exit fields (primaryContactRole and solutionFitConfirmed)
+        var missingIntermediateCmd = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.proposal",
+            Reason: "Fast-tracking executive deal",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var blockedResult = await handler.Handle(missingIntermediateCmd, CancellationToken.None);
+        blockedResult.IsSuccess.Should().BeFalse();
+        blockedResult.Error.Code.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
+        blockedResult.Error.Message.Should().Contain("Primary Contact Role");
+
+        // Attempt 2: Supplying all traversed stage exit fields inline succeeds
+        var completeCmd = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.proposal",
+            Reason: "Fast-tracking executive deal",
+            PrimaryContactRole: "Executive Sponsor",
+            SolutionFitConfirmed: true,
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var successResult = await handler.Handle(completeCmd, CancellationToken.None);
+        successResult.IsSuccess.Should().BeTrue();
+        opp.StageKey.Should().Be("default.proposal");
+        opp.PrimaryContactRole.Should().Be("Executive Sponsor");
+        opp.SolutionFitConfirmed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WithNegativeEstimatedAmount_ShouldFailValidation()
+    {
+        var oppId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Negative Amount Attack Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            EstimatedAmount = 50000m
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.qualification",
+            EstimatedAmount: -99999m,
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_VALIDATION_FAILED");
+        opp.EstimatedAmount.Should().Be(50000m);
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WithZeroEstimatedAmount_WhenAmountExitGateIsRequired_ShouldRejectZero()
+    {
+        var oppId = Guid.NewGuid();
+        var discoveryStage = _stages[0];
+        discoveryStage.RequiredExitFieldsJson = "[\"estimatedAmount\"]";
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Zero Amount Override Attempt",
+            PipelineId = _defaultPipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            EstimatedAmount = 50000m
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new MoveOpportunityStageCommand(
+            OpportunityId: $"enc_{oppId}",
+            TargetStageKey: "default.qualification",
+            EstimatedAmount: 0m,
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
+    }
+
+    [Fact]
+    public async Task CreateOpportunity_WithUnknownTargetStageKey_ShouldFailValidationInsteadOfSilentFallback()
+    {
+        var handler = new CreateOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var command = new CreateOpportunityCommand(
+            Title: "Bogus Stage Deal",
+            EstimatedAmount: 25000m,
+            TargetStageKey: "bogus.nonexistent_stage",
+            DirectCreateRationale: "Testing invalid target stage rejection",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_VALIDATION_FAILED");
+        result.Error.Message.Should().Contain("bogus.nonexistent_stage");
+    }
+
+    [Fact]
+    public async Task CreateOpportunity_DirectlyIntoLaterStage_WhenPriorStageHasRequiredExitFields_ShouldEnforceTraversedGates()
+    {
+        var partyId = Guid.NewGuid();
+        _stages[0].RequiredExitFieldsJson = "[\"targetCloseDate\"]";
+
+        var handler = new CreateOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var missingCloseDateCmd = new CreateOpportunityCommand(
+            Title: "Direct Proposal Without Close Date",
+            EstimatedAmount: 80000m,
+            TargetStageKey: "default.proposal",
+            PartyId: $"enc_{partyId}",
+            TargetCloseDate: null,
+            DirectCreateRationale: "Executive fast-track deal",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var blockedResult = await handler.Handle(missingCloseDateCmd, CancellationToken.None);
+        blockedResult.IsSuccess.Should().BeFalse();
+        blockedResult.Error.Code.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
+        blockedResult.Error.Message.Should().Contain("Target Close Date");
+
+        var validCmd = new CreateOpportunityCommand(
+            Title: "Direct Proposal With Close Date",
+            EstimatedAmount: 80000m,
+            TargetStageKey: "default.proposal",
+            PartyId: $"enc_{partyId}",
+            TargetCloseDate: DateTime.UtcNow.AddDays(30),
+            DirectCreateRationale: "Executive fast-track deal",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var allowedResult = await handler.Handle(validCmd, CancellationToken.None);
+        allowedResult.IsSuccess.Should().BeTrue();
+        allowedResult.Value.StageKey.Should().Be("default.proposal");
+    }
+
+    [Fact]
+    public async Task ReopenOpportunity_WithWhitespacePaddedShortReason_ShouldFailValidation()
+    {
+        var oppId = Guid.NewGuid();
+        var closedOpp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Closed Lost Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = _stages[0].Id,
+            StageKey = "default.closed_lost",
+            LastActiveStageKey = "default.discovery",
+            Status = OpportunityStatus.Lost,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(closedOpp);
+
+        var handler = new ReopenOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var paddedCommand = new ReopenOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Reason: "a    ",
+            ExpectedRowVersion: Convert.ToBase64String(closedOpp.RowVersion),
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(paddedCommand, CancellationToken.None);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_VALIDATION_FAILED");
+        closedOpp.Status.Should().Be(OpportunityStatus.Lost);
+    }
+
+    [Fact]
+    public async Task UpdateOpportunity_InProposalStage_WhenClearingAccountId_ShouldReturnPartyRequiredError()
+    {
+        var oppId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var proposalStage = _stages[3];
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Proposal Deal With Linked Account",
+            PipelineId = _defaultPipeline.Id,
+            StageId = proposalStage.Id,
+            StageKey = proposalStage.StageKey,
+            StageLabelEnSnapshot = proposalStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            PartyId = partyId,
+            AccountId = accountId,
+            EstimatedAmount = 120000m,
+            CurrencyCode = "SAR",
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new UpdateOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        var clearAccountCmd = new UpdateOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Title: "Proposal Deal With Linked Account",
+            EstimatedAmount: 120000m,
+            CurrencyCode: "SAR",
+            TargetCloseDate: DateTime.UtcNow.AddDays(30),
+            DealKind: DealKind.NewBusiness,
+            AccountId: "",
+            PartyId: null,
+            ExpectedRowVersion: Convert.ToBase64String(opp.RowVersion),
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+
+        var result = await handler.Handle(clearAccountCmd, CancellationToken.None);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+        opp.AccountId.Should().Be(accountId);
+    }
+
+    [Fact]
+    public async Task UpdateOpportunity_AfterExitingStageWithRequiredExitFields_WhenClearingAmountCloseDateOrParty_ShouldRejectBypass()
+    {
+        var oppId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var closeDate = DateTime.UtcNow.AddDays(45);
+        _stages[0].RequiredExitFieldsJson = "[\"estimatedAmount\",\"targetCloseDate\",\"partyId\"]";
+        var qualStage = _stages[1];
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Progressed Qualification Deal",
+            PipelineId = _defaultPipeline.Id,
+            StageId = qualStage.Id,
+            StageKey = qualStage.StageKey,
+            StageLabelEnSnapshot = qualStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            PartyId = partyId,
+            EstimatedAmount = 95000m,
+            TargetCloseDate = closeDate,
+            CurrencyCode = "SAR",
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+
+        var handler = new UpdateOpportunityCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver);
+
+        // 1. Clearing PartyId on Stage 2 when Stage 1 required partyId exit gate
+        var clearPartyCmd = new UpdateOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Title: "Progressed Qualification Deal",
+            EstimatedAmount: 95000m,
+            CurrencyCode: "SAR",
+            TargetCloseDate: closeDate,
+            DealKind: DealKind.NewBusiness,
+            AccountId: null,
+            PartyId: "",
+            ExpectedRowVersion: Convert.ToBase64String(opp.RowVersion),
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+        var resParty = await handler.Handle(clearPartyCmd, CancellationToken.None);
+        resParty.IsSuccess.Should().BeFalse();
+        resParty.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+
+        // 2. Zeroing EstimatedAmount on Stage 2 when Stage 1 required estimatedAmount exit gate
+        var zeroAmountCmd = new UpdateOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Title: "Progressed Qualification Deal",
+            EstimatedAmount: 0m,
+            CurrencyCode: "SAR",
+            TargetCloseDate: closeDate,
+            DealKind: DealKind.NewBusiness,
+            AccountId: null,
+            PartyId: null,
+            ExpectedRowVersion: Convert.ToBase64String(opp.RowVersion),
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+        var resAmount = await handler.Handle(zeroAmountCmd, CancellationToken.None);
+        resAmount.IsSuccess.Should().BeFalse();
+        resAmount.Error.Code.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
+
+        // 3. Clearing TargetCloseDate on Stage 2 when Stage 1 required targetCloseDate exit gate
+        var clearDateCmd = new UpdateOpportunityCommand(
+            OpportunityId: $"enc_{oppId}",
+            Title: "Progressed Qualification Deal",
+            EstimatedAmount: 95000m,
+            CurrencyCode: "SAR",
+            TargetCloseDate: null,
+            DealKind: DealKind.NewBusiness,
+            AccountId: null,
+            PartyId: null,
+            ExpectedRowVersion: Convert.ToBase64String(opp.RowVersion),
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+        var resDate = await handler.Handle(clearDateCmd, CancellationToken.None);
+        resDate.IsSuccess.Should().BeFalse();
+        resDate.Error.Code.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
+    }
 }

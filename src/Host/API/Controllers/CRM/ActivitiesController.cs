@@ -73,10 +73,8 @@ public class ActivitiesController : ControllerBase
     [PermissionRequired("crm.activities.create")]
     public async Task<IActionResult> CreateActivity(
         [FromBody] CreateSalesActivityRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var nonceFallback = HttpContext?.Request?.Headers["X-Request-Nonce"].FirstOrDefault();
         var command = new CreateSalesActivityCommand(
             ActivityKind: request.ActivityKind,
             Summary: request.Summary,
@@ -85,8 +83,7 @@ public class ActivitiesController : ControllerBase
             AccountId: request.AccountId,
             OpportunityId: request.OpportunityId,
             ContainsPii: request.ContainsPii,
-            OccurredAtUtc: request.OccurredAtUtc,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey, nonceFallback)
+            OccurredAtUtc: request.OccurredAtUtc
         );
 
         var result = await _mediator.Send(command, ct);
@@ -101,17 +98,14 @@ public class ActivitiesController : ControllerBase
     public async Task<IActionResult> CreateFollowUp(
         string id,
         [FromBody] CreateActivityFollowUpRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var nonceFallback = HttpContext?.Request?.Headers["X-Request-Nonce"].FirstOrDefault();
         var command = new CreateActivityFollowUpCommand(
             ActivityId: id,
             Title: request.Title,
             Description: request.Description,
             AssigneeUserId: request.AssigneeUserId,
-            DueAtUtc: request.DueAtUtc,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey, nonceFallback)
+            DueAtUtc: request.DueAtUtc
         );
 
         var result = await _mediator.Send(command, ct);

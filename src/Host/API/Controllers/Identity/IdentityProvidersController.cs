@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -20,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/identity-providers")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[EnableRateLimiting("per-user")]
 public class IdentityProvidersController : ControllerBase
 {
     private readonly ISender _mediator;

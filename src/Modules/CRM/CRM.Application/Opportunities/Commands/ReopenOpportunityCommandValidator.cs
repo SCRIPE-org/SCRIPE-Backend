@@ -13,8 +13,10 @@ public sealed class ReopenOpportunityCommandValidator : AbstractValidator<Reopen
         RuleFor(x => x.Reason)
             .NotEmpty()
             .WithMessage("A reason for reopening is required.")
-            .MinimumLength(5)
-            .WithMessage("Reopen reason must be at least 5 characters.");
+            .Must(r => !string.IsNullOrWhiteSpace(r) && r.Trim().Length >= 5)
+            .WithMessage("Reopen reason must be at least 5 characters.")
+            .MaximumLength(2000)
+            .WithMessage("Reopen reason cannot exceed 2000 characters.");
 
         RuleFor(x => x.IdempotencyKey)
             .NotEmpty()

@@ -29,20 +29,31 @@ public sealed class CloseOpportunityCommandValidator : AbstractValidator<CloseOp
         {
             RuleFor(x => x.CloseNotes)
                 .NotEmpty()
-                .WithMessage("Close notes are required when closing an opportunity as Won.");
+                .WithMessage("Close notes are required when closing an opportunity as Won.")
+                .MaximumLength(2000)
+                .WithMessage("Close notes cannot exceed 2000 characters.");
         });
 
         When(x => x.Outcome == OpportunityStatus.Lost, () =>
         {
             RuleFor(x => x.LossReasonCode)
                 .NotEmpty()
-                .WithMessage("Loss reason code is required when closing an opportunity as Lost.");
+                .WithMessage("Loss reason code is required when closing an opportunity as Lost.")
+                .MaximumLength(100)
+                .WithMessage("Loss reason code cannot exceed 100 characters.");
+
+            RuleFor(x => x.CloseNotes)
+                .MaximumLength(2000)
+                .WithMessage("Close notes cannot exceed 2000 characters.")
+                .When(x => !string.IsNullOrEmpty(x.CloseNotes));
 
             When(x => string.Equals(x.LossReasonCode, "competitor", StringComparison.OrdinalIgnoreCase), () =>
             {
                 RuleFor(x => x.CompetitorName)
                     .NotEmpty()
-                    .WithMessage("Competitor name is required when closing with loss reason 'competitor'.");
+                    .WithMessage("Competitor name is required when closing with loss reason 'competitor'.")
+                    .MaximumLength(200)
+                    .WithMessage("Competitor name cannot exceed 200 characters.");
             });
         });
     }

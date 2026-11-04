@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -55,7 +55,7 @@ public class AppFinancialsController(
         {
             decryptedTenantId = idEncryption.TryDecrypt(tenantId);
             if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-                return BadRequest(new { error = "Invalid tenant ID." });
+                return this.BadRequestError("Invalid tenant ID.");
         }
 
         var result = await mediator.Send(
@@ -82,7 +82,7 @@ public class AppFinancialsController(
         var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
         if (decryptedListingId is null || decryptedListingId == Guid.Empty ||
             decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing or tenant ID." });
+            return this.BadRequestError("Invalid app listing or tenant ID.");
 
         var command = new PurchaseAppCommand(decryptedListingId.Value, decryptedTenantId.Value);
         var result = await mediator.Send(command, ct);
@@ -106,7 +106,7 @@ public class AppFinancialsController(
     {
         var decryptedDeveloperProfileId = idEncryption.TryDecrypt(developerProfileId);
         if (decryptedDeveloperProfileId is null || decryptedDeveloperProfileId == Guid.Empty)
-            return BadRequest(new { error = "Invalid developer profile ID." });
+            return this.BadRequestError("Invalid developer profile ID.");
         var result = await mediator.Send(
             new GetDeveloperPayoutsQuery(decryptedDeveloperProfileId.Value, page, Math.Min(pageSize, 100)), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -127,7 +127,7 @@ public class AppFinancialsController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid payout ID." });
+            return this.NotFoundError("Invalid payout ID.");
         var command = new ProcessPayoutCommand(decryptedId.Value, request.ExternalReference);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
@@ -151,7 +151,7 @@ public class AppFinancialsController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid payout ID." });
+            return this.NotFoundError("Invalid payout ID.");
         var command = new RetryFailedPayoutCommand(decryptedId.Value, request.ExternalReference);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);

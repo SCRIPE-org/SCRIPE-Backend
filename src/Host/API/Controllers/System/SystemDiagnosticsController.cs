@@ -38,6 +38,11 @@ public class SystemDiagnosticsController : ControllerBase
     [ProducesResponseType(typeof(DatabaseTargetDiagnosticResponse), StatusCodes.Status200OK)]
     public IActionResult GetDatabaseTarget()
     {
+        // Infrastructure disclosure: only available in Development/Testing, or when explicitly enabled
+        // via Diagnostics:EnableDatabaseTarget (default false). Hidden (404) otherwise.
+        if (!_environment.IsDevelopment() && !_environment.IsEnvironment("Testing") && !_configuration.GetValue<bool>("Diagnostics:EnableDatabaseTarget"))
+            return NotFound();
+
         var (database, server, port, provider, mode) = HostConfiguration.GetActiveDatabaseTarget(_configuration);
 
         var response = new DatabaseTargetDiagnosticResponse

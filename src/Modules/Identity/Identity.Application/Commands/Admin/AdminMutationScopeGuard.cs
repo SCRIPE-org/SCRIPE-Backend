@@ -20,6 +20,11 @@ public static class AdminMutationScopeGuard
     {
         ArgumentNullException.ThrowIfNull(currentUser);
 
+        if (currentUser.IsSystemProtectedAdmin)
+        {
+            return true;
+        }
+
         if (!currentUser.CanAccessTenant(roleTenantId))
         {
             return false;

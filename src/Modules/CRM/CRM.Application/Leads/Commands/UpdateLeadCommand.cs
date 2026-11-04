@@ -1,12 +1,14 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 using CRM.Application.Leads.DTOs;
 using CRM.Domain.Enums;
 
 namespace CRM.Application.Leads.Commands;
 
 /// <summary>
-/// Command to update an existing CRM Lead with optimistic concurrency and terminal state protection.
+/// Command to update an existing CRM Lead with optimistic concurrency, terminal state protection,
+/// and optional durable idempotency.
 /// </summary>
 public sealed record UpdateLeadCommand(
     string LeadId,
@@ -29,9 +31,11 @@ public sealed record UpdateLeadCommand(
     string? Notes = null,
     bool MarkWorking = false,
     string ExpectedRowVersion = "",
-    LeadStatus? TargetStatus = null
-) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields
+    LeadStatus? TargetStatus = null,
+    string? IdempotencyKey = null
+) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.leads";
 }

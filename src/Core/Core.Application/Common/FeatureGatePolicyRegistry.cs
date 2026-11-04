@@ -93,7 +93,11 @@ public static class FeatureGatePolicyRegistry
         "RemovePasskeyCommand",
         "RenamePasskeyCommand",
         "ResendAccountSetupEmailCommand",
-        "GetSetupAccountCustomFieldsQuery"
+        "GetSetupAccountCustomFieldsQuery",
+        "LinkAdminExternalAccountCommand",
+        "UnlinkAdminExternalAccountCommand",
+        "LinkUserExternalAccountCommand",
+        "UnlinkUserExternalAccountCommand"
     };
 
     // Category D: Provider Webhook / Internal / Subcommands / Queries (Safe & Non-billable)
@@ -419,7 +423,7 @@ public static class FeatureGatePolicyRegistry
     {
         if (type.Namespace != null && type.Namespace.StartsWith("CRM.Application", StringComparison.Ordinal))
         {
-            return false;
+            return PublicAuthBootstrapCommands.Contains(type.Name);
         }
 
         return ExcludedCommandNames.Contains(type.Name);

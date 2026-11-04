@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
+using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
@@ -12,11 +12,17 @@ namespace Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 /// <summary>
 /// Represents the RenewSubscriptionCommand type.
 /// </summary>
-public sealed record RenewSubscriptionCommand(string TenantId, SubscriptionType NewType)
+public sealed record RenewSubscriptionCommand(
+    string TenantId,
+    SubscriptionType NewType,
+    string? IdempotencyKey = null
+)
     : ICommand,
         IInvalidatesCache,
-        IWebhookEmitter
+        IWebhookEmitter,
+        Core.Application.Idempotency.IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.renewed";
 }

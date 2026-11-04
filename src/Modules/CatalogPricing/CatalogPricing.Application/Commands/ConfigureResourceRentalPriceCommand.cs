@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using CatalogPricing.Application.DTOs;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace CatalogPricing.Application.Commands;
 
@@ -20,8 +21,9 @@ public sealed record ConfigureResourceRentalPriceCommand(
     int? IncrementMinutes,
     string? TaxCategoryId,
     string IdempotencyKey)
-    : ICommand<ResourceRentalPriceConfigurationResponse>, IRequireFeature, IInvalidatesCache
+    : ICommand<ResourceRentalPriceConfigurationResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CatalogPricing.Enabled";
     public string[] CachePrefixesToInvalidate => ["CatalogPricing:", "PriceQuotes:"];
 }

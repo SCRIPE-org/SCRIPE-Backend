@@ -22,6 +22,8 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly ICrmOpportunityRepository? _opportunityRepository;
+    private readonly ICrmPipelineRepository? _pipelineRepository;
 
     public QualifyLeadCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -30,7 +32,9 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        ICrmOpportunityRepository? opportunityRepository = null,
+        ICrmPipelineRepository? pipelineRepository = null)
     {
         _leadRepository = leadRepository;
         _unitOfWork = unitOfWork;
@@ -39,6 +43,8 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _opportunityRepository = opportunityRepository;
+        _pipelineRepository = pipelineRepository;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(QualifyLeadCommand request, CancellationToken ct)
@@ -114,11 +120,6 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             return Error.NotFound("NotFound", "Lead was not found.");
         }
 
-        if (lead.IsTerminal)
-        {
-            return Error.Conflict("CRM_LEAD_ALREADY_TERMINAL", $"Cannot change state of lead in terminal state {lead.Status}.");
-        }
-
         // Optimistic concurrency check
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && lead.RowVersion != null)
         {
@@ -136,7 +137,59 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             }
         }
 
-        if (request.Decision == QualificationDecision.Disqualified)
+        if (lead.Status == LeadStatus.Converted)
+        {
+            if (_opportunityRepository == null && lead.ConvertedOpportunityId.HasValue)
+            {
+                return Error.Conflict("CRM_LEAD_ALREADY_TERMINAL", $"Cannot change state of lead in terminal state {lead.Status}.");
+            }
+
+            if (request.Decision == QualificationDecision.Disqualified && string.IsNullOrWhiteSpace(request.DisqualificationReasonCode))
+            {
+                return Error.Validation("CRM_VALIDATION_FAILED", "Disqualification reason code is required when disqualifying a lead.");
+            }
+
+            if (lead.ConvertedOpportunityId.HasValue && _opportunityRepository != null)
+            {
+                var opportunity = await _opportunityRepository.GetByIdWithTrackingAsync(lead.ConvertedOpportunityId.Value, ct)
+                                  ?? await _opportunityRepository.GetByIdAsync(lead.ConvertedOpportunityId.Value, ct);
+                if (opportunity != null && !opportunity.IsDeleted)
+                {
+                    var pipeline = _pipelineRepository != null
+                        ? (await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+                           ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct))
+                        : null;
+                    var orderedStages = pipeline?.Stages.OrderBy(s => s.SortOrder).ToList();
+                    var initialStageKey = orderedStages?.FirstOrDefault()?.StageKey ?? "default.discovery";
+                    var isAtInitialStage = string.Equals(opportunity.StageKey, initialStageKey, StringComparison.OrdinalIgnoreCase);
+
+                    if (opportunity.Status != OpportunityStatus.Open || !isAtInitialStage)
+                    {
+                        return Error.Conflict(
+                            "CRM_LEAD_CONVERTED_DEAL_PROGRESSED",
+                            $"Cannot revert lead from Converted because the linked deal '{opportunity.Title}' has already progressed to stage '{opportunity.StageLabelEnSnapshot}' ({opportunity.Status}).");
+                    }
+
+                    opportunity.IsDeleted = true;
+                    opportunity.AdvanceRowVersion();
+                }
+            }
+
+            var targetStatus = request.Decision == QualificationDecision.Disqualified
+                ? LeadStatus.Disqualified
+                : LeadStatus.Qualified;
+            lead.RevertConversion(
+                targetStatus,
+                callerUserId.Value,
+                request.QualificationNotes?.Trim(),
+                request.DisqualificationReason ?? request.DisqualificationReasonCode,
+                request.DisqualificationReasonCode?.Trim());
+        }
+        else if (lead.Status == LeadStatus.Disqualified && request.Decision == QualificationDecision.Disqualified)
+        {
+            return Error.Conflict("CRM_LEAD_ALREADY_TERMINAL", $"Cannot change state of lead in terminal state {lead.Status}.");
+        }
+        else if (request.Decision == QualificationDecision.Disqualified)
         {
             if (string.IsNullOrWhiteSpace(request.DisqualificationReasonCode))
             {

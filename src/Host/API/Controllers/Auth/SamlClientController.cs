@@ -1,4 +1,5 @@
-﻿using Asp.Versioning;
+using Microsoft.AspNetCore.RateLimiting;
+using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
@@ -23,6 +24,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/saml")]
 [BelongsToModule("Auth")]
+[EnableRateLimiting("Login")]
 public class SamlClientController : ControllerBase
 {
     private readonly ISamlClientService _samlClientService;
@@ -62,7 +64,7 @@ public class SamlClientController : ControllerBase
     )
     {
         if (providerId == null || providerId == Guid.Empty)
-            return BadRequest(new { error = _l["sso.invalidProviderId"] });
+            return this.BadRequestError(_l["sso.invalidProviderId"]);
 
         // SECURITY: redirectUri becomes the SAML RelayState, which the IdP echoes back
         // verbatim on the ACS callback and is then used as the target of a real
@@ -78,7 +80,7 @@ public class SamlClientController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return NotFound(new { error = ex.Message });
+            return this.NotFoundError(ex.Message);
         }
     }
 
@@ -97,7 +99,7 @@ public class SamlClientController : ControllerBase
         try
         {
             if (providerId == Guid.Empty)
-                return BadRequest(new { error = _l["sso.invalidProviderId"] });
+                return this.BadRequestError(_l["sso.invalidProviderId"]);
 
             // 1. Process and validate the SAML assertion
             var (principal, state) = await _samlClientService.ValidateAssertionAsync(
@@ -120,7 +122,7 @@ public class SamlClientController : ControllerBase
 
             if (string.IsNullOrEmpty(subject) || string.IsNullOrEmpty(email))
             {
-                return BadRequest(new { error = _l["sso.missingClaims"] });
+                return this.BadRequestError(_l["sso.missingClaims"]);
             }
 
             // 3. Dispatch the command to handle auto-linking and session creation

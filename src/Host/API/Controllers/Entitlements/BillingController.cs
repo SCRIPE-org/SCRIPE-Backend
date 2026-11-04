@@ -56,11 +56,8 @@ public class BillingController : ControllerBase
         if (!string.IsNullOrWhiteSpace(request.GatewayOverride))
         {
             if (!Enum.TryParse<PaymentGatewayType>(request.GatewayOverride, true, out var parsed))
-                return BadRequest(
-                    new
-                    {
-                        error = $"Unknown gateway: {request.GatewayOverride}. Supported: Stripe, PayPal, Paymob",
-                    }
+                return this.BadRequestError(
+                    $"Unknown gateway: {request.GatewayOverride}. Supported: Stripe, PayPal, Paymob"
                 );
             gatewayOverride = parsed;
         }
@@ -81,10 +78,7 @@ public class BillingController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (result.IsSuccess)
-            return Ok(result.Value);
-
-        return this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>

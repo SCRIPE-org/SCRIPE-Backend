@@ -257,6 +257,9 @@ public static class MiddlewarePipeline
         // Validate tenant context switching permission (returns 403 if unauthorized)
         app.UseTenantContextValidation();
 
+        // Unified idempotency header extraction (Idempotency-Key / X-Idempotency-Key) and replay signaling
+        app.UseIdempotencyContext();
+
         // Filter sensitive fields from responses based on user role
         app.UseMiddleware<FieldProjectionMiddleware>();
 

@@ -30,9 +30,9 @@ public class InputSanitizationOptions
     ///
     /// THIS LIST IS A CONTRACT. Adding an entry removes this middleware's protection from that
     /// field, so an entry is only correct when the owning handler calls
-    /// <c>HtmlAllowlistSanitizer</c> (or an equally closed allowlist) on it. The two email and lead
-    /// entries below map to the six call sites in SendBulkEmailCommand, SendManualEmailCommand,
-    /// SendLeadEmailCommandHandler and UpdateLeadStatusCommandHandler.
+    /// <c>HtmlAllowlistSanitizer</c> (or an equally closed allowlist) on it. The email and custom
+    /// field entries below map to the allowlist sanitizer call sites in SendBulkEmailCommand,
+    /// SendManualEmailCommand, and RichTextValueTypeHandler.
     ///
     /// Scoped by route as well as by name because the field names are too generic to trust globally:
     /// "body" appears on notifications, notes and posts, none of which sanitize.

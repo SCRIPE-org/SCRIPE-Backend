@@ -21,5 +21,10 @@ public sealed class UpdateAccountCommandValidator : AbstractValidator<UpdateAcco
         RuleFor(x => x.CommercialNotes)
             .MaximumLength(2000)
             .WithMessage("Commercial notes cannot exceed 2000 characters.");
+
+        RuleFor(x => x.IdempotencyKey)
+            .MaximumLength(255)
+            .WithMessage("IdempotencyKey cannot exceed 255 characters.")
+            .When(x => !string.IsNullOrEmpty(x.IdempotencyKey));
     }
 }

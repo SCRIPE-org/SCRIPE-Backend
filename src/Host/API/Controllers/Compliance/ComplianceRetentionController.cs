@@ -53,7 +53,7 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var policyId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (policyId == Guid.Empty)
-            return BadRequest(new { error = "Invalid Policy ID format." });
+            return this.BadRequestError("Invalid Policy ID format.");
         var command = new UpdateRetentionPolicyCommand(
             tenantId, policyId, request.RetentionDays, request.ExpiryAction, request.IsActive);
         var result = await mediator.Send(command, ct);
@@ -102,7 +102,7 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var policyId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (policyId == Guid.Empty)
-            return BadRequest(new { error = "Invalid Policy ID format." });
+            return this.BadRequestError("Invalid Policy ID format.");
         var result = await mediator.Send(new global::Compliance.Application.Commands.Retention.DeleteRetentionPolicyCommand(tenantId, policyId), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }

@@ -190,7 +190,9 @@ public sealed class CreateCheckoutSessionCommandHandler
             PromotionCode = request.PromoCode,
             SuccessUrl = request.SuccessUrl,
             CancelUrl = request.CancelUrl,
-            IdempotencyKey = $"tenant-checkout-{subscription.Id:N}",
+            IdempotencyKey = !string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                ? request.IdempotencyKey.Trim()
+                : $"tenant-checkout-{subscription.Id:N}",
             Metadata = metadata
         };
 
@@ -206,19 +208,37 @@ public sealed class CreateCheckoutSessionCommandHandler
             gateway = await _gatewayResolver.ResolveForTenantAsync(tenantId.Value, ct);
         }
 
+        var previousCheckoutSessionId = subscription.GatewayCheckoutSessionId;
         var result = await gateway.CreateCheckoutSessionAsync(checkoutRequest, ct);
 
-        // ── Step 8: Store customer ID if returned ───────────────────────────
+        var isReplay = !string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            && !string.IsNullOrWhiteSpace(previousCheckoutSessionId)
+            && string.Equals(previousCheckoutSessionId, result.SessionId, StringComparison.Ordinal);
+
+        // ── Step 8: Store customer ID and session ID if returned ────────────
+        var subscriptionUpdated = false;
         if (!string.IsNullOrEmpty(result.GatewayCustomerId)
             && string.IsNullOrEmpty(subscription.GatewayCustomerId))
         {
             subscription.GatewayCustomerId = result.GatewayCustomerId;
+            subscriptionUpdated = true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.SessionId)
+            && !string.Equals(subscription.GatewayCheckoutSessionId, result.SessionId, StringComparison.Ordinal))
+        {
+            subscription.GatewayCheckoutSessionId = result.SessionId;
+            subscriptionUpdated = true;
+        }
+
+        if (subscriptionUpdated)
+        {
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
         _logger.LogInformation(
-            "Checkout session created for Tenant {TenantId}, Edition {EditionId}: {SessionId}",
-            tenantId.Value, editionId.Value, result.SessionId);
+            "Checkout session created for Tenant {TenantId}, Edition {EditionId}: {SessionId} (Replay: {IsReplay})",
+            tenantId.Value, editionId.Value, result.SessionId, isReplay);
 
         // ── Step 9: Generate QR code if requested ───────────────────────────
         string? qrCodeBase64 = null;
@@ -236,9 +256,9 @@ public sealed class CreateCheckoutSessionCommandHandler
             }
         }
 
-        // ── Step 10: Send payment link email if requested ───────────────────
+        // ── Step 10: Send payment link email if requested (skip on replay) ──
         bool emailSent = false;
-        if (!string.IsNullOrWhiteSpace(request.SendToEmail))
+        if (!isReplay && !string.IsNullOrWhiteSpace(request.SendToEmail))
         {
             try
             {
@@ -280,7 +300,9 @@ public sealed class CreateCheckoutSessionCommandHandler
             }
         }
 
-        return Result.Success<CheckoutSessionResponse>(
-            new CheckoutSessionResponse(result.SessionId, result.Url, qrCodeBase64, emailSent, result.ExpiresAt));
+        var response = new CheckoutSessionResponse(result.SessionId, result.Url, qrCodeBase64, emailSent, result.ExpiresAt);
+        return isReplay
+            ? Result.Replay(response)
+            : Result.Success(response);
     }
 }

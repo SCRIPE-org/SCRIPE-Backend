@@ -1,3 +1,5 @@
+using Asp.Versioning;
+using API.Extensions;
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Core.Infrastructure.Architecture;
 
@@ -20,6 +22,7 @@ namespace API.Controllers;
 /// IMPORTANT: This controller MUST return 200 quickly — Stripe will retry on non-2xx.
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/stripe-webhooks")]
 [BelongsToModule("Entitlements")]
 [EnableRateLimiting("webhook")]
@@ -49,7 +52,7 @@ public class StripeWebhooksController : ControllerBase
         var signatureHeader = HttpContext.Request.Headers["Stripe-Signature"].FirstOrDefault();
         if (string.IsNullOrWhiteSpace(signatureHeader))
         {
-            return BadRequest(new { error = "Missing Stripe-Signature header" });
+            return this.BadRequestError("Missing Stripe-Signature header");
         }
 
         // Dispatch to handler (HMAC verification happens inside)
@@ -76,7 +79,7 @@ public class StripeWebhooksController : ControllerBase
         // See ProcessStripeWebhookCommandHandler and StripeWebhookEventProcessor for the Error
         // sources; both use typed factories (Validation/Problem), not the raw Error constructor.
         if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent")
-            return BadRequest(new { error = "Invalid Stripe webhook" });
+            return this.BadRequestError("Invalid Stripe webhook");
 
         if (result.Error.Code == "Billing.DirectCheckoutFulfillmentFailed")
             return Ok(new { received = true, requiresReview = true });

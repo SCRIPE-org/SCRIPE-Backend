@@ -74,7 +74,6 @@ public class ContactsController : ControllerBase
     [PermissionRequired("crm.contacts.create")]
     public async Task<IActionResult> CreateContact(
         [FromBody] CreateContactRequestDto request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
         var command = new CreateContactCommand(
@@ -88,8 +87,7 @@ public class ContactsController : ControllerBase
             FullNameEn: request.FullNameEn,
             FullNameAr: request.FullNameAr,
             Email: request.Email,
-            Phone: request.Phone,
-            IdempotencyKey: this.GetIdempotencyKeyOrEmpty(idempotencyKey)
+            Phone: request.Phone
         );
 
         var result = await _mediator.Send(command, ct);
@@ -99,7 +97,42 @@ public class ContactsController : ControllerBase
             nameof(GetContactById),
             dto => new { id = dto.Id });
     }
+
+    /// <summary>
+    /// Updates commercial contact details, primary account link, and ownership with durable idempotency.
+    /// </summary>
+    [HttpPut("{id}")]
+    [PermissionRequired("crm.contacts.update")]
+    public async Task<IActionResult> UpdateContact(
+        string id,
+        [FromBody] UpdateContactRequestDto request,
+        CancellationToken ct = default)
+    {
+        var command = new UpdateContactCommand(
+            Id: id,
+            PrimaryAccountId: request.PrimaryAccountId,
+            JobTitleSnapshot: request.JobTitleSnapshot,
+            DepartmentName: request.DepartmentName,
+            CommercialNotes: request.CommercialNotes,
+            OwnerUserId: request.OwnerUserId,
+            OwnerTeamId: request.OwnerTeamId,
+            ExpectedRowVersion: request.ExpectedRowVersion
+        );
+
+        var result = await _mediator.Send(command, ct);
+        return this.ToIdempotentOkResult(result);
+    }
 }
+
+public sealed record UpdateContactRequestDto(
+    string? PrimaryAccountId = null,
+    string? JobTitleSnapshot = null,
+    string? DepartmentName = null,
+    string? CommercialNotes = null,
+    string? OwnerUserId = null,
+    string? OwnerTeamId = null,
+    string? ExpectedRowVersion = null
+);
 
 public sealed record CreateContactRequestDto(
     string? PersonPartyId = null,
@@ -113,14 +146,4 @@ public sealed record CreateContactRequestDto(
     string? FullNameAr = null,
     string? Email = null,
     string? Phone = null
-);
-
-public sealed record UpdateContactRequestDto(
-    string? PrimaryAccountId = null,
-    string? JobTitleSnapshot = null,
-    string? DepartmentName = null,
-    string? CommercialNotes = null,
-    string? OwnerUserId = null,
-    string? OwnerTeamId = null,
-    string? ExpectedRowVersion = null
 );

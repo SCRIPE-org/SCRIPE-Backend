@@ -171,8 +171,13 @@ public sealed class MoveOpportunityStageCommandHandler : IRequestHandler<MoveOpp
             }
         }
 
-        if (request.EstimatedAmount.HasValue && request.EstimatedAmount.Value > 0)
+        if (request.EstimatedAmount.HasValue)
         {
+            if (request.EstimatedAmount.Value < 0m)
+            {
+                return Error.Validation("CRM_VALIDATION_FAILED", "Estimated amount cannot be negative.");
+            }
+
             opportunity.EstimatedAmount = request.EstimatedAmount.Value;
         }
 
@@ -242,50 +247,59 @@ public sealed class MoveOpportunityStageCommandHandler : IRequestHandler<MoveOpp
             }
         }
 
-        // Enforce configured RequiredExitFieldsJson on the current stage when moving forward
-        if (currentStage != null && targetStage.SortOrder > currentStage.SortOrder && !string.IsNullOrWhiteSpace(currentStage.RequiredExitFieldsJson))
+        // Enforce configured RequiredExitFieldsJson across all traversed stages when moving forward (including stage skips)
+        if (currentStage != null && targetStage.SortOrder > currentStage.SortOrder)
         {
-            try
+            var traversedStages = stages
+                .Where(s => s.SortOrder >= currentStage.SortOrder &&
+                            s.SortOrder < targetStage.SortOrder &&
+                            !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson))
+                .OrderBy(s => s.SortOrder);
+
+            foreach (var traversedStage in traversedStages)
             {
-                var exitFields = JsonSerializer.Deserialize<List<string>>(currentStage.RequiredExitFieldsJson);
-                if (exitFields is { Count: > 0 })
+                try
                 {
-                    foreach (var field in exitFields)
+                    var exitFields = JsonSerializer.Deserialize<List<string>>(traversedStage.RequiredExitFieldsJson!);
+                    if (exitFields is { Count: > 0 })
                     {
-                        if (string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase) && !opportunity.PartyId.HasValue)
+                        foreach (var field in exitFields)
                         {
-                            return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "A verified Account or Contact must be linked before exiting the current stage.");
-                        }
+                            if (string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase) && !opportunity.PartyId.HasValue)
+                            {
+                                return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", $"A verified Account or Contact must be linked before exiting stage '{traversedStage.LabelEn}'.");
+                            }
 
-                        if (string.Equals(field, "estimatedAmount", StringComparison.OrdinalIgnoreCase) &&
-                            opportunity.EstimatedAmount <= 0m)
-                        {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Estimated Deal Amount is required before exiting the current stage.");
-                        }
+                            if (string.Equals(field, "estimatedAmount", StringComparison.OrdinalIgnoreCase) &&
+                                opportunity.EstimatedAmount <= 0m)
+                            {
+                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Estimated Deal Amount is required before exiting stage '{traversedStage.LabelEn}'.");
+                            }
 
-                        if (string.Equals(field, "targetCloseDate", StringComparison.OrdinalIgnoreCase) &&
-                            !opportunity.TargetCloseDate.HasValue)
-                        {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Target Close Date is required before exiting the current stage.");
-                        }
+                            if (string.Equals(field, "targetCloseDate", StringComparison.OrdinalIgnoreCase) &&
+                                !opportunity.TargetCloseDate.HasValue)
+                            {
+                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Target Close Date is required before exiting stage '{traversedStage.LabelEn}'.");
+                            }
 
-                        if (string.Equals(field, "primaryContactRole", StringComparison.OrdinalIgnoreCase) &&
-                            string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
-                        {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Primary Contact Role is required before exiting the current stage.");
-                        }
+                            if (string.Equals(field, "primaryContactRole", StringComparison.OrdinalIgnoreCase) &&
+                                string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
+                            {
+                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Primary Contact Role is required before exiting stage '{traversedStage.LabelEn}'.");
+                            }
 
-                        if (string.Equals(field, "solutionFitConfirmed", StringComparison.OrdinalIgnoreCase) &&
-                            !opportunity.SolutionFitConfirmed)
-                        {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Solution Fit Confirmed is required before exiting the current stage.");
+                            if (string.Equals(field, "solutionFitConfirmed", StringComparison.OrdinalIgnoreCase) &&
+                                !opportunity.SolutionFitConfirmed)
+                            {
+                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Solution Fit Confirmed is required before exiting stage '{traversedStage.LabelEn}'.");
+                            }
                         }
                     }
                 }
-            }
-            catch (JsonException)
-            {
-                // Ignore malformed JSON in legacy stage rows
+                catch (JsonException)
+                {
+                    // Ignore malformed JSON in legacy stage rows
+                }
             }
         }
 

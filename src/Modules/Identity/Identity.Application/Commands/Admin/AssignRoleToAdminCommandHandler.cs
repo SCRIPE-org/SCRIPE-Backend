@@ -118,15 +118,18 @@ public sealed class AssignRoleToAdminCommandHandler
         // Keep direct role assignment aligned with group, creation, sync, and transfer
         // paths. The shared guard calculates priority and permission ownership from the
         // same active, non-deleted, non-expired assignments.
-        var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
-            _roleRepository,
-            _adminRepository,
-            _currentUser,
-            [role],
-            _l,
-            ct);
-        if (privilegeCheck.IsFailure)
-            return Result.Failure<bool>(privilegeCheck.Error);
+        if (!_currentUser.IsSystemProtectedAdmin)
+        {
+            var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                [role],
+                _l,
+                ct);
+            if (privilegeCheck.IsFailure)
+                return Result.Failure<bool>(privilegeCheck.Error);
+        }
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "admins.assign_roles",

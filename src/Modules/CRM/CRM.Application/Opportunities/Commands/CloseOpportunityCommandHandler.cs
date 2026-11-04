@@ -156,6 +156,11 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
         OpportunityStatus toStatus;
         OpportunityStageTransitionKind transitionKind;
 
+        if (request.Outcome is not (OpportunityStatus.Won or OpportunityStatus.Lost))
+        {
+            return Error.Validation("CRM_VALIDATION_FAILED", "Outcome must be Won or Lost.");
+        }
+
         if (request.Outcome == OpportunityStatus.Won)
         {
             // PD-1 Non-Bypassable Party Gate:
