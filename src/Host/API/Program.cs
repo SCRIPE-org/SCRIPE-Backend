@@ -26,6 +26,7 @@ var app = builder.Build();
 
 app.InitializePostBuild();
 await app.InitializeDatabaseSchemasAsync();
+await API.Seeding.AcademyUatEnvironmentProvisioner.ProvisionAsync(app.Services);
 
 if (await app.ExecuteCliSeedModeAsync(args))
 {

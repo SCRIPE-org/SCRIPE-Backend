@@ -61,3 +61,13 @@ public sealed record GroupRosterItemDto(
     string? GuardianNameEn = null,
     string? EmergencyPhone = null
 );
+
+public sealed record AvailableCoachDto(
+    Guid StaffMemberId,
+    string FullName,
+    string? Email,
+    Guid SportId,
+    string SportNameEn,
+    string? QualificationLevel,
+    DateOnly? LicenseExpiryDate
+);

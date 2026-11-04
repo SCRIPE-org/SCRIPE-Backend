@@ -119,6 +119,15 @@ public sealed class AcademyGroupsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    [HttpGet("available-coaches")]
+    [PermissionRequired("academy-groups.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<AvailableCoachDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAvailableCoaches([FromQuery] Guid? sportId = null, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetAvailableCoachesQuery(sportId), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
     [HttpPost("{id:guid}/memberships")]
     [PermissionRequired("academy-groups.update")]
     [ProducesResponseType(typeof(GroupMembershipDto), StatusCodes.Status201Created)]

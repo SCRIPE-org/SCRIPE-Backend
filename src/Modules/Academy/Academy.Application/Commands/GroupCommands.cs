@@ -620,15 +620,16 @@ public sealed class AssignGroupCoachCommandHandler : IRequestHandler<AssignGroup
 
         var staff = staffResult.Value;
 
-        // 2. Verify coach sport suitability via ISportsCoreContract
+        // 2. Verify coach sport suitability and license validity via ISportsCoreContract
         var isQualified = await _sportsCoreContract.IsCoachQualifiedForSportAsync(
+            tenantId,
             request.StaffMemberId,
             program.SportId,
             program.DisciplineId,
             ct);
 
         if (!isQualified)
-            return Result.Failure<GroupCoachDto>(Error.Validation($"Staff member '{staff.FullName}' is not qualified or certified for this program's sport in SportsCore."));
+            return Result.Failure<GroupCoachDto>(Error.Validation($"Staff member '{staff.FullName}' does not possess an active, valid SportsCore qualification or license for this program's sport."));
 
         // 3. Check for existing active assignment in this group
         var existingCoaches = await _coachRepository.GetAllAsync(ct);

@@ -34,7 +34,9 @@ public partial class TenantKeyRewrapJob(
     /// <param name="ct">Cancellation token.</param>
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        var session = await context.CustomFieldMigrationSessions
+        try
+        {
+            var session = await context.CustomFieldMigrationSessions
             .IgnoreQueryFilters()
             .Where(s => s.Status == MigrationSessionStatus.Pending || s.Status == MigrationSessionStatus.Running)
             .OrderBy(s => s.CreatedAt)
@@ -67,6 +69,11 @@ public partial class TenantKeyRewrapJob(
             session.ErrorMessage = ex.Message;
             session.CompletedAt = DateTime.UtcNow;
             await context.SaveChangesAsync(ct);
+        }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Rewrap migration check encountered non-fatal error: {Message}", ex.Message);
         }
     }
 }

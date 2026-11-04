@@ -213,11 +213,47 @@ public sealed class SportsCoreContract : ISportsCoreContract
             .ToListAsync(ct);
     }
 
-    public async Task<bool> IsCoachQualifiedForSportAsync(Guid staffMemberId, Guid sportId, Guid? disciplineId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CoachSportProfileDto>> GetActiveCoachesBySportAsync(Guid tenantId, Guid? sportId = null, CancellationToken ct = default)
     {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var query = _context.CoachSportProfiles
             .AsNoTracking()
-            .Where(c => c.StaffMemberId == staffMemberId && c.SportId == sportId && c.IsActive);
+            .Include(c => c.Sport)
+            .Include(c => c.Discipline)
+            .Where(c => c.TenantId == tenantId && c.IsActive && (c.LicenseExpiryDate == null || c.LicenseExpiryDate >= today));
+
+        if (sportId.HasValue)
+        {
+            query = query.Where(c => c.SportId == sportId.Value);
+        }
+
+        return await query.Select(c => new CoachSportProfileDto(
+            c.Id,
+            c.StaffMemberId,
+            c.TenantId,
+            c.SportId,
+            c.Sport != null ? c.Sport.NameEn : "Sport",
+            c.Sport != null ? c.Sport.NameAr : "رياضة",
+            c.DisciplineId,
+            c.Discipline != null ? c.Discipline.NameEn : null,
+            c.Discipline != null ? c.Discipline.NameAr : null,
+            c.QualificationLevel,
+            c.LicenseNumber,
+            c.LicenseExpiryDate,
+            c.IsActive
+        )).ToListAsync(ct);
+    }
+
+    public async Task<bool> IsCoachQualifiedForSportAsync(Guid tenantId, Guid staffMemberId, Guid sportId, Guid? disciplineId = null, CancellationToken ct = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var query = _context.CoachSportProfiles
+            .AsNoTracking()
+            .Where(c => c.TenantId == tenantId
+                     && c.StaffMemberId == staffMemberId
+                     && c.SportId == sportId
+                     && c.IsActive
+                     && (c.LicenseExpiryDate == null || c.LicenseExpiryDate >= today));
 
         if (disciplineId.HasValue)
         {

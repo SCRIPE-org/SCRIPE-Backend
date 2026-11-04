@@ -130,6 +130,8 @@ public sealed class IdEncryptionService : IIdEncryptionService
     /// <returns>The decrypted <see cref="Guid"/> when valid; otherwise null.</returns>
     public Guid? TryDecrypt(string encryptedId)
     {
+        if (string.IsNullOrWhiteSpace(encryptedId)) return null;
+        if (Guid.TryParse(encryptedId, out var directGuid)) return directGuid;
         try
         {
             return Decrypt(encryptedId);

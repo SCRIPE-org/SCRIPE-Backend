@@ -6,6 +6,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using SportsCore.Application.Contracts;
 
 namespace Academy.Application.Queries;
 
@@ -287,5 +288,57 @@ public sealed class GetGroupRosterQueryHandler : IRequestHandler<GetGroupRosterQ
         }
 
         return roster;
+    }
+}
+
+// ==========================================
+// 4. Get Available Qualified Coaches
+// ==========================================
+public sealed record GetAvailableCoachesQuery(Guid? SportId = null) : IRequest<Result<IReadOnlyList<AvailableCoachDto>>>;
+
+public sealed class GetAvailableCoachesQueryHandler : IRequestHandler<GetAvailableCoachesQuery, Result<IReadOnlyList<AvailableCoachDto>>>
+{
+    private readonly ISportsCoreContract _sportsCoreContract;
+    private readonly IStaffReader _staffReader;
+    private readonly ICurrentUser _currentUser;
+
+    public GetAvailableCoachesQueryHandler(
+        ISportsCoreContract sportsCoreContract,
+        IStaffReader staffReader,
+        ICurrentUser currentUser)
+    {
+        _sportsCoreContract = sportsCoreContract;
+        _staffReader = staffReader;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<IReadOnlyList<AvailableCoachDto>>> Handle(GetAvailableCoachesQuery request, CancellationToken ct)
+    {
+        if (_currentUser.TenantId == null)
+            return Result.Failure<IReadOnlyList<AvailableCoachDto>>(Error.Unauthorized("A valid tenant context is required."));
+
+        var tenantId = _currentUser.TenantId.Value;
+
+        var coachProfiles = await _sportsCoreContract.GetActiveCoachesBySportAsync(tenantId, request.SportId, ct);
+
+        var result = new List<AvailableCoachDto>();
+        foreach (var profile in coachProfiles)
+        {
+            var staffRes = await _staffReader.GetByIdAsync(tenantId, profile.StaffMemberId, ct);
+            if (staffRes.IsSuccess && staffRes.Value.IsActive)
+            {
+                result.Add(new AvailableCoachDto(
+                    profile.StaffMemberId,
+                    staffRes.Value.FullName,
+                    staffRes.Value.Email,
+                    profile.SportId,
+                    profile.SportNameEn,
+                    profile.QualificationLevel,
+                    profile.LicenseExpiryDate
+                ));
+            }
+        }
+
+        return result;
     }
 }

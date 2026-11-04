@@ -47,6 +47,10 @@ public class CommunicationModuleSeeder : IModuleSeeder, IHostedService
         {
             logger.LogWarning("Communication seeding operation was canceled due to host shutdown.");
         }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Communication seeding encountered non-fatal error: {Message}", ex.Message);
+        }
     }
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)

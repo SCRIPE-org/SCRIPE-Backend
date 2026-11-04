@@ -190,6 +190,73 @@ public class TrainingGroupTests
     }
 
     [Fact]
+    public async Task AssignAthleteToGroup_WhenAthleteAlreadyActiveInGroup_ReturnsConflict()
+    {
+        // Arrange
+        var groupId = Guid.NewGuid();
+        var enrollmentId = Guid.NewGuid();
+        var athleteId = Guid.NewGuid();
+
+        var group = new TrainingGroup
+        {
+            Id = groupId,
+            TenantId = _tenantId,
+            OfferingId = _offeringId,
+            MaxCapacity = 10,
+            ActiveMemberCount = 1,
+            Status = TrainingGroupStatus.Active
+        };
+        _groupRepository.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+
+        var enrollment = new AcademyEnrollment
+        {
+            Id = enrollmentId,
+            TenantId = _tenantId,
+            AthleteId = athleteId,
+            OfferingId = _offeringId,
+            Status = EnrollmentStatus.Active
+        };
+        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = _tenantId,
+            FirstNameEn = "Yousef",
+            LastNameEn = "Al-Nasser"
+        };
+        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
+
+        // Active membership already exists for this athlete in this group
+        var existingMembership = new GroupMembership
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            GroupId = groupId,
+            AthleteId = athleteId,
+            EnrollmentId = enrollmentId,
+            Status = GroupMembershipStatus.Active
+        };
+        _membershipRepository.GetAllAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<GroupMembership> { existingMembership });
+
+        var handler = new AssignAthleteToGroupCommandHandler(
+            _groupRepository, _enrollmentRepository, _athleteRepository,
+            _membershipRepository, _offeringRepository, _unitOfWork, _currentUser);
+
+        var command = new AssignAthleteToGroupCommand(groupId, enrollmentId);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Error.Conflict");
+        result.Error.Message.Should().Contain("already has an active membership");
+        group.ActiveMemberCount.Should().Be(1); // Unchanged
+    }
+
+    [Fact]
     public async Task TransferAthleteGroup_WhenValidAndCapacityAvailable_AtomicallyTransitionsMembership()
     {
         // Arrange
@@ -343,7 +410,7 @@ public class TrainingGroupTests
         _staffReader.GetByIdAsync(_tenantId, staffMemberId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new StaffSummary(staffMemberId, _tenantId, "Coach Ziyad", "ziyad@scripe.com", true)));
 
-        _sportsCoreContract.IsCoachQualifiedForSportAsync(staffMemberId, _sportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _sportsCoreContract.IsCoachQualifiedForSportAsync(_tenantId, staffMemberId, _sportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         _coachRepository.GetAllAsync(Arg.Any<CancellationToken>())
@@ -388,7 +455,7 @@ public class TrainingGroupTests
             .Returns(Result.Success(new StaffSummary(staffMemberId, _tenantId, "Staff Member", "staff@scripe.com", true)));
 
         // Not qualified in SportsCore for this sport
-        _sportsCoreContract.IsCoachQualifiedForSportAsync(staffMemberId, _sportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _sportsCoreContract.IsCoachQualifiedForSportAsync(_tenantId, staffMemberId, _sportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
         var handler = new AssignGroupCoachCommandHandler(
@@ -404,7 +471,46 @@ public class TrainingGroupTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Error.Validation");
-        result.Error.Message.Should().Contain("not qualified or certified");
+        result.Error.Message.Should().Contain("valid SportsCore qualification or license");
+    }
+
+    [Fact]
+    public async Task AssignGroupCoach_WhenCoachLicenseIsExpired_ReturnsValidationFailure()
+    {
+        // Arrange
+        var groupId = Guid.NewGuid();
+        var staffMemberId = Guid.NewGuid();
+
+        var group = new TrainingGroup
+        {
+            Id = groupId,
+            TenantId = _tenantId,
+            OfferingId = _offeringId,
+            Status = TrainingGroupStatus.Active
+        };
+        _groupRepository.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+
+        _staffReader.GetByIdAsync(_tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new StaffSummary(staffMemberId, _tenantId, "Coach Expired", "expired@scripe.com", true)));
+
+        // SportsCore returns false because license is expired
+        _sportsCoreContract.IsCoachQualifiedForSportAsync(_tenantId, staffMemberId, _sportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var handler = new AssignGroupCoachCommandHandler(
+            _groupRepository, _coachRepository, _offeringRepository,
+            _programRepository, _staffReader, _sportsCoreContract,
+            _unitOfWork, _currentUser);
+
+        var command = new AssignGroupCoachCommand(groupId, staffMemberId, GroupCoachRole.HeadCoach);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Error.Validation");
+        result.Error.Message.Should().Contain("valid SportsCore qualification or license");
     }
 
     [Fact]
