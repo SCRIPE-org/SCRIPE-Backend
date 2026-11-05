@@ -2,6 +2,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using CustomFields.Application.DTOs;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -20,8 +21,9 @@ namespace CustomFields.Application.Commands;
 /// </para>
 /// </summary>
 public sealed record ImportSchemaBundleCommand(SchemaBundle Bundle)
-    : ICommand<ImportSchemaBundleResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<ImportSchemaBundleResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

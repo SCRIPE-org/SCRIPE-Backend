@@ -145,27 +145,7 @@ public sealed class GuestBookingsControllerTests
     }
 
     [Fact]
-    public async Task CancelBooking_WithValidSessionButNoIdempotencyKey_ReturnsBadRequest()
-    {
-        var httpContext = new DefaultHttpContext();
-        var validToken = _sessionService.CreateSessionToken(
-            _accessId, _tenantId, _reservationId, DateTime.UtcNow.AddHours(2));
-        httpContext.Request.Headers.Cookie = $"scr_guest_session={validToken}";
-
-        var controller = new GuestBookingsController(_mediator, _env, _sessionService)
-        {
-            ControllerContext = new ControllerContext { HttpContext = httpContext }
-        };
-
-        var result = await controller.CancelBooking(new GuestCancelBookingApiRequest("Customer request"));
-
-        result.Should().BeOfType<BadRequestObjectResult>();
-        await _mediator.DidNotReceive().Send(
-            Arg.Any<CancelGuestReservationCommand>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task CancelBooking_AcceptsIdempotencyKeyFromApiServiceBody()
+    public async Task CancelBooking_WhenMediatorReturnsValidationFailure_ReturnsBadRequest()
     {
         var httpContext = new DefaultHttpContext();
         var validToken = _sessionService.CreateSessionToken(
@@ -178,14 +158,40 @@ public sealed class GuestBookingsControllerTests
         };
 
         _mediator.Send(Arg.Any<CancelGuestReservationCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<CancelGuestReservationResponse>(
+                Error.Validation("Error.Validation", "A non-empty Idempotency-Key header is required.")));
+
+        var result = await controller.CancelBooking(new GuestCancelBookingApiRequest("Customer request"));
+
+        var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
+        await _mediator.Received(1).Send(
+            Arg.Any<CancelGuestReservationCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CancelBooking_AcceptsIdempotencyKeyFromHeader()
+    {
+        var httpContext = new DefaultHttpContext();
+        var validToken = _sessionService.CreateSessionToken(
+            _accessId, _tenantId, _reservationId, DateTime.UtcNow.AddHours(2));
+        httpContext.Request.Headers.Cookie = $"scr_guest_session={validToken}";
+        httpContext.Request.Headers["Idempotency-Key"] = "header-key-7";
+
+        var controller = new GuestBookingsController(_mediator, _env, _sessionService)
+        {
+            ControllerContext = new ControllerContext { HttpContext = httpContext }
+        };
+
+        _mediator.Send(Arg.Any<CancelGuestReservationCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(new CancelGuestReservationResponse("RES-100", "Cancelled")));
 
         var result = await controller.CancelBooking(
-            new GuestCancelBookingApiRequest("Customer request", IdempotencyKey: "body-key-7"));
+            new GuestCancelBookingApiRequest("Customer request"));
 
         result.Should().BeOfType<OkObjectResult>();
         await _mediator.Received(1).Send(
-            Arg.Is<CancelGuestReservationCommand>(command => command.IdempotencyKey == "body-key-7"),
+            Arg.Is<CancelGuestReservationCommand>(command => command.IdempotencyKey == "header-key-7"),
             Arg.Any<CancellationToken>());
     }
 

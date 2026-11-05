@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace CRM.Application.Accounts.Commands;
 
+/// <summary>
+/// Validates <see cref="UpdateAccountCommand"/> input fields.
+/// </summary>
 public sealed class UpdateAccountCommandValidator : AbstractValidator<UpdateAccountCommand>
 {
     public UpdateAccountCommandValidator()

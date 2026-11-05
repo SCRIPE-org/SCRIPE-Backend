@@ -77,8 +77,7 @@ public sealed class CustomerInvoicesController : ControllerBase
             request.DueAtUtc,
             request.Source,
             request.SourceReference,
-            request.Lines,
-            request.IdempotencyKey), ct);
+            request.Lines), ct);
 
         return this.ToIdempotentCreatedResult(
             result,

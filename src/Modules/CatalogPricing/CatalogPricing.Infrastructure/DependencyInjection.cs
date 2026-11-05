@@ -45,6 +45,9 @@ public static class DependencyInjection
         // Register CatalogPricing context in the outbox processing registry
         services.AddOutboxProcessing<CatalogPricingDbContext>();
 
+        // Register CatalogPricing context for durable idempotency receipts
+        services.AddModuleReceiptContext<CatalogPricingDbContext>("CatalogPricing");
+
         // Register UnitOfWork for CatalogPricing context
         services.AddScoped<ICatalogPricingUnitOfWork, CatalogPricingUnitOfWork>();
 

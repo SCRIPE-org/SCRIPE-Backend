@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmPartyOperationCorrelation"/>.
+/// </summary>
 public class CrmPartyOperationCorrelationConfiguration : IEntityTypeConfiguration<CrmPartyOperationCorrelation>
 {
     public void Configure(EntityTypeBuilder<CrmPartyOperationCorrelation> builder)

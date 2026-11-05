@@ -3,6 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -129,20 +130,8 @@ public class GuestBookingsController : ControllerBase
             return this.UnauthorizedError("A valid guest session is required.");
         }
 
-        var headerKey = API.Middleware.IdempotencyMiddleware.ExtractIdempotencyKey(HttpContext);
-        var bodyKey = request?.IdempotencyKey?.Trim();
-        if (!string.IsNullOrWhiteSpace(headerKey) &&
-            !string.IsNullOrWhiteSpace(bodyKey) &&
-            !string.Equals(headerKey, bodyKey, StringComparison.Ordinal))
-        {
-            return this.BadRequestError("The Idempotency-Key header and body value must match when both are provided.");
-        }
-
-        var idempotencyKey = string.IsNullOrWhiteSpace(headerKey) ? bodyKey : headerKey;
-        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 128)
-        {
-            return this.BadRequestError("A non-empty Idempotency-Key header of at most 128 characters is required.");
-        }
+        var idempotencyKey = IdempotencyContext.ResolveAmbientKey()
+            ?? (Request.Headers.TryGetValue(IdempotencyConstants.HeaderName, out var hk) ? hk.ToString().Trim() : null);
 
         var command = new CancelGuestReservationCommand(
             session,
@@ -219,5 +208,4 @@ public class GuestBookingsController : ControllerBase
 public record ExchangeGuestSessionApiRequest(string Token);
 public record GuestCancelBookingApiRequest(
     string? Reason,
-    string? CancellationCode = null,
-    string? IdempotencyKey = null);
+    string? CancellationCode = null);

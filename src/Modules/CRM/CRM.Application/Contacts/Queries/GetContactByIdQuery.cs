@@ -5,6 +5,9 @@ using CRM.Application.Contacts.DTOs;
 
 namespace CRM.Application.Contacts.Queries;
 
+/// <summary>
+/// Query to retrieve a single commercial contact context by encrypted ID.
+/// </summary>
 public sealed record GetContactByIdQuery(
     string Id,
     IReadOnlyCollection<Guid>? CallerTeamIds = null

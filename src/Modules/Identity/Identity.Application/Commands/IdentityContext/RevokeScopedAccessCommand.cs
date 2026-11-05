@@ -1,4 +1,5 @@
 ﻿using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -6,4 +7,7 @@ namespace Identity.Application.Commands.IdentityContext;
 /// <summary>
 /// Represents the RevokeScopedAccessCommand type.
 /// </summary>
-public sealed record RevokeScopedAccessCommand(string GrantId) : ICommand;
+public sealed record RevokeScopedAccessCommand(string GrantId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

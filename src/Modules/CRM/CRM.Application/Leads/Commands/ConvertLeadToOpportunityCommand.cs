@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using CRM.Application.Leads.DTOs;
 using CRM.Domain.Enums;
+using Core.Application.Idempotency;
 
 namespace CRM.Application.Leads.Commands;
 
@@ -18,8 +19,7 @@ public sealed record ConvertLeadToOpportunityCommand(
     string? DirectCreateRationale = null,
     string ExpectedRowVersion = "",
     string IdempotencyKey = ""
-) : ICommand<ConvertLeadResultDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand
-{
+) : ICommand<ConvertLeadResultDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand{
     public string IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.leads";

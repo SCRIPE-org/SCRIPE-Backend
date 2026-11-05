@@ -11,7 +11,7 @@ namespace CRM.Infrastructure.Persistence;
 /// Implements IModuleSeeder so the CLI can discover and run seeders automatically.
 /// Idempotently seeds the default commercial pipeline and its 5 canonical active stages.
 /// </summary>
-public class CRMModuleSeeder : IModuleSeeder
+public partial class CRMModuleSeeder : IModuleSeeder
 {
     /// <summary>
     /// Module name identifier ("CRM").
@@ -21,13 +21,11 @@ public class CRMModuleSeeder : IModuleSeeder
     /// <summary>
     /// Seeding execution order (100: executes after Identity and Entitlements).
     /// </summary>
-    public int Order => 100; // Runs after Identity (0) and Entitlements (10)
+    public int Order => 100;
 
     /// <summary>
     /// Executes idempotent baseline migration and default commercial pipeline seeding.
     /// </summary>
-    /// <param name="serviceProvider">Scoped service provider.</param>
-    /// <param name="ct">Cancellation token.</param>
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CRMSeeder");
@@ -51,95 +49,64 @@ public class CRMModuleSeeder : IModuleSeeder
         }
 
         await EnsureSalesActivitiesTableAsync(context, logger, ct);
+        await EnsureSettingsTablesAsync(context, logger, ct);
 
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
             await SeedDefaultPipelineAsync(context, logger, tenantId, ct);
+            await SeedDefaultTenantSettingsAsync(context, logger, tenantId, ct);
         }
 
         logger.LogInformation("CRM seeding complete ✅");
     }
 
     /// <summary>
-    /// Idempotently ensures the crm.crm_sales_activities table and indexes exist on PostgreSQL databases.
+    /// Idempotently seeds default CrmTenantSettings for a tenant.
     /// </summary>
-    public static async Task EnsureSalesActivitiesTableAsync(
+    public static async Task SeedDefaultTenantSettingsAsync(
         CRMDbContext context,
-        ILogger? logger = null,
+        ILogger? logger,
+        Guid? tenantId = null,
         CancellationToken ct = default)
     {
-        if (!context.Database.IsRelational())
+        await EnsureSettingsTablesAsync(context, logger, ct);
+        var targetTenantId = tenantId ?? DevSeedConstants.AhlyTenantId;
+        var exists = await context.TenantSettings
+            .IgnoreQueryFilters()
+            .AnyAsync(s => s.TenantId == targetTenantId && !s.IsDeleted, ct);
+
+        if (!exists)
         {
-            return;
-        }
-
-        var providerName = context.Database.ProviderName ?? string.Empty;
-        if (!providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        const string sql = """
-            CREATE SCHEMA IF NOT EXISTS crm;
-
-            CREATE TABLE IF NOT EXISTS crm.crm_sales_activities (
-                id uuid NOT NULL,
-                tenant_id uuid NOT NULL,
-                lead_id uuid,
-                account_id uuid,
-                opportunity_id uuid,
-                party_id uuid,
-                activity_kind integer NOT NULL,
-                summary character varying(500) NOT NULL,
-                body_text character varying(4000),
-                metadata_json character varying(4000),
-                work_item_ref_id uuid,
-                communication_ref_id uuid,
-                contains_pii boolean NOT NULL DEFAULT false,
-                actor_user_id uuid,
-                actor_display_snapshot character varying(200) NOT NULL,
-                occurred_at_utc timestamp with time zone NOT NULL,
-                is_deleted boolean NOT NULL DEFAULT false,
-                is_active boolean NOT NULL DEFAULT true,
-                deleted_at timestamp with time zone,
-                deleted_by uuid,
-                notes character varying(500),
-                CONSTRAINT pk_crm_sales_activities PRIMARY KEY (id),
-                CONSTRAINT fk_crm_sales_activities_crm_leads_lead_id FOREIGN KEY (lead_id) REFERENCES crm.crm_leads (id) ON DELETE RESTRICT,
-                CONSTRAINT fk_crm_sales_activities_crm_account_party_refs_account_id FOREIGN KEY (account_id) REFERENCES crm.crm_account_party_refs (id) ON DELETE RESTRICT,
-                CONSTRAINT fk_crm_sales_activities_crm_opportunities_opportunity_id FOREIGN KEY (opportunity_id) REFERENCES crm.crm_opportunities (id) ON DELETE RESTRICT
-            );
-
-            CREATE INDEX IF NOT EXISTS ix_crm_sales_activities_tenant_id ON crm.crm_sales_activities (tenant_id);
-            CREATE INDEX IF NOT EXISTS ix_crm_sales_activities_tenant_id_lead_id ON crm.crm_sales_activities (tenant_id, lead_id);
-            CREATE INDEX IF NOT EXISTS ix_crm_sales_activities_tenant_id_account_id ON crm.crm_sales_activities (tenant_id, account_id);
-            CREATE INDEX IF NOT EXISTS ix_crm_sales_activities_tenant_id_opportunity_id ON crm.crm_sales_activities (tenant_id, opportunity_id);
-            CREATE INDEX IF NOT EXISTS ix_crm_sales_activities_tenant_id_occurred_at_utc ON crm.crm_sales_activities (tenant_id, occurred_at_utc);
-            """;
-
-        try
-        {
-            await context.Database.ExecuteSqlRawAsync(sql, ct);
-        }
-        catch (Exception ex)
-        {
-            logger?.LogWarning(ex, "Could not ensure crm.crm_sales_activities schema/table: {Message}", ex.Message);
+            logger?.LogInformation("Seeding default CRM tenant settings for tenant {TenantId}...", targetTenantId);
+            await context.TenantSettings.AddAsync(new CrmTenantSettings
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantId,
+                BaseCurrencyCode = "SAR",
+                DefaultDealCurrencyCode = "SAR",
+                AutoConvertAmountsToBase = true,
+                ShowDualCurrencyBadges = true,
+                StageGateStrictness = "strict",
+                RequireVerifiedPartyOnProposal = true,
+                RequireCloseNotesOnWin = true,
+                DefaultLeadSource = "Inbound",
+                SlaLeadResponseHours = 4,
+                StalledDealThresholdDays = 14
+            }, ct);
+            await context.SaveChangesAsync(ct);
         }
     }
 
     /// <summary>
     /// Idempotently ensures the default commercial pipeline with 5 canonical stages exists for a tenant.
     /// </summary>
-    /// <param name="context">CRM database context.</param>
-    /// <param name="logger">Optional logger instance.</param>
-    /// <param name="tenantId">Target tenant identifier.</param>
-    /// <param name="ct">Cancellation token.</param>
     public static async Task SeedDefaultPipelineAsync(
         CRMDbContext context,
         ILogger? logger,
         Guid? tenantId = null,
         CancellationToken ct = default)
     {
+        await EnsureSettingsTablesAsync(context, logger, ct);
         var targetTenantId = tenantId ?? DevSeedConstants.AhlyTenantId;
 
         var existingPipeline = await context.Pipelines
@@ -173,6 +140,9 @@ public class CRMModuleSeeder : IModuleSeeder
         }
     }
 
+    /// <summary>
+    /// Executes production baseline seeding followed by development sample data seeding.
+    /// </summary>
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         await SeedAsync(serviceProvider, ct);

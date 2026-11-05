@@ -91,6 +91,7 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
             .AsNoTracking()
             .Where(x => x.OpportunityId == opportunityId)
             .OrderByDescending(x => x.OccurredAtUtc)
+            .Take(100)
             .ToListAsync(ct);
     }
 
@@ -104,6 +105,7 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
         return await AsNoTracking()
             .Where(new NotDeletedSpec<CrmOpportunity>())
             .Where(x => x.Status == OpportunityStatus.Open && x.PartyId == null)
+            .Take(100)
             .ToListAsync(ct);
     }
 }

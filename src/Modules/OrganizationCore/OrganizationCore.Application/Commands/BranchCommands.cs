@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace OrganizationCore.Application.Commands;
 
@@ -11,8 +12,9 @@ public sealed record CreateBranchCommand(
 string Name,
 string BusinessUnitId,
 string? TimeZone
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Branches:"];
 }
@@ -25,8 +27,9 @@ public sealed record UpdateBranchCommand(
     string Name,
     string BusinessUnitId,
     string? TimeZone
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -46,8 +49,9 @@ public sealed record UpdateBranchCommand(
 /// <summary>
 /// Delete a branch (soft delete)
 /// </summary>
-public sealed record DeleteBranchCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteBranchCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Branches:"];
 }

@@ -3,6 +3,9 @@ using CRM.Domain.Enums;
 
 namespace CRM.Application.Opportunities.Commands;
 
+/// <summary>
+/// FluentValidation validator for <see cref="CloseOpportunityCommand"/>.
+/// </summary>
 public sealed class CloseOpportunityCommandValidator : AbstractValidator<CloseOpportunityCommand>
 {
     public CloseOpportunityCommandValidator()

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace PartyKernel.Application.Commands;
 
@@ -13,8 +14,9 @@ Guid DuplicatePartyId,
 MergeCandidateStatus Status,
 decimal MatchScore,
 string? Reason
-) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];
     public string RestrictableResource => "mergecandidates";
@@ -30,8 +32,9 @@ public sealed record UpdateMergeCandidateCommand(
     MergeCandidateStatus Status,
     decimal MatchScore,
     string? Reason
-) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -50,8 +53,9 @@ public sealed record UpdateMergeCandidateCommand(
 /// <summary>
 /// Delete a mergeCandidate (soft delete)
 /// </summary>
-public sealed record DeleteMergeCandidateCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteMergeCandidateCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];
 }

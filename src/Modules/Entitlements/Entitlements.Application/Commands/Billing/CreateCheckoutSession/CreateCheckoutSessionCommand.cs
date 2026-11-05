@@ -39,7 +39,6 @@ public sealed record CreateCheckoutSessionCommand(
     PaymentGatewayType? GatewayOverride = null,
     /// <summary>Optional caller-supplied idempotency key forwarded to the payment gateway.</summary>
     string? IdempotencyKey = null
-) : ICommand<CheckoutSessionResponse>, IIdempotentCommand
-{
+) : ICommand<CheckoutSessionResponse>, IIdempotentCommand, IContainsSecretsInResponse{
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 }

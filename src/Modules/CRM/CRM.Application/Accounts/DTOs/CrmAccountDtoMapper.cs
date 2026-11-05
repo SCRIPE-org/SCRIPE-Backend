@@ -5,6 +5,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Application.Accounts.DTOs;
 
+/// <summary>
+/// Maps <see cref="CrmAccountPartyRef"/> entities and PartyKernel summaries to <see cref="CrmAccountDto"/>.
+/// </summary>
 public static class CrmAccountDtoMapper
 {
     public static CrmAccountDto MapToDto(

@@ -263,4 +263,89 @@ public sealed class CrmPipelineReportsTests
         result.Value.Activities.CommunicationsSentCount.Should().Be(1);
         result.Value.Activities.FollowUpsScheduledCount.Should().Be(1);
     }
+
+    [Fact]
+    public async Task Handle_WhenRecordsExceedSinglePageOf100_PaginatesAllPagesWithoutTruncation()
+    {
+        var page1Opps = Enumerable.Range(1, 100)
+            .Select(i => new CrmOpportunity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                Title = $"Deal {i}",
+                StageKey = DefaultStageKeys.Discovery,
+                Status = OpportunityStatus.Open,
+                EstimatedAmount = 1_000m,
+                CurrencyCode = "SAR"
+            })
+            .ToList();
+
+        var page2Opps = Enumerable.Range(101, 35)
+            .Select(i => new CrmOpportunity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                Title = $"Deal {i}",
+                StageKey = DefaultStageKeys.Discovery,
+                Status = OpportunityStatus.Open,
+                EstimatedAmount = 1_000m,
+                CurrencyCode = "SAR"
+            })
+            .ToList();
+
+        _opportunityRepository.GetPagedAsync(
+            1,
+            100,
+            Arg.Any<Expression<Func<CrmOpportunity, bool>>>(),
+            Arg.Any<string?>(),
+            Arg.Any<OpportunityStatus?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns((page1Opps, 135));
+
+        _opportunityRepository.GetPagedAsync(
+            2,
+            100,
+            Arg.Any<Expression<Func<CrmOpportunity, bool>>>(),
+            Arg.Any<string?>(),
+            Arg.Any<OpportunityStatus?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns((page2Opps, 135));
+
+        _leadRepository.GetPagedAsync(
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<Expression<Func<CrmLead, bool>>>(),
+            Arg.Any<string?>(),
+            Arg.Any<LeadStatus?>(),
+            Arg.Any<bool>(),
+            Arg.Any<bool>(),
+            Arg.Any<CancellationToken>())
+            .Returns((Array.Empty<CrmLead>(), 0));
+
+        _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>());
+
+        var sut = new GetPipelineReportQueryHandler(
+            _opportunityRepository,
+            _leadRepository,
+            _pipelineRepository,
+            _visibilityPolicy,
+            _currentUser,
+            _restrictedFieldsResolver);
+
+        var result = await sut.Handle(new GetPipelineReportQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var sarBreakdown = result.Value.CurrencyBreakdowns.Single();
+        sarBreakdown.OpenDealsCount.Should().Be(135);
+        sarBreakdown.TotalOpenAmount.Should().Be(135_000m);
+        sarBreakdown.Stages.Single(s => s.StageKey == DefaultStageKeys.Discovery).DealCount.Should().Be(135);
+    }
 }
+
+
+

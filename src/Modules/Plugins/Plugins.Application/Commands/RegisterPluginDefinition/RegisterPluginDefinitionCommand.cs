@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using Plugins.Domain.Enums;
 using AstraFlow.Mediator;
+using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.RegisterPluginDefinition;
 
@@ -27,7 +28,8 @@ public sealed record RegisterPluginDefinitionCommand(
     string? FrontendUrl,
     string? WebhookUrl,
     Guid? DeveloperTenantId
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Plugins.Enabled";
 }

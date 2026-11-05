@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmOpportunity"/>.
+/// </summary>
 public class CrmOpportunityConfiguration : IEntityTypeConfiguration<CrmOpportunity>
 {
     public void Configure(EntityTypeBuilder<CrmOpportunity> builder)

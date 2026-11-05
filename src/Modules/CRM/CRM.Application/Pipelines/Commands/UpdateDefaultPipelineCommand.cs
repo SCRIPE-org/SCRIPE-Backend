@@ -14,9 +14,11 @@ public record UpdateDefaultPipelineCommand(
     string? NameAr,
     IReadOnlyList<UpdatePipelineStageItemDto> Stages,
     string ExpectedRowVersion,
-    string? IdempotencyKey = null
-) : IRequest<Result<PipelineDefinitionDto>>, IRequireFeature, IIdempotentCommand
-{
+    string? IdempotencyKey = null,
+    bool AllowDynamicStages = false,
+    string? TransitionsJson = null
+) : IRequest<Result<PipelineDefinitionDto>>, IRequireFeature, IIdempotentCommand{
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
 }
+

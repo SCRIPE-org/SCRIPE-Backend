@@ -519,4 +519,300 @@ public class CrmDefaultPipelineAdministrationTests
         // Two-phase flush: temporary negative offset to avoid unique constraint, then positive sort orders
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public void Validator_WithDynamicTwoStageWorkflow_WhenAllowDynamicStagesTrue_ShouldPass()
+    {
+        var validator = new UpdateDefaultPipelineCommandValidator();
+        var command = new UpdateDefaultPipelineCommand(
+            NameEn: "2-Stage Fast Track Workflow",
+            NameAr: "مسار سريع من مرحلتين",
+            Stages: new List<UpdatePipelineStageItemDto>
+            {
+                new("stage.new", 1, "New", "جديد", 20, null),
+                new("stage.converted", 2, "Converted", "تم التحويل", 100, new[] { "partyId", "triggerDealConversion" })
+            },
+            ExpectedRowVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray()),
+            AllowDynamicStages: true,
+            TransitionsJson: "[{\"id\":\"t1\",\"fromStageKey\":\"stage.new\",\"toStageKey\":\"stage.converted\",\"nameEn\":\"Convert\"}]"
+        );
+
+        var result = validator.TestValidate(command);
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Validator_WithSingleStageInDynamicWorkflow_ShouldFailWithMinimumTwoStages()
+    {
+        var validator = new UpdateDefaultPipelineCommandValidator();
+        var command = new UpdateDefaultPipelineCommand(
+            NameEn: "Single Stage Invalid",
+            NameAr: null,
+            Stages: new List<UpdatePipelineStageItemDto>
+            {
+                new("stage.only_one", 1, "Only One", null, 50, null)
+            },
+            ExpectedRowVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray()),
+            AllowDynamicStages: true
+        );
+
+        var result = validator.TestValidate(command);
+        result.ShouldHaveValidationErrorFor(x => x.Stages)
+            .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE");
+    }
+
+    [Fact]
+    public async Task UpdateDefaultPipeline_WithDynamicThreeStageWorkflowAndTransitions_ShouldPersistStagesAndTransitions()
+    {
+        var pipeline = CreateSamplePipeline();
+        var currentPipelineRowVersion = Convert.ToBase64String(pipeline.RowVersion!);
+        _pipelineRepository.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
+        _opportunityRepository.GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<CrmOpportunity>());
+
+        var handler = new UpdateDefaultPipelineCommandHandler(
+            _pipelineRepository,
+            _opportunityRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption
+        );
+
+        const string transitionsPayload = "[{\"id\":\"tr-fwd\",\"fromStageKey\":\"stage.new\",\"toStageKey\":\"stage.converted\",\"nameEn\":\"Qualify\"},{\"id\":\"tr-deal\",\"fromStageKey\":\"stage.converted\",\"toStageKey\":\"stage.deal\",\"nameEn\":\"Convert to Deal\"}]";
+
+        var command = new UpdateDefaultPipelineCommand(
+            NameEn: "3-Stage Custom Pipeline",
+            NameAr: "مسار مخصص من 3 مراحل",
+            Stages: new List<UpdatePipelineStageItemDto>
+            {
+                new("stage.new", 1, "New", "جديد", 15, null),
+                new("stage.converted", 2, "Converted", "مؤهل", 60, new[] { "custom:budget_approved" }),
+                new("stage.deal", 3, "Deal", "صفقة", 100, new[] { "partyId", "triggerDealConversion" })
+            },
+            ExpectedRowVersion: currentPipelineRowVersion,
+            AllowDynamicStages: true,
+            TransitionsJson: transitionsPayload
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Stages.Should().HaveCount(3);
+        result.Value.Stages[0].StageKey.Should().Be("stage.new");
+        result.Value.Stages[1].StageKey.Should().Be("stage.converted");
+        result.Value.Stages[2].StageKey.Should().Be("stage.deal");
+        result.Value.Stages[2].RequiresVerifiedParty.Should().BeTrue();
+        result.Value.TransitionsJson.Should().Be(transitionsPayload);
+    }
+
+    [Fact]
+    public async Task UpdateDefaultPipeline_WithUnlimitedAnyToAnyAndPortMetadataTransitions_ShouldPersistWithoutLimits()
+    {
+        var pipeline = CreateSamplePipeline();
+        var currentPipelineRowVersion = Convert.ToBase64String(pipeline.RowVersion!);
+        _pipelineRepository.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
+        _opportunityRepository.GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<CrmOpportunity>());
+
+        var handler = new UpdateDefaultPipelineCommandHandler(
+            _pipelineRepository,
+            _opportunityRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption
+        );
+
+        const string unlimitedTransitionsJson = "[" +
+            "{\"id\":\"t-1\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.qualification\",\"sourcePort\":\"right-1\",\"targetPort\":\"left-1\",\"nameEn\":\"Qualify\"}," +
+            "{\"id\":\"t-2\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"sourcePort\":\"right-2\",\"targetPort\":\"top-1\",\"nameEn\":\"Fast Track Fit\"}," +
+            "{\"id\":\"t-3\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.proposal\",\"sourcePort\":\"bottom-1\",\"targetPort\":\"top-2\",\"nameEn\":\"Direct Proposal\"}," +
+            "{\"id\":\"t-4\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.discovery\",\"sourcePort\":\"left-any\",\"targetPort\":\"top-any\",\"nameEn\":\"Reset to Discovery\",\"rules\":{\"promptForComment\":true}}," +
+            "{\"id\":\"t-5\",\"fromStageKey\":\"default.negotiation\",\"toStageKey\":\"default.qualification\",\"sourcePort\":\"bottom-2\",\"targetPort\":\"bottom-1\",\"nameEn\":\"Re-qualify\"}" +
+            "]";
+
+        var command = new UpdateDefaultPipelineCommand(
+            NameEn: "Unlimited Transitions Pipeline",
+            NameAr: "مسار انتقالات غير محدودة",
+            Stages: new List<UpdatePipelineStageItemDto>
+            {
+                new(DefaultStageKeys.Discovery, 1, "Discovery", "الاستكشاف", 10, null),
+                new(DefaultStageKeys.Qualification, 2, "Qualification", "التأهيل", 30, null),
+                new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", "ملاءمة الحل", 50, null),
+                new(DefaultStageKeys.Proposal, 4, "Proposal", "تقديم العرض", 75, new[] { "partyId" }),
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", "التفاوض", 90, null)
+            },
+            ExpectedRowVersion: currentPipelineRowVersion,
+            AllowDynamicStages: false,
+            TransitionsJson: unlimitedTransitionsJson
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.TransitionsJson.Should().Be(unlimitedTransitionsJson);
+        pipeline.TransitionsJson.Should().Be(unlimitedTransitionsJson);
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WhenConfiguredInTransitionsJson_ShouldAllowNonAdjacentJumpWithoutOverridePermission()
+    {
+        var pipeline = CreateSamplePipeline();
+        pipeline.TransitionsJson = "[" +
+            "{\"id\":\"t-fast\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"sourcePort\":\"right\",\"targetPort\":\"left\",\"nameEn\":\"Fast Track\",\"rules\":{\"promptForComment\":true}}," +
+            "{\"id\":\"t-any-back\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.discovery\",\"sourcePort\":\"bottom\",\"targetPort\":\"bottom\",\"nameEn\":\"Return to Discovery\"}" +
+            "]";
+
+        var oppId = Guid.NewGuid();
+        var discoveryStage = pipeline.Stages.First(s => s.StageKey == DefaultStageKeys.Discovery);
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Fast Track Opportunity",
+            PipelineId = pipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _pipelineRepository.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
+        _currentUser.HasPermission("crm.opportunities.stage").Returns(true);
+        _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
+
+        var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+        var visibilityPolicy = Substitute.For<CRM.Application.Authorization.ICrmRecordVisibilityPolicy>();
+        visibilityPolicy.CanViewRecordAsync(
+            Arg.Any<CrmOpportunity>(), Arg.Any<Guid>(), Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(),
+            Arg.Any<CrmGrantEntityType>(), Arg.Any<CancellationToken>()).Returns(true);
+        var restrictedResolver = Substitute.For<IRestrictedFieldsResolver>();
+        restrictedResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>());
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(oppId);
+
+        var moveHandler = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            idempotencyStore,
+            _currentUser,
+            visibilityPolicy,
+            _idEncryption,
+            restrictedResolver
+        );
+
+        // 1. Missing required comment when promptForComment=true should fail validation
+        var missingCommentCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+            OpportunityId: "enc_" + oppId.ToString("N"),
+            TargetStageKey: DefaultStageKeys.SolutionFit,
+            Reason: null,
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+        var missingCommentResult = await moveHandler.Handle(missingCommentCmd, CancellationToken.None);
+        missingCommentResult.IsSuccess.Should().BeFalse();
+        missingCommentResult.Error.Code.Should().Be("CRM_OVERRIDE_REASON_REQUIRED");
+
+        // 2. Providing comment allows non-adjacent forward jump Discovery -> SolutionFit without override permission
+        var validJumpCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+            OpportunityId: "enc_" + oppId.ToString("N"),
+            TargetStageKey: DefaultStageKeys.SolutionFit,
+            Reason: "Customer already completed technical discovery workshop",
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+        var jumpResult = await moveHandler.Handle(validJumpCmd, CancellationToken.None);
+        jumpResult.IsSuccess.Should().BeTrue();
+        jumpResult.Value.StageKey.Should().Be(DefaultStageKeys.SolutionFit);
+
+        // 3. Wildcard '*' transition allows returning from SolutionFit -> Discovery without override permission
+        var wildcardBackCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+            OpportunityId: "enc_" + oppId.ToString("N"),
+            TargetStageKey: DefaultStageKeys.Discovery,
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+        var wildcardResult = await moveHandler.Handle(wildcardBackCmd, CancellationToken.None);
+        wildcardResult.IsSuccess.Should().BeTrue();
+        wildcardResult.Value.StageKey.Should().Be(DefaultStageKeys.Discovery);
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WhenExactTransitionFollowsWildcardAndOutboundWildcardUsed_ShouldPreferExactAndAllowOutboundWildcard()
+    {
+        var pipeline = CreateSamplePipeline();
+        // Wildcard rule requires comment and comes FIRST; exact rule Discovery -> SolutionFit does NOT require comment and comes SECOND;
+        // Outbound wildcard SolutionFit -> '*' allows moving to Qualification without override permission.
+        pipeline.TransitionsJson = "[" +
+            "{\"id\":\"t-wild-in\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.solution_fit\",\"rules\":{\"promptForComment\":true}}," +
+            "{\"id\":\"t-exact\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"rules\":{\"promptForComment\":false}}," +
+            "{\"id\":\"t-wild-out\",\"fromStageKey\":\"default.solution_fit\",\"toStageKey\":\"any\",\"rules\":{\"promptForComment\":false}}" +
+            "]";
+
+        var oppId = Guid.NewGuid();
+        var discoveryStage = pipeline.Stages.First(s => s.StageKey == DefaultStageKeys.Discovery);
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = _tenantId,
+            Title = "Precedence Opportunity",
+            PipelineId = pipeline.Id,
+            StageId = discoveryStage.Id,
+            StageKey = discoveryStage.StageKey,
+            StageLabelEnSnapshot = discoveryStage.LabelEn,
+            Status = OpportunityStatus.Open,
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        _pipelineRepository.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
+        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
+        _currentUser.HasPermission("crm.opportunities.stage").Returns(true);
+        _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
+
+        var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
+        var visibilityPolicy = Substitute.For<CRM.Application.Authorization.ICrmRecordVisibilityPolicy>();
+        visibilityPolicy.CanViewRecordAsync(
+            Arg.Any<CrmOpportunity>(), Arg.Any<Guid>(), Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(),
+            Arg.Any<CrmGrantEntityType>(), Arg.Any<CancellationToken>()).Returns(true);
+        var restrictedResolver = Substitute.For<IRestrictedFieldsResolver>();
+        restrictedResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>());
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(oppId);
+
+        var moveHandler = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommandHandler(
+            _opportunityRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            idempotencyStore,
+            _currentUser,
+            visibilityPolicy,
+            _idEncryption,
+            restrictedResolver
+        );
+
+        // 1. Exact rule (promptForComment: false) takes precedence over earlier wildcard rule (promptForComment: true)
+        var exactJumpCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+            OpportunityId: "enc_" + oppId.ToString("N"),
+            TargetStageKey: DefaultStageKeys.SolutionFit,
+            Reason: null,
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+        var exactResult = await moveHandler.Handle(exactJumpCmd, CancellationToken.None);
+        exactResult.IsSuccess.Should().BeTrue();
+        exactResult.Value.StageKey.Should().Be(DefaultStageKeys.SolutionFit);
+
+        // 2. Outbound wildcard (toStageKey: "any") allows moving backward SolutionFit -> Qualification without override permission
+        var outboundWildcardCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+            OpportunityId: "enc_" + oppId.ToString("N"),
+            TargetStageKey: DefaultStageKeys.Qualification,
+            Reason: null,
+            IdempotencyKey: Guid.NewGuid().ToString()
+        );
+        var outboundResult = await moveHandler.Handle(outboundWildcardCmd, CancellationToken.None);
+        outboundResult.IsSuccess.Should().BeTrue();
+        outboundResult.Value.StageKey.Should().Be(DefaultStageKeys.Qualification);
+    }
 }
+
+

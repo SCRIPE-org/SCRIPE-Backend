@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace CRM.Application.Contacts.Commands;
 
+/// <summary>
+/// FluentValidation validator for <see cref="UpdateContactCommand"/>.
+/// </summary>
 public sealed class UpdateContactCommandValidator : AbstractValidator<UpdateContactCommand>
 {
     public UpdateContactCommandValidator()

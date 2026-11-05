@@ -45,7 +45,12 @@ public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurren
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
     /// <summary>
-    /// Child collection of 5 contiguous stages ordered 1..5.
+    /// Optional JSON definition of explicit forward, backward, and any-to-any workflow transitions and port metadata.
+    /// </summary>
+    public string? TransitionsJson { get; set; }
+
+    /// <summary>
+    /// Child collection of contiguous stages ordered 1..N (minimum 2 stages).
     /// </summary>
     public virtual ICollection<CrmPipelineStage> Stages { get; set; } = new List<CrmPipelineStage>();
 }

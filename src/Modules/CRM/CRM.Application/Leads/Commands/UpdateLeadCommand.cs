@@ -33,8 +33,7 @@ public sealed record UpdateLeadCommand(
     string ExpectedRowVersion = "",
     LeadStatus? TargetStatus = null,
     string? IdempotencyKey = null
-) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
-{
+) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields, IIdempotentCommand{
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.leads";

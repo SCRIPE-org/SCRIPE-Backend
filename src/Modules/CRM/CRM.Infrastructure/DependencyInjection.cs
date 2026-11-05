@@ -56,11 +56,13 @@ public static class DependencyInjection
         services.AddScoped<ICrmPipelineRepository, CrmPipelineRepository>();
         services.AddScoped<ICrmPartyOperationCorrelationRepository, CrmPartyOperationCorrelationRepository>();
         services.AddScoped<ICrmSalesActivityRepository, CrmSalesActivityRepository>();
+        services.AddScoped<ICrmSettingsRepository, CrmSettingsRepository>();
         services.AddScoped<ICRMUnitOfWork, CRMUnitOfWork>();
 
         // Register D4/B Record Visibility Policy and Idempotency Store
         services.AddScoped<ICrmRecordVisibilityPolicy, CrmRecordVisibilityPolicy>();
         services.AddScoped<ICrmIdempotencyStore, CrmIdempotencyStore>();
+        services.AddScoped<Core.Application.Idempotency.IIdempotencyReceiptPurger, CrmIdempotencyReceiptPurger>();
 
         // Safe fallback for CRM Party and Follow-up seam in isolated unit testing
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmPartyReadService, FallbackCrmPartyService>(services);

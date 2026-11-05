@@ -3,11 +3,15 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using PartyKernel.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace PartyKernel.Application.Commands;
 
 /// <summary>Operator-invoked bounded migration of existing Party names into the shared-search index.</summary>
-public sealed record BackfillPartyLookupSearchTermsCommand(int BatchSize) : ICommand<int>;
+public sealed record BackfillPartyLookupSearchTermsCommand(int BatchSize) : ICommand<int>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class BackfillPartyLookupSearchTermsCommandHandler(
     IPartyEntityLookupReader reader,

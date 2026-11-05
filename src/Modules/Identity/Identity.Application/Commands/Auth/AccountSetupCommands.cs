@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -10,14 +11,20 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record ValidateSetupTokenQuery(
     string Token
-) : ICommand<SetupTokenInfo>;
+) : ICommand<SetupTokenInfo>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Get custom fields and existing values for an account being set up (public endpoint, no auth required).
 /// </summary>
 public sealed record GetSetupAccountCustomFieldsQuery(
     string Token
-) : ICommand<IReadOnlyList<SetupCustomFieldDto>>;
+) : ICommand<IReadOnlyList<SetupCustomFieldDto>>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Info returned when a setup token is validated.
@@ -53,7 +60,10 @@ public sealed record ActivateAccountCommand(
     string? PhoneNumber = null,
     string? ProfileImageUrl = null,
     Dictionary<string, object?>? CustomFieldValues = null
-) : ICommand<ActivateAccountResult>;
+) : ICommand<ActivateAccountResult>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Result of account activation.
@@ -71,4 +81,7 @@ public sealed record ActivateAccountResult(
 /// </summary>
 public sealed record ResendAccountSetupEmailCommand(
     string AdminId   // Encrypted admin ID
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

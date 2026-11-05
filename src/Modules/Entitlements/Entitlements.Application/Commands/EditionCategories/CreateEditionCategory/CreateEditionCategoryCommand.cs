@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.EditionCategories.CreateEditionCategory;
 
@@ -16,8 +17,9 @@ public sealed record CreateEditionCategoryCommand(
     string? DisplayNameAr,
     string? Description,
     int SortOrder
-) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionCategories:"];
     public string WebhookEventType => "edition_category.created";
 }

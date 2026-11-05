@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// EF Core implementation of <see cref="ICrmSalesActivityRepository"/>.
+/// </summary>
 public class CrmSalesActivityRepository : Repository<CrmSalesActivity, Guid>, ICrmSalesActivityRepository
 {
     private readonly CRMDbContext _crmContext;
@@ -27,6 +30,7 @@ public class CrmSalesActivityRepository : Repository<CrmSalesActivity, Guid>, IC
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
+        if (pageSize > 100) pageSize = 100;
 
         var query = AsNoTracking().Where(a => !a.IsDeleted);
 
@@ -86,6 +90,7 @@ public class CrmSalesActivityRepository : Repository<CrmSalesActivity, Guid>, IC
 
         return await query
             .OrderByDescending(a => a.OccurredAtUtc)
+            .Take(100)
             .ToListAsync(ct);
     }
 }

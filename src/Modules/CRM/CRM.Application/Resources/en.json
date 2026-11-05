@@ -2,7 +2,9 @@
   "validation": {
     "required": "{field} is required",
     "maxLength": "{field} must not exceed {max} characters",
-    "minLength": "{field} must be at least {min} characters"
+    "minLength": "{field} must be at least {min} characters",
+    "invalidCurrency": "Unsupported currency code '{currency}'. Supported codes: USD, SAR, EGP, AED, EUR, GBP, KWD, QAR.",
+    "invalidStrictness": "Invalid stage gate strictness mode '{mode}'."
   },
   "entity": {
     "notFound": "{entity} not found",
@@ -10,5 +12,9 @@
     "createSuccess": "{entity} created successfully",
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
+  },
+  "settings": {
+    "tenantUpdated": "Tenant CRM configuration and base reporting currency updated.",
+    "userUpdated": "Personal CRM display and currency preferences updated."
   }
 }

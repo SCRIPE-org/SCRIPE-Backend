@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace CRM.Application.Opportunities.Commands;
 
+/// <summary>
+/// FluentValidation validator for <see cref="MoveOpportunityStageCommand"/>.
+/// </summary>
 public sealed class MoveOpportunityStageCommandValidator : AbstractValidator<MoveOpportunityStageCommand>
 {
     public MoveOpportunityStageCommandValidator()

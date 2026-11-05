@@ -12,6 +12,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Opportunities.Commands;
 
+/// <summary>
+/// Handles <see cref="ReopenOpportunityCommand"/> to reopen a closed opportunity and record stage history.
+/// </summary>
 public sealed class ReopenOpportunityCommandHandler : IRequestHandler<ReopenOpportunityCommand, Result<CrmOpportunityDto>>
 {
     private const string OperationKey = "crm.opportunities.reopen";

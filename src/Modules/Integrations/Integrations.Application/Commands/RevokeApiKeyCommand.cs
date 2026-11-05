@@ -4,14 +4,16 @@ using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
+using Core.Application.Idempotency;
 
 namespace Integrations.Application.Commands;
 
 /// <summary>
 /// Represents the RevokeApiKeyCommand type.
 /// </summary>
-public record RevokeApiKeyCommand(Guid TenantId, string KeyId) : ICommand, IRequireFeature
+public record RevokeApiKeyCommand(Guid TenantId, string KeyId) : ICommand, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
 }
 

@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace CRM.Application.Accounts.Commands;
 
+/// <summary>
+/// Validates <see cref="CreateAccountCommand"/> input fields and idempotency key constraints.
+/// </summary>
 public sealed class CreateAccountCommandValidator : AbstractValidator<CreateAccountCommand>
 {
     public CreateAccountCommandValidator()

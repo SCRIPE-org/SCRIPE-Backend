@@ -9,6 +9,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Opportunities.Queries;
 
+/// <summary>
+/// Handles <see cref="GetOpportunitiesQuery"/> with tenant isolation, visibility policy, and field masking.
+/// </summary>
 public sealed class GetOpportunitiesQueryHandler : IRequestHandler<GetOpportunitiesQuery, Result<PagedResult<CrmOpportunityDto>>>
 {
     private readonly ICrmOpportunityRepository _opportunityRepository;

@@ -13,6 +13,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Leads.Commands;
 
+/// <summary>
+/// Handles <see cref="QualifyLeadCommand"/> to qualify, disqualify, or revert a lead with idempotency support.
+/// </summary>
 public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadCommand, Result<CrmLeadDto>>
 {
     private readonly ICrmLeadRepository _leadRepository;
@@ -80,7 +83,7 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
         }
 
-        var idempotencyKeyHash = ComputeSha256(idempotencyKey);
+        var idempotencyKeyHash = CRM.Application.Common.CrmIdempotencyHelper.ComputeSha256(idempotencyKey);
         var payloadHash = ComputePayloadHash(request);
 
         // Check for existing idempotency receipt
@@ -288,12 +291,6 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             QualificationNotes = request.QualificationNotes?.Trim()
         };
         var json = JsonSerializer.Serialize(canonical);
-        return ComputeSha256(json);
-    }
-
-    private static string ComputeSha256(string input)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-        return Convert.ToHexString(bytes).ToLowerInvariant();
+        return CRM.Application.Common.CrmIdempotencyHelper.ComputeSha256(json);
     }
 }

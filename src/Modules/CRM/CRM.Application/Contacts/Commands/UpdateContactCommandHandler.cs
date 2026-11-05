@@ -11,6 +11,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Contacts.Commands;
 
+/// <summary>
+/// Handles <see cref="UpdateContactCommand"/> with optimistic concurrency and idempotency support.
+/// </summary>
 public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactCommand, Result<CrmContactDto>>
 {
     public const string OperationKey = "crm.contacts.update";

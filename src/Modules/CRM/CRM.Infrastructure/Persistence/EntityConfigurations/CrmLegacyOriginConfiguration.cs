@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmLegacyOrigin"/>.
+/// </summary>
 public class CrmLegacyOriginConfiguration : IEntityTypeConfiguration<CrmLegacyOrigin>
 {
     public void Configure(EntityTypeBuilder<CrmLegacyOrigin> builder)

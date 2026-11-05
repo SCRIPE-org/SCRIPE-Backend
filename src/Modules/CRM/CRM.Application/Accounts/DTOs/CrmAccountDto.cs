@@ -45,6 +45,9 @@ public sealed record CrmAccount360Dto(
     IReadOnlyList<CrmAccountOpportunityItemDto> Opportunities
 );
 
+/// <summary>
+/// Linked contact summary item within an Account 360 response.
+/// </summary>
 public sealed record CrmAccountContactItemDto(
     string Id,
     string PersonPartyId,
@@ -56,6 +59,9 @@ public sealed record CrmAccountContactItemDto(
     string? Phone
 );
 
+/// <summary>
+/// Linked opportunity summary item within an Account 360 response.
+/// </summary>
 public sealed record CrmAccountOpportunityItemDto(
     string Id,
     string Title,

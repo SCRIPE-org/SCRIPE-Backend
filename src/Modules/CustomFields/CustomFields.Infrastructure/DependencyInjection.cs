@@ -54,6 +54,9 @@ public static class DependencyInjection
         // Register CustomFields context in the outbox processing registry
         services.AddOutboxProcessing<CustomFieldsDbContext>();
 
+        // Register CustomFields context for durable idempotency receipts
+        services.AddModuleReceiptContext<CustomFieldsDbContext>("CustomFields");
+
         // Register UnitOfWork for CustomFields context
         services.AddScoped<ICustomFieldsUnitOfWork, CustomFieldsUnitOfWork>();
 

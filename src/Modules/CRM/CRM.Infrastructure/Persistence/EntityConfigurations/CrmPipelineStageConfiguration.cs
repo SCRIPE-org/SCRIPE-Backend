@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmPipelineStage"/>.
+/// </summary>
 public class CrmPipelineStageConfiguration : IEntityTypeConfiguration<CrmPipelineStage>
 {
     public void Configure(EntityTypeBuilder<CrmPipelineStage> builder)

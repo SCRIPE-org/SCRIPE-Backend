@@ -13,8 +13,7 @@ public sealed record CalculatePriceQuoteRequest(
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
     string CurrencyCode,
-    DateTime ExpiresAtUtc,
-    string? IdempotencyKey = null);
+    DateTime ExpiresAtUtc);
 
 /// <summary>
 /// Represents the PriceQuoteLineResponse type.
@@ -63,8 +62,7 @@ public sealed record PriceQuoteResponse(
 /// </summary>
 public sealed record OverridePriceQuoteRequest(
     decimal AdjustmentAmount,
-    string Reason,
-    string? IdempotencyKey = null);
+    string Reason);
 
 /// <summary>
 /// Represents the PriceQuoteOverrideResponse type.

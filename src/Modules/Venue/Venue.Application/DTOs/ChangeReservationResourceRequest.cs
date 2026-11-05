@@ -9,5 +9,4 @@ public sealed record ChangeReservationResourceRequest(
     [Required] string TargetResourceId,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
-    string? IdempotencyKey = null,
     string? PriceQuoteId = null);

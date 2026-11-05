@@ -9,6 +9,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Accounts.Queries;
 
+/// <summary>
+/// Handles <see cref="GetAccountByIdQuery"/> with D4 record visibility and FLS projection.
+/// </summary>
 public sealed class GetAccountByIdQueryHandler : IRequestHandler<GetAccountByIdQuery, Result<CrmAccount360Dto>>
 {
     private readonly ICrmAccountPartyRefRepository _accountRepository;

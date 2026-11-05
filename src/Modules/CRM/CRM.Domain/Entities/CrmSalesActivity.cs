@@ -88,15 +88,15 @@ public class CrmSalesActivity : Entity<Guid>, ITenantAwareEntity
     /// <summary>
     /// EF Core navigation property to associated Lead.
     /// </summary>
-    public CrmLead? Lead { get; set; }
+    public virtual CrmLead? Lead { get; set; }
 
     /// <summary>
     /// EF Core navigation property to associated Account.
     /// </summary>
-    public CrmAccountPartyRef? Account { get; set; }
+    public virtual CrmAccountPartyRef? Account { get; set; }
 
     /// <summary>
     /// EF Core navigation property to associated Opportunity.
     /// </summary>
-    public CrmOpportunity? Opportunity { get; set; }
+    public virtual CrmOpportunity? Opportunity { get; set; }
 }

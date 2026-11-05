@@ -44,8 +44,9 @@ public sealed class GetDefaultPipelineQueryHandler : IRequestHandler<GetDefaultP
                        ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
-        var proposalStage = stages.FirstOrDefault(s => s.StageKey == DefaultStageKeys.Proposal);
-        var proposalSortOrder = proposalStage?.SortOrder ?? 4;
+        var proposalStage = stages.FirstOrDefault(s => string.Equals(s.StageKey, DefaultStageKeys.Proposal, StringComparison.OrdinalIgnoreCase))
+                            ?? stages.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson) && s.RequiredExitFieldsJson.Contains("\"partyId\"", StringComparison.OrdinalIgnoreCase));
+        var proposalSortOrder = proposalStage?.SortOrder ?? int.MaxValue;
 
         var stageDtos = stages.Select(s =>
         {
@@ -85,7 +86,8 @@ public sealed class GetDefaultPipelineQueryHandler : IRequestHandler<GetDefaultP
             NameAr: pipeline.NameAr,
             Version: pipeline.Version,
             RowVersion: pipelineRowVersion,
-            Stages: stageDtos
+            Stages: stageDtos,
+            TransitionsJson: pipeline.TransitionsJson
         );
 
         return Result<PipelineDefinitionDto>.Success(dto);

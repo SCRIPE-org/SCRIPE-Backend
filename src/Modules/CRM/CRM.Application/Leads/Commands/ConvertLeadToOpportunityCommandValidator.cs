@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace CRM.Application.Leads.Commands;
 
+/// <summary>
+/// FluentValidation validator for <see cref="ConvertLeadToOpportunityCommand"/>.
+/// </summary>
 public sealed class ConvertLeadToOpportunityCommandValidator : AbstractValidator<ConvertLeadToOpportunityCommand>
 {
     public ConvertLeadToOpportunityCommandValidator()

@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 
 using Core.Application.Common;
+using Core.Application.Idempotency;
 namespace Identity.Application.Commands.IdentityProvider;
 
 /// <summary>
@@ -32,8 +33,9 @@ public sealed record CreateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int DisplayOrder
-) : ICommand<string>, IRequireFeature, IWebhookEmitter, IInvalidatesCache
+) : ICommand<string>, IRequireFeature, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["IdentityProvider:"];
 
     public string RequiredFeatureName => "Identity.IdentityProviders.Enabled";
@@ -67,8 +69,9 @@ public sealed record UpdateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int? DisplayOrder
-) : ICommand, IWebhookEmitter
+) : ICommand, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string WebhookEventType => "identity_provider.updated";
@@ -77,8 +80,9 @@ public sealed record UpdateIdentityProviderCommand(
 /// <summary>
 /// Delete an identity provider.
 /// </summary>
-public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebhookEmitter
+public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "identity_provider.deleted";
 }
 
@@ -86,4 +90,7 @@ public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebho
 /// Test the connection to an identity provider's authority.
 /// </summary>
 public sealed record TestIdentityProviderConnectionCommand(string Id)
-    : ICommand<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>;
+    : ICommand<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

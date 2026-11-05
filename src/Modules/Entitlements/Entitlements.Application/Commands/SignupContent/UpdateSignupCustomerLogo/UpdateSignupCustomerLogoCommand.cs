@@ -2,6 +2,7 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.SignupContent.UpdateSignupCustomerLogo;
 
@@ -15,8 +16,9 @@ public sealed record UpdateSignupCustomerLogoCommand(
     string Name,
     string AssetUrl,
     bool IsRealData
-) : ICommand, IInvalidatesCache, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["SignupCustomerLogo:"];

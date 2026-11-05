@@ -1,6 +1,7 @@
 using Compliance.Domain.Enums;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.Consent;
 
@@ -18,7 +19,8 @@ public sealed record RecordConsentCommand(
     string? IpAddress,
     string? UserAgent,
     string CollectionMethod
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Compliance.Enabled";
 }

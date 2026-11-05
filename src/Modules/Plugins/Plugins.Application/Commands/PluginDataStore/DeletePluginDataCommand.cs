@@ -1,6 +1,7 @@
 ﻿using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -20,8 +21,9 @@ public sealed record DeletePluginDataCommand(
     string Namespace,
     string Key,
     Guid CallerInstallationId
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["PluginData:"];
     public string RequiredFeatureName => "Plugins.Enabled";
 }

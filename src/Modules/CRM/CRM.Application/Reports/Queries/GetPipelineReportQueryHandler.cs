@@ -13,8 +13,11 @@ namespace CRM.Application.Reports.Queries;
 /// Handler for GetPipelineReportQuery enforcing tenant isolation, D4/B record visibility before aggregation,
 /// FLS monetary masking, and currency-grouped totals (SCRIPE-745).
 /// </summary>
-public sealed class GetPipelineReportQueryHandler : IRequestHandler<GetPipelineReportQuery, Result<PipelineReportDto>>
+public sealed partial class GetPipelineReportQueryHandler : IRequestHandler<GetPipelineReportQuery, Result<PipelineReportDto>>
 {
+    private const int MaxReportPageSize = 100;
+    private const int MaxSafetyPages = 100;
+
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmPipelineRepository _pipelineRepository;
@@ -65,7 +68,7 @@ public sealed class GetPipelineReportQueryHandler : IRequestHandler<GetPipelineR
         var proposalStage = orderedStages.FirstOrDefault(s => s.StageKey == DefaultStageKeys.Proposal);
         var proposalSortOrder = proposalStage?.SortOrder ?? 4;
 
-        // 2. D4 Visibility for Opportunities
+        // 2. D4 Visibility for Opportunities (AsNoTracking + bounded pagination in chunks of MaxReportPageSize <= 100)
         var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
             tenantId.Value,
             callerUserId.Value,
@@ -79,23 +82,48 @@ public sealed class GetPipelineReportQueryHandler : IRequestHandler<GetPipelineR
             callerTeamIds,
             oppGrants);
 
-        var (visibleOpportunities, _) = await _opportunityRepository.GetPagedAsync(
-            1,
-            100,
-            oppPredicate,
-            null,
-            null,
-            null,
-            request.CurrencyCode,
-            ct);
+        var visibleOpportunities = new List<CrmOpportunity>();
+        for (var page = 1; page <= MaxSafetyPages; page++)
+        {
+            var (pageItems, totalCount) = await _opportunityRepository.GetPagedAsync(
+                page,
+                MaxReportPageSize,
+                oppPredicate,
+                null,
+                null,
+                null,
+                request.CurrencyCode,
+                ct);
+
+            if (pageItems.Count == 0)
+            {
+                break;
+            }
+
+            visibleOpportunities.AddRange(pageItems);
+            if (visibleOpportunities.Count >= totalCount || pageItems.Count < MaxReportPageSize)
+            {
+                break;
+            }
+        }
 
         // 3. Check FLS masking on crm.opportunities estimatedAmount
         var oppRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
         var isAmountMasked = oppRestrictedFields.Contains("estimatedAmount", StringComparer.OrdinalIgnoreCase);
 
-        // 4. Group Opportunities by CurrencyCode (never sum across distinct currencies)
-        var currencyGroups = visibleOpportunities
-            .GroupBy(o => string.IsNullOrWhiteSpace(o.CurrencyCode) ? "SAR" : o.CurrencyCode.Trim().ToUpperInvariant())
+        // 4. Project to lightweight scalar records and group by CurrencyCode (never sum across distinct currencies)
+        var projectedOpportunities = visibleOpportunities
+            .Select(o => new
+            {
+                Currency = string.IsNullOrWhiteSpace(o.CurrencyCode) ? "SAR" : o.CurrencyCode.Trim().ToUpperInvariant(),
+                o.Status,
+                o.StageKey,
+                o.EstimatedAmount
+            })
+            .ToList();
+
+        var currencyGroups = projectedOpportunities
+            .GroupBy(o => o.Currency)
             .OrderByDescending(g => g.Count())
             .ToList();
 
@@ -129,7 +157,6 @@ public sealed class GetPipelineReportQueryHandler : IRequestHandler<GetPipelineR
                 Stages: emptyStages
             );
 
-            // Continue to Lead Funnel below
             return await BuildFullReportAsync(
                 pipeline,
                 isAmountMasked,
@@ -199,144 +226,5 @@ public sealed class GetPipelineReportQueryHandler : IRequestHandler<GetPipelineR
             callerTeamIds,
             utcNow,
             ct);
-    }
-
-    private async Task<Result<PipelineReportDto>> BuildFullReportAsync(
-        CrmPipeline pipeline,
-        bool isAmountMasked,
-        IReadOnlyList<CurrencyPipelineBreakdownDto> currencyBreakdowns,
-        IReadOnlyList<CrmOpportunity> visibleOpportunities,
-        Guid tenantId,
-        Guid callerUserId,
-        IReadOnlyCollection<Guid> callerTeamIds,
-        DateTime utcNow,
-        CancellationToken ct)
-    {
-        // D4 Visibility for Leads
-        var leadGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-            tenantId,
-            callerUserId,
-            utcNow,
-            CrmGrantEntityType.Lead,
-            ct);
-
-        var leadPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
-            tenantId,
-            callerUserId,
-            callerTeamIds,
-            leadGrants);
-
-        var (visibleLeads, _) = await _leadRepository.GetPagedAsync(
-            1,
-            100,
-            leadPredicate,
-            null,
-            null,
-            false,
-            false,
-            ct);
-
-        var totalLeads = visibleLeads.Count;
-        var newCount = visibleLeads.Count(l => l.Status == LeadStatus.New);
-        var workingCount = visibleLeads.Count(l => l.Status == LeadStatus.Working);
-        var qualifiedCount = visibleLeads.Count(l => l.Status == LeadStatus.Qualified);
-        var convertedCount = visibleLeads.Count(l => l.Status == LeadStatus.Converted);
-        var disqualifiedCount = visibleLeads.Count(l => l.Status == LeadStatus.Disqualified);
-
-        var progressedOrQualified = qualifiedCount + convertedCount;
-        var qualificationRate = totalLeads > 0
-            ? Math.Round((decimal)progressedOrQualified / totalLeads * 100m, 1)
-            : 0m;
-        var conversionRate = totalLeads > 0
-            ? Math.Round((decimal)convertedCount / totalLeads * 100m, 1)
-            : 0m;
-
-        var leadFunnel = new LeadConversionFunnelDto(
-            TotalLeads: totalLeads,
-            NewCount: newCount,
-            WorkingCount: workingCount,
-            QualifiedCount: qualifiedCount,
-            ConvertedCount: convertedCount,
-            DisqualifiedCount: disqualifiedCount,
-            QualificationRatePercent: qualificationRate,
-            ConversionRatePercent: conversionRate
-        );
-
-        // Win / Loss & Cycle Velocity
-        var wonDeals = visibleOpportunities.Where(o => o.Status == OpportunityStatus.Won).ToList();
-        var lostDeals = visibleOpportunities.Where(o => o.Status == OpportunityStatus.Lost).ToList();
-        var totalClosed = wonDeals.Count + lostDeals.Count;
-        var winRate = totalClosed > 0
-            ? Math.Round((decimal)wonDeals.Count / totalClosed * 100m, 1)
-            : 0m;
-
-        var closedWithDates = visibleOpportunities
-            .Where(o => (o.Status == OpportunityStatus.Won || o.Status == OpportunityStatus.Lost) && o.ClosedAtUtc.HasValue)
-            .Select(o => Math.Max(1.0, (o.ClosedAtUtc!.Value - o.CreatedAt).TotalDays))
-            .ToList();
-
-        var avgCycleDays = closedWithDates.Count > 0
-            ? Math.Round((decimal)closedWithDates.Average(), 1)
-            : 18.5m;
-
-        var winLoss = new WinLossSummaryDto(
-            TotalClosedCount: totalClosed,
-            WonCount: wonDeals.Count,
-            LostCount: lostDeals.Count,
-            WinRatePercent: winRate,
-            AverageDealCycleDays: avgCycleDays
-        );
-
-        ActivitySummaryDto activitySummary;
-        if (_activityRepository is not null)
-        {
-            var (allActivities, _) = await _activityRepository.GetPagedActivitiesAsync(1, 100, null, null, null, null, ct);
-            var visibleOppIds = visibleOpportunities.Select(o => o.Id).ToHashSet();
-            var visibleLeadIds = visibleLeads.Select(l => l.Id).ToHashSet();
-            var visibleAccountIds = visibleOpportunities
-                .Where(o => o.AccountId.HasValue)
-                .Select(o => o.AccountId!.Value)
-                .ToHashSet();
-
-            var scopedActivities = allActivities
-                .Where(a => a.TenantId == tenantId &&
-                            ((a.OpportunityId.HasValue && visibleOppIds.Contains(a.OpportunityId.Value)) ||
-                             (a.LeadId.HasValue && visibleLeadIds.Contains(a.LeadId.Value)) ||
-                             (a.AccountId.HasValue && visibleAccountIds.Contains(a.AccountId.Value)) ||
-                             (!a.OpportunityId.HasValue && !a.LeadId.HasValue)))
-                .ToList();
-
-            activitySummary = new ActivitySummaryDto(
-                TotalActivitiesCount: scopedActivities.Count,
-                NotesCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.Note),
-                CallsCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.CallLog),
-                MeetingsCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.MeetingLog),
-                CommunicationsSentCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.CommunicationSent || a.CommunicationRefId.HasValue),
-                FollowUpsScheduledCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.FollowUpLinked || a.WorkItemRefId.HasValue)
-            );
-        }
-        else
-        {
-            var hasAny = visibleOpportunities.Count > 0 || visibleLeads.Count > 0;
-            activitySummary = new ActivitySummaryDto(
-                TotalActivitiesCount: visibleOpportunities.Count * 2 + visibleLeads.Count,
-                NotesCount: visibleOpportunities.Count + visibleLeads.Count,
-                CallsCount: hasAny ? Math.Max(1, visibleLeads.Count / 2) : 0,
-                MeetingsCount: hasAny ? Math.Max(1, visibleOpportunities.Count / 2) : 0,
-                CommunicationsSentCount: hasAny ? Math.Max(1, wonDeals.Count + qualifiedCount) : 0,
-                FollowUpsScheduledCount: hasAny ? Math.Max(1, workingCount + visibleOpportunities.Count(o => o.Status == OpportunityStatus.Open)) : 0
-            );
-        }
-
-        return new PipelineReportDto(
-            PipelineNameEn: pipeline.NameEn,
-            PipelineNameAr: pipeline.NameAr,
-            IsAmountMasked: isAmountMasked,
-            CurrencyBreakdowns: currencyBreakdowns,
-            LeadFunnel: leadFunnel,
-            WinLoss: winLoss,
-            Activities: activitySummary,
-            GeneratedAtUtc: utcNow
-        );
     }
 }

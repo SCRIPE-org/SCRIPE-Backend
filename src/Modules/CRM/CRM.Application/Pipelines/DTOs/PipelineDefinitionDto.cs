@@ -11,5 +11,7 @@ public record PipelineDefinitionDto(
     string? NameAr,
     int Version,
     string RowVersion,
-    IReadOnlyList<PipelineStageConfigDto> Stages
+    IReadOnlyList<PipelineStageConfigDto> Stages,
+    string? TransitionsJson = null
 );
+

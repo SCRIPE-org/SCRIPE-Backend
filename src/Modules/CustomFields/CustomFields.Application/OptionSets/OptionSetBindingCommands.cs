@@ -1,6 +1,7 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.OptionSets;
 
@@ -46,8 +47,9 @@ public sealed record OptionSetBindingResult(
 /// </para>
 /// </summary>
 public sealed record BindOptionSetCommand(string FieldVersionId, string OptionSetVersionId)
-    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -64,8 +66,9 @@ public sealed record BindOptionSetCommand(string FieldVersionId, string OptionSe
 /// </para>
 /// </summary>
 public sealed record RebindOptionSetCommand(string FieldVersionId, string OptionSetVersionId)
-    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -90,8 +93,9 @@ public sealed record RebindOptionSetCommand(string FieldVersionId, string Option
 /// </para>
 /// </summary>
 public sealed record UnbindOptionSetCommand(string FieldVersionId)
-    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmContactPartyRef"/>.
+/// </summary>
 public class CrmContactPartyRefConfiguration : IEntityTypeConfiguration<CrmContactPartyRef>
 {
     public void Configure(EntityTypeBuilder<CrmContactPartyRef> builder)

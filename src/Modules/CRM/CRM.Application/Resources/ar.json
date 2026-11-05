@@ -2,7 +2,9 @@
   "validation": {
     "required": "{field} مطلوب",
     "maxLength": "{field} يجب ألا يتجاوز {max} حرف",
-    "minLength": "{field} يجب أن يكون على الأقل {min} حرف"
+    "minLength": "{field} يجب أن يكون على الأقل {min} حرف",
+    "invalidCurrency": "رمز العملة '{currency}' غير مدعوم. العملات المدعومة: USD, SAR, EGP, AED, EUR, GBP, KWD, QAR.",
+    "invalidStrictness": "وضع صرامة بوابة المراحل '{mode}' غير صالح."
   },
   "entity": {
     "notFound": "{entity} غير موجود",
@@ -10,5 +12,9 @@
     "createSuccess": "تم إنشاء {entity} بنجاح",
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "settings": {
+    "tenantUpdated": "تم تحديث إعدادات CRM للمؤسسة وعملة التقارير الأساسية بنجاح.",
+    "userUpdated": "تم تحديث تفضيلات العرض والعملة الشخصية في CRM بنجاح."
   }
 }

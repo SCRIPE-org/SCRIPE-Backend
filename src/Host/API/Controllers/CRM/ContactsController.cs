@@ -124,6 +124,9 @@ public class ContactsController : ControllerBase
     }
 }
 
+/// <summary>
+/// Request payload for updating an existing commercial contact reference.
+/// </summary>
 public sealed record UpdateContactRequestDto(
     string? PrimaryAccountId = null,
     string? JobTitleSnapshot = null,
@@ -134,6 +137,9 @@ public sealed record UpdateContactRequestDto(
     string? ExpectedRowVersion = null
 );
 
+/// <summary>
+/// Request payload for creating a new commercial contact reference.
+/// </summary>
 public sealed record CreateContactRequestDto(
     string? PersonPartyId = null,
     string? PrimaryAccountId = null,

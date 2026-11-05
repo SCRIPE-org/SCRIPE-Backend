@@ -5,6 +5,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
+using Core.Domain.Entities;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -73,13 +76,23 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         // 2. Determine whether this command delegates receipt persistence to a module-owned DB store
         var usesModuleReceiptStore = ResolveUsesModuleReceiptStore(request);
 
-        // 3. If the command uses a module-owned DB receipt store, or no Idempotency-Key was provided,
-        //    execute the pipeline and synchronize replay state post-execution.
-        if (usesModuleReceiptStore || string.IsNullOrWhiteSpace(effectiveKey))
+        // Check explicit key enforcement policy: if the command requires an idempotency key and none was supplied
+        if (request is IIdempotentCommand { RequiresIdempotencyKey: true } && string.IsNullOrWhiteSpace(effectiveKey))
         {
-            var moduleResponse = await next();
-            SynchronizeReplayState(moduleResponse, idempotencyContext);
-            return moduleResponse;
+            return CreateFailureResponse(
+                Error.Validation(
+                    ErrorCodes.Required,
+                    "An Idempotency-Key header or property is required for this operation."
+                )
+            );
+        }
+
+        // 3. If no Idempotency-Key was provided, execute pipeline and synchronize replay state
+        if (string.IsNullOrWhiteSpace(effectiveKey))
+        {
+            var passthroughResponse = await next();
+            SynchronizeReplayState(passthroughResponse, idempotencyContext);
+            return passthroughResponse;
         }
 
         // 4. Validate the client-supplied idempotency key format/length (max 255 chars, non-empty)
@@ -92,6 +105,30 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                     $"Idempotency-Key must not exceed {IdempotencyConstants.MaxKeyLength} characters."
                 )
             );
+        }
+
+        // 5. Check if a module DbContext is registered for durable receipt persistence
+        var moduleResolver = _serviceProvider.GetService<IModuleDbContextResolver>();
+        var moduleContext = moduleResolver?.ResolveContextForCommand(request);
+
+        if (moduleContext is not null && request is not IIdempotentCommand { UsesModuleReceiptStore: true })
+        {
+            return await ExecuteDurableModuleReceiptAsync(
+                moduleContext,
+                request,
+                next,
+                normalizedKey,
+                idempotencyContext,
+                cancellationToken
+            );
+        }
+
+        // 6. If the command uses a legacy module-owned receipt store, execute handler directly
+        if (usesModuleReceiptStore)
+        {
+            var moduleResponse = await next();
+            SynchronizeReplayState(moduleResponse, idempotencyContext);
+            return moduleResponse;
         }
 
         var cacheService = _serviceProvider.GetService<ICacheService>();
@@ -112,11 +149,38 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         var receiptCacheKey = $"idempotency:receipt:{tenantScope}:{actorScope}:{operationScope}:{keyHash}";
         var inFlightLockKey = $"idempotency:lock:{tenantScope}:{actorScope}:{operationScope}:{keyHash}";
 
-        // 5. Fast-path check for an existing committed receipt
+        // 5. Fast-path check for an existing committed receipt (L1 Cache)
         var existingReceipt = await cacheService.GetAsync<PipelineIdempotencyReceipt>(
             receiptCacheKey,
             cancellationToken
         );
+
+        // 5b. Fallback to durable L2 store on L1 cache miss (survives cache eviction/restart)
+        if (existingReceipt is null)
+        {
+            var durableStore = _serviceProvider.GetService<IDurableIdempotencyReceiptStore>();
+            if (durableStore is not null)
+            {
+                existingReceipt = await durableStore.GetReceiptAsync(
+                    tenantScope,
+                    operationScope,
+                    keyHash,
+                    cancellationToken
+                );
+
+                if (existingReceipt is not null)
+                {
+                    // Backfill L1 cache for subsequent fast replay
+                    await cacheService.SetAsync(
+                        receiptCacheKey,
+                        existingReceipt,
+                        IdempotencyConstants.DefaultTtl,
+                        cancellationToken
+                    );
+                }
+            }
+        }
+
         if (existingReceipt is not null)
         {
             return ResolveReplayOrMismatch(existingReceipt, payloadHash, idempotencyContext);
@@ -190,15 +254,17 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                 var response = await next();
                 SynchronizeReplayState(response, idempotencyContext);
 
+                var isCacheable = request is not IIdempotentCommand { IsResponseCacheable: false } && request is not IContainsSecretsInResponse;
                 if (response is Result { IsSuccess: true } successResult && !successResult.IsReplay())
                 {
-                    var snapshotJson = SerializeResponseValue(response);
+                    var snapshotJson = isCacheable ? SerializeResponseValue(response) : null;
                     var receipt = new PipelineIdempotencyReceipt
                     {
                         KeyHash = keyHash,
                         PayloadHash = payloadHash,
                         OperationName = operationScope,
                         SnapshotJson = snapshotJson,
+                        IsNonReplayableSecret = !isCacheable,
                         CreatedAtUtc = DateTime.UtcNow,
                     };
 
@@ -209,9 +275,29 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                         cancellationToken
                     );
 
+                    var durableStore = _serviceProvider.GetService<IDurableIdempotencyReceiptStore>();
+                    if (durableStore is not null)
+                    {
+                        try
+                        {
+                            await durableStore.SaveReceiptAsync(
+                                tenantScope,
+                                receipt,
+                                cancellationToken
+                            );
+                        }
+                        catch (Exception ex)
+                        {
+                            // Unique constraint violation or concurrency collision on durable store
+                            // Fallback race recovery: receipt is safely in L1 cache, log diagnostic warning (matching CRM SaveWithRaceRecovery pattern)
+                            _logger.LogWarning(ex, "Durable idempotency receipt race recovery for operation {Operation}", operationScope);
+                        }
+                    }
+
                     _logger.LogDebug(
-                        "Stored pipeline idempotency receipt for {Operation} (Tenant: {TenantScope})",
+                        "Stored pipeline idempotency receipt for {Operation} (NonReplayableSecret: {IsSecret}, Tenant: {TenantScope})",
                         operationScope,
+                        !isCacheable,
                         tenantScope
                     );
                 }
@@ -226,6 +312,474 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                 await cacheService.RemoveAsync(inFlightLockKey, CancellationToken.None);
             }
         }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Generic Durable Module Receipt Store (3-Transaction Protocol)
+    // ══════════════════════════════════════════════════════════════
+
+    private async Task<TResponse> ExecuteDurableModuleReceiptAsync(
+        DbContext moduleContext,
+        TRequest request,
+        RequestHandlerDelegate<TResponse> next,
+        string normalizedKey,
+        IIdempotencyContext? idempotencyContext,
+        CancellationToken cancellationToken)
+    {
+        var currentUser = _serviceProvider.GetService<ICurrentUser>();
+        var encryptionService = _serviceProvider.GetService<IIdEncryptionService>();
+        var cacheService = _serviceProvider.GetService<ICacheService>();
+
+        var tenantId = currentUser?.EffectiveTenantId ?? currentUser?.TenantId ?? Guid.Empty;
+        var (actorKey, hasStableSubject) = ResolveActorScope(request, currentUser, idempotencyContext, _serviceProvider);
+        var operation = RequestMetadata.OperationName;
+        var keyHash = IdempotencyReceiptHelper.ComputeKeyHash(normalizedKey);
+        var payloadHash = IdempotencyReceiptHelper.ComputePayloadHash(request);
+
+        var receiptSet = moduleContext.Set<ModuleIdempotencyReceipt>();
+
+        // 1. Fast-path check via L1 Cache
+        var receiptCacheKey = $"idempotency:receipt:{tenantId:N}:{actorKey}:{operation}:{keyHash}";
+        if (cacheService is not null)
+        {
+            var cached = await cacheService.GetAsync<PipelineIdempotencyReceipt>(receiptCacheKey, cancellationToken);
+            if (cached is not null)
+            {
+                return ResolveReplayOrMismatch(cached, payloadHash, idempotencyContext);
+            }
+        }
+
+        // 2. Transaction 1: Claim-First Insert (Autonomous short Claim TX)
+        var existing = await receiptSet.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.ActorKey == actorKey && r.Operation == operation && r.KeyHash == keyHash, cancellationToken);
+
+        if (existing is not null)
+        {
+            if (existing.Status == IdempotencyReceiptStatus.InProgress)
+            {
+                if (existing.LeaseExpiresAtUtc.HasValue && existing.LeaseExpiresAtUtc.Value > DateTime.UtcNow)
+                {
+                    return CreateFailureResponse(IdempotencyReceiptHelper.InProgressConflictError);
+                }
+
+                // Stale lease: takeover expired claim
+                var staleClaim = await receiptSet.FindAsync([existing.Id], cancellationToken);
+                if (staleClaim is not null && staleClaim.Status == IdempotencyReceiptStatus.InProgress)
+                {
+                    staleClaim.LeaseExpiresAtUtc = DateTime.UtcNow.AddMinutes(2);
+                    staleClaim.PayloadHash = payloadHash;
+                    await moduleContext.SaveChangesAsync(cancellationToken);
+                    return await ExecuteBusinessTransactionAsync(
+                        moduleContext,
+                        receiptSet,
+                        staleClaim,
+                        request,
+                        next,
+                        hasStableSubject,
+                        encryptionService,
+                        cacheService,
+                        idempotencyContext,
+                        cancellationToken);
+                }
+            }
+
+            return HandleExistingReceipt(existing, payloadHash, hasStableSubject, encryptionService, idempotencyContext);
+        }
+
+        var claim = new ModuleIdempotencyReceipt
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ActorKey = actorKey,
+            Operation = operation,
+            KeyHash = keyHash,
+            PayloadHash = payloadHash,
+            Status = IdempotencyReceiptStatus.InProgress,
+            CreatedAtUtc = DateTime.UtcNow,
+            LeaseExpiresAtUtc = DateTime.UtcNow.AddMinutes(2),
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+        };
+
+        receiptSet.Add(claim);
+        try
+        {
+            await moduleContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            moduleContext.Entry(claim).State = EntityState.Detached;
+
+            var raced = await receiptSet.AsNoTracking()
+                .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.ActorKey == actorKey && r.Operation == operation && r.KeyHash == keyHash, cancellationToken);
+
+            if (raced is not null)
+            {
+                return HandleExistingReceipt(raced, payloadHash, hasStableSubject, encryptionService, idempotencyContext);
+            }
+
+            return CreateFailureResponse(IdempotencyReceiptHelper.InProgressConflictError);
+        }
+
+        return await ExecuteBusinessTransactionAsync(
+            moduleContext,
+            receiptSet,
+            claim,
+            request,
+            next,
+            hasStableSubject,
+            encryptionService,
+            cacheService,
+            idempotencyContext,
+            cancellationToken);
+    }
+
+    private async Task<TResponse> ExecuteBusinessTransactionAsync(
+        DbContext moduleContext,
+        DbSet<ModuleIdempotencyReceipt> receiptSet,
+        ModuleIdempotencyReceipt claim,
+        TRequest request,
+        RequestHandlerDelegate<TResponse> next,
+        bool hasStableSubject,
+        IIdEncryptionService? encryptionService,
+        ICacheService? cacheService,
+        IIdempotencyContext? idempotencyContext,
+        CancellationToken cancellationToken)
+    {
+        var isRelational = moduleContext.Database.ProviderName?.Contains("InMemory", StringComparison.OrdinalIgnoreCase) != true;
+        if (isRelational)
+        {
+            var strategy = moduleContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
+                var ownsTransaction = moduleContext.Database.CurrentTransaction is null;
+                var transaction = ownsTransaction
+                    ? await moduleContext.Database.BeginTransactionAsync(cancellationToken)
+                    : moduleContext.Database.CurrentTransaction!;
+
+                try
+                {
+                    var response = await next();
+                    SynchronizeReplayState(response, idempotencyContext);
+
+                    if (response is Result { IsSuccess: true } successResult && !successResult.IsReplay())
+                    {
+                        await CommitCompletionAsync(
+                            moduleContext,
+                            receiptSet,
+                            claim,
+                            request,
+                            response,
+                            hasStableSubject,
+                            encryptionService,
+                            cacheService,
+                            cancellationToken);
+
+                        if (ownsTransaction)
+                        {
+                            await transaction.CommitAsync(cancellationToken);
+                        }
+                    }
+                    else
+                    {
+                        if (ownsTransaction)
+                        {
+                            await transaction.RollbackAsync(cancellationToken);
+                        }
+
+                        if (response is Result { IsSuccess: false })
+                        {
+                            await ReleaseClaimAsync(moduleContext, claim.Id, cancellationToken);
+                        }
+                    }
+
+                    return response;
+                }
+                catch (Exception)
+                {
+                    if (ownsTransaction)
+                    {
+                        await transaction.RollbackAsync(CancellationToken.None);
+                    }
+                    await ReleaseClaimAsync(moduleContext, claim.Id, CancellationToken.None);
+                    throw;
+                }
+            });
+        }
+        else
+        {
+            try
+            {
+                var response = await next();
+                SynchronizeReplayState(response, idempotencyContext);
+
+                if (response is Result { IsSuccess: true } successResult && !successResult.IsReplay())
+                {
+                    await CommitCompletionAsync(
+                        moduleContext,
+                        receiptSet,
+                        claim,
+                        request,
+                        response,
+                        hasStableSubject,
+                        encryptionService,
+                        cacheService,
+                        cancellationToken);
+                }
+                else
+                {
+                    if (response is Result { IsSuccess: false })
+                    {
+                        await ReleaseClaimAsync(moduleContext, claim.Id, cancellationToken);
+                    }
+                }
+
+                return response;
+            }
+            catch (Exception)
+            {
+                await ReleaseClaimAsync(moduleContext, claim.Id, CancellationToken.None);
+                throw;
+            }
+        }
+    }
+
+    private static async Task CommitCompletionAsync(
+        DbContext moduleContext,
+        DbSet<ModuleIdempotencyReceipt> receiptSet,
+        ModuleIdempotencyReceipt claim,
+        TRequest request,
+        TResponse response,
+        bool hasStableSubject,
+        IIdEncryptionService? encryptionService,
+        ICacheService? cacheService,
+        CancellationToken cancellationToken)
+    {
+        var isCacheable = hasStableSubject
+            && request is not IIdempotentCommand { IsResponseCacheable: false }
+            && request is not IContainsSecretsInResponse;
+
+        var rawSnapshotJson = isCacheable ? SerializeResponseValue(response) : null;
+        if (isCacheable && rawSnapshotJson is not null && rawSnapshotJson.Length > 64 * 1024)
+        {
+            isCacheable = false;
+            rawSnapshotJson = null;
+        }
+
+        var snapshotJsonToStore = rawSnapshotJson;
+        var isEncrypted = false;
+        if (isCacheable && !string.IsNullOrWhiteSpace(snapshotJsonToStore))
+        {
+            if (encryptionService is not null)
+            {
+                snapshotJsonToStore = encryptionService.EncryptString(snapshotJsonToStore);
+                isEncrypted = true;
+            }
+        }
+
+        claim.Status = isCacheable ? IdempotencyReceiptStatus.Completed : IdempotencyReceiptStatus.NonReplayable;
+        claim.SnapshotJson = snapshotJsonToStore;
+        claim.IsEncrypted = isEncrypted;
+        claim.CompletedAtUtc = DateTime.UtcNow;
+        claim.ExpiresAtUtc = DateTime.UtcNow.AddDays(30);
+
+        if (moduleContext.Entry(claim).State == EntityState.Detached)
+        {
+            receiptSet.Attach(claim);
+        }
+        moduleContext.Entry(claim).State = EntityState.Modified;
+
+        await moduleContext.SaveChangesAsync(cancellationToken);
+
+        if (cacheService is not null && isCacheable && !string.IsNullOrWhiteSpace(rawSnapshotJson))
+        {
+            var cachedReceipt = new PipelineIdempotencyReceipt
+            {
+                KeyHash = claim.KeyHash,
+                PayloadHash = claim.PayloadHash,
+                OperationName = claim.Operation,
+                SnapshotJson = rawSnapshotJson,
+                IsNonReplayableSecret = false,
+                CreatedAtUtc = claim.CreatedAtUtc
+            };
+
+            var receiptCacheKey = $"idempotency:receipt:{claim.TenantId:N}:{claim.ActorKey}:{claim.Operation}:{claim.KeyHash}";
+            _ = cacheService.SetAsync(receiptCacheKey, cachedReceipt, IdempotencyConstants.DefaultTtl, cancellationToken);
+        }
+    }
+
+    private static async Task ReleaseClaimAsync(DbContext context, Guid claimId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            context.ChangeTracker.Clear();
+            var receiptSet = context.Set<ModuleIdempotencyReceipt>();
+            var existing = await receiptSet.FindAsync([claimId], cancellationToken);
+            if (existing is not null)
+            {
+                receiptSet.Remove(existing);
+                await context.SaveChangesAsync(cancellationToken);
+            }
+        }
+        catch
+        {
+            // Suppress release exception to preserve original error
+        }
+    }
+
+    private static TResponse HandleExistingReceipt(
+        ModuleIdempotencyReceipt existing,
+        string incomingPayloadHash,
+        bool hasStableSubject,
+        IIdEncryptionService? encryptionService,
+        IIdempotencyContext? idempotencyContext)
+    {
+        if (existing.Status == IdempotencyReceiptStatus.Completed)
+        {
+            if (!IdempotencyReceiptHelper.HashesMatch(existing.PayloadHash, incomingPayloadHash))
+            {
+                return CreateFailureResponse(IdempotencyReceiptHelper.PayloadMismatchError);
+            }
+
+            if (!hasStableSubject || string.IsNullOrWhiteSpace(existing.SnapshotJson))
+            {
+                return CreateFailureResponse(IdempotencyReceiptHelper.NonReplayableSecretConflictError);
+            }
+
+            var replayJson = existing.IsEncrypted && !string.IsNullOrWhiteSpace(existing.SnapshotJson)
+                ? encryptionService?.DecryptString(existing.SnapshotJson) ?? existing.SnapshotJson
+                : existing.SnapshotJson;
+
+            idempotencyContext?.MarkReplay(true);
+            return CreateReplayResponse(replayJson);
+        }
+
+        if (existing.Status == IdempotencyReceiptStatus.NonReplayable)
+        {
+            if (!IdempotencyReceiptHelper.HashesMatch(existing.PayloadHash, incomingPayloadHash))
+            {
+                return CreateFailureResponse(IdempotencyReceiptHelper.PayloadMismatchError);
+            }
+
+            return CreateFailureResponse(IdempotencyReceiptHelper.NonReplayableSecretConflictError);
+        }
+
+        if (existing.Status == IdempotencyReceiptStatus.InProgress)
+        {
+            if (existing.LeaseExpiresAtUtc.HasValue && existing.LeaseExpiresAtUtc.Value > DateTime.UtcNow)
+            {
+                return CreateFailureResponse(IdempotencyReceiptHelper.InProgressConflictError);
+            }
+        }
+
+        return CreateFailureResponse(IdempotencyReceiptHelper.InProgressConflictError);
+    }
+
+    private static (string ActorKey, bool HasStableSubject) ResolveActorScope(
+        TRequest request,
+        ICurrentUser? currentUser,
+        IIdempotencyContext? idempotencyContext,
+        IServiceProvider serviceProvider)
+    {
+        if (currentUser?.IsAuthenticated == true && currentUser.Id.HasValue)
+        {
+            var userKey = IdempotencyReceiptHelper.ComputeKeyHash("user:" + currentUser.Id.Value.ToString("D"));
+            return (userKey, true);
+        }
+
+        var subjectFromRequest = ExtractSubjectFromRequest(request);
+        if (!string.IsNullOrWhiteSpace(subjectFromRequest))
+        {
+            var subjectKey = IdempotencyReceiptHelper.ComputeKeyHash("subject:" + subjectFromRequest.Trim());
+            return (subjectKey, true);
+        }
+
+        var subjectFromHeaders = ExtractSubjectFromHttpHeaders(serviceProvider);
+        if (!string.IsNullOrWhiteSpace(subjectFromHeaders))
+        {
+            var headerKey = IdempotencyReceiptHelper.ComputeKeyHash("header:" + subjectFromHeaders.Trim());
+            // Client HTTP headers (e.g. X-Session-Id) are unvalidated client-controlled inputs.
+            // Provide caller isolation but mark hasStableSubject = false to ensure Status = NonReplayable
+            // and SnapshotJson = null, preventing forged headers from replaying or leaking responses.
+            return (headerKey, false);
+        }
+
+        if (!string.IsNullOrWhiteSpace(idempotencyContext?.RequestNonce))
+        {
+            var nonceKey = IdempotencyReceiptHelper.ComputeKeyHash("nonce:" + idempotencyContext.RequestNonce.Trim());
+            return (nonceKey, true);
+        }
+
+        var ephemeralKey = IdempotencyReceiptHelper.ComputeKeyHash("anon:unbound:" + Guid.NewGuid().ToString("N"));
+        return (ephemeralKey, false);
+    }
+
+    private static string? ExtractSubjectFromRequest(TRequest request)
+    {
+        var type = typeof(TRequest);
+        string[] candidateProps =
+        [
+            "SubjectId",
+            "GuestSessionId",
+            "SessionId",
+            "VerificationToken",
+            "Token",
+            "ClientNonce",
+            "GuestToken",
+            "Email",
+            "UserId"
+        ];
+
+        foreach (var propName in candidateProps)
+        {
+            var prop = type.GetProperty(propName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+            if (prop is not null)
+            {
+                var val = prop.GetValue(request);
+                if (val is not null)
+                {
+                    var strVal = val.ToString();
+                    if (!string.IsNullOrWhiteSpace(strVal) && strVal != Guid.Empty.ToString())
+                    {
+                        return strVal;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static string? ExtractSubjectFromHttpHeaders(IServiceProvider serviceProvider)
+    {
+        try
+        {
+            var accessor = serviceProvider.GetService<IHttpContextAccessor>();
+            if (accessor?.HttpContext?.Request?.Headers is not null)
+            {
+                var headers = accessor.HttpContext.Request.Headers;
+                string[] headerNames =
+                [
+                    "X-Session-Id",
+                    "X-Guest-Session",
+                    "X-Flow-Id",
+                    "X-Client-Nonce",
+                    "X-Verification-Token"
+                ];
+
+                foreach (var headerName in headerNames)
+                {
+                    if (headers.TryGetValue(headerName, out var val))
+                    {
+                        var str = val.ToString();
+                        if (!string.IsNullOrWhiteSpace(str)) return str;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignore if HttpContext is not available
+        }
+        return null;
     }
 
     public static string? SynchronizeAndResolveKey(
@@ -257,6 +811,12 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         }
 
         idempotencyContext?.MarkReplay(true);
+
+        if (receipt.IsNonReplayableSecret)
+        {
+            return CreateFailureResponse(IdempotencyReceiptHelper.NonReplayableSecretConflictError);
+        }
+
         return CreateReplayResponse(receipt.SnapshotJson);
     }
 
@@ -298,6 +858,11 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
     private static string? SerializeResponseValue(TResponse response)
     {
         if (!ResponseMetadata.IsGenericResult || ResponseMetadata.ValueProperty is null)
+        {
+            return null;
+        }
+
+        if (ResponseMetadata.ResultValueType is not null && typeof(System.IO.Stream).IsAssignableFrom(ResponseMetadata.ResultValueType))
         {
             return null;
         }
@@ -359,7 +924,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         public static readonly bool IsCommand = DetermineIsCommand();
 
         public static readonly string OperationName =
-            typeof(TRequest).FullName ?? typeof(TRequest).Name;
+            IdempotencyReceiptHelper.NormalizeOperation(typeof(TRequest).FullName ?? typeof(TRequest).Name);
 
         private static bool DetermineIsCommand()
         {
@@ -471,6 +1036,8 @@ public sealed class PipelineIdempotencyReceipt
     public string OperationName { get; set; } = string.Empty;
 
     public string? SnapshotJson { get; set; }
+
+    public bool IsNonReplayableSecret { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }
 }

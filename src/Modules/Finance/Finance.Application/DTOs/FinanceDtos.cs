@@ -16,8 +16,7 @@ public sealed record IssueCustomerInvoiceRequest(
     DateTime? DueAtUtc,
     string? Source,
     string? SourceReference,
-    IReadOnlyList<FinanceInvoiceLineInput> Lines,
-    string? IdempotencyKey = null);
+    IReadOnlyList<FinanceInvoiceLineInput> Lines);
 
 /// <summary>
 /// Represents the RecordExternalPaymentRequest type.
@@ -30,7 +29,6 @@ public sealed record RecordExternalPaymentRequest(
     PaymentMethod Method,
     string CurrencyCode,
     decimal Amount,
-    string? IdempotencyKey,
     string? ExternalReference,
     string? Reason);
 
@@ -39,13 +37,12 @@ public sealed record RecordExternalPaymentRequest(
 /// </summary>
 public sealed record AllocatePaymentRequest(
     string InvoiceId,
-    decimal Amount,
-    string? IdempotencyKey = null);
+    decimal Amount);
 
 /// <summary>
 /// Represents the IssuePaymentReceiptRequest type.
 /// </summary>
-public sealed record IssuePaymentReceiptRequest(string? IdempotencyKey, string? Notes = null);
+public sealed record IssuePaymentReceiptRequest(string? Notes = null);
 
 /// <summary>
 /// Represents the RefundPaymentRequest type.
@@ -53,7 +50,6 @@ public sealed record IssuePaymentReceiptRequest(string? IdempotencyKey, string? 
 public sealed record RefundPaymentRequest(
     string InvoiceId,
     decimal Amount,
-    string? IdempotencyKey,
     string Reason,
     string? ExternalReference);
 

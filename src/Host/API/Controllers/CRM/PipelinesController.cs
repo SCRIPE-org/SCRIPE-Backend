@@ -59,7 +59,9 @@ public class PipelinesController : ControllerBase
             NameEn: request.NameEn,
             NameAr: request.NameAr,
             Stages: request.Stages,
-            ExpectedRowVersion: request.ExpectedRowVersion
+            ExpectedRowVersion: request.ExpectedRowVersion,
+            AllowDynamicStages: request.AllowDynamicStages,
+            TransitionsJson: request.TransitionsJson
         );
 
         var result = await _mediator.Send(command, ct);

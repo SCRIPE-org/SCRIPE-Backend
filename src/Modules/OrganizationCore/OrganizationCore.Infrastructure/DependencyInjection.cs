@@ -47,6 +47,9 @@ public static class DependencyInjection
         // Register OrganizationCore context in the outbox processing registry
         services.AddOutboxProcessing<OrganizationCoreDbContext>();
 
+        // Register OrganizationCore context for durable idempotency receipts
+        services.AddModuleReceiptContext<OrganizationCoreDbContext>("OrganizationCore");
+
         // Register UnitOfWork for OrganizationCore context
         services.AddScoped<IOrganizationCoreUnitOfWork, OrganizationCoreUnitOfWork>();
 

@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmIdempotencyReceipt"/>.
+/// </summary>
 public class CrmIdempotencyReceiptConfiguration : IEntityTypeConfiguration<CrmIdempotencyReceipt>
 {
     public void Configure(EntityTypeBuilder<CrmIdempotencyReceipt> builder)
@@ -28,7 +31,8 @@ public class CrmIdempotencyReceiptConfiguration : IEntityTypeConfiguration<CrmId
             .HasMaxLength(128);
 
         builder.Property(e => e.ResponsePayloadJson)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(8000);
 
         builder.Property(e => e.ExpiresAtUtc)
             .IsRequired();

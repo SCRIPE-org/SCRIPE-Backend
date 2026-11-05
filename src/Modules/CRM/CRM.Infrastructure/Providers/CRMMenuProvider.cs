@@ -122,6 +122,15 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                         SortOrder: 8,
                         Resource: "crm.reports.read"
                     ),
+                    new(
+                        Slug: "crm-settings",
+                        NameEn: "Settings",
+                        NameAr: "الإعدادات",
+                        Route: "/crm/settings",
+                        Icon: "Settings",
+                        SortOrder: 9,
+                        Resource: "crm.settings.manage"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

@@ -45,6 +45,9 @@ public static class DependencyInjection
         // Register WorkManagement context in the outbox processing registry
         services.AddOutboxProcessing<WorkManagementDbContext>();
 
+        // Register WorkManagement context for durable idempotency receipts
+        services.AddModuleReceiptContext<WorkManagementDbContext>("WorkManagement");
+
         // Register UnitOfWork for WorkManagement context
         services.AddScoped<IWorkManagementUnitOfWork, WorkManagementUnitOfWork>();
 

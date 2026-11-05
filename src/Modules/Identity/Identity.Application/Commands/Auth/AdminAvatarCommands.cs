@@ -1,6 +1,7 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -9,8 +10,9 @@ namespace Identity.Application.Commands.Auth;
 /// Returns the new image URL.
 /// </summary>
 public sealed record UpdateAdminAvatarCommand(Guid AdminId, Stream ImageStream, string FileName)
-    : ICommand<string>, IInvalidatesCache
+    : ICommand<string>, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["AdminAvatar:"];
@@ -19,4 +21,7 @@ public sealed record UpdateAdminAvatarCommand(Guid AdminId, Stream ImageStream, 
 /// <summary>
 /// Remove admin profile avatar.
 /// </summary>
-public sealed record RemoveAdminAvatarCommand(Guid AdminId) : ICommand;
+public sealed record RemoveAdminAvatarCommand(Guid AdminId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmOpportunityStageHistory"/>.
+/// </summary>
 public class CrmOpportunityStageHistoryConfiguration : IEntityTypeConfiguration<CrmOpportunityStageHistory>
 {
     public void Configure(EntityTypeBuilder<CrmOpportunityStageHistory> builder)

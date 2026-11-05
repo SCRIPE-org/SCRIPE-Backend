@@ -52,7 +52,11 @@ public sealed class IdempotencyResultFilter : IAlwaysRunResultFilter
 
         idempotencyContext?.MarkReplay(true);
         httpContext.Items[IdempotencyConstants.HttpContextReplayedItem] = true;
-        httpContext.Response.Headers[IdempotencyConstants.ReplayedHeaderName] = "true";
+
+        if (!httpContext.Response.HasStarted)
+        {
+            httpContext.Response.Headers[IdempotencyConstants.ReplayHeaderName] = "true";
+        }
 
         if (
             context.Result is ObjectResult objectResult
@@ -63,6 +67,10 @@ public sealed class IdempotencyResultFilter : IAlwaysRunResultFilter
         )
         {
             context.Result = new OkObjectResult(objectResult.Value);
+        }
+        else if (context.Result is StatusCodeResult { StatusCode: StatusCodes.Status201Created })
+        {
+            context.Result = new OkResult();
         }
     }
 

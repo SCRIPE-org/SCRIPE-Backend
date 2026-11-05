@@ -13,6 +13,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Accounts.Commands;
 
+/// <summary>
+/// Handles <see cref="CreateAccountCommand"/> with PartyKernel resolution and idempotency protection.
+/// </summary>
 public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountCommand, Result<CrmAccountDto>>
 {
     private const string OperationKey = "crm.accounts.create";
@@ -267,29 +270,15 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
     }
 
     private async Task<CrmPartyMaskedSummaryDto?> ResolvePartySummaryAsync(
-        Guid partyId,
-        string? fallbackNameEn,
-        string? fallbackNameAr,
-        CancellationToken ct)
+        Guid partyId, string? fallbackNameEn, string? fallbackNameAr, CancellationToken ct)
     {
         CrmPartyMaskedSummaryDto? partySummary = null;
-        try
-        {
-            partySummary = await _partyReadService.GetPartySummaryAsync(partyId, ct);
-        }
-        catch
-        {
-            // Graceful fallback
-        }
+        try { partySummary = await _partyReadService.GetPartySummaryAsync(partyId, ct); }
+        catch { /* Graceful fallback */ }
 
         if (partySummary == null && !string.IsNullOrWhiteSpace(fallbackNameEn))
         {
-            partySummary = new CrmPartyMaskedSummaryDto(
-                partyId,
-                fallbackNameEn.Trim(),
-                fallbackNameAr?.Trim(),
-                "Organization",
-                true);
+            partySummary = new CrmPartyMaskedSummaryDto(partyId, fallbackNameEn.Trim(), fallbackNameAr?.Trim(), "Organization", true);
         }
 
         return partySummary;

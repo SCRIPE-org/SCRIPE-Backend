@@ -10,6 +10,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Activities.Queries;
 
+/// <summary>
+/// Query to retrieve paginated, parent-scoped CRM sales activities.
+/// </summary>
 public sealed record GetSalesActivitiesQuery(
     string? LeadId = null,
     string? AccountId = null,
@@ -23,6 +26,9 @@ public sealed record GetSalesActivitiesQuery(
     public string RequiredFeatureName => "CRM.Activities.Enabled";
 }
 
+/// <summary>
+/// Handles <see cref="GetSalesActivitiesQuery"/> with parent D4 visibility verification and FLS masking.
+/// </summary>
 public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesActivitiesQuery, Result<PagedResult<SalesActivityDto>>>
 {
     private readonly ICrmSalesActivityRepository _activityRepository;

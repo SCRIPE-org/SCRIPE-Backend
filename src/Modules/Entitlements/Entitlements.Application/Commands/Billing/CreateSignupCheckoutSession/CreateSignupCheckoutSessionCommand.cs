@@ -15,8 +15,7 @@ public sealed record CreateSignupCheckoutSessionCommand(
     string ContactEmail,
     string? CompanyName,
     string? IdempotencyKey = null
-) : ICommand<CreateSignupCheckoutSessionResponse>, IIdempotentCommand
-{
+) : ICommand<CreateSignupCheckoutSessionResponse>, IIdempotentCommand, IContainsSecretsInResponse{
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 }
 

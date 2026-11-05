@@ -2,6 +2,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Role;
 
@@ -11,7 +12,8 @@ namespace Identity.Application.Commands.Role;
 public sealed record AssignPermissionsToRoleCommand(
     string RoleId,
     IReadOnlyList<PermissionAssignment> Permissions
-) : ICommand<bool>, IInvalidatesCache
+) : ICommand<bool>, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:"];
 }

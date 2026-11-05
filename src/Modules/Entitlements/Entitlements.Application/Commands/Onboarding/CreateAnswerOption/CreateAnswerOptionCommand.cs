@@ -1,5 +1,6 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Onboarding.CreateAnswerOption;
 
@@ -17,4 +18,7 @@ public sealed record CreateAnswerOptionCommand(
     string? IconKey,
     int SignalWeight,
     int RelevanceBoost
-) : ICommand<string>;
+) : ICommand<string>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

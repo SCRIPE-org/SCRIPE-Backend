@@ -3,6 +3,9 @@ using CRM.Domain.Enums;
 
 namespace CRM.Application.Leads.Commands;
 
+/// <summary>
+/// FluentValidation validator for <see cref="QualifyLeadCommand"/>.
+/// </summary>
 public sealed class QualifyLeadCommandValidator : AbstractValidator<QualifyLeadCommand>
 {
     public QualifyLeadCommandValidator()

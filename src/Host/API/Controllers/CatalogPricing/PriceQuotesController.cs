@@ -41,8 +41,7 @@ public sealed class PriceQuotesController(ISender mediator) : ControllerBase
             request.RequestedStartUtc,
             request.RequestedEndUtc,
             request.CurrencyCode,
-            request.ExpiresAtUtc,
-            request.IdempotencyKey ?? string.Empty), ct);
+            request.ExpiresAtUtc), ct);
 
         return result.IsSuccess
             ? this.ToIdempotentCreatedResult($"/api/v1/catalog-pricing/price-quotes/{result.Value.Id}", result.Value, result.Value.WasIdempotentReplay)
@@ -64,8 +63,7 @@ public sealed class PriceQuotesController(ISender mediator) : ControllerBase
         var result = await mediator.Send(new OverridePriceQuoteCommand(
             priceQuoteId,
             request.AdjustmentAmount,
-            request.Reason,
-            request.IdempotencyKey ?? string.Empty), ct);
+            request.Reason), ct);
         return result.IsSuccess
             ? this.ToIdempotentOkResult(result.Value, result.Value.WasIdempotentReplay)
             : this.ErrorResult(result.Error);

@@ -11,13 +11,33 @@ public static class PermittedExitFieldKeys
     public const string PrimaryContactRole = "primaryContactRole";
     public const string SolutionFitConfirmed = "solutionFitConfirmed";
 
+    public const string TransitionReason = "transitionReason";
+    public const string QualificationNotes = "qualificationNotes";
+    public const string DisqualificationReasonCode = "disqualificationReasonCode";
+    public const string TriggerDealConversion = "triggerDealConversion";
+    public const string AutoCreateTask = "autoCreateTask";
+
     public static readonly HashSet<string> All = new(StringComparer.OrdinalIgnoreCase)
     {
         EstimatedAmount,
         TargetCloseDate,
         PartyId,
         PrimaryContactRole,
-        SolutionFitConfirmed
+        SolutionFitConfirmed,
+        TransitionReason,
+        QualificationNotes,
+        DisqualificationReasonCode,
+        TriggerDealConversion,
+        AutoCreateTask
+    };
+
+    private static readonly string[] PermittedPrefixes =
+    {
+        "custom:",
+        "rule:",
+        "action:",
+        "restrict:",
+        "input:"
     };
 
     public static bool IsPermitted(string? key)
@@ -32,11 +52,14 @@ public static class PermittedExitFieldKeys
             return true;
         }
 
-        if (key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        foreach (var prefix in PermittedPrefixes)
         {
-            var customKey = key.Substring("custom:".Length);
-            return customKey.Length is >= 2 and <= 64
-                   && customKey.All(c => char.IsLetterOrDigit(c) || c is '_' or '-');
+            if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var suffix = key.Substring(prefix.Length);
+                return suffix.Length is >= 2 and <= 64
+                       && suffix.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.');
+            }
         }
 
         return false;

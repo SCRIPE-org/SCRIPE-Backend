@@ -1,6 +1,7 @@
 ﻿using AstraFlow.Mediator;
 using CatalogPricing.Application.DTOs;
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace CatalogPricing.Application.Commands;
 
@@ -13,7 +14,8 @@ public sealed record CreateTaxCategoryCommand(
     string Code,
     decimal RatePercentage,
     bool IsInclusive)
-    : ICommand<TaxCategoryResponse>, IRequireFeature
+    : ICommand<TaxCategoryResponse>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

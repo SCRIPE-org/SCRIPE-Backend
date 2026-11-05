@@ -21,6 +21,7 @@
     <!-- Same in-memory provider CustomFields.Application.Tests uses, so the REAL EF
          configurations and the ambient tenant filter are exercised rather than mocked. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.14" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
   </ItemGroup>
 
   <ItemGroup>

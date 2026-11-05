@@ -47,7 +47,10 @@ public sealed record LinkAdminExternalAccountCommand(
 public sealed record UnlinkAdminExternalAccountCommand(
     Guid AdminId,
     Guid ExternalLoginId
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Command to link an external identity provider to a user account.
@@ -60,8 +63,7 @@ public sealed record LinkUserExternalAccountCommand(
     string? Email,
     string? DisplayName,
     string? IdempotencyKey = null
-) : ICommand<LinkedExternalLoginDto>, IIdempotentCommand
-{
+) : ICommand<LinkedExternalLoginDto>, IIdempotentCommand{
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 }
 
@@ -71,4 +73,7 @@ public sealed record LinkUserExternalAccountCommand(
 public sealed record UnlinkUserExternalAccountCommand(
     Guid UserId,
     Guid ExternalLoginId
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

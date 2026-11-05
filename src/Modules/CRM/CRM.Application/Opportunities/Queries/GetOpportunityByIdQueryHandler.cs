@@ -8,6 +8,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Opportunities.Queries;
 
+/// <summary>
+/// Handles <see cref="GetOpportunityByIdQuery"/> with visibility policy enforcement and stage history hydration.
+/// </summary>
 public sealed class GetOpportunityByIdQueryHandler : IRequestHandler<GetOpportunityByIdQuery, Result<OpportunityDetailDto>>
 {
     private readonly ICrmOpportunityRepository _opportunityRepository;

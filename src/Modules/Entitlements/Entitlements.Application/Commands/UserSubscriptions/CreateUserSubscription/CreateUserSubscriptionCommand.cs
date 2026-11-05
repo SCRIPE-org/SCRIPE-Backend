@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 
@@ -19,8 +20,9 @@ public sealed record CreateUserSubscriptionCommand(
     bool IsAutoRenew,
     string? Notes,
     string? PromotionCode
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
     public string RequiredFeatureName => "Entitlements.UserSubscriptions.Enabled";
     public string WebhookEventType => "user_subscription.created";

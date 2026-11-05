@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Hrms.Application.Commands;
 
@@ -12,8 +13,9 @@ string StaffMemberId,
 string EmploymentType,
 DateTime StartDate,
 DateTime? EndDate
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["EmploymentRecords:"];
 }
@@ -27,8 +29,9 @@ public sealed record UpdateEmploymentRecordCommand(
     string EmploymentType,
     DateTime StartDate,
     DateTime? EndDate
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -51,8 +54,9 @@ public sealed record UpdateEmploymentRecordCommand(
 /// <summary>
 /// Delete a employmentRecord (soft delete)
 /// </summary>
-public sealed record DeleteEmploymentRecordCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteEmploymentRecordCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["EmploymentRecords:"];
 }

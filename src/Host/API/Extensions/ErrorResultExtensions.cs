@@ -109,7 +109,7 @@ public static class ErrorResultExtensions
         controller.HttpContext.Items[IdempotencyConstants.HttpContextReplayedItem] = true;
         controller.HttpContext.RequestServices?.GetService<IIdempotencyContext>()?.MarkReplay(true);
 
-        if (controller.HttpContext.Response is not null)
+        if (controller.HttpContext.Response is not null && !controller.HttpContext.Response.HasStarted)
             controller.HttpContext.Response.Headers[IdempotencyReplayedHeader] = "true";
     }
 
@@ -128,7 +128,7 @@ public static class ErrorResultExtensions
             return controller.ErrorResult(result.Error);
 
         var payload = responseBody ?? result.Value;
-        if (isReplay || result.IsReplay())
+        if (isReplay || result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }))
         {
             controller.MarkIdempotentReplay();
             return controller.Ok(payload);
@@ -138,7 +138,9 @@ public static class ErrorResultExtensions
     }
 
     /// <summary>
-    /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/> is true, or <c>201 Created</c> via <c>CreatedAtAction</c> on initial creation.
+    /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/> (or <see cref="IIdempotentReplayResult.IsReplay"/>) is true,
+    /// or <c>201 Created</c> via <c>CreatedAtAction</c> on initial creation.
+    /// Does not require callers to supply custom replay selectors.
     /// </summary>
     public static IActionResult ToIdempotentCreatedAtActionResult<T>(
         this ControllerBase controller,
@@ -146,7 +148,40 @@ public static class ErrorResultExtensions
         string actionName,
         object? routeValues,
         object? responseBody = null) =>
-        controller.ToIdempotentCreatedAtActionResult(result, result.IsReplay(), actionName, routeValues, responseBody);
+        controller.ToIdempotentCreatedAtActionResult(
+            result,
+            result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
+            actionName,
+            routeValues,
+            responseBody);
+
+    /// <summary>
+    /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/> (or <see cref="IIdempotentReplayResult.IsReplay"/>) is true,
+    /// or <c>201 Created</c> via <c>CreatedAtAction</c> on initial creation using a route values selector delegate.
+    /// Does not require callers to supply custom replay selectors.
+    /// </summary>
+    public static IActionResult ToIdempotentCreatedAtActionResult<T>(
+        this ControllerBase controller,
+        Result<T> result,
+        string actionName,
+        Func<T, object?> routeValuesSelector,
+        Func<T, object?>? responseBodySelector = null)
+    {
+        if (!result.IsSuccess)
+            return controller.ErrorResult(result.Error);
+
+        var value = result.Value;
+        var isReplay = result.IsReplay() || value is IIdempotentReplayResult { IsReplay: true };
+        var payload = responseBodySelector is not null ? responseBodySelector(value) : value;
+
+        if (isReplay)
+        {
+            controller.MarkIdempotentReplay();
+            return controller.Ok(payload);
+        }
+
+        return controller.CreatedAtAction(actionName, routeValuesSelector(value), payload);
+    }
 
     /// <summary>
     /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> on replay, or <c>201 Created</c> via <c>CreatedAtAction</c> on initial creation using selector delegates.
@@ -162,7 +197,7 @@ public static class ErrorResultExtensions
             return controller.ErrorResult(result.Error);
 
         var value = result.Value;
-        if (result.IsReplay() || isReplaySelector(value))
+        if (result.IsReplay() || isReplaySelector(value) || value is IIdempotentReplayResult { IsReplay: true })
         {
             controller.MarkIdempotentReplay();
             return controller.Ok(value);
@@ -185,7 +220,7 @@ public static class ErrorResultExtensions
             return controller.ErrorResult(result.Error);
 
         var payload = responseBody ?? result.Value;
-        if (isReplay || result.IsReplay())
+        if (isReplay || result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }))
         {
             controller.MarkIdempotentReplay();
             return controller.Ok(payload);
@@ -195,14 +230,20 @@ public static class ErrorResultExtensions
     }
 
     /// <summary>
-    /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/> is true, or <c>201 Created</c> via <c>Created(uri, body)</c> on initial creation.
+    /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/>
+    /// or <see cref="IIdempotentReplayResult.IsReplay"/> is true, or <c>201 Created</c> via <c>Created(uri, body)</c> on initial creation.
+    /// Does not require callers to supply custom replay selectors.
     /// </summary>
     public static IActionResult ToIdempotentCreatedResult<T>(
         this ControllerBase controller,
         Result<T> result,
         string locationUri,
         object? responseBody = null) =>
-        controller.ToIdempotentCreatedResult(result, result.IsReplay(), locationUri, responseBody);
+        controller.ToIdempotentCreatedResult(
+            result,
+            result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
+            locationUri,
+            responseBody);
 
     /// <summary>
     /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> on replay, or <c>201 Created</c> on initial creation using a replay selector delegate.
@@ -217,7 +258,7 @@ public static class ErrorResultExtensions
             return controller.ErrorResult(result.Error);
 
         var value = result.Value;
-        if (result.IsReplay() || isReplaySelector(value))
+        if (result.IsReplay() || isReplaySelector(value) || value is IIdempotentReplayResult { IsReplay: true })
         {
             controller.MarkIdempotentReplay();
             return controller.Ok(value);
@@ -247,7 +288,8 @@ public static class ErrorResultExtensions
     }
 
     /// <summary>
-    /// Returns <c>200 OK</c> and appends <c>Idempotency-Replayed: true</c> when <paramref name="isReplay"/> or <see cref="Result.IsReplay"/> is true.
+    /// Returns <c>200 OK</c> and appends <c>Idempotency-Replayed: true</c> when <paramref name="isReplay"/>, <see cref="Result.IsReplay"/>,
+    /// or <see cref="IIdempotentReplayResult.IsReplay"/> is true.
     /// </summary>
     public static IActionResult ToIdempotentOkResult<T>(
         this ControllerBase controller,
@@ -258,20 +300,45 @@ public static class ErrorResultExtensions
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
 
-        if (isReplay || result.IsReplay())
+        if (isReplay || result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }))
             controller.MarkIdempotentReplay();
 
         return controller.Ok(responseBody ?? result.Value);
     }
 
     /// <summary>
-    /// Returns <c>200 OK</c> and appends <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/> is true.
+    /// Returns <c>200 OK</c> and appends <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/>
+    /// or <see cref="IIdempotentReplayResult.IsReplay"/> is true.
+    /// Does not require callers to supply custom replay selectors.
     /// </summary>
     public static IActionResult ToIdempotentOkResult<T>(
         this ControllerBase controller,
         Result<T> result,
         object? responseBody = null) =>
-        controller.ToIdempotentOkResult(result, result.IsReplay(), responseBody);
+        controller.ToIdempotentOkResult(
+            result,
+            result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
+            responseBody);
+
+    /// <summary>
+    /// Returns <c>200 OK</c> and appends <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/>
+    /// or <see cref="IIdempotentReplayResult.IsReplay"/> is true, projecting the payload via <paramref name="responseBodySelector"/>.
+    /// Does not require callers to supply custom replay selectors.
+    /// </summary>
+    public static IActionResult ToIdempotentOkResult<T>(
+        this ControllerBase controller,
+        Result<T> result,
+        Func<T, object?> responseBodySelector)
+    {
+        if (!result.IsSuccess)
+            return controller.ErrorResult(result.Error);
+
+        var value = result.Value;
+        if (result.IsReplay() || value is IIdempotentReplayResult { IsReplay: true })
+            controller.MarkIdempotentReplay();
+
+        return controller.Ok(responseBodySelector(value));
+    }
 
     /// <summary>
     /// Returns <c>200 OK</c> for a non-generic <see cref="Result"/> and appends <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/> is true.
@@ -291,7 +358,8 @@ public static class ErrorResultExtensions
     }
 
     /// <summary>
-    /// Returns <c>200 OK</c> and appends <c>Idempotency-Replayed: true</c> when <paramref name="isReplaySelector"/> or <see cref="Result.IsReplay"/> returns true.
+    /// Returns <c>200 OK</c> and appends <c>Idempotency-Replayed: true</c> when <paramref name="isReplaySelector"/>,
+    /// <see cref="Result.IsReplay"/>, or <see cref="IIdempotentReplayResult.IsReplay"/> returns true.
     /// </summary>
     public static IActionResult ToIdempotentOkResult<T>(
         this ControllerBase controller,
@@ -302,7 +370,7 @@ public static class ErrorResultExtensions
             return controller.ErrorResult(result.Error);
 
         var value = result.Value;
-        if (result.IsReplay() || isReplaySelector(value))
+        if (result.IsReplay() || isReplaySelector(value) || value is IIdempotentReplayResult { IsReplay: true })
             controller.MarkIdempotentReplay();
 
         return controller.Ok(value);

@@ -6,6 +6,4 @@ namespace Venue.Application.DTOs;
 /// <summary>
 /// Represents the ReservationLifecycleActionRequest type.
 /// </summary>
-public sealed record ReservationLifecycleActionRequest(
-    string? IdempotencyKey = null
-);
+public sealed record ReservationLifecycleActionRequest();

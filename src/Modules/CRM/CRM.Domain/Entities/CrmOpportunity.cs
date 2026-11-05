@@ -187,11 +187,6 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
     /// <summary>
     /// Transitions opportunity to a new active pipeline stage, snapshotting stage labels and advancing RowVersion.
     /// </summary>
-    /// <param name="stageId">Target stage identifier.</param>
-    /// <param name="stageKey">Target canonical stage key.</param>
-    /// <param name="labelEn">English stage label snapshot.</param>
-    /// <param name="labelAr">Optional Arabic stage label snapshot.</param>
-    /// <param name="pipelineVersion">Pipeline configuration version snapshot.</param>
     public void MoveStage(Guid stageId, string stageKey, string labelEn, string? labelAr, int pipelineVersion)
     {
         if (IsClosed)
@@ -210,13 +205,6 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
     /// <summary>
     /// Closes opportunity as Won, recording win rationale, timestamps, deal outcome kinds, and advancing RowVersion.
     /// </summary>
-    /// <param name="closeNotes">Executive win justification notes.</param>
-    /// <param name="closedAtUtc">UTC closure timestamp.</param>
-    /// <param name="closedByUserId">User ID executing the closure.</param>
-    /// <param name="dealKind">Commercial deal classification.</param>
-    /// <param name="hqOutcomeKind">Optional strategic HQ fulfillment outcome.</param>
-    /// <param name="targetExistingTenantId">Optional target tenant for account expansion.</param>
-    /// <param name="approvalEvidenceRef">Optional signed contract/evidence reference.</param>
     public void CloseWon(
         string closeNotes,
         DateTime closedAtUtc,
@@ -246,11 +234,6 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
     /// <summary>
     /// Closes opportunity as Lost, recording loss reason code, competitor info, and advancing RowVersion.
     /// </summary>
-    /// <param name="lossReasonCode">Categorical loss reason code.</param>
-    /// <param name="competitorName">Optional name of competing solution chosen.</param>
-    /// <param name="closedAtUtc">UTC closure timestamp.</param>
-    /// <param name="closedByUserId">User ID executing the closure.</param>
-    /// <param name="closeNotes">Optional post-mortem commentary.</param>
     public void CloseLost(
         string lossReasonCode,
         string? competitorName,
@@ -276,11 +259,6 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
     /// <summary>
     /// Reopens a previously Won or Lost deal, restoring it into an active stage and clearing closure metadata.
     /// </summary>
-    /// <param name="stageId">Active stage identifier to restore into.</param>
-    /// <param name="stageKey">Active stage key.</param>
-    /// <param name="labelEn">English stage label snapshot.</param>
-    /// <param name="labelAr">Optional Arabic stage label snapshot.</param>
-    /// <param name="pipelineVersion">Pipeline configuration version snapshot.</param>
     public void Reopen(Guid stageId, string stageKey, string labelEn, string? labelAr, int pipelineVersion)
     {
         if (!IsClosed)

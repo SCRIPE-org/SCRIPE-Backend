@@ -5,6 +5,9 @@ using Core.Application.Common;
 
 namespace CRM.Application.Accounts.Queries;
 
+/// <summary>
+/// Handles <see cref="LookupCandidatePartiesQuery"/> against the PartyKernel read facade.
+/// </summary>
 public sealed class LookupCandidatePartiesQueryHandler
     : IRequestHandler<LookupCandidatePartiesQuery, Result<IReadOnlyList<CrmCandidatePartyLookupDto>>>
 {

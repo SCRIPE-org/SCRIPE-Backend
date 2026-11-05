@@ -6,14 +6,16 @@ using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Core.Application.Idempotency;
 
 namespace Integrations.Application.Commands;
 
 /// <summary>
 /// Command to delete an API key and associated logs, invalidating relevant API key caches.
 /// </summary>
-public record DeleteApiKeyCommand(string KeyId, Guid TenantId) : ICommand, IRequireFeature, IInvalidatesCache
+public record DeleteApiKeyCommand(string KeyId, Guid TenantId) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
 
     /// <summary>

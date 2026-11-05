@@ -5,6 +5,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Application.Contacts.DTOs;
 
+/// <summary>
+/// Maps <see cref="CrmContactPartyRef"/> entities to <see cref="CrmContactDto"/> projections.
+/// </summary>
 public static class CrmContactDtoMapper
 {
     public static CrmContactDto MapToDto(

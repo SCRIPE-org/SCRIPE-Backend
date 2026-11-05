@@ -1,6 +1,7 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -14,8 +15,9 @@ public sealed record UpdateMyProfileCommand(
     string? FirstName,
     string? LastName,
     string? PhoneNumber
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["MyProfile:"];

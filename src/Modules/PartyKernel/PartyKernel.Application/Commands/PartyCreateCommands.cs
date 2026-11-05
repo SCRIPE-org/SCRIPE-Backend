@@ -15,8 +15,7 @@ public sealed record CreateOrganizationCommand(
     string? IdempotencyKey = null,
     Guid? LinkedAdminId = null,
     Guid? LinkedUserId = null,
-    string? TaxId = null) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
-{
+    string? TaxId = null) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand{
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:", "PartyOrganizations:"];

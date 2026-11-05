@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
 
@@ -32,8 +33,9 @@ public sealed record UpdateTenantFeatureDefinitionCommand(
     string? Description,
     int SortOrder,
     bool IsActive
-) : ICommand, IInvalidatesCache, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];

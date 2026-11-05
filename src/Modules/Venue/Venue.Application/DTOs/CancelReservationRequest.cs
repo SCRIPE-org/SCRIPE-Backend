@@ -6,5 +6,4 @@ namespace Venue.Application.DTOs;
 /// Represents the CancelReservationRequest type.
 /// </summary>
 public sealed record CancelReservationRequest(
-    string? IdempotencyKey,
     [Required, MaxLength(1000)] string Reason);

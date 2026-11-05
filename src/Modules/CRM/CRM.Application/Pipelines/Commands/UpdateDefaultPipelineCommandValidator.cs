@@ -39,40 +39,56 @@ public sealed class UpdateDefaultPipelineCommandValidator : AbstractValidator<Up
         RuleFor(x => x.Stages)
             .NotNull()
             .WithMessage("Stages collection is required.")
-            .Must(stages => stages != null && stages.Count == 5)
+            .Must((cmd, stages) => stages != null && (cmd.AllowDynamicStages ? stages.Count >= 2 : stages.Count == 5))
             .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE")
-            .WithMessage("Pipeline must contain exactly 5 canonical stages.");
+            .WithMessage(cmd => cmd.AllowDynamicStages
+                ? "Pipeline must contain at least 2 active stages."
+                : "Pipeline must contain exactly 5 canonical stages.");
 
-        When(x => x.Stages != null && x.Stages.Count == 5, () =>
+        When(x => x.Stages != null && x.Stages.Count >= 2, () =>
         {
-            // Invariant: Must contain all 5 and only the 5 canonical active StageKeys
+            // Unique non-empty stage keys
             RuleFor(x => x.Stages)
-                .Must(stages =>
+                .Must((cmd, stages) =>
                 {
-                    var keys = stages.Select(s => s.StageKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    return keys.Count == 5 && DefaultStageKeys.All.All(k => keys.Contains(k));
+                    if (stages.Any(s => string.IsNullOrWhiteSpace(s.StageKey))) return false;
+                    var keys = stages.Select(s => s.StageKey.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    if (keys.Count != stages.Count) return false;
+                    if (!cmd.AllowDynamicStages)
+                    {
+                        return keys.Count == 5 && DefaultStageKeys.All.All(k => keys.Contains(k));
+                    }
+                    return true;
                 })
                 .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE")
-                .WithMessage("Pipeline must contain all 5 canonical active stage keys exactly once.");
+                .WithMessage("Pipeline stage keys must be unique and valid.");
 
-            // Invariant: sortOrder values must form a contiguous 1..5 permutation
+            // Invariant: sortOrder values must form a contiguous 1..N permutation
             RuleFor(x => x.Stages)
                 .Must(stages =>
                 {
                     var orders = stages.Select(s => s.SortOrder).OrderBy(o => o).ToList();
-                    return orders.SequenceEqual(new[] { 1, 2, 3, 4, 5 });
+                    return orders.SequenceEqual(Enumerable.Range(1, stages.Count));
                 })
                 .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE")
-                .WithMessage("Stage sort orders must form a contiguous 1..5 permutation.");
+                .WithMessage("Stage sort orders must form a contiguous 1..N permutation.");
 
-            // Invariant: At least one early stage must precede default.proposal
+            // Invariant: If default.proposal is present alongside early canonical stages, at least one early stage must precede default.proposal
             RuleFor(x => x.Stages)
-                .Must(stages =>
+                .Must((cmd, stages) =>
                 {
                     var proposal = stages.FirstOrDefault(s => string.Equals(s.StageKey, DefaultStageKeys.Proposal, StringComparison.OrdinalIgnoreCase));
-                    if (proposal == null) return false;
+                    if (proposal == null)
+                    {
+                        return cmd.AllowDynamicStages;
+                    }
                     var earlyKeys = new[] { DefaultStageKeys.Discovery, DefaultStageKeys.Qualification, DefaultStageKeys.SolutionFit };
-                    return stages.Any(s => earlyKeys.Contains(s.StageKey, StringComparer.OrdinalIgnoreCase) && s.SortOrder < proposal.SortOrder);
+                    var presentEarly = stages.Where(s => earlyKeys.Contains(s.StageKey, StringComparer.OrdinalIgnoreCase)).ToList();
+                    if (presentEarly.Count == 0)
+                    {
+                        return cmd.AllowDynamicStages;
+                    }
+                    return presentEarly.Any(s => s.SortOrder < proposal.SortOrder);
                 })
                 .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE")
                 .WithMessage("At least one pre-proposal stage must retain a sort order prior to the Proposal stage.");

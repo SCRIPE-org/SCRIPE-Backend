@@ -3,12 +3,16 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using OrganizationCore.Domain.Interfaces;
+using Core.Application.Idempotency;
 
 namespace OrganizationCore.Application.Commands;
 
 /// <summary>Operator-invoked, bounded backfill for the OrganizationCore branch search projection.</summary>
 public sealed record BackfillBranchSearchNamesCommand(int BatchSize)
-    : ICommand<int>;
+    : ICommand<int>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class BackfillBranchSearchNamesCommandHandler(
     IBranchRepository branches,

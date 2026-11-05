@@ -6,6 +6,9 @@ using CRM.Application.Contacts.DTOs;
 
 namespace CRM.Application.Contacts.Commands;
 
+/// <summary>
+/// Command to update an existing commercial contact reference.
+/// </summary>
 public sealed record UpdateContactCommand(
     string Id,
     string? PrimaryAccountId = null,
@@ -16,8 +19,7 @@ public sealed record UpdateContactCommand(
     string? OwnerTeamId = null,
     string? ExpectedRowVersion = null,
     string? IdempotencyKey = null
-) : ICommand<CrmContactDto>, IRequireFeature, IIdempotentCommand
-{
+) : ICommand<CrmContactDto>, IRequireFeature, IIdempotentCommand{
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
 }

@@ -83,7 +83,6 @@ public sealed class RecordedPaymentsController : ControllerBase
             request.Method,
             request.CurrencyCode,
             request.Amount,
-            request.IdempotencyKey ?? string.Empty,
             request.ExternalReference,
             request.Reason), ct);
 
@@ -103,7 +102,7 @@ public sealed class RecordedPaymentsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(
-            new AllocatePaymentCommand(id, request.InvoiceId, request.Amount, request.IdempotencyKey ?? string.Empty), ct);
+            new AllocatePaymentCommand(id, request.InvoiceId, request.Amount), ct);
         return result.IsSuccess
             ? this.ToIdempotentOkResult(result.Value, result.Value.WasIdempotentReplay)
             : this.ErrorResult(result.Error);
@@ -117,7 +116,7 @@ public sealed class RecordedPaymentsController : ControllerBase
         [FromBody] IssuePaymentReceiptRequest request,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new IssuePaymentReceiptCommand(id, request.IdempotencyKey ?? string.Empty, request.Notes), ct);
+        var result = await _mediator.Send(new IssuePaymentReceiptCommand(id, request.Notes), ct);
         return result.IsSuccess
             ? this.ToIdempotentCreatedResult($"/api/v1/finance/recorded-payments/{id}/receipts/{result.Value.Id}", result.Value, result.Value.WasIdempotentReplay)
             : this.ErrorResult(result.Error);
@@ -133,7 +132,7 @@ public sealed class RecordedPaymentsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new RefundPaymentCommand(
-            id, request.InvoiceId, request.Amount, request.IdempotencyKey ?? string.Empty, request.Reason, request.ExternalReference), ct);
+            id, request.InvoiceId, request.Amount, request.Reason, request.ExternalReference), ct);
         return result.IsSuccess
             ? this.ToIdempotentCreatedResult($"/api/v1/finance/recorded-payments/{id}/refunds/{result.Value.Id}", result.Value, result.Value.WasIdempotentReplay)
             : this.ErrorResult(result.Error);

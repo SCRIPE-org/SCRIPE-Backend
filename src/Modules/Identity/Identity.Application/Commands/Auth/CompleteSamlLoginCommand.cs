@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -14,7 +15,10 @@ namespace Identity.Application.Commands.Auth;
 public sealed record CompleteSamlLoginCommand(
     string Code,
     string State
-) : ICommand<SamlAuthResult>;
+) : ICommand<SamlAuthResult>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="CompleteSamlLoginCommand"/>.

@@ -28,7 +28,23 @@ public interface IIdempotentCommand
     /// idempotency automatically at the pipeline level.
     /// Defaults to <c>true</c> for commands with explicit <see cref="IdempotencyKey"/> properties.
     /// </summary>
-    bool UsesModuleReceiptStore => true;
+    bool UsesModuleReceiptStore => false;
+
+    /// <summary>
+    /// Whether this command strictly requires an idempotency key when invoked via external HTTP endpoints.
+    /// When true, an omitted key results in a validation failure (HTTP 400 Bad Request).
+    /// Defaults to false so webhooks, public signups, background workers, and internal callers are not broken.
+    /// </summary>
+    bool RequiresIdempotencyKey => false;
+
+    /// <summary>
+    /// Whether the response from this command is safe to cache and replay from the idempotency receipt store.
+    /// When false (e.g., file streams, image uploads, non-cacheable binary payloads, or tokens/secrets), the pipeline executes the handler
+    /// without serializing or caching the response payload in the receipt store.
+    /// Automatically evaluates to false if the command implements <see cref="IContainsSecretsInResponse"/>.
+    /// Defaults to true otherwise.
+    /// </summary>
+    bool IsResponseCacheable => this is not IContainsSecretsInResponse;
 }
 
 /// <summary>

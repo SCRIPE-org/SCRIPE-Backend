@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -8,7 +9,10 @@ namespace Identity.Application.Commands.Signup;
 /// Always returns success (enumeration-safe — never reveals if email exists).
 /// Rate-limited: 3 per 15 minutes per email.
 /// </summary>
-public sealed record SendSignupOtpCommand(string Email) : ICommand<OtpSendResponse>;
+public sealed record SendSignupOtpCommand(string Email) : ICommand<OtpSendResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Verify the signup email OTP code.
@@ -16,7 +20,10 @@ public sealed record SendSignupOtpCommand(string Email) : ICommand<OtpSendRespon
 /// On failure, increments attempt counter (max 5 attempts).
 /// </summary>
 public sealed record VerifySignupOtpCommand(string Email, string Code)
-    : ICommand<SignupOtpVerificationResult>;
+    : ICommand<SignupOtpVerificationResult>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Check if a subdomain is available for registration.
@@ -68,7 +75,10 @@ public sealed record RegisterTenantSelfServiceCommand(
     string? TeamSize = null,
     /// <summary>Primary priority from Discovery Q3 (e.g. "analytics", "security"). Null = skipped.</summary>
     string? PrimaryPriority = null
-) : ICommand<SelfServiceSignupResult>;
+) : ICommand<SelfServiceSignupResult>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Get pricing context including client's country, recommended currency, and exchange rates.

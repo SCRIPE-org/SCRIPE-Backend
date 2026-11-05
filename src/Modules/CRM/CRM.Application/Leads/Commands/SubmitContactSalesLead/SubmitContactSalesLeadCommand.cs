@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace CRM.Application.Leads.Commands.SubmitContactSalesLead;
 
@@ -20,7 +21,10 @@ public sealed record SubmitContactSalesLeadCommand(
     string? BusinessType = null,
     string? TeamSize = null,
     string? PrimaryPriority = null
-) : ICommand<SubmitContactSalesLeadResult>;
+) : ICommand<SubmitContactSalesLeadResult>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Returned after successful lead submission (new or deduplicated).

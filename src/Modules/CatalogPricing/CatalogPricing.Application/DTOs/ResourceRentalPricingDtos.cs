@@ -12,8 +12,7 @@ public sealed record ConfigureResourceRentalPriceRequest(
     int? MinDurationMinutes,
     int? MaxDurationMinutes,
     int? IncrementMinutes,
-    string? TaxCategoryId,
-    string? IdempotencyKey = null);
+    string? TaxCategoryId);
 
 /// <summary>Authoritative, current standard-rate configuration for one schedulable resource.</summary>
 /// <summary>

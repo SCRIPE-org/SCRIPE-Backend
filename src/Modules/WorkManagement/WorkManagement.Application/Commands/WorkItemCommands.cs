@@ -62,8 +62,9 @@ public sealed record UpdateWorkItemCommand(
 /// <summary>
 /// Delete a work item (soft delete).
 /// </summary>
-public sealed record DeleteWorkItemCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteWorkItemCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "WorkManagement.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkItems:"];
 }

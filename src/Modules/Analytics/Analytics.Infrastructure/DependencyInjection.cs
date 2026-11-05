@@ -46,6 +46,9 @@ public static class DependencyInjection
         // Register Analytics context in the outbox processing registry
         services.AddOutboxProcessing<AnalyticsDbContext>();
 
+        // Register Analytics context for durable idempotency receipts
+        services.AddModuleReceiptContext<AnalyticsDbContext>("Analytics");
+
         // Register UnitOfWork for Analytics context
         services.AddScoped<IAnalyticsUnitOfWork, AnalyticsUnitOfWork>();
 

@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -18,12 +19,18 @@ public sealed record GrantOperationalScopeCommand(
     OperationalScopeTargetKind TargetKind,
     string TargetId,
     string? Reason,
-    DateTime? ExpiresAt) : ICommand<string>;
+    DateTime? ExpiresAt) : ICommand<string>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Represents the RevokeOperationalScopeCommand type.
 /// </summary>
-public sealed record RevokeOperationalScopeCommand(string GrantId) : ICommand;
+public sealed record RevokeOperationalScopeCommand(string GrantId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Represents the GrantOperationalScopeCommandHandler type.

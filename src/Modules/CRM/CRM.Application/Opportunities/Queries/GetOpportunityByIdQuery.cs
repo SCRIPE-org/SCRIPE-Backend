@@ -5,6 +5,9 @@ using CRM.Application.Opportunities.DTOs;
 
 namespace CRM.Application.Opportunities.Queries;
 
+/// <summary>
+/// Composite detail DTO containing an opportunity projection and its ordered stage transition history.
+/// </summary>
 public sealed record OpportunityDetailDto(
     CrmOpportunityDto Opportunity,
     IReadOnlyList<CrmOpportunityStageHistoryDto> StageHistory

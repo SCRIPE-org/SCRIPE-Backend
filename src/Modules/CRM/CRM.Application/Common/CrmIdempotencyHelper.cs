@@ -89,6 +89,9 @@ public static class CrmIdempotencyHelper
         }
     }
 
+    /// <summary>
+    /// Represents the outcome of an idempotent save with concurrent race recovery.
+    /// </summary>
     public readonly record struct RaceRecoveryOutcome<T>(bool HasValue, Result<T> Value);
 
     /// <summary>

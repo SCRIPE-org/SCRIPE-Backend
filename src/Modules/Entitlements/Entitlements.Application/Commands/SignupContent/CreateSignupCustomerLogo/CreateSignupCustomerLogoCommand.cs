@@ -1,5 +1,6 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.SignupContent.CreateSignupCustomerLogo;
 
@@ -12,4 +13,7 @@ public sealed record CreateSignupCustomerLogoCommand(
     string Name,
     string AssetUrl,
     bool IsRealData
-) : ICommand<string>;
+) : ICommand<string>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

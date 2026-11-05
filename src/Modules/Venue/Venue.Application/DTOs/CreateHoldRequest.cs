@@ -7,6 +7,5 @@ namespace Venue.Application.DTOs;
 /// Represents the CreateHoldRequest type.
 /// </summary>
 public sealed record CreateHoldRequest(
-    [Required] string ReservationId,
-    string? IdempotencyKey = null
+    [Required] string ReservationId
 );

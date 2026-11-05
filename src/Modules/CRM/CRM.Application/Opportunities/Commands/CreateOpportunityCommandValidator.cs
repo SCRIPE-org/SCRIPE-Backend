@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace CRM.Application.Opportunities.Commands;
 
+/// <summary>
+/// FluentValidation validator for <see cref="CreateOpportunityCommand"/>.
+/// </summary>
 public sealed class CreateOpportunityCommandValidator : AbstractValidator<CreateOpportunityCommand>
 {
     public CreateOpportunityCommandValidator()

@@ -1,4 +1,5 @@
 ﻿using AstraFlow.Mediator;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
 
@@ -7,4 +8,7 @@ namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCh
 /// <summary>
 /// Represents the RetryCommissionInvoiceChargeCommand type.
 /// </summary>
-public sealed record RetryCommissionInvoiceChargeCommand(string InvoiceId) : ICommand;
+public sealed record RetryCommissionInvoiceChargeCommand(string InvoiceId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

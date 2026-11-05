@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// EF Core repository for <see cref="CrmPartyOperationCorrelation"/> records.
+/// </summary>
 public class CrmPartyOperationCorrelationRepository : Repository<CrmPartyOperationCorrelation, Guid>, ICrmPartyOperationCorrelationRepository
 {
     private readonly CRMDbContext _crmContext;
@@ -20,8 +23,10 @@ public class CrmPartyOperationCorrelationRepository : Repository<CrmPartyOperati
         CancellationToken ct = default)
     {
         return await _crmContext.PartyCorrelations
+            .AsNoTracking()
             .Where(c => c.CrmEntityType == crmEntityType && c.CrmEntityId == crmEntityId)
             .OrderByDescending(c => c.CorrelatedAtUtc)
+            .Take(100)
             .ToListAsync(ct);
     }
 

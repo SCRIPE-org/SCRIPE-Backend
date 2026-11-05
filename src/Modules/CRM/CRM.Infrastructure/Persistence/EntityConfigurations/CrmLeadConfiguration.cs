@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmLead"/>.
+/// </summary>
 public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
 {
     public void Configure(EntityTypeBuilder<CrmLead> builder)

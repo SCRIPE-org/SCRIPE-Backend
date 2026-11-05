@@ -119,6 +119,9 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
                   }
                   }
 
+                  /// <summary>
+                  /// SQL Server design-time factory for <see cref="SqlServerCRMDbContext"/>.
+                  /// </summary>
                   public class SqlServerCRMDbContextFactory : BaseCRMDbContextFactory
                   <SqlServerCRMDbContext>
                         {
@@ -132,6 +135,9 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
                         }
                         }
 
+                        /// <summary>
+                        /// Oracle design-time factory for <see cref="OracleCRMDbContext"/>.
+                        /// </summary>
                         public class OracleCRMDbContextFactory : BaseCRMDbContextFactory
                         <OracleCRMDbContext>
                               {
@@ -148,6 +154,9 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
                               }
                               }
 
+                              /// <summary>
+                              /// PostgreSQL design-time factory for <see cref="PostgreSqlCRMDbContext"/>.
+                              /// </summary>
                               public class PostgreSqlCRMDbContextFactory :
                               BaseCRMDbContextFactory<PostgreSqlCRMDbContext>
                                     {

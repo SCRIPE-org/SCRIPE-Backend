@@ -5,6 +5,9 @@ using CRM.Application.Accounts.DTOs;
 
 namespace CRM.Application.Accounts.Queries;
 
+/// <summary>
+/// Query to retrieve a paginated, visibility-scoped list of commercial CRM Accounts.
+/// </summary>
 public sealed record GetAccountsQuery(
     int Page = 1,
     int PageSize = 20,

@@ -19,8 +19,7 @@ public sealed record CreatePersonCommand(
     Guid? LinkedAdminId = null,
     Guid? LinkedUserId = null,
     DateTime? DateOfBirth = null,
-    bool IsMinor = false) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
-{
+    bool IsMinor = false) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand{
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:", "PartyPeople:"];

@@ -67,6 +67,9 @@ public static class DependencyInjection
         // Register Identity context in the outbox processing registry
         services.AddOutboxProcessing<IdentityDbContext>();
 
+        // Register Identity context for durable idempotency receipts
+        services.AddModuleReceiptContext<IdentityDbContext>("Identity");
+
         // Register UnitOfWork for Identity context
         services.AddScoped<IIdentityUnitOfWork, IdentityUnitOfWork>();
 

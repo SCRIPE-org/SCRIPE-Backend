@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Role;
 
@@ -17,7 +18,8 @@ public sealed record CloneRoleCommand(
     /// <summary>Optional description override.</summary>
     string? DescriptionEn,
     string? DescriptionAr
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.Roles.Clone.Enabled";
 }

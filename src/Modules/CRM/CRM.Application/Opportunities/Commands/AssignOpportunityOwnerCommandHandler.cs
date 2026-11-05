@@ -12,6 +12,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Opportunities.Commands;
 
+/// <summary>
+/// Handles <see cref="AssignOpportunityOwnerCommand"/> with permission, concurrency, and idempotency checks.
+/// </summary>
 public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<AssignOpportunityOwnerCommand, Result<CrmOpportunityDto>>
 {
     private const string OperationKey = "crm.opportunities.assign";

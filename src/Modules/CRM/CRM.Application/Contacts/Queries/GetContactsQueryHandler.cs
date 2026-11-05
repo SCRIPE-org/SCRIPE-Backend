@@ -9,6 +9,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Contacts.Queries;
 
+/// <summary>
+/// Handles <see cref="GetContactsQuery"/> with tenant isolation and record visibility filtering.
+/// </summary>
 public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, Result<PagedResult<CrmContactDto>>>
 {
     private readonly ICrmContactPartyRefRepository _contactRepository;

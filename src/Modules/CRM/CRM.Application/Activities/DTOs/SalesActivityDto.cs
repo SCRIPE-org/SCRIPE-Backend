@@ -26,6 +26,9 @@ public sealed record SalesActivityDto(
     bool IsReplay = false
 );
 
+/// <summary>
+/// Request payload for logging a new append-only CRM sales activity.
+/// </summary>
 public sealed record CreateSalesActivityRequestDto(
     string ActivityKind,
     string Summary,
@@ -37,6 +40,9 @@ public sealed record CreateSalesActivityRequestDto(
     DateTime? OccurredAtUtc = null
 );
 
+/// <summary>
+/// Request payload for scheduling a follow-up task linked to a CRM sales activity.
+/// </summary>
 public sealed record CreateActivityFollowUpRequestDto(
     string Title,
     string? Description = null,
@@ -44,6 +50,9 @@ public sealed record CreateActivityFollowUpRequestDto(
     DateTime? DueAtUtc = null
 );
 
+/// <summary>
+/// Response payload returned after creating a follow-up work item linked to a CRM sales activity.
+/// </summary>
 public sealed record FollowUpCreatedResponseDto(
     string WorkItemRefId,
     string WorkItemStatus,

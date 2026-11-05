@@ -61,6 +61,12 @@ public static class DependencyInjection
         );
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
 
+        // Register Module Receipt Context Registry and Resolver for durable idempotency
+        services.AddSingleton<ModuleReceiptContextRegistry>();
+        services.AddScoped<Core.Application.Idempotency.IModuleDbContextResolver, ModuleDbContextResolver>();
+        services.AddHostedService<IdempotencyStartupValidator>();
+        services.AddModuleReceiptContext<CoreDbContext>("Core");
+
         // Register mediator notification publishing policy.
         services.Configure<AstraFlow.Mediator.NotificationPublishOptions>(
             configuration.GetSection(AstraFlow.Mediator.NotificationPublishOptions.SectionName)
@@ -429,6 +435,8 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxCleanupJob>());
+        services.AddScoped<IdempotencyReceiptPurgeJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<IdempotencyReceiptPurgeJob>());
 
         // ── Distributed Locking (config-driven: InMemory | Redis) ──
         var lockProvider =

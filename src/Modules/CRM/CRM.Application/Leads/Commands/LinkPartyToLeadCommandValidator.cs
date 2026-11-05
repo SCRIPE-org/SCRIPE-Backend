@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace CRM.Application.Leads.Commands;
 
+/// <summary>
+/// FluentValidation validator for <see cref="LinkPartyToLeadCommand"/>.
+/// </summary>
 public sealed class LinkPartyToLeadCommandValidator : AbstractValidator<LinkPartyToLeadCommand>
 {
     public LinkPartyToLeadCommandValidator()

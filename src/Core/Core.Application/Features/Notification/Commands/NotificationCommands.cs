@@ -3,6 +3,7 @@ using Core.Application.DTOs;
 using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Core.Application.Features.Notification.Commands;
 
@@ -19,28 +20,42 @@ public sealed record SendNotificationCommand(
     NotificationCategory Category = NotificationCategory.General,
     string? ActionUrl = null,
     string? MetadataJson = null
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.Notifications.Enabled";
 }
 
 /// <summary>
 /// Mark a single notification as read.
 /// </summary>
-public sealed record MarkAsReadCommand(string NotificationId, Guid UserId) : ICommand;
+public sealed record MarkAsReadCommand(string NotificationId, Guid UserId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Mark all notifications as read for a user.
 /// </summary>
-public sealed record MarkAllAsReadCommand(Guid UserId) : ICommand;
+public sealed record MarkAllAsReadCommand(Guid UserId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Delete a notification for a user.
 /// </summary>
-public sealed record DeleteNotificationCommand(string NotificationId, Guid UserId) : ICommand;
+public sealed record DeleteNotificationCommand(string NotificationId, Guid UserId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Update notification preferences for a user.
 /// </summary>
 public sealed record UpdatePreferencesCommand(Guid UserId, List<PreferenceItem> Preferences)
-    : ICommand;
+    : ICommand, IIdempotentCommand
+{
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

@@ -10,6 +10,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Accounts.Queries;
 
+/// <summary>
+/// Handles <see cref="GetAccountsQuery"/> with D4 visibility filtering and PartyKernel summary hydration.
+/// </summary>
 public sealed class GetAccountsQueryHandler : IRequestHandler<GetAccountsQuery, Result<PagedResult<CrmAccountDto>>>
 {
     private readonly ICrmAccountPartyRefRepository _accountRepository;

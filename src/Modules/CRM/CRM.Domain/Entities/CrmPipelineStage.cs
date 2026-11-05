@@ -80,8 +80,14 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
     /// <summary>
-    /// Evaluates server-authoritative rule: Verified Party is strictly required
-    /// when entering Proposal stage or any stage ordered at or after Proposal.
+    /// Whether entering this stage automatically triggers Lead-to-Deal conversion (configurable per stage).
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool TriggerDealConversion { get; set; }
+
+    /// <summary>
+    /// Evaluates server-authoritative rule: Verified Party is required
+    /// when entering Proposal stage (or configured party-gated stage) or any stage ordered at or after it.
     /// </summary>
     public bool RequiresVerifiedParty(int proposalStageSortOrder) => SortOrder >= proposalStageSortOrder;
 }

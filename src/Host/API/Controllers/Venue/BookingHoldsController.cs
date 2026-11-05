@@ -92,7 +92,7 @@ public class BookingHoldsController : ControllerBase
           [FromBody] CreateHoldRequest request,
           CancellationToken ct = default)
     {
-        var command = new CreateHoldCommand(request.ReservationId, request.IdempotencyKey ?? string.Empty);
+        var command = new CreateHoldCommand(request.ReservationId);
 
         var result = await _mediator.Send(command, ct);
 

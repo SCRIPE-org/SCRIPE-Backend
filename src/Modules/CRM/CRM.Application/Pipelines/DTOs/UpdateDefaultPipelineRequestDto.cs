@@ -7,5 +7,8 @@ public record UpdateDefaultPipelineRequestDto(
     string NameEn,
     string? NameAr,
     IReadOnlyList<UpdatePipelineStageItemDto> Stages,
-    string ExpectedRowVersion
+    string ExpectedRowVersion,
+    bool AllowDynamicStages = true,
+    string? TransitionsJson = null
 );
+

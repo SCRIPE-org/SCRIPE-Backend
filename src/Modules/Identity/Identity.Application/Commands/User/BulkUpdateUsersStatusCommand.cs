@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.User;
 
@@ -12,4 +13,7 @@ public sealed record BulkUpdateUsersStatusCommand(
     bool IsActive,
     string? Search = null,
     bool? CurrentStatus = null
-) : ICommand<int>;
+) : ICommand<int>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

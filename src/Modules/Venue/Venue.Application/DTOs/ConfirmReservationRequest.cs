@@ -7,7 +7,6 @@ namespace Venue.Application.DTOs;
 /// Represents the ConfirmReservationRequest type.
 /// </summary>
 public sealed record ConfirmReservationRequest(
-    string? IdempotencyKey,
     /// <summary>Encrypted CatalogPricing quote id. Confirmation always captures and binds an
     /// immutable commercial snapshot; payment is not a confirmation prerequisite.</summary>
     [Required] string PriceQuoteId

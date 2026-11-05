@@ -47,6 +47,9 @@ public static class DependencyInjection
         // Register PartyKernel context in the outbox processing registry
         services.AddOutboxProcessing<PartyKernelDbContext>();
 
+        // Register PartyKernel context for durable idempotency receipts
+        services.AddModuleReceiptContext<PartyKernelDbContext>("PartyKernel");
+
         // Register UnitOfWork for PartyKernel context
         services.AddScoped<IPartyKernelUnitOfWork, PartyKernelUnitOfWork>();
 

@@ -1,5 +1,6 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -20,7 +21,8 @@ public sealed record SubscribePluginWebhookCommand(
     string EventType,
     string CallbackUrl,
     Guid CallerInstallationId
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Plugins.Enabled";
 }

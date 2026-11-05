@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -8,4 +9,7 @@ namespace Identity.Application.Commands.Auth;
 /// Contains fields such as AdminId.
 /// </summary>
 public sealed record Disable2FACommand(Guid AdminId, string Password, string TwoFactorCode)
-    : ICommand<bool>;
+    : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

@@ -9,6 +9,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Contacts.Queries;
 
+/// <summary>
+/// Handles <see cref="GetContactByIdQuery"/> with visibility policy enforcement and linked opportunity resolution.
+/// </summary>
 public sealed class GetContactByIdQueryHandler : IRequestHandler<GetContactByIdQuery, Result<CrmContactContextDto>>
 {
     private readonly ICrmContactPartyRefRepository _contactRepository;

@@ -7,6 +7,7 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Events;
+using Core.Application.Idempotency;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Core.Domain.Events;
@@ -26,6 +27,7 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// Command payload record used to execute state changes for process stripe checkout completed command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessStripeCheckoutCompletedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;

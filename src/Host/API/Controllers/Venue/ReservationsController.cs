@@ -111,8 +111,7 @@ public class ReservationsController : ControllerBase
             request.PayerPartyId,
             request.RequestedStartUtc,
             request.RequestedEndUtc,
-            request.Quantity,
-            request.IdempotencyKey
+            request.Quantity
         );
 
         var result = await _mediator.Send(command, ct);
@@ -141,7 +140,7 @@ public class ReservationsController : ControllerBase
           [FromBody] ConfirmReservationRequest request,
           CancellationToken ct = default)
     {
-        var command = new ConfirmReservationCommand(id, request.IdempotencyKey ?? string.Empty, request.PriceQuoteId);
+        var command = new ConfirmReservationCommand(id, request.PriceQuoteId);
 
         var result = await _mediator.Send(command, ct);
 
@@ -162,7 +161,7 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(
-            new CheckInReservationCommand(id, request.IdempotencyKey ?? string.Empty), ct);
+            new CheckInReservationCommand(id), ct);
 
         return this.ToIdempotentOkResult(result);
     }
@@ -181,7 +180,7 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(
-            new CompleteReservationCommand(id, request.IdempotencyKey ?? string.Empty), ct);
+            new CompleteReservationCommand(id), ct);
 
         return this.ToIdempotentOkResult(result);
     }
@@ -203,7 +202,7 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(
-            new MarkReservationNoShowCommand(id, request.IdempotencyKey ?? string.Empty, request.Reason), ct);
+            new MarkReservationNoShowCommand(id, request.Reason), ct);
 
         return this.ToIdempotentOkResult(result);
     }
@@ -216,7 +215,7 @@ public class ReservationsController : ControllerBase
     public async Task<IActionResult> CancelReservation(string id, [FromBody] CancelReservationRequest request,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new CancelReservationCommand(id, request.IdempotencyKey ?? string.Empty, request.Reason), ct);
+        var result = await _mediator.Send(new CancelReservationCommand(id, request.Reason), ct);
         return this.ToIdempotentOkResult(result);
     }
 
@@ -228,7 +227,7 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new RescheduleReservationCommand(
-            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey ?? string.Empty, request.PriceQuoteId), ct);
+            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.PriceQuoteId), ct);
         return this.ToIdempotentOkResult(result);
     }
 
@@ -240,7 +239,7 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new ChangeReservationResourceCommand(
-            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey ?? string.Empty, request.PriceQuoteId), ct);
+            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.PriceQuoteId), ct);
         return this.ToIdempotentOkResult(result);
     }
 

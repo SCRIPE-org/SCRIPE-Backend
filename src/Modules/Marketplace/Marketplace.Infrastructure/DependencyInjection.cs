@@ -49,6 +49,9 @@ public static class DependencyInjection
         // Register Marketplace context in the outbox processing registry
         services.AddOutboxProcessing<MarketplaceDbContext>();
 
+        // Register Marketplace context for durable idempotency receipts
+        services.AddModuleReceiptContext<MarketplaceDbContext>("Marketplace");
+
         // Register UnitOfWork for Marketplace context
         services.AddScoped<IMarketplaceUnitOfWork, MarketplaceUnitOfWork>();
 

@@ -1,0 +1,10 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
+using CRM.Application.DTOs.Settings;
+
+namespace CRM.Application.Settings.Queries;
+
+/// <summary>
+/// Query to retrieve the current tenant's CRM settings, the caller's user preference overrides, and live exchange rates.
+/// </summary>
+public sealed record GetCrmSettingsQuery : IRequest<Result<CrmSettingsResponseDto>>;

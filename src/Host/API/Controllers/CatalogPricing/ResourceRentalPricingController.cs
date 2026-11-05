@@ -38,7 +38,7 @@ public sealed class ResourceRentalPricingController(ISender mediator) : Controll
         var result = await mediator.Send(new ConfigureResourceRentalPriceCommand(
             request.SchedulableResourceId, request.DisplayName, request.CurrencyCode, request.UnitPrice,
             request.EffectiveFromUtc, request.MinDurationMinutes, request.MaxDurationMinutes,
-            request.IncrementMinutes, request.TaxCategoryId, request.IdempotencyKey ?? string.Empty), ct);
+            request.IncrementMinutes, request.TaxCategoryId), ct);
         return result.IsSuccess
             ? this.ToIdempotentOkResult(result.Value, result.Value.WasIdempotentReplay)
             : this.ErrorResult(result.Error);

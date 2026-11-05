@@ -4,6 +4,9 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="CrmRecordManagerGrant"/>.
+/// </summary>
 public class CrmRecordManagerGrantConfiguration : IEntityTypeConfiguration<CrmRecordManagerGrant>
 {
     public void Configure(EntityTypeBuilder<CrmRecordManagerGrant> builder)

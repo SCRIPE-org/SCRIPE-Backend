@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -12,7 +11,10 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Opportunities.Commands;
 
-public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpportunityCommand, Result<CrmOpportunityDto>>
+/// <summary>
+/// Handler for <see cref="CloseOpportunityCommand"/> that closes an active opportunity as Won or Lost.
+/// </summary>
+public sealed partial class CloseOpportunityCommandHandler : IRequestHandler<CloseOpportunityCommand, Result<CrmOpportunityDto>>
 {
     private const string OperationKey = "crm.opportunities.close";
 
@@ -25,6 +27,9 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ICrmSalesActivityRepository? _activityRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CloseOpportunityCommandHandler"/> class.
+    /// </summary>
     public CloseOpportunityCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
         ICRMUnitOfWork unitOfWork,
@@ -45,6 +50,9 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
         _activityRepository = activityRepository;
     }
 
+    /// <summary>
+    /// Validates closure prerequisites (including PD-1 verified Party gate on Won) and records closure state and history.
+    /// </summary>
     public async Task<Result<CrmOpportunityDto>> Handle(CloseOpportunityCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.EffectiveTenantId;
@@ -68,12 +76,9 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
                              _currentUser.HasPermission("provider.sales.fulfillment.request") ||
                              !_currentUser.ClaimTenantId.HasValue;
 
-        if (!isPlatformOrHq)
+        if (!isPlatformOrHq && (request.HqOutcomeKind.HasValue || !string.IsNullOrWhiteSpace(request.ApprovalEvidenceRef)))
         {
-            if (request.HqOutcomeKind.HasValue || !string.IsNullOrWhiteSpace(request.ApprovalEvidenceRef))
-            {
-                return Error.Validation("CRM_VALIDATION_FAILED", "HQ outcome kind and approval evidence reference are only valid for SCRIPE HQ tenant.");
-            }
+            return Error.Validation("CRM_VALIDATION_FAILED", "HQ outcome kind and approval evidence reference are only valid for SCRIPE HQ tenant.");
         }
 
         if (request.HqOutcomeKind == HqOutcomeKind.ExistingTenantExpansion && string.IsNullOrWhiteSpace(request.TargetExistingTenantId))
@@ -149,129 +154,17 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
             return Error.Validation("CRM_OPPORTUNITY_ALREADY_CLOSED", "Opportunity is already closed.");
         }
 
-        var closedAtUtc = DateTime.UtcNow;
-        string toStageKey;
-        string toStageLabelEn;
-        string toStageLabelAr;
-        OpportunityStatus toStatus;
-        OpportunityStageTransitionKind transitionKind;
-
         if (request.Outcome is not (OpportunityStatus.Won or OpportunityStatus.Lost))
         {
             return Error.Validation("CRM_VALIDATION_FAILED", "Outcome must be Won or Lost.");
         }
 
-        if (request.Outcome == OpportunityStatus.Won)
+        var closedAtUtc = DateTime.UtcNow;
+        var closeError = await ApplyOutcomeAndHistoryAsync(opportunity, request, tenantId.Value, callerUserId.Value, closedAtUtc, ct);
+        if (closeError is not null)
         {
-            // PD-1 Non-Bypassable Party Gate:
-            if (!opportunity.PartyId.HasValue)
-            {
-                return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "A verified canonical Party must be linked before advancing to Proposal, closing Won, or requesting fulfillment.");
-            }
-
-            if (string.IsNullOrWhiteSpace(request.CloseNotes))
-            {
-                return Error.Validation("CRM_VALIDATION_FAILED", "Close notes are required when closing an opportunity as Won.");
-            }
-
-            Guid? targetExistingTenantId = null;
-            if (!string.IsNullOrWhiteSpace(request.TargetExistingTenantId))
-            {
-                var decryptedTenant = _idEncryption.TryDecrypt(request.TargetExistingTenantId);
-                if (decryptedTenant.HasValue && decryptedTenant.Value != Guid.Empty)
-                {
-                    targetExistingTenantId = decryptedTenant.Value;
-                }
-            }
-
-            var closeNotes = request.CloseNotes.Trim();
-
-            // Zero Side-Effect Invariant (Decision D6/C & §7.2): Won records ClosedWon activity in sales activity repository ONLY
-            if (_activityRepository != null)
-            {
-                var wonActivity = new CrmSalesActivity
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId.Value,
-                    OpportunityId = opportunity.Id,
-                    PartyId = opportunity.PartyId,
-                    ActivityKind = SalesActivityKind.ClosedWon,
-                    Summary = $"Opportunity Closed Won: {opportunity.Title}",
-                    BodyText = closeNotes,
-                    ActorUserId = callerUserId.Value,
-                    ActorDisplaySnapshot = _currentUser.Username ?? "CRM User",
-                    OccurredAtUtc = closedAtUtc,
-                    IsActive = true
-                };
-                await _activityRepository.AddAsync(wonActivity, ct);
-            }
-
-            toStageKey = "default.closed_won";
-            toStageLabelEn = "Closed Won";
-            toStageLabelAr = "مغلقة — رابحة";
-            toStatus = OpportunityStatus.Won;
-            transitionKind = OpportunityStageTransitionKind.ClosedWon;
-
-            opportunity.CloseWon(
-                closeNotes,
-                closedAtUtc,
-                callerUserId.Value,
-                request.DealKind,
-                request.HqOutcomeKind,
-                targetExistingTenantId,
-                request.ApprovalEvidenceRef?.Trim());
+            return closeError;
         }
-        else
-        {
-            // Lost outcome: PartyId is not required per PD-1
-            if (string.IsNullOrWhiteSpace(request.LossReasonCode))
-            {
-                return Error.Validation("CRM_VALIDATION_FAILED", "Loss reason code is required when closing an opportunity as Lost.");
-            }
-
-            var lossCode = request.LossReasonCode.Trim();
-            if (string.Equals(lossCode, "competitor", StringComparison.OrdinalIgnoreCase) &&
-                string.IsNullOrWhiteSpace(request.CompetitorName))
-            {
-                return Error.Validation("CRM_VALIDATION_FAILED", "Competitor name is required when closing with loss reason 'competitor'.");
-            }
-
-            toStageKey = "default.closed_lost";
-            toStageLabelEn = "Closed Lost";
-            toStageLabelAr = "مغلقة — خاسرة";
-            toStatus = OpportunityStatus.Lost;
-            transitionKind = OpportunityStageTransitionKind.ClosedLost;
-
-            opportunity.CloseLost(
-                lossCode,
-                request.CompetitorName?.Trim(),
-                closedAtUtc,
-                callerUserId.Value,
-                request.CloseNotes?.Trim());
-        }
-
-        var history = new CrmOpportunityStageHistory
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OpportunityId = opportunity.Id,
-            PipelineId = opportunity.PipelineId,
-            PipelineVersion = 1,
-            FromStageKey = opportunity.LastActiveStageKey ?? opportunity.StageKey,
-            ToStageKey = toStageKey,
-            FromStageLabelEnSnapshot = opportunity.StageLabelEnSnapshot,
-            FromStageLabelArSnapshot = opportunity.StageLabelArSnapshot,
-            ToStageLabelEnSnapshot = toStageLabelEn,
-            ToStageLabelArSnapshot = toStageLabelAr,
-            FromStatus = OpportunityStatus.Open,
-            ToStatus = toStatus,
-            TransitionKind = transitionKind,
-            UsedStageOverride = false,
-            ActorUserId = callerUserId.Value,
-            OccurredAtUtc = closedAtUtc
-        };
-
-        _opportunityRepository.AddStageHistory(history);
 
         var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
         var dto = CrmOpportunityDtoMapper.MapToDto(opportunity, restrictedFields, _idEncryption, isReplay: false);
@@ -307,66 +200,5 @@ public sealed class CloseOpportunityCommandHandler : IRequestHandler<CloseOpport
         }
 
         return dto;
-    }
-
-    private async Task<Result<CrmOpportunityDto>> ReplayFromReceiptAsync(
-        CrmIdempotencyReceipt existingReceipt,
-        string payloadHash,
-        Guid opportunityId,
-        Guid tenantId,
-        Guid callerUserId,
-        CancellationToken ct)
-    {
-        if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
-        {
-            return CrmIdempotencyHelper.PayloadMismatchError();
-        }
-
-        var cached = await _opportunityRepository.GetByIdAsync(opportunityId, ct);
-        if (cached == null || cached.IsDeleted || cached.TenantId != tenantId)
-        {
-            return Error.NotFound("NotFound", "Opportunity was not found.");
-        }
-
-        var canViewCached = await _visibilityPolicy.CanViewRecordAsync(
-            cached,
-            tenantId,
-            callerUserId,
-            Array.Empty<Guid>(),
-            DateTime.UtcNow,
-            CrmGrantEntityType.Opportunity,
-            ct);
-
-        if (!canViewCached)
-        {
-            return Error.NotFound("NotFound", "Opportunity was not found.");
-        }
-
-        await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        return CrmOpportunityDtoMapper.MapToDto(cached, replayRestricted, _idEncryption, isReplay: true);
-    }
-
-    private static string ComputePayloadHash(CloseOpportunityCommand request)
-    {
-        var canonical = new
-        {
-            request.OpportunityId,
-            Outcome = request.Outcome.ToString(),
-            DealKind = request.DealKind.ToString(),
-            HqOutcomeKind = request.HqOutcomeKind?.ToString(),
-            request.TargetExistingTenantId,
-            LossReasonCode = request.LossReasonCode?.Trim(),
-            CompetitorName = request.CompetitorName?.Trim(),
-            CloseNotes = request.CloseNotes?.Trim(),
-            ApprovalEvidenceRef = request.ApprovalEvidenceRef?.Trim(),
-            request.ProvisioningTenantName,
-            request.ProvisioningTenantCode,
-            request.ProvisioningAdminEmail,
-            request.ProvisioningEditionId,
-            request.ProvisioningSubscriptionType
-        };
-        var json = JsonSerializer.Serialize(canonical);
-        return CrmIdempotencyHelper.ComputeSha256(json);
     }
 }

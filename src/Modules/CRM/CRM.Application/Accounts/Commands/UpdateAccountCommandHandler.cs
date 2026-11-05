@@ -11,6 +11,9 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Accounts.Commands;
 
+/// <summary>
+/// Handles <see cref="UpdateAccountCommand"/> with optimistic concurrency, D4 visibility, and idempotency.
+/// </summary>
 public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountCommand, Result<CrmAccountDto>>
 {
     public const string OperationKey = "crm.accounts.update";

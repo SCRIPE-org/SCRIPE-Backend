@@ -1,6 +1,7 @@
 // FILE-EXCEPTION: file length
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
@@ -57,7 +58,10 @@ public sealed record ProcessOidcCallbackCommand(
     string State,
     string CallbackUrl,
     string? IpAddress
-) : ICommand<OidcAuthResult>;
+) : ICommand<OidcAuthResult>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessOidcCallback"/> command.

@@ -12,7 +12,10 @@ using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Contacts.Commands;
 
-public sealed class CreateContactCommandHandler : IRequestHandler<CreateContactCommand, Result<CrmContactDto>>
+/// <summary>
+/// Handler for <see cref="CreateContactCommand"/> that provisions a CRM contact reference and links it to PartyKernel.
+/// </summary>
+public sealed partial class CreateContactCommandHandler : IRequestHandler<CreateContactCommand, Result<CrmContactDto>>
 {
     private const string OperationKey = "crm.contacts.create";
 
@@ -26,6 +29,9 @@ public sealed class CreateContactCommandHandler : IRequestHandler<CreateContactC
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateContactCommandHandler"/> class.
+    /// </summary>
     public CreateContactCommandHandler(
         ICrmContactPartyRefRepository contactRepository,
         ICrmAccountPartyRefRepository accountRepository,
@@ -48,6 +54,9 @@ public sealed class CreateContactCommandHandler : IRequestHandler<CreateContactC
         _partyWriteFacade = partyWriteFacade;
     }
 
+    /// <summary>
+    /// Executes the contact creation workflow with PartyKernel integration and idempotency protection.
+    /// </summary>
     public async Task<Result<CrmContactDto>> Handle(CreateContactCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.EffectiveTenantId;
@@ -248,95 +257,5 @@ public sealed class CreateContactCommandHandler : IRequestHandler<CreateContactC
         }
 
         return await MapContactToDtoAsync(contact, linkedAccountRef, request, isReplay: false, ct);
-    }
-
-    private async Task<Result<CrmContactDto>> BuildReplayResponseAsync(
-        CrmIdempotencyReceipt receipt,
-        CreateContactCommand request,
-        Guid tenantId,
-        Guid callerUserId,
-        CancellationToken ct)
-    {
-        if (receipt.TargetEntityId.HasValue)
-        {
-            var existingContact = await _contactRepository.GetByIdAsync(receipt.TargetEntityId.Value, ct);
-            if (existingContact is null || existingContact.TenantId != tenantId || existingContact.IsDeleted)
-            {
-                return Error.NotFound("CRM_CONTACT_NOT_FOUND", "Contact not found.");
-            }
-
-            if (_visibilityPolicy is not null)
-            {
-                var canView = await _visibilityPolicy.CanViewRecordAsync(
-                    existingContact,
-                    tenantId,
-                    callerUserId,
-                    Array.Empty<Guid>(),
-                    DateTime.UtcNow,
-                    CRM.Domain.Enums.CrmGrantEntityType.Contact,
-                    ct);
-                if (!canView)
-                {
-                    return Error.NotFound("CRM_CONTACT_NOT_FOUND", "Contact not found.");
-                }
-            }
-
-            await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-            return await MapContactToDtoAsync(existingContact, null, request, isReplay: true, ct);
-        }
-
-        var snapshot = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmContactDto>(receipt.ResponsePayloadJson);
-        if (snapshot is not null)
-        {
-            await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-            return snapshot with { IsReplay = true };
-        }
-
-        return Error.NotFound("CRM_CONTACT_NOT_FOUND", "Contact not found.");
-    }
-
-    private async Task<CrmContactDto> MapContactToDtoAsync(
-        CrmContactPartyRef contact,
-        CrmAccountPartyRef? linkedAccountRef,
-        CreateContactCommand request,
-        bool isReplay,
-        CancellationToken ct)
-    {
-        CrmPartyMaskedSummaryDto? personSummary = null;
-        CrmPartyMaskedSummaryDto? accountSummary = null;
-        string? email = request.Email?.Trim();
-        string? phone = request.Phone?.Trim();
-        try
-        {
-            personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
-            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(contact.PersonPartyId, ct);
-            email = contactPoints.FirstOrDefault(cp => cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase))?.Value ?? email;
-            phone = contactPoints.FirstOrDefault(cp => cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase))?.Value ?? phone;
-
-            if (contact.PrimaryAccountId.HasValue)
-            {
-                var acc = linkedAccountRef ?? await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
-                if (acc != null)
-                {
-                    accountSummary = await _partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
-                }
-            }
-        }
-        catch
-        {
-            // Graceful fallback
-        }
-
-        if (personSummary == null && !string.IsNullOrWhiteSpace(request.FullNameEn))
-        {
-            personSummary = new CrmPartyMaskedSummaryDto(
-                contact.PersonPartyId,
-                request.FullNameEn.Trim(),
-                request.FullNameAr?.Trim(),
-                "Person",
-                true);
-        }
-
-        return CrmContactDtoMapper.MapToDto(contact, _idEncryption, personSummary, accountSummary, email, phone, isReplay);
     }
 }

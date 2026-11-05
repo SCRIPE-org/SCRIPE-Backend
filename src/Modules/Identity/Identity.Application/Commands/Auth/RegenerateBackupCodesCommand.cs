@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -15,7 +16,10 @@ namespace Identity.Application.Commands.Auth;
 /// Returns the new set of plain-text backup codes.
 /// </summary>
 public sealed record RegenerateBackupCodesCommand(Guid AdminId, string TwoFactorCode)
-    : ICommand<IReadOnlyList<string>>;
+    : ICommand<IReadOnlyList<string>>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Handler for RegenerateBackupCodesCommand

@@ -3,6 +3,7 @@ using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 
@@ -24,8 +25,9 @@ public sealed record UpdateEditionPromotionCommand(
     bool? IsActive,
     DateTime? ValidUntil,
     int? MaxRedemptions
-) : ICommand, IWebhookEmitter, IInvalidatesCache, IHasRestrictableFields
+) : ICommand, IWebhookEmitter, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["EditionPromotion:"];

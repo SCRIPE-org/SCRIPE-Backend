@@ -43,12 +43,45 @@ public static class IdempotencyReceiptHelper
         );
 
     /// <summary>
+    /// Standard 409 Conflict error returned when a client reuses an <c>Idempotency-Key</c>
+    /// for a command that completed, but whose response cannot be safely replayed (contains credentials or single-use material).
+    /// </summary>
+    public static Error NonReplayableSecretConflictError =>
+        Error.Conflict(
+            "idempotency.non_replayable_secret",
+            "This operation was already processed with this Idempotency-Key. Its result contains sensitive credentials or single-use material and cannot be replayed."
+        );
+
+    /// <summary>
     /// Computes the canonical lowercase 64-character SHA-256 hex digest of a normalized idempotency key.
     /// </summary>
     public static string ComputeKeyHash(string idempotencyKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(idempotencyKey);
         return IdempotencyFingerprint.ComputeSha256(idempotencyKey.Trim());
+    }
+
+    /// <summary>
+    /// Normalizes an operation name to strictly &lt;= 128 characters for database storage and index sizing.
+    /// If the qualified name exceeds 128 characters, preserves the first 63 characters and appends
+    /// a colon and the 64-character SHA-256 digest of the full name (63 + 1 + 64 = 128 characters).
+    /// Guarantees SQL Server 900-byte / 1700-byte nonclustered index key limit compatibility.
+    /// </summary>
+    public static string NormalizeOperation(string? operation)
+    {
+        if (string.IsNullOrWhiteSpace(operation))
+        {
+            return "Unknown";
+        }
+
+        var trimmed = operation.Trim();
+        if (trimmed.Length <= 128)
+        {
+            return trimmed;
+        }
+
+        var hash = IdempotencyFingerprint.ComputeSha256(trimmed);
+        return $"{trimmed[..63]}:{hash}";
     }
 
     /// <summary>

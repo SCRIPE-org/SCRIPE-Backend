@@ -4,8 +4,14 @@ using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// EF Core entity type configuration for <see cref="CrmPipeline"/>.
+/// </summary>
 public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
 {
+    /// <summary>
+    /// Configures the database table, indexes, and columns for <see cref="CrmPipeline"/>.
+    /// </summary>
     public void Configure(EntityTypeBuilder<CrmPipeline> builder)
     {
         builder.ToTable("crm_pipelines");
@@ -25,6 +31,9 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
 
         builder.Property(e => e.NameAr)
             .HasMaxLength(120);
+
+        builder.Property(e => e.TransitionsJson)
+            .HasColumnName("transitions_json");
 
         builder.Property(e => e.RowVersion)
             .HasMaxLength(16)

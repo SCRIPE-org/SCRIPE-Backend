@@ -12,29 +12,44 @@ namespace CRM.Infrastructure.Persistence.Repositories;
 public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipelineRepository
 {
     private readonly CRMDbContext _context;
+    private bool _schemaEnsured;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CrmPipelineRepository"/> class.
+    /// </summary>
     public CrmPipelineRepository(CRMDbContext context)
         : base(context)
     {
         _context = context;
     }
 
+    /// <summary>
+    /// Retrieves the tenant's default commercial pipeline with its ordered stages.
+    /// </summary>
     public async Task<CrmPipeline?> GetDefaultPipelineAsync(CancellationToken ct = default)
     {
+        await EnsurePipelineColumnsIfNeededAsync(ct);
         return await _context.Pipelines
             .Include(p => p.Stages)
             .Where(new NotDeletedSpec<CrmPipeline>())
             .FirstOrDefaultAsync(p => p.Key == "default", ct);
     }
 
+    /// <summary>
+    /// Retrieves a commercial pipeline by ID with its stages.
+    /// </summary>
     public async Task<CrmPipeline?> GetByIdWithStagesAsync(Guid id, CancellationToken ct = default)
     {
+        await EnsurePipelineColumnsIfNeededAsync(ct);
         return await _context.Pipelines
             .Include(p => p.Stages)
             .Where(new NotDeletedSpec<CrmPipeline>())
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
+    /// <summary>
+    /// Ensures the tenant's default commercial pipeline exists, creating and persisting it if absent.
+    /// </summary>
     public async Task<CrmPipeline> EnsureDefaultPipelineAsync(CancellationToken ct = default)
     {
         var existing = await GetDefaultPipelineAsync(ct);
@@ -66,5 +81,16 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         await _context.SaveChangesAsync(ct);
 
         return pipeline;
+    }
+
+    private async Task EnsurePipelineColumnsIfNeededAsync(CancellationToken ct)
+    {
+        if (_schemaEnsured)
+        {
+            return;
+        }
+
+        await CRMModuleSeeder.EnsureSettingsTablesAsync(_context, null, ct);
+        _schemaEnsured = true;
     }
 }

@@ -5,6 +5,7 @@ using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Subscriptions.AssignEdition;
 
@@ -42,8 +43,7 @@ public sealed record AssignEditionCommand(
     /// Optional caller-supplied idempotency key for safe retries.
     /// </summary>
     string? IdempotencyKey = null
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter, Core.Application.Idempotency.IIdempotentCommand
-{
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter, Core.Application.Idempotency.IIdempotentCommand{
     public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string RequiredFeatureName => "Entitlements.Subscriptions.Enabled";

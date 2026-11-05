@@ -46,6 +46,9 @@ public static class DependencyInjection
         // Register Finance context in the outbox processing registry
         services.AddOutboxProcessing<FinanceDbContext>();
 
+        // Register Finance context for durable idempotency receipts
+        services.AddModuleReceiptContext<FinanceDbContext>("Finance");
+
         // Register UnitOfWork for Finance context
         services.AddScoped<IFinanceUnitOfWork, FinanceUnitOfWork>();
 
