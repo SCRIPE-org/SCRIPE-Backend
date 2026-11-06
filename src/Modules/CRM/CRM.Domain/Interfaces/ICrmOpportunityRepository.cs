@@ -61,4 +61,23 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of open unverified opportunities.</returns>
     Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutPartyAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieves Buying Committee stakeholder contact roles for the specified opportunity (`SCRIPE-765`).
+    /// </summary>
+    Task<IReadOnlyList<CrmDealContactRole>> GetContactRolesAsync(Guid opportunityId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<CrmDealContactRole>>(Array.Empty<CrmDealContactRole>());
+
+    /// <summary>
+    /// Adds a Buying Committee stakeholder contact role (`SCRIPE-765`).
+    /// </summary>
+    Task<CrmDealContactRole> AddContactRoleAsync(CrmDealContactRole role, CancellationToken ct = default)
+        => Task.FromResult(role);
+
+    /// <summary>
+    /// Removes a Buying Committee stakeholder contact role (`SCRIPE-765`).
+    /// </summary>
+    Task<bool> RemoveContactRoleAsync(Guid opportunityId, Guid roleId, CancellationToken ct = default)
+        => Task.FromResult(true);
 }
+

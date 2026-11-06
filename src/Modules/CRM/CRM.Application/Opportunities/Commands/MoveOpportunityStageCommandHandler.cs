@@ -6,6 +6,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.Opportunities.DTOs;
+using CRM.Application.Workflows;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -29,6 +30,7 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ICrmSalesActivityRepository? _activityRepository;
+    private readonly IWorkflowEngine _workflowEngine;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MoveOpportunityStageCommandHandler"/> class.
@@ -42,7 +44,8 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ICrmSalesActivityRepository? activityRepository = null)
+        ICrmSalesActivityRepository? activityRepository = null,
+        IWorkflowEngine? workflowEngine = null)
     {
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
@@ -53,7 +56,9 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
         _activityRepository = activityRepository;
+        _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
     }
+
 
     /// <summary>
     /// Executes the opportunity stage transition with concurrency, stage gate, and workflow transition validation.
@@ -178,14 +183,15 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
             ? request.Reason.Trim()
             : request.StageTransitionNote?.Trim();
 
-        var (transitionError, transitionKind, usedOverride) = EvaluateStageTransitionAuthorization(
+        var (transitionError, transitionKind, usedOverride) = await EvaluateStageTransitionAuthorizationAsync(
             opportunity,
             pipeline,
             stages,
             currentStage,
             targetStage,
             opportunity.StageKey,
-            effectiveReason);
+            effectiveReason,
+            ct);
 
         if (transitionError is not null)
         {

@@ -33,15 +33,17 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
             .HasMaxLength(120);
 
         builder.Property(e => e.EntityType)
+            .HasColumnName("entity_type")
             .IsRequired()
             .HasMaxLength(32)
             .HasDefaultValue("deal");
 
         builder.Property(e => e.IsDefault)
+            .HasColumnName("is_default")
             .HasDefaultValue(true);
 
         builder.Property(e => e.PropertiesJson)
-            .HasMaxLength(4000);
+            .HasColumnName("properties_json");
 
         builder.Property(e => e.TransitionsJson)
             .HasColumnName("transitions_json");

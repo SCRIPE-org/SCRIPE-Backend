@@ -93,9 +93,13 @@ public sealed class GetDefaultPipelineQueryHandler : IRequestHandler<GetDefaultP
             Version: pipeline.Version,
             RowVersion: pipelineRowVersion,
             Stages: stageDtos,
-            TransitionsJson: pipeline.TransitionsJson
+            TransitionsJson: pipeline.TransitionsJson,
+            EntityType: pipeline.EntityType,
+            IsDefault: pipeline.IsDefault,
+            PropertiesJson: pipeline.PropertiesJson
         );
 
         return Result<PipelineDefinitionDto>.Success(dto);
     }
 }
+

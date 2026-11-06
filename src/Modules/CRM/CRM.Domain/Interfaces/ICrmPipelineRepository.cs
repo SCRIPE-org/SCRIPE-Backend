@@ -30,4 +30,37 @@ public interface ICrmPipelineRepository : IRepository<CrmPipeline, Guid>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Active default commercial pipeline instance.</returns>
     Task<CrmPipeline> EnsureDefaultPipelineAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieves all pipelines (Deal and Lead) for the current tenant with stages, transitions, and rules.
+    /// </summary>
+    async Task<IReadOnlyList<CrmPipeline>> GetAllPipelinesAsync(CancellationToken ct = default)
+    {
+        var def = await GetDefaultPipelineAsync(ct);
+        return def != null ? new[] { def } : Array.Empty<CrmPipeline>();
+    }
+
+    /// <summary>
+    /// Retrieves the active default pipeline for the specified entity type ("deal" or "lead").
+    /// </summary>
+    Task<CrmPipeline?> GetActivePipelineAsync(string entityType, CancellationToken ct = default)
+        => GetDefaultPipelineAsync(ct);
+
+    /// <summary>
+    /// Retrieves a pipeline by its logical key (code) with stages, transitions, and rules.
+    /// </summary>
+    Task<CrmPipeline?> GetByKeyWithStagesAsync(string key, CancellationToken ct = default)
+        => GetDefaultPipelineAsync(ct);
+
+    /// <summary>
+    /// Atomically migrates all Deal or Lead records currently in oldStageKey to replacementStage.
+    /// </summary>
+    Task<int> ReplaceStageInRecordsAsync(
+        string entityType,
+        string oldStageKey,
+        CrmPipelineStage replacementStage,
+        CancellationToken ct = default)
+        => Task.FromResult(0);
 }
+
+

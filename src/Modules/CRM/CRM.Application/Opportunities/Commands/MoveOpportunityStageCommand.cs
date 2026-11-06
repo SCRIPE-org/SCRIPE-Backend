@@ -19,9 +19,11 @@ public sealed record MoveOpportunityStageCommand(
     DateTime? TargetCloseDate = null,
     string? PrimaryContactRole = null,
     bool? SolutionFitConfirmed = null,
-    string? StageTransitionNote = null
+    string? StageTransitionNote = null,
+    IReadOnlyDictionary<string, string>? CustomFields = null
 ) : ICommand<CrmOpportunityDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand{
     public string IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.opportunities";
 }
+

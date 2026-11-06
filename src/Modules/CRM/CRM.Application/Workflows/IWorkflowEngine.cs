@@ -103,7 +103,12 @@ public sealed record WorkflowEvaluationContext(
     IReadOnlyCollection<string>? UserRoles = null,
     IReadOnlyCollection<string>? VisitedStageKeys = null,
     IReadOnlyCollection<string>? BuyingCommitteeRoles = null,
-    IReadOnlyDictionary<string, string?>? RecordFields = null
+    IReadOnlyDictionary<string, string?>? RecordFields = null,
+    Guid? RecordOwnerUserId = null,
+    Guid? RecordCreatorUserId = null,
+    Guid? OwnerManagerUserId = null,
+    Guid? TeamLeadUserId = null,
+    IReadOnlyCollection<string>? ApprovedByRoles = null
 );
 
 /// <summary>

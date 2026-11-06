@@ -244,4 +244,30 @@ public class LeadsController : ControllerBase
             result,
             dto => dto.Lead.IsReplay || dto.Opportunity.IsReplay);
     }
+
+    /// <summary>
+    /// Moves a CRM Lead across dynamic 2..N workflow stages (`SCRIPE-752`), evaluating exit gates and 4-category workflow rules via <see cref="CRM.Application.Workflows.IWorkflowEngine"/>.
+    /// </summary>
+    [HttpPost("{id}/move-stage")]
+    [PermissionRequired("crm.leads.update")]
+    public async Task<IActionResult> MoveLeadStage(
+        string id,
+        [FromBody] MoveLeadStageRequestDto request,
+        CancellationToken ct = default)
+    {
+        var command = new MoveLeadStageCommand(
+            LeadId: id,
+            TargetStageKey: request.TargetStageKey,
+            Reason: request.Reason,
+            AuditNote: request.AuditNote,
+            QualificationNotes: request.QualificationNotes,
+            DisqualificationReasonCode: request.DisqualificationReasonCode,
+            ExpectedRowVersion: request.ExpectedRowVersion,
+            CustomFields: request.CustomFields
+        );
+
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }
+

@@ -132,140 +132,129 @@ public sealed partial class MoveOpportunityStageCommandHandler
         return CrmIdempotencyHelper.ComputeSha256(json);
     }
 
-    private static bool TryMatchConfiguredWorkflowTransition(
-        string? transitionsJson,
+    private async Task<(Error? Error, OpportunityStageTransitionKind Kind, bool UsedOverride)> EvaluateStageTransitionAuthorizationAsync(
+        CrmOpportunity opportunity,
+        CrmPipeline pipeline,
+        List<CrmPipelineStage> stages,
+        CrmPipelineStage? currentStage,
+        CrmPipelineStage targetStage,
         string fromStageKey,
-        string toStageKey,
-        out string? requiredPermission,
-        out bool promptForComment,
-        out bool isLocked,
-        out IReadOnlyList<string> catalogRuleKeys)
+        string? effectiveReason,
+        CancellationToken ct)
     {
-        requiredPermission = null;
-        promptForComment = false;
-        isLocked = false;
-        catalogRuleKeys = Array.Empty<string>();
-        if (string.IsNullOrWhiteSpace(transitionsJson))
-        {
-            return false;
-        }
+        var idxCurrent = currentStage != null ? stages.IndexOf(currentStage) : 0;
+        var idxTarget = stages.IndexOf(targetStage);
+        var isAdjacentForward = idxTarget == idxCurrent + 1;
 
-        try
+        if (CRM.Application.Workflows.WorkflowPipelineMapper.HasConfiguredTransitions(pipeline))
         {
-            using var doc = JsonDocument.Parse(transitionsJson);
-            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            var spec = CRM.Application.Workflows.WorkflowPipelineMapper.BuildSpec(pipeline, stages, out var referencedPerms);
+            var grantedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var perm in referencedPerms)
             {
-                return false;
+                if (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(perm))
+                {
+                    grantedPerms.Add(perm);
+                }
             }
 
-            var matchedWildcard = false;
-            string? wildcardPermission = null;
-            var wildcardPromptForComment = false;
-            var wildcardLocked = false;
-            List<string>? wildcardRules = null;
-
-            foreach (var elem in doc.RootElement.EnumerateArray())
+            var contactRoles = await _opportunityRepository.GetContactRolesAsync(opportunity.Id, ct);
+            var committeeRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
             {
-                var from = elem.TryGetProperty("fromStageKey", out var fProp) && fProp.ValueKind == JsonValueKind.String ? fProp.GetString() : null;
-                var to = elem.TryGetProperty("toStageKey", out var tProp) && tProp.ValueKind == JsonValueKind.String ? tProp.GetString() : null;
-                var fromKeys = new List<string>();
-                if (!string.IsNullOrWhiteSpace(from))
+                committeeRoles.Add(opportunity.PrimaryContactRole.Trim());
+            }
+            if (contactRoles is { Count: > 0 })
+            {
+                foreach (var cr in contactRoles)
                 {
-                    fromKeys.Add(from);
-                }
-                if (elem.TryGetProperty("fromStageKeys", out var fArr) && fArr.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var item in fArr.EnumerateArray())
+                    if (!string.IsNullOrWhiteSpace(cr.StakeholderRole))
                     {
-                        if (item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+                        committeeRoles.Add(cr.StakeholderRole.Trim());
+                    }
+                }
+            }
+
+            var recordFields = BuildOpportunityRecordFields(opportunity);
+
+            var evalContext = new CRM.Application.Workflows.WorkflowEvaluationContext(
+                CurrentStageKey: fromStageKey,
+                TargetStageKey: targetStage.StageKey,
+                ActorUserId: _currentUser.Id,
+                LastTransitionActorUserId: null,
+                UserPermissions: grantedPerms,
+                HasVerifiedParty: opportunity.PartyId.HasValue,
+                EstimatedAmount: opportunity.EstimatedAmount,
+                TargetCloseDate: opportunity.TargetCloseDate,
+                BuyingCommitteeRoles: committeeRoles.ToList(),
+                AllActivitiesCompleted: true,
+                HasManagerApproval: true,
+                HasActiveQuote: true,
+                IsSystemOrApiTrigger: _currentUser.IsSystemProtectedAdmin,
+                Reason: effectiveReason,
+                AuditNote: effectiveReason,
+                RecordFields: recordFields,
+                ValidateInputProvided: true);
+
+            var evalResult = _workflowEngine.EvaluateTransition(spec, evalContext);
+            if (!evalResult.IsAllowed)
+            {
+                if (string.Equals(evalResult.ErrorCode, "CRM_WORKFLOW_TRANSITION_LOCKED", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("crm.opportunities.stage.override"))
+                    {
+                        if (string.IsNullOrWhiteSpace(effectiveReason) || effectiveReason.Length < 5)
                         {
-                            fromKeys.Add(item.GetString()!);
+                            return (Error.Validation("CRM_OVERRIDE_REASON_REQUIRED", "An audited reason of at least 5 characters is required for locked workflow transitions."), default, false);
                         }
+
+                        var lockedOverrideKind = idxTarget > idxCurrent
+                            ? OpportunityStageTransitionKind.OverrideSkipForward
+                            : OpportunityStageTransitionKind.OverrideBackward;
+                        return (null, lockedOverrideKind, true);
                     }
-                }
-                if (fromKeys.Count == 0 || string.IsNullOrWhiteSpace(to))
-                {
-                    continue;
+
+                    return (Error.Forbidden("CRM_WORKFLOW_TRANSITION_LOCKED", evalResult.ErrorMessage ?? "This workflow transition is locked and requires override authorization."), default, false);
                 }
 
-                var isFromWildcard = fromKeys.Any(k =>
-                    string.Equals(k, "*", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(k, "any", StringComparison.OrdinalIgnoreCase));
-                var isToWildcard = string.Equals(to, "*", StringComparison.OrdinalIgnoreCase) ||
-                                   string.Equals(to, "any", StringComparison.OrdinalIgnoreCase);
-
-                var isFromMatch = isFromWildcard || fromKeys.Any(k => string.Equals(k, fromStageKey, StringComparison.OrdinalIgnoreCase));
-                var isToMatch = isToWildcard || string.Equals(to, toStageKey, StringComparison.OrdinalIgnoreCase);
-                if (!isFromMatch || !isToMatch)
+                var code = evalResult.ErrorCode ?? "CRM_WORKFLOW_TRANSITION_NOT_ALLOWED";
+                var msg = evalResult.ErrorMessage ?? "Workflow transition is not allowed.";
+                if (code is "CRM_STAGE_OVERRIDE_FORBIDDEN" or "CRM_TRANSITION_API_ONLY" or "CRM_SEPARATION_OF_DUTIES")
                 {
-                    continue;
+                    return (Error.Forbidden(code, msg), default, false);
                 }
 
-                string? elemPerm = null;
-                var elemPrompt = false;
-                var elemLocked = false;
-                if (elem.TryGetProperty("rules", out var rules) && rules.ValueKind == JsonValueKind.Object)
-                {
-                    if (rules.TryGetProperty("requiredPermission", out var permProp) && permProp.ValueKind == JsonValueKind.String)
-                    {
-                        elemPerm = permProp.GetString();
-                    }
-                    if (rules.TryGetProperty("promptForComment", out var commentProp) && commentProp.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                    {
-                        elemPrompt = commentProp.GetBoolean();
-                    }
-                    if (rules.TryGetProperty("allowRollback", out var rollbackProp) && rollbackProp.ValueKind == JsonValueKind.False)
-                    {
-                        elemLocked = true;
-                    }
-                }
-
-                var elemCatalogRules = new List<string>();
-                if (elem.TryGetProperty("catalogRules", out var catArr) && catArr.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var ruleItem in catArr.EnumerateArray())
-                    {
-                        if (ruleItem.TryGetProperty("ruleTypeKey", out var rtkProp) && rtkProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(rtkProp.GetString()))
-                        {
-                            elemCatalogRules.Add(rtkProp.GetString()!);
-                        }
-                    }
-                }
-
-                if (!isFromWildcard && !isToWildcard)
-                {
-                    requiredPermission = elemPerm;
-                    promptForComment = elemPrompt;
-                    isLocked = elemLocked;
-                    catalogRuleKeys = elemCatalogRules;
-                    return true;
-                }
-
-                if (!matchedWildcard)
-                {
-                    matchedWildcard = true;
-                    wildcardPermission = elemPerm;
-                    wildcardPromptForComment = elemPrompt;
-                    wildcardLocked = elemLocked;
-                    wildcardRules = elemCatalogRules;
-                }
+                return (Error.Validation(code, msg), default, false);
             }
 
-            if (matchedWildcard)
-            {
-                requiredPermission = wildcardPermission;
-                promptForComment = wildcardPromptForComment;
-                isLocked = wildcardLocked;
-                catalogRuleKeys = wildcardRules ?? (IReadOnlyList<string>)Array.Empty<string>();
-                return true;
-            }
+            var configuredKind = isAdjacentForward
+                ? OpportunityStageTransitionKind.AdjacentForward
+                : idxTarget > idxCurrent
+                    ? OpportunityStageTransitionKind.OverrideSkipForward
+                    : OpportunityStageTransitionKind.OverrideBackward;
+
+            return (null, configuredKind, !isAdjacentForward);
         }
-        catch (JsonException)
+
+        if (isAdjacentForward)
         {
-            // Ignore malformed transitions JSON
+            return (null, OpportunityStageTransitionKind.AdjacentForward, false);
         }
 
-        return false;
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.opportunities.stage.override"))
+        {
+            return (Error.Forbidden("CRM_STAGE_OVERRIDE_FORBIDDEN", "Skipping or moving stages backward requires the 'crm.opportunities.stage.override' permission."), default, false);
+        }
+
+        if (string.IsNullOrWhiteSpace(effectiveReason) || effectiveReason.Length < 5)
+        {
+            return (Error.Validation("CRM_OVERRIDE_REASON_REQUIRED", "An audited reason of at least 5 characters is required for stage overrides."), default, false);
+        }
+
+        var overrideKind = idxTarget > idxCurrent
+            ? OpportunityStageTransitionKind.OverrideSkipForward
+            : OpportunityStageTransitionKind.OverrideBackward;
+
+        return (null, overrideKind, true);
     }
 }
-

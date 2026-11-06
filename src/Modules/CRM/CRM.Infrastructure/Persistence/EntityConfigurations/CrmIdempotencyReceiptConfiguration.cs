@@ -31,8 +31,7 @@ public class CrmIdempotencyReceiptConfiguration : IEntityTypeConfiguration<CrmId
             .HasMaxLength(128);
 
         builder.Property(e => e.ResponsePayloadJson)
-            .IsRequired()
-            .HasMaxLength(8000);
+            .IsRequired();
 
         builder.Property(e => e.ExpiresAtUtc)
             .IsRequired();

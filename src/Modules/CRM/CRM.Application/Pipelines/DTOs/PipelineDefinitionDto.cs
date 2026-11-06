@@ -12,6 +12,10 @@ public record PipelineDefinitionDto(
     int Version,
     string RowVersion,
     IReadOnlyList<PipelineStageConfigDto> Stages,
-    string? TransitionsJson = null
+    string? TransitionsJson = null,
+    string EntityType = "deal",
+    bool IsDefault = true,
+    string? PropertiesJson = null
 );
+
 

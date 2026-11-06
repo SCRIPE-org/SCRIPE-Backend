@@ -83,7 +83,28 @@ public sealed partial class CloseOpportunityCommandHandler
                 request.HqOutcomeKind,
                 targetExistingTenantId,
                 request.ApprovalEvidenceRef?.Trim());
+
+            // SCRIPE-758: Snapshot and lock exchange rate metadata on CloseWon
+            var checklistDict = new Dictionary<string, object?>();
+            if (!string.IsNullOrWhiteSpace(opportunity.ExitChecklistJson))
+            {
+                try
+                {
+                    var existing = JsonSerializer.Deserialize<Dictionary<string, object?>>(opportunity.ExitChecklistJson);
+                    if (existing != null)
+                    {
+                        foreach (var kv in existing) checklistDict[kv.Key] = kv.Value;
+                    }
+                }
+                catch (JsonException) { }
+            }
+            checklistDict["lockedExchangeRateOnWin"] = true;
+            checklistDict["exchangeRateLockedAtUtc"] = closedAtUtc.ToString("O");
+            checklistDict["lockedCurrencyCode"] = opportunity.CurrencyCode;
+            checklistDict["lockedEstimatedAmount"] = opportunity.EstimatedAmount;
+            opportunity.ExitChecklistJson = JsonSerializer.Serialize(checklistDict);
         }
+
         else
         {
             if (string.IsNullOrWhiteSpace(request.LossReasonCode))

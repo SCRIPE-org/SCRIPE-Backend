@@ -92,6 +92,17 @@ public sealed partial class MoveOpportunityStageCommandHandler
             checklistDict["partyLinked"] = true;
         }
 
+        if (request.CustomFields is { Count: > 0 })
+        {
+            foreach (var kv in request.CustomFields)
+            {
+                if (!string.IsNullOrWhiteSpace(kv.Key))
+                {
+                    checklistDict[kv.Key.Trim()] = kv.Value;
+                }
+            }
+        }
+
         if (checklistDict.Count > 0)
         {
             opportunity.ExitChecklistJson = JsonSerializer.Serialize(checklistDict);
@@ -155,6 +166,12 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             {
                                 return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Solution Fit Confirmed is required before exiting stage '{traversedStage.LabelEn}'.");
                             }
+
+                            if (field.StartsWith("custom:", StringComparison.OrdinalIgnoreCase) &&
+                                !IsCustomExitFieldPopulated(opportunity.ExitChecklistJson, field))
+                            {
+                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Required custom field '{field}' must be populated before exiting stage '{traversedStage.LabelEn}'.");
+                            }
                         }
                     }
                 }
@@ -168,104 +185,110 @@ public sealed partial class MoveOpportunityStageCommandHandler
         return null;
     }
 
-    private (Error? Error, OpportunityStageTransitionKind Kind, bool UsedOverride) EvaluateStageTransitionAuthorization(
-        CrmOpportunity opportunity,
-        CrmPipeline pipeline,
-        List<CrmPipelineStage> stages,
-        CrmPipelineStage? currentStage,
-        CrmPipelineStage targetStage,
-        string fromStageKey,
-        string? effectiveReason)
+    internal static bool IsCustomExitFieldPopulated(string? checklistOrCustomJson, string customFieldKey)
     {
-        var idxCurrent = currentStage != null ? stages.IndexOf(currentStage) : 0;
-        var idxTarget = stages.IndexOf(targetStage);
-        var isAdjacentForward = idxTarget == idxCurrent + 1;
-
-        if (TryMatchConfiguredWorkflowTransition(
-            pipeline.TransitionsJson,
-            fromStageKey,
-            targetStage.StageKey,
-            out var requiredPerm,
-            out var promptComment,
-            out var isLocked,
-            out var catalogRuleKeys))
+        if (string.IsNullOrWhiteSpace(checklistOrCustomJson))
         {
-            if (isLocked && !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.opportunities.stage.override"))
-            {
-                return (Error.Forbidden("CRM_WORKFLOW_TRANSITION_LOCKED", "This workflow transition is locked and requires override authorization."), default, false);
-            }
-
-            if (!string.IsNullOrWhiteSpace(requiredPerm) &&
-                !_currentUser.IsSystemProtectedAdmin &&
-                !_currentUser.HasPermission(requiredPerm))
-            {
-                return (Error.Forbidden("CRM_STAGE_OVERRIDE_FORBIDDEN", $"Transition requires permission '{requiredPerm}'."), default, false);
-            }
-
-            foreach (var ruleKey in catalogRuleKeys)
-            {
-                if (string.Equals(ruleKey, "restrict.api_only", StringComparison.OrdinalIgnoreCase) && !_currentUser.IsSystemProtectedAdmin)
-                {
-                    return (Error.Forbidden("CRM_WORKFLOW_TRANSITION_RESTRICTED", "Transition is restricted to automated system or API triggers."), default, false);
-                }
-
-                if (string.Equals(ruleKey, "input.require_reason_and_note", StringComparison.OrdinalIgnoreCase))
-                {
-                    promptComment = true;
-                }
-
-                if (string.Equals(ruleKey, "validate.verified_party", StringComparison.OrdinalIgnoreCase) && !opportunity.PartyId.HasValue)
-                {
-                    return (Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "Workflow rule requires a verified Customer Account or Contact before transitioning."), default, false);
-                }
-
-                if (string.Equals(ruleKey, "validate.financial_forecast", StringComparison.OrdinalIgnoreCase) &&
-                    (opportunity.EstimatedAmount <= 0m || !opportunity.TargetCloseDate.HasValue))
-                {
-                    return (Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Workflow rule requires a positive Estimated Amount and Target Close Date."), default, false);
-                }
-
-                if (string.Equals(ruleKey, "validate.buying_committee_role", StringComparison.OrdinalIgnoreCase) &&
-                    string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
-                {
-                    return (Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Workflow rule requires a Buying Committee Primary Contact Role."), default, false);
-                }
-            }
-
-            if (promptComment && (string.IsNullOrWhiteSpace(effectiveReason) || effectiveReason.Length < 5))
-            {
-                return (Error.Validation("CRM_OVERRIDE_REASON_REQUIRED", "An audited reason of at least 5 characters is required for this workflow transition."), default, false);
-            }
-
-            var configuredKind = isAdjacentForward
-                ? OpportunityStageTransitionKind.AdjacentForward
-                : idxTarget > idxCurrent
-                    ? OpportunityStageTransitionKind.OverrideSkipForward
-                    : OpportunityStageTransitionKind.OverrideBackward;
-
-            return (null, configuredKind, !isAdjacentForward || isLocked);
+            return false;
         }
 
-        if (isAdjacentForward)
+        var bareKey = customFieldKey.StartsWith("custom:", StringComparison.OrdinalIgnoreCase)
+            ? customFieldKey.Substring("custom:".Length)
+            : customFieldKey;
+
+        try
         {
-            return (null, OpportunityStageTransitionKind.AdjacentForward, false);
+            using var doc = JsonDocument.Parse(checklistOrCustomJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            static bool HasPopulatedProperty(JsonElement obj, string fullKey, string shortKey)
+            {
+                foreach (var prop in obj.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, fullKey, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(prop.Name, shortKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return prop.Value.ValueKind switch
+                        {
+                            JsonValueKind.String => !string.IsNullOrWhiteSpace(prop.Value.GetString()),
+                            JsonValueKind.True => true,
+                            JsonValueKind.Number => true,
+                            _ => false
+                        };
+                    }
+                }
+                return false;
+            }
+
+            if (HasPopulatedProperty(doc.RootElement, customFieldKey, bareKey))
+            {
+                return true;
+            }
+
+            if (doc.RootElement.TryGetProperty("customFields", out var cfEl) && cfEl.ValueKind == JsonValueKind.Object)
+            {
+                return HasPopulatedProperty(cfEl, customFieldKey, bareKey);
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.opportunities.stage.override"))
+        return false;
+    }
+
+    internal static Dictionary<string, string?> BuildOpportunityRecordFields(CrmOpportunity opportunity)
+    {
+        var fields = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
-            return (Error.Forbidden("CRM_STAGE_OVERRIDE_FORBIDDEN", "Skipping or moving stages backward requires the 'crm.opportunities.stage.override' permission."), default, false);
+            ["estimatedAmount"] = opportunity.EstimatedAmount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["primaryContactRole"] = opportunity.PrimaryContactRole,
+            ["solutionFitConfirmed"] = opportunity.SolutionFitConfirmed ? "true" : "false",
+            ["partyId"] = opportunity.PartyId?.ToString(),
+            ["accountId"] = opportunity.AccountId?.ToString(),
+            ["targetCloseDate"] = opportunity.TargetCloseDate?.ToString("O")
+        };
+
+        if (!string.IsNullOrWhiteSpace(opportunity.ExitChecklistJson))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(opportunity.ExitChecklistJson);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var prop in doc.RootElement.EnumerateObject())
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.Object && string.Equals(prop.Name, "customFields", StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach (var cf in prop.Value.EnumerateObject())
+                            {
+                                var val = cf.Value.ToString();
+                                fields[cf.Name] = val;
+                                fields[$"custom:{cf.Name}"] = val;
+                            }
+                        }
+                        else
+                        {
+                            var val = prop.Value.ToString();
+                            fields[prop.Name] = val;
+                            if (!prop.Name.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+                            {
+                                fields[$"custom:{prop.Name}"] = val;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                // Ignore malformed JSON
+            }
         }
 
-        if (string.IsNullOrWhiteSpace(effectiveReason) || effectiveReason.Length < 5)
-        {
-            return (Error.Validation("CRM_OVERRIDE_REASON_REQUIRED", "An audited reason of at least 5 characters is required for stage overrides."), default, false);
-        }
-
-        var overrideKind = idxTarget > idxCurrent
-            ? OpportunityStageTransitionKind.OverrideSkipForward
-            : OpportunityStageTransitionKind.OverrideBackward;
-
-        return (null, overrideKind, true);
+        return fields;
     }
 }
-

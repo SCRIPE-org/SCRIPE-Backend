@@ -35,7 +35,109 @@ public class PipelinesController : ControllerBase
     }
 
     /// <summary>
-    /// Gets the tenant's single default commercial pipeline definition with all 5 active stages.
+    /// Gets all Deal and Lead pipelines for the ambient tenant with relational stages, transitions, and rules.
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("crm.pipelines.read")]
+    public async Task<IActionResult> GetAllPipelines(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetAllPipelinesQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Creates or clones a Deal or Lead pipeline workflow.
+    /// </summary>
+    [HttpPost]
+    [PermissionRequired("crm.pipelines.manage")]
+    public async Task<IActionResult> CreatePipeline(
+        [FromBody] CreatePipelineRequestDto request,
+        CancellationToken ct = default)
+    {
+        var command = new CreatePipelineCommand(
+            NameEn: request.NameEn,
+            NameAr: request.NameAr,
+            EntityType: request.EntityType,
+            Code: request.Code,
+            CloneFromIdOrCode: request.CloneFromIdOrCode,
+            Stages: request.Stages,
+            TransitionsJson: request.TransitionsJson,
+            PropertiesJson: request.PropertiesJson
+        );
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Updates a specific pipeline workflow by ID or logical code.
+    /// </summary>
+    [HttpPut("{id}")]
+    [PermissionRequired("crm.pipelines.manage")]
+    public async Task<IActionResult> UpdatePipelineById(
+        [FromRoute] string id,
+        [FromBody] UpdatePipelineByIdRequestDto request,
+        CancellationToken ct = default)
+    {
+        var command = new UpdatePipelineCommand(
+            PipelineIdOrCode: id,
+            NameEn: request.NameEn,
+            NameAr: request.NameAr,
+            Stages: request.Stages,
+            ExpectedRowVersion: request.ExpectedRowVersion,
+            TransitionsJson: request.TransitionsJson,
+            PropertiesJson: request.PropertiesJson,
+            EntityType: request.EntityType,
+            IsActive: request.IsActive
+        );
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Activates a pipeline as the active default workflow for its entity type ("deal" or "lead").
+    /// </summary>
+    [HttpPost("{id}/activate")]
+    [PermissionRequired("crm.pipelines.manage")]
+    public async Task<IActionResult> ActivatePipeline(
+        [FromRoute] string id,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new ActivatePipelineCommand(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Deletes a non-active pipeline workflow.
+    /// </summary>
+    [HttpDelete("{id}")]
+    [PermissionRequired("crm.pipelines.manage")]
+    public async Task<IActionResult> DeletePipeline(
+        [FromRoute] string id,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new DeletePipelineCommand(id), ct);
+        return result.IsSuccess ? Ok(new { deleted = result.Value }) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Atomically migrates all Deal or Lead records from stageKey to replacementStageKey and removes stageKey from the pipeline.
+    /// </summary>
+    [HttpPost("{id}/stages/{stageKey}/replace")]
+    [PermissionRequired("crm.pipelines.manage")]
+    public async Task<IActionResult> ReplacePipelineStage(
+        [FromRoute] string id,
+        [FromRoute] string stageKey,
+        [FromBody] ReplacePipelineStageRequestDto request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new ReplacePipelineStageCommand(id, stageKey, request.ReplacementStageKey),
+            ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Gets the tenant's single default commercial pipeline definition with all active stages.
     /// </summary>
     [HttpGet("default")]
     [PermissionRequired("crm.pipelines.read")]
@@ -47,7 +149,7 @@ public class PipelinesController : ControllerBase
 
     /// <summary>
     /// Updates the tenant's default commercial pipeline labels, stage properties, and ordering.
-    /// Enforces RowVersion concurrency, immutable 5-stage set, Reorder Party Protection, and durable idempotency.
+    /// Enforces RowVersion concurrency, Reorder Party Protection, and durable idempotency.
     /// </summary>
     [HttpPut("default")]
     [PermissionRequired("crm.pipelines.manage")]
@@ -68,3 +170,4 @@ public class PipelinesController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 }
+

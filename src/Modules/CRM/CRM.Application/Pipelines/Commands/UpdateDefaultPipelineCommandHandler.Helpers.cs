@@ -60,13 +60,18 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
             Version: pipeline.Version,
             RowVersion: pipelineRowVersion,
             Stages: stageDtos,
-            TransitionsJson: pipeline.TransitionsJson
+            TransitionsJson: pipeline.TransitionsJson,
+            EntityType: pipeline.EntityType,
+            IsDefault: pipeline.IsDefault,
+            PropertiesJson: pipeline.PropertiesJson
         );
     }
 
-    private static void SynchronizeRelationalTransitions(CrmPipeline pipeline, Guid tenantId, string transitionsJson)
+
+    internal static void SynchronizeRelationalTransitions(CrmPipeline pipeline, Guid tenantId, string transitionsJson)
     {
         pipeline.Transitions.Clear();
+
         if (string.IsNullOrWhiteSpace(transitionsJson))
         {
             return;

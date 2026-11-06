@@ -17,6 +17,11 @@ public static class PermittedExitFieldKeys
     public const string TriggerDealConversion = "triggerDealConversion";
     public const string AutoCreateTask = "autoCreateTask";
 
+    public const string LeadPhoneOrEmail = "leadPhoneOrEmail";
+    public const string LeadSource = "leadSource";
+    public const string LeadBantNotes = "leadBantNotes";
+    public const string LeadAccountOrContact = "leadAccountOrContact";
+
     public static readonly HashSet<string> All = new(StringComparer.OrdinalIgnoreCase)
     {
         EstimatedAmount,
@@ -28,7 +33,11 @@ public static class PermittedExitFieldKeys
         QualificationNotes,
         DisqualificationReasonCode,
         TriggerDealConversion,
-        AutoCreateTask
+        AutoCreateTask,
+        LeadPhoneOrEmail,
+        LeadSource,
+        LeadBantNotes,
+        LeadAccountOrContact
     };
 
     private static readonly string[] PermittedPrefixes =
@@ -40,6 +49,8 @@ public static class PermittedExitFieldKeys
         "input:",
         "validate:"
     };
+
+    public static bool IsValid(string? key) => IsPermitted(key);
 
     public static bool IsPermitted(string? key)
     {
@@ -58,7 +69,7 @@ public static class PermittedExitFieldKeys
             if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
                 var suffix = key.Substring(prefix.Length);
-                return suffix.Length is >= 2 and <= 64
+                return suffix.Length is >= 1 and <= 64
                        && suffix.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.');
             }
         }

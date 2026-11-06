@@ -108,4 +108,40 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
             .Take(100)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<CrmDealContactRole>> GetContactRolesAsync(Guid opportunityId, CancellationToken ct = default)
+    {
+        return await _context.DealContactRoles
+            .AsNoTracking()
+            .Where(new NotDeletedSpec<CrmDealContactRole>())
+            .Where(x => x.OpportunityId == opportunityId)
+            .OrderByDescending(x => x.IsPrimary)
+            .ThenBy(x => x.CreatedAt)
+            .Take(50)
+            .ToListAsync(ct);
+    }
+
+    public Task<CrmDealContactRole> AddContactRoleAsync(CrmDealContactRole role, CancellationToken ct = default)
+    {
+        _context.DealContactRoles.Add(role);
+        return Task.FromResult(role);
+    }
+
+    public async Task<bool> RemoveContactRoleAsync(Guid opportunityId, Guid roleId, CancellationToken ct = default)
+    {
+        var existing = await _context.DealContactRoles
+            .Where(new NotDeletedSpec<CrmDealContactRole>())
+            .FirstOrDefaultAsync(x => x.OpportunityId == opportunityId && x.Id == roleId, ct);
+
+        if (existing is null)
+        {
+            return false;
+        }
+
+        existing.IsDeleted = true;
+        existing.DeletedAt = DateTime.UtcNow;
+        return true;
+    }
 }
+
+

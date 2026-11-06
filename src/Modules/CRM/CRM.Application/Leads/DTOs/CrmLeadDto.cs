@@ -49,8 +49,14 @@ public sealed record CrmLeadDto(
     string? OrganizationPartyId = null,
     string? PersonPartyId = null,
     string? AccountId = null,
-    QualificationDecision? QualificationDecision = null
+    QualificationDecision? QualificationDecision = null,
+    string? StageKey = null,
+    string? StageLabelEnSnapshot = null,
+    string? StageLabelArSnapshot = null,
+    DateTime? EnteredStageAtUtc = null,
+    bool TriggerDealConversion = false
 );
+
 
 /// <summary>
 /// Request payload for creating a new CRM Lead.
@@ -150,3 +156,17 @@ public sealed record ConvertLeadRequestDto(
     string? DirectCreateRationale = null,
     string ExpectedRowVersion = ""
 );
+
+/// <summary>
+/// Request payload for moving a CRM Lead across dynamic workflow stages (`SCRIPE-752`).
+/// </summary>
+public sealed record MoveLeadStageRequestDto(
+    string TargetStageKey,
+    string? Reason = null,
+    string? AuditNote = null,
+    string? QualificationNotes = null,
+    string? DisqualificationReasonCode = null,
+    string ExpectedRowVersion = "",
+    IReadOnlyDictionary<string, string>? CustomFields = null
+);
+

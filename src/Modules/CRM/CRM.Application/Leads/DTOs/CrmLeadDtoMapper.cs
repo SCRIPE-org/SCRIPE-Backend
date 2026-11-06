@@ -104,7 +104,22 @@ public static class CrmLeadDtoMapper
             OrganizationPartyId: encryptedOrganizationPartyId,
             PersonPartyId: encryptedPersonPartyId,
             AccountId: encryptedAccountId,
-            QualificationDecision: lead.QualificationDecision
+            QualificationDecision: lead.QualificationDecision,
+            StageKey: !string.IsNullOrWhiteSpace(lead.StageKey) ? lead.StageKey : MapDefaultLeadStageKey(lead.Status),
+            StageLabelEnSnapshot: !string.IsNullOrWhiteSpace(lead.StageLabelEnSnapshot) ? lead.StageLabelEnSnapshot : lead.Status.ToString(),
+            StageLabelArSnapshot: lead.StageLabelArSnapshot,
+            EnteredStageAtUtc: lead.EnteredStageAtUtc ?? lead.CreatedAt
         );
     }
+
+    private static string MapDefaultLeadStageKey(CRM.Domain.Enums.LeadStatus status) => status switch
+    {
+        CRM.Domain.Enums.LeadStatus.New => "lead.new",
+        CRM.Domain.Enums.LeadStatus.Working => "lead.working",
+        CRM.Domain.Enums.LeadStatus.Qualified => "lead.qualified",
+        CRM.Domain.Enums.LeadStatus.Converted => "lead.converted",
+        CRM.Domain.Enums.LeadStatus.Disqualified => "lead.disqualified",
+        _ => "lead.new"
+    };
 }
+

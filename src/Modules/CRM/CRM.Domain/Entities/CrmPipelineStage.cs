@@ -115,7 +115,16 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>
     /// Evaluates server-authoritative rule: Verified Party is required
-    /// when entering Proposal stage (or configured party-gated stage) or any stage ordered at or after it.
+    /// when entering Proposal stage (or configured party-gated stage) or any stage ordered at or after it,
+    /// except for lost/disqualified stages.
     /// </summary>
-    public bool RequiresVerifiedParty(int proposalStageSortOrder) => SortOrder >= proposalStageSortOrder;
+    public bool RequiresVerifiedParty(int proposalStageSortOrder)
+    {
+        if (string.Equals(StatusCategory, "lost", StringComparison.OrdinalIgnoreCase) ||
+            ProbabilityPercent == 0)
+        {
+            return false;
+        }
+        return SortOrder >= proposalStageSortOrder;
+    }
 }
