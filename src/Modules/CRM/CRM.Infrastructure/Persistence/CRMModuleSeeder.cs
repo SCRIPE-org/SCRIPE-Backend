@@ -71,11 +71,11 @@ public partial class CRMModuleSeeder : IModuleSeeder
     {
         await EnsureSettingsTablesAsync(context, logger, ct);
         var targetTenantId = tenantId ?? DevSeedConstants.AhlyTenantId;
-        var exists = await context.TenantSettings
+        var existing = await context.TenantSettings
             .IgnoreQueryFilters()
-            .AnyAsync(s => s.TenantId == targetTenantId && !s.IsDeleted, ct);
+            .FirstOrDefaultAsync(s => s.TenantId == targetTenantId && !s.IsDeleted, ct);
 
-        if (!exists)
+        if (existing == null)
         {
             logger?.LogInformation("Seeding default CRM tenant settings for tenant {TenantId}...", targetTenantId);
             await context.TenantSettings.AddAsync(new CrmTenantSettings
@@ -91,8 +91,14 @@ public partial class CRMModuleSeeder : IModuleSeeder
                 RequireCloseNotesOnWin = true,
                 DefaultLeadSource = "Inbound",
                 SlaLeadResponseHours = 4,
-                StalledDealThresholdDays = 14
+                StalledDealThresholdDays = 14,
+                CustomFieldsConfigJson = Repositories.CrmSettingsRepository.BuildDefaultGovernanceConfigJson()
             }, ct);
+            await context.SaveChangesAsync(ct);
+        }
+        else if (string.IsNullOrWhiteSpace(existing.CustomFieldsConfigJson))
+        {
+            existing.CustomFieldsConfigJson = Repositories.CrmSettingsRepository.BuildDefaultGovernanceConfigJson();
             await context.SaveChangesAsync(ct);
         }
     }
@@ -109,12 +115,17 @@ public partial class CRMModuleSeeder : IModuleSeeder
         await EnsureSettingsTablesAsync(context, logger, ct);
         var targetTenantId = tenantId ?? DevSeedConstants.AhlyTenantId;
 
-        var existingPipeline = await context.Pipelines
+        var existingPipelines = await context.Pipelines
             .IgnoreQueryFilters()
             .Include(p => p.Stages)
-            .FirstOrDefaultAsync(p => p.TenantId == targetTenantId && p.Key == "default", ct);
+            .Where(p => p.TenantId == targetTenantId && !p.IsDeleted)
+            .ToListAsync(ct);
 
-        if (existingPipeline == null)
+        var existingKeySet = existingPipelines.Select(p => p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var addedAny = false;
+
+        var existingDefault = existingPipelines.FirstOrDefault(p => string.Equals(p.Key, "default", StringComparison.OrdinalIgnoreCase));
+        if (existingDefault == null)
         {
             logger?.LogInformation("Seeding default commercial pipeline with 5 canonical stages for tenant {TenantId}...", targetTenantId);
             var pipeline = new CrmPipeline
@@ -122,20 +133,43 @@ public partial class CRMModuleSeeder : IModuleSeeder
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 Key = "default",
+                EntityType = "deal",
+                IsDefault = true,
                 NameEn = "Standard Commercial Pipeline",
-                NameAr = "مسار الصفقات القياسي"
+                NameAr = "مسار الصفقات القياسي",
+                TransitionsJson = Repositories.CrmPipelineRepository.BuildDefaultDealPipelineTransitionsJson()
             };
 
             pipeline.Stages = new List<CrmPipelineStage>
             {
-                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.discovery", SortOrder = 1, LabelEn = "Discovery", LabelAr = "الاستكشاف", ProbabilityPercent = null },
-                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.qualification", SortOrder = 2, LabelEn = "Qualification", LabelAr = "التأهيل", ProbabilityPercent = null },
-                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.solution_fit", SortOrder = 3, LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", ProbabilityPercent = null },
-                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.proposal", SortOrder = 4, LabelEn = "Proposal", LabelAr = "تقديم العرض", ProbabilityPercent = null },
-                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.negotiation", SortOrder = 5, LabelEn = "Negotiation", LabelAr = "التفاوض", ProbabilityPercent = null }
+                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.discovery", SortOrder = 1, LabelEn = "Discovery", LabelAr = "الاستكشاف", ProbabilityPercent = 10, StatusCategory = "todo", SlaTargetDays = 7 },
+                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.qualification", SortOrder = 2, LabelEn = "Qualification", LabelAr = "التأهيل", ProbabilityPercent = 25, StatusCategory = "in_progress", SlaTargetDays = 10 },
+                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.solution_fit", SortOrder = 3, LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", ProbabilityPercent = 50, StatusCategory = "in_progress", SlaTargetDays = 14, RequiredExitFieldsJson = "[\"solutionFitConfirmed\"]" },
+                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.proposal", SortOrder = 4, LabelEn = "Proposal", LabelAr = "تقديم العرض", ProbabilityPercent = 75, StatusCategory = "in_progress", SlaTargetDays = 14, RequiredExitFieldsJson = "[\"partyId\",\"estimatedAmount\"]" },
+                new() { Id = Guid.NewGuid(), TenantId = targetTenantId, PipelineId = pipeline.Id, StageKey = "default.negotiation", SortOrder = 5, LabelEn = "Negotiation", LabelAr = "التفاوض", ProbabilityPercent = 90, StatusCategory = "in_progress", SlaTargetDays = 21, RequiredExitFieldsJson = "[\"partyId\",\"targetCloseDate\"]" }
             };
 
             await context.Pipelines.AddAsync(pipeline, ct);
+            existingKeySet.Add("default");
+            addedAny = true;
+        }
+        else if (Repositories.CrmPipelineRepository.EnsureCanonicalDefaultStageMetadata(existingDefault))
+        {
+            addedAny = true;
+        }
+
+        foreach (var seed in Repositories.CrmPipelineRepository.BuildSeedWorkflowCatalog(targetTenantId))
+        {
+            if (!existingKeySet.Contains(seed.Key))
+            {
+                await context.Pipelines.AddAsync(seed, ct);
+                existingKeySet.Add(seed.Key);
+                addedAny = true;
+            }
+        }
+
+        if (addedAny)
+        {
             await context.SaveChangesAsync(ct);
         }
     }

@@ -293,4 +293,317 @@ public sealed class CrmUniversalWorkflowEngineTests
         persistedTransition.Rules.Should().HaveCount(1);
         persistedTransition.Rules.First().RuleTypeKey.Should().Be("validate.buying_committee_role");
     }
+
+    [Fact]
+    public void PermittedExitFieldKeys_ShouldAllowCustomFieldKeysAndLeadExitKeys()
+    {
+        CRM.Application.Pipelines.Common.PermittedExitFieldKeys.IsValid("custom:sponsorshipTier").Should().BeTrue();
+        CRM.Application.Pipelines.Common.PermittedExitFieldKeys.IsValid("leadPhoneOrEmail").Should().BeTrue();
+        CRM.Application.Pipelines.Common.PermittedExitFieldKeys.IsValid("leadBantNotes").Should().BeTrue();
+        CRM.Application.Pipelines.Common.PermittedExitFieldKeys.IsValid("custom:").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WhenTransitionDeletedFromConfiguredGraph_ShouldBlockAdjacentMoveWithNotAllowed()
+    {
+        var tenantId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var pipeline = new CrmPipeline
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Key = "default",
+            NameEn = "Default Pipeline",
+            TransitionsJson = "[{\"id\":\"t-2-3\",\"fromStageKey\":\"default.qualification\",\"toStageKey\":\"default.proposal\"}]",
+            Stages = new List<CrmPipelineStage>
+            {
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, StageKey = "default.discovery", SortOrder = 1, LabelEn = "Discovery", RequiredExitFieldsJson = "[\"custom:sponsorTier\"]" },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, StageKey = "default.qualification", SortOrder = 2, LabelEn = "Qualification" },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, StageKey = "default.proposal", SortOrder = 3, LabelEn = "Proposal" }
+            }
+        };
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = tenantId,
+            Title = "Strict Graph Deal",
+            PipelineId = pipeline.Id,
+            StageId = pipeline.Stages.First().Id,
+            StageKey = "default.discovery",
+            StageLabelEnSnapshot = "Discovery",
+            Status = OpportunityStatus.Open,
+            ExitChecklistJson = "{\"customFields\":{\"sponsorTier\":\"Gold\"}}",
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        var oppRepo = Substitute.For<ICrmOpportunityRepository>();
+        var pipeRepo = Substitute.For<ICrmPipelineRepository>();
+        var uow = Substitute.For<ICRMUnitOfWork>();
+        var idemp = Substitute.For<ICrmIdempotencyStore>();
+        var user = Substitute.For<ICurrentUser>();
+        var vis = Substitute.For<CRM.Application.Authorization.ICrmRecordVisibilityPolicy>();
+        var idEnc = Substitute.For<IIdEncryptionService>();
+        var rest = Substitute.For<IRestrictedFieldsResolver>();
+
+        user.EffectiveTenantId.Returns(tenantId);
+        user.Id.Returns(Guid.NewGuid());
+        user.HasPermission("crm.opportunities.stage").Returns(true);
+        user.HasPermission("crm.opportunities.stage.override").Returns(true);
+        idEnc.TryDecrypt(Arg.Any<string>()).Returns(oppId);
+        idEnc.Encrypt(Arg.Any<Guid>()).Returns("enc_id");
+        oppRepo.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
+        pipeRepo.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
+        vis.CanViewRecordAsync(Arg.Any<CrmOpportunity>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<CrmGrantEntityType>(), Arg.Any<CancellationToken>()).Returns(true);
+        rest.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new HashSet<string>());
+
+        var handler = new MoveOpportunityStageCommandHandler(oppRepo, pipeRepo, uow, idemp, user, vis, idEnc, rest, workflowEngine: _engine);
+
+        var blockedResult = await handler.Handle(new MoveOpportunityStageCommand(
+            OpportunityId: "enc_id",
+            TargetStageKey: "default.qualification",
+            IdempotencyKey: Guid.NewGuid().ToString()), CancellationToken.None);
+
+        blockedResult.IsSuccess.Should().BeFalse();
+        blockedResult.Error.Code.Should().Be("CRM_WORKFLOW_TRANSITION_NOT_ALLOWED");
+    }
+
+    [Fact]
+    public async Task MoveLeadStage_WithCustomStageAndDealConversionTrigger_ShouldUpdateStageAndSignalConversion()
+    {
+        var tenantId = Guid.NewGuid();
+        var leadId = Guid.NewGuid();
+        var pipeline = new CrmPipeline
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Key = "lead-inbound",
+            EntityType = "lead",
+            NameEn = "Inbound Lead Qualification",
+            IsActive = true,
+            TransitionsJson = "[{\"id\":\"t-lead-1\",\"fromStageKey\":\"lead.new\",\"toStageKey\":\"lead.qualified\",\"triggerDealConversion\":true}]",
+            Stages = new List<CrmPipelineStage>
+            {
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, StageKey = "lead.new", SortOrder = 1, LabelEn = "New Inquiry", StatusCategory = "todo" },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, StageKey = "lead.qualified", SortOrder = 2, LabelEn = "Qualified Sponsor", StatusCategory = "done", TriggerDealConversion = true }
+            }
+        };
+
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = tenantId,
+            Title = "New Stadium Naming Lead",
+            Status = LeadStatus.New,
+            StageKey = "lead.new",
+            Email = "sponsor@example.com"
+        };
+
+        var leadRepo = Substitute.For<ICrmLeadRepository>();
+        var pipeRepo = Substitute.For<ICrmPipelineRepository>();
+        var uow = Substitute.For<ICRMUnitOfWork>();
+        var user = Substitute.For<ICurrentUser>();
+        var idEnc = Substitute.For<IIdEncryptionService>();
+        var rest = Substitute.For<IRestrictedFieldsResolver>();
+
+        user.EffectiveTenantId.Returns(tenantId);
+        user.Id.Returns(Guid.NewGuid());
+        user.HasPermission("crm.leads.update").Returns(true);
+        idEnc.TryDecrypt(Arg.Any<string>()).Returns(leadId);
+        idEnc.Encrypt(Arg.Any<Guid>()).Returns("enc_lead");
+        leadRepo.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        leadRepo.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        pipeRepo.GetActivePipelineAsync("lead", Arg.Any<CancellationToken>()).Returns(pipeline);
+        rest.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new HashSet<string>());
+
+        var handler = new CRM.Application.Leads.Commands.MoveLeadStageCommandHandler(
+            leadRepo, pipeRepo, uow, user, idEnc, rest, _engine);
+
+        var result = await handler.Handle(new CRM.Application.Leads.Commands.MoveLeadStageCommand(
+            LeadId: "enc_lead",
+            TargetStageKey: "lead.qualified",
+            IdempotencyKey: Guid.NewGuid().ToString()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.StageKey.Should().Be("lead.qualified");
+        result.Value.TriggerDealConversion.Should().BeTrue();
+        lead.Status.Should().Be(LeadStatus.Converted);
+    }
+
+    [Fact]
+    public async Task MoveOpportunityStage_WithRelationalBuyingCommitteeRoleAndPromptedCustomField_ShouldValidateBoth()
+    {
+        var tenantId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var pipelineId = Guid.NewGuid();
+        var transitionId = Guid.NewGuid();
+
+        var pipeline = new CrmPipeline
+        {
+            Id = pipelineId,
+            TenantId = tenantId,
+            Key = "default",
+            NameEn = "Enterprise Pipeline",
+            Stages = new List<CrmPipelineStage>
+            {
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, StageKey = "default.discovery", SortOrder = 1, LabelEn = "Discovery" },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, StageKey = "default.qualification", SortOrder = 2, LabelEn = "Qualification" }
+            },
+            Transitions = new List<CrmPipelineTransition>
+            {
+                new()
+                {
+                    Id = transitionId,
+                    TenantId = tenantId,
+                    PipelineId = pipelineId,
+                    NameEn = "Advance to Qualification",
+                    FromStageKeysJson = "[\"default.discovery\"]",
+                    ToStageKey = "default.qualification",
+                    Rules = new List<CrmPipelineRule>
+                    {
+                        new()
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            TransitionId = transitionId,
+                            Category = "ValidateDetails",
+                            RuleTypeKey = "validate.buying_committee_role",
+                            TitleEn = "Require Decision Maker",
+                            ConfigurationJson = "{\"role\":\"DecisionMaker\"}",
+                            SortOrder = 1
+                        },
+                        new()
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            TransitionId = transitionId,
+                            Category = "RequestInput",
+                            RuleTypeKey = "input.prompt_fields",
+                            TitleEn = "Prompt Sponsor Tier",
+                            ConfigurationJson = "{\"fields\":\"custom:sponsorTier\"}",
+                            SortOrder = 2
+                        }
+                    }
+                }
+            }
+        };
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = tenantId,
+            Title = "Relational Committee & Prompt Test",
+            PipelineId = pipelineId,
+            StageId = pipeline.Stages.First().Id,
+            StageKey = "default.discovery",
+            StageLabelEnSnapshot = "Discovery",
+            Status = OpportunityStatus.Open,
+            PrimaryContactRole = null, // Not on scalar property; comes from relational CrmDealContactRole!
+            RowVersion = Guid.NewGuid().ToByteArray()
+        };
+
+        var oppRepo = Substitute.For<ICrmOpportunityRepository>();
+        var pipeRepo = Substitute.For<ICrmPipelineRepository>();
+        var uow = Substitute.For<ICRMUnitOfWork>();
+        var idemp = Substitute.For<ICrmIdempotencyStore>();
+        var user = Substitute.For<ICurrentUser>();
+        var vis = Substitute.For<CRM.Application.Authorization.ICrmRecordVisibilityPolicy>();
+        var idEnc = Substitute.For<IIdEncryptionService>();
+        var rest = Substitute.For<IRestrictedFieldsResolver>();
+
+        user.EffectiveTenantId.Returns(tenantId);
+        user.Id.Returns(Guid.NewGuid());
+        user.HasPermission("crm.opportunities.stage").Returns(true);
+        idEnc.TryDecrypt(Arg.Any<string>()).Returns(oppId);
+        idEnc.Encrypt(Arg.Any<Guid>()).Returns("enc_id");
+        oppRepo.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
+        oppRepo.GetContactRolesAsync(oppId, Arg.Any<CancellationToken>()).Returns(new List<CrmDealContactRole>
+        {
+            new() { Id = Guid.NewGuid(), TenantId = tenantId, OpportunityId = oppId, StakeholderRole = "DecisionMaker" }
+        });
+        pipeRepo.GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>()).Returns(pipeline);
+        vis.CanViewRecordAsync(Arg.Any<CrmOpportunity>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<CrmGrantEntityType>(), Arg.Any<CancellationToken>()).Returns(true);
+        rest.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new HashSet<string>());
+
+        var handler = new MoveOpportunityStageCommandHandler(oppRepo, pipeRepo, uow, idemp, user, vis, idEnc, rest, workflowEngine: _engine);
+
+        // 1. Without prompted custom:sponsorTier -> fails with CRM_STAGE_EXIT_FIELD_REQUIRED
+        var missingPrompt = await handler.Handle(new MoveOpportunityStageCommand(
+            OpportunityId: "enc_id",
+            TargetStageKey: "default.qualification",
+            IdempotencyKey: Guid.NewGuid().ToString()), CancellationToken.None);
+
+        missingPrompt.IsSuccess.Should().BeFalse();
+        missingPrompt.Error.Code.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
+
+        // 2. With prompted custom:sponsorTier provided in CustomFields -> succeeds using relational DecisionMaker contact role!
+        var success = await handler.Handle(new MoveOpportunityStageCommand(
+            OpportunityId: "enc_id",
+            TargetStageKey: "default.qualification",
+            CustomFields: new Dictionary<string, string> { ["custom:sponsorTier"] = "Platinum" },
+            IdempotencyKey: Guid.NewGuid().ToString()), CancellationToken.None);
+
+        success.IsSuccess.Should().BeTrue();
+        success.Value.StageKey.Should().Be("default.qualification");
+    }
+
+    [Fact]
+    public void EvaluateTransition_ApprovalMatrixAndAbacRecordPrincipals_ShouldEnforceTierQuorumAndPrincipals()
+    {
+        var ownerId = Guid.NewGuid();
+        var wf = CreateSampleDealWorkflow(
+            new WorkflowRuleSpec("Restrict", "restrict.approval_matrix", new Dictionary<string, string>
+            {
+                ["tier1MinAmount"] = "100000",
+                ["tier1Roles"] = "role:sales_manager",
+                ["tier2MinAmount"] = "500000",
+                ["tier2Roles"] = "role:commercial_director,role:finance_controller",
+                ["quorum"] = "all"
+            }),
+            new WorkflowRuleSpec("Restrict", "restrict.roles_permissions", new Dictionary<string, string>
+            {
+                ["principals"] = "principal:record.owner,role:commercial_director",
+                ["quorum"] = "any"
+            }),
+            new WorkflowRuleSpec("Restrict", "restrict.field_value", new Dictionary<string, string>
+            {
+                ["fieldKey"] = "sponsorRegion",
+                ["operator"] = "in",
+                ["value"] = "MENA,GCC,EU"
+            }));
+
+        // 1. Deal below Tier 1 threshold (50,000) -> no approval matrix required, allowed when actor is Record Owner
+        var belowTier1 = _engine.EvaluateTransition(wf, new WorkflowEvaluationContext(
+            CurrentStageKey: "default.qualification",
+            TargetStageKey: "default.proposal",
+            ActorUserId: ownerId,
+            RecordOwnerUserId: ownerId,
+            EstimatedAmount: 50000m,
+            RecordFields: new Dictionary<string, string?> { ["sponsorRegion"] = "GCC" }));
+        belowTier1.IsAllowed.Should().BeTrue();
+
+        // 2. Deal in Tier 2 (650,000) with only 1 of 2 required quorum roles -> blocked with CRM_APPROVAL_MATRIX_REQUIRED
+        var partialQuorum = _engine.EvaluateTransition(wf, new WorkflowEvaluationContext(
+            CurrentStageKey: "default.qualification",
+            TargetStageKey: "default.proposal",
+            ActorUserId: ownerId,
+            RecordOwnerUserId: ownerId,
+            EstimatedAmount: 650000m,
+            ApprovedByRoles: new[] { "role:commercial_director" },
+            RecordFields: new Dictionary<string, string?> { ["sponsorRegion"] = "MENA" }));
+        partialQuorum.IsAllowed.Should().BeFalse();
+        partialQuorum.ErrorCode.Should().Be("CRM_APPROVAL_MATRIX_REQUIRED");
+
+        // 3. Deal in Tier 2 (650,000) with full unanimous quorum -> allowed
+        var fullQuorum = _engine.EvaluateTransition(wf, new WorkflowEvaluationContext(
+            CurrentStageKey: "default.qualification",
+            TargetStageKey: "default.proposal",
+            ActorUserId: ownerId,
+            RecordOwnerUserId: ownerId,
+            EstimatedAmount: 650000m,
+            ApprovedByRoles: new[] { "role:commercial_director", "role:finance_controller" },
+            RecordFields: new Dictionary<string, string?> { ["sponsorRegion"] = "MENA" }));
+        fullQuorum.IsAllowed.Should().BeTrue();
+    }
 }
+

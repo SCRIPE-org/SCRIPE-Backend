@@ -78,7 +78,7 @@ public sealed partial class CRMPermissionProvider
             RequiredModule: "CRM",
             DefaultRoles: AdminOnlyRole),
 
-        // === 24: crm.settings (HTTP Route/Action) ===
+        // === 24..25: crm.settings & crm.roles (HTTP Route/Action) ===
         new(
             Resource: "crm.settings",
             Action: "manage",
@@ -87,6 +87,28 @@ public sealed partial class CRMPermissionProvider
             DescriptionEn: "Configure lead scoring, SLAs, and tenant CRM parameters",
             DescriptionAr: "تهيئة معايير وقواعد نظام إدارة علاقات العملاء",
             Category: "CRM Configuration",
+            RequiredModule: "CRM",
+            DefaultRoles: ManagerAndAdminRoles),
+
+        new(
+            Resource: "crm.workflow_roles",
+            Action: "manage",
+            NameEn: "Manage CRM Pipeline & Workflow Roles",
+            NameAr: "إدارة أدوار خطوط البيع ومسارات العمل",
+            DescriptionEn: "Create and configure decoupled CRM pipeline approval queues, members, thresholds, and delegation roles",
+            DescriptionAr: "إنشاء وتهيئة أدوار الاعتماد والمراجعة في خطوط البيع وأعضائها وحدود الصلاحية المالية والتفويض البديل",
+            Category: "CRM Configuration",
+            RequiredModule: "CRM",
+            DefaultRoles: ManagerAndAdminRoles),
+
+        new(
+            Resource: "crm.roles",
+            Action: "manage_scoped",
+            NameEn: "Manage Scoped CRM Roles",
+            NameAr: "إدارة أدوار المبيعات المخصصة",
+            DescriptionEn: "Create and configure tenant-scoped CRM roles with crm.* permissions and workflow approval bindings",
+            DescriptionAr: "إنشاء وتهيئة أدوار المبيعات المخصصة بصلاحيات crm.* وربطها باعتمادات مسارات العمل",
+            Category: "CRM Administration",
             RequiredModule: "CRM",
             DefaultRoles: ManagerAndAdminRoles),
 

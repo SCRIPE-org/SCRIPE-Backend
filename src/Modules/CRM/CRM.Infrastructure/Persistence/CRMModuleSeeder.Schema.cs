@@ -78,18 +78,24 @@ public partial class CRMModuleSeeder
 
             ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
             ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS transitions_json text;
+            ALTER TABLE IF EXISTS crm.crm_pipelines ALTER COLUMN transitions_json TYPE text;
             ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS entity_type character varying(32) NOT NULL DEFAULT 'deal';
             ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS is_default boolean NOT NULL DEFAULT true;
-            ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS properties_json character varying(4000);
+            ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS properties_json text;
+            ALTER TABLE IF EXISTS crm.crm_pipelines ALTER COLUMN properties_json TYPE text;
 
             ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS row_version bytea;
             ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS status_category character varying(32) NOT NULL DEFAULT 'in_progress';
             ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS sla_target_days integer;
             ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS canvas_x integer;
             ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS canvas_y integer;
-            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS properties_json character varying(4000);
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS properties_json text;
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ALTER COLUMN properties_json TYPE text;
             ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS migrated_to_stage_id uuid;
             ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS trigger_deal_conversion boolean NOT NULL DEFAULT false;
+
+            ALTER TABLE IF EXISTS crm.crm_idempotency_receipts ALTER COLUMN response_payload_json TYPE text;
+            ALTER TABLE IF EXISTS crm.outbox_messages ALTER COLUMN content TYPE text;
 
             ALTER TABLE IF EXISTS crm.crm_leads ADD COLUMN IF NOT EXISTS pipeline_id uuid;
             ALTER TABLE IF EXISTS crm.crm_leads ADD COLUMN IF NOT EXISTS stage_id uuid;
@@ -163,8 +169,8 @@ public partial class CRMModuleSeeder
                 id uuid NOT NULL,
                 tenant_id uuid NOT NULL,
                 opportunity_id uuid NOT NULL,
-                contact_party_ref_id uuid NOT NULL,
-                role_code character varying(64) NOT NULL DEFAULT 'DecisionMaker',
+                contact_party_id uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+                stakeholder_role character varying(64) NOT NULL DEFAULT 'DecisionMaker',
                 is_primary boolean NOT NULL DEFAULT false,
                 created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 created_by uuid,
@@ -177,6 +183,9 @@ public partial class CRMModuleSeeder
                 notes character varying(500),
                 CONSTRAINT pk_crm_deal_contact_roles PRIMARY KEY (id)
             );
+            ALTER TABLE IF EXISTS crm.crm_deal_contact_roles ADD COLUMN IF NOT EXISTS contact_party_id uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000';
+            ALTER TABLE IF EXISTS crm.crm_deal_contact_roles ADD COLUMN IF NOT EXISTS stakeholder_role character varying(64) NOT NULL DEFAULT 'DecisionMaker';
+
 
             CREATE TABLE IF NOT EXISTS crm.crm_tenant_settings (
                 id uuid NOT NULL,

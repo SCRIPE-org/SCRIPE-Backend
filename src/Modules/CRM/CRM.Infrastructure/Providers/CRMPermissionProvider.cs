@@ -7,7 +7,7 @@ namespace CRM.Infrastructure.Providers;
 ///
 /// Owns all RBAC and polymorphic bridge permissions for CRM entities and supplies them
 /// to the global PermissionSeeder via the IModulePermissionProvider DI pattern.
-/// Exactly 32 definitions: 27 HTTP route/action + 5 polymorphic bridge; zero read_all.
+/// Exactly 34 definitions: 29 HTTP route/action + 5 polymorphic bridge; zero read_all.
 /// </summary>
 public sealed partial class CRMPermissionProvider : IModulePermissionProvider
 {
@@ -22,9 +22,9 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
     private static readonly string[] PlatformCommercialOpsRole = ["PLATFORM_COMMERCIAL_OPS"];
 
     /// <summary>
-    /// Returns the complete immutable list of 33 PBAC permission definitions for the CRM module.
+    /// Returns the complete immutable list of 34 PBAC permission definitions for the CRM module.
     /// </summary>
-    /// <returns>Collection of 33 permission definitions.</returns>
+    /// <returns>Collection of 34 permission definitions.</returns>
     public IReadOnlyList<PermissionDefinition> GetPermissions() =>
         GetCoreEntityPermissions()
             .Concat(GetExtendedAndBridgePermissions())

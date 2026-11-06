@@ -64,6 +64,18 @@ public sealed class StopImpersonationCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
         }
 
+        // The route requires an authenticated admin, but the supplied refresh token is a
+        // separate bearer credential. Bind it to that admin before using its impersonator
+        // reference to mint credentials for a more privileged account.
+        if (
+            !_currentUser.IsAdmin
+            || !currentToken.AdminId.HasValue
+            || currentToken.AdminId != _currentUser.Id
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
+        }
+
         if (!currentToken.ImpersonatorAdminId.HasValue)
         {
             return Error.Validation(
