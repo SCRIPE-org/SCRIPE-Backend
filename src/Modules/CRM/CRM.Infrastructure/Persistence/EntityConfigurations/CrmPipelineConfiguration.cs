@@ -32,6 +32,17 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
         builder.Property(e => e.NameAr)
             .HasMaxLength(120);
 
+        builder.Property(e => e.EntityType)
+            .IsRequired()
+            .HasMaxLength(32)
+            .HasDefaultValue("deal");
+
+        builder.Property(e => e.IsDefault)
+            .HasDefaultValue(true);
+
+        builder.Property(e => e.PropertiesJson)
+            .HasMaxLength(4000);
+
         builder.Property(e => e.TransitionsJson)
             .HasColumnName("transitions_json");
 
@@ -39,9 +50,15 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
             .HasMaxLength(16)
             .IsConcurrencyToken();
 
-        builder.Ignore(e => e.Version);
+        builder.Property(e => e.Version)
+            .HasDefaultValue(1);
 
         builder.HasMany(e => e.Stages)
+            .WithOne(e => e.Pipeline)
+            .HasForeignKey(e => e.PipelineId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(e => e.Transitions)
             .WithOne(e => e.Pipeline)
             .HasForeignKey(e => e.PipelineId)
             .OnDelete(DeleteBehavior.Cascade);

@@ -92,6 +92,14 @@ public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
         builder.HasIndex(e => new { e.TenantId, e.OrganizationPartyId });
         builder.HasIndex(e => new { e.TenantId, e.PersonPartyId });
         builder.HasIndex(e => new { e.TenantId, e.ConvertedAccountId });
+        builder.HasIndex(e => new { e.TenantId, e.PipelineId, e.StageKey });
+
+        builder.Property(e => e.PipelineId);
+        builder.Property(e => e.StageId);
+        builder.Property(e => e.StageKey).HasMaxLength(64);
+        builder.Property(e => e.StageLabelEnSnapshot).HasMaxLength(120);
+        builder.Property(e => e.StageLabelArSnapshot).HasMaxLength(120);
+        builder.Property(e => e.EnteredStageAtUtc);
 
         builder.Property(e => e.RowVersion)
             .HasMaxLength(16)

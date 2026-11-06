@@ -31,7 +31,6 @@ public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurren
     /// <summary>
     /// Configuration version incremented monotonically on every stage/order mutation.
     /// </summary>
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public int Version { get; set; } = 1;
 
     /// <summary>
@@ -45,6 +44,21 @@ public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurren
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
     /// <summary>
+    /// Target entity type governed by this pipeline ("deal" | "lead").
+    /// </summary>
+    public string EntityType { get; set; } = "deal";
+
+    /// <summary>
+    /// Indicates whether this pipeline is the active default for its entity type.
+    /// </summary>
+    public bool IsDefault { get; set; } = true;
+
+    /// <summary>
+    /// Optional JSON dictionary of pipeline-level metadata properties.
+    /// </summary>
+    public string? PropertiesJson { get; set; }
+
+    /// <summary>
     /// Optional JSON definition of explicit forward, backward, and any-to-any workflow transitions and port metadata.
     /// </summary>
     public string? TransitionsJson { get; set; }
@@ -53,4 +67,9 @@ public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurren
     /// Child collection of contiguous stages ordered 1..N (minimum 2 stages).
     /// </summary>
     public virtual ICollection<CrmPipelineStage> Stages { get; set; } = new List<CrmPipelineStage>();
+
+    /// <summary>
+    /// Child collection of structured workflow transitions and 4-category rules.
+    /// </summary>
+    public virtual ICollection<CrmPipelineTransition> Transitions { get; set; } = new List<CrmPipelineTransition>();
 }

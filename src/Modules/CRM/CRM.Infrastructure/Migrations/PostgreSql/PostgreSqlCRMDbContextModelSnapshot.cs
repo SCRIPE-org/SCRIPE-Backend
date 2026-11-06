@@ -221,6 +221,88 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.ToTable("crm_contact_party_refs", "crm");
                 });
 
+            modelBuilder.Entity("CRM.Domain.Entities.CrmDealContactRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ContactPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_party_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsPrimary")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_primary");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opportunity_id");
+
+                    b.Property<string>("StakeholderRole")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("DecisionMaker")
+                        .HasColumnName("stakeholder_role");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "OpportunityId", "ContactPartyId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "OpportunityId", "StakeholderRole");
+
+                    b.ToTable("crm_deal_contact_roles", "crm");
+                });
+
             modelBuilder.Entity("CRM.Domain.Entities.CrmIdempotencyReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -301,7 +383,8 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ResponsePayloadJson")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
                         .HasColumnName("response_payload_json");
 
                     b.Property<int>("StatusCode")
@@ -405,6 +488,10 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
+                    b.Property<DateTime?>("EnteredStageAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entered_stage_at_utc");
+
                     b.Property<decimal?>("EstimatedValue")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -462,6 +549,10 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("phone");
 
+                    b.Property<Guid?>("PipelineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pipeline_id");
+
                     b.Property<int?>("QualificationDecision")
                         .HasColumnType("integer")
                         .HasColumnName("qualification_decision");
@@ -499,6 +590,25 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("source_reference");
+
+                    b.Property<Guid?>("StageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stage_id");
+
+                    b.Property<string>("StageKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stage_key");
+
+                    b.Property<string>("StageLabelArSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("stage_label_ar_snapshot");
+
+                    b.Property<string>("StageLabelEnSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("stage_label_en_snapshot");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")
@@ -561,6 +671,8 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "PersonPartyId");
 
                     b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "PipelineId", "StageKey");
 
                     b.ToTable("crm_leads", "crm");
                 });
@@ -1093,9 +1205,23 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("deal")
+                        .HasColumnName("entity_type");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_default");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
@@ -1131,6 +1257,11 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("properties_json");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .HasMaxLength(16)
@@ -1140,6 +1271,10 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<string>("TransitionsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("transitions_json");
 
                     b.HasKey("Id");
 
@@ -1151,12 +1286,114 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.ToTable("crm_pipelines", "crm");
                 });
 
+            modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("ConfigurationJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("configuration_json");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("RuleTypeKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("rule_type_key");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TitleAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title_ar");
+
+                    b.Property<string>("TitleEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title_en");
+
+                    b.Property<Guid>("TransitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transition_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TransitionId", "Category", "SortOrder");
+
+                    b.ToTable("crm_pipeline_rules", "crm");
+                });
+
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineStage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<int?>("CanvasX")
+                        .HasColumnType("integer")
+                        .HasColumnName("canvas_x");
+
+                    b.Property<int?>("CanvasY")
+                        .HasColumnType("integer")
+                        .HasColumnName("canvas_y");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1193,6 +1430,10 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(120)")
                         .HasColumnName("label_en");
 
+                    b.Property<Guid?>("MigratedToStageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("migrated_to_stage_id");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("modified_at");
@@ -1214,10 +1455,19 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("probability_percent");
 
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("properties_json");
+
                     b.Property<string>("RequiredExitFieldsJson")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("required_exit_fields_json");
+
+                    b.Property<int?>("SlaTargetDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("sla_target_days");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
@@ -1229,9 +1479,23 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(64)")
                         .HasColumnName("stage_key");
 
+                    b.Property<string>("StatusCategory")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("in_progress")
+                        .HasColumnName("status_category");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<bool>("TriggerDealConversion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("trigger_deal_conversion");
 
                     b.HasKey("Id");
 
@@ -1243,6 +1507,126 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .IsUnique();
 
                     b.ToTable("crm_pipeline_stages", "crm");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineTransition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("forward")
+                        .HasColumnName("direction");
+
+                    b.Property<string>("DomainEventKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("GenericEvent")
+                        .HasColumnName("domain_event_key");
+
+                    b.Property<string>("FromStageKeysJson")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("from_stage_keys_json");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("NameAr")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("PipelineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pipeline_id");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("properties_json");
+
+                    b.Property<string>("SourcePort")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source_port");
+
+                    b.Property<string>("TargetPort")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("target_port");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("ToStageKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("to_stage_key");
+
+                    b.Property<string>("TriggersJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("triggers_json");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("PipelineId", "ToStageKey");
+
+                    b.ToTable("crm_pipeline_transitions", "crm");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmRecordManagerGrant", b =>
@@ -1457,6 +1841,363 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.ToTable("crm_sales_activities", "crm");
                 });
 
+            modelBuilder.Entity("CRM.Domain.Entities.CrmTenantSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowUserCurrencyOverride")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_user_currency_override");
+
+                    b.Property<bool>("AutoConvertAmountsToBase")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_convert_amounts_to_base");
+
+                    b.Property<bool>("AutoCreateWorkItemsOnStageMove")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_create_work_items_on_stage_move");
+
+                    b.Property<bool>("AutoSyncPartyKernelOnConvert")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_sync_party_kernel_on_convert");
+
+                    b.Property<string>("BaseCurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("base_currency_code");
+
+                    b.Property<string>("CardDensity")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("card_density");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CustomFieldsConfigJson")
+                        .HasColumnType("text")
+                        .HasColumnName("custom_fields_config_json");
+
+                    b.Property<string>("DefaultCommunicationChannel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("default_communication_channel");
+
+                    b.Property<string>("DefaultDealCurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("default_deal_currency_code");
+
+                    b.Property<string>("DefaultDealViewMode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("default_deal_view_mode");
+
+                    b.Property<string>("DefaultLeadSource")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("default_lead_source");
+
+                    b.Property<string>("DefaultPipelineCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("default_pipeline_code");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("DuplicateDetectionMode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("duplicate_detection_mode");
+
+                    b.Property<bool>("EnableCatalogPricingQuoteHandoff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enable_catalog_pricing_quote_handoff");
+
+                    b.Property<bool>("EnableVenueAcademyCommercialHandoff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enable_venue_academy_commercial_handoff");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("LeadAutoAssignmentRule")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("lead_auto_assignment_rule");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<bool>("RequireCloseNotesOnWin")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_close_notes_on_win");
+
+                    b.Property<bool>("RequireVerifiedPartyOnProposal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_verified_party_on_proposal");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
+                    b.Property<bool>("ShowDualCurrencyBadges")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_dual_currency_badges");
+
+                    b.Property<int>("SlaLeadResponseHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("sla_lead_response_hours");
+
+                    b.Property<bool>("SnapshotExchangeRateOnDealCreation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("snapshot_exchange_rate_on_deal_creation");
+
+                    b.Property<string>("StageGateStrictness")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("stage_gate_strictness");
+
+                    b.Property<int>("StalledDealThresholdDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("stalled_deal_threshold_days");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("crm_tenant_settings", "crm");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.CrmUserPreferenceSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool?>("AutoConvertAmountsOverride")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_convert_amounts_override");
+
+                    b.Property<string>("CardDensity")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("card_density");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("DailyDigestEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("daily_digest_enabled");
+
+                    b.Property<string>("DefaultDealViewMode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("default_deal_view_mode");
+
+                    b.Property<string>("DefaultPipelineCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("default_pipeline_code");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("OverrideCurrencyCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("override_currency_code");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
+                    b.Property<bool?>("ShowDualCurrencyBadgesOverride")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_dual_currency_badges_override");
+
+                    b.Property<bool>("StageMoveNotificationsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stage_move_notifications_enabled");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("crm_user_preferences", "crm");
+                });
+
+            modelBuilder.Entity("Core.Domain.Entities.ModuleIdempotencyReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("actor_key");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<bool>("IsEncrypted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_encrypted");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_hash");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at_utc");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("operation");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_hash");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsUnicode(true)
+                        .HasColumnType("text")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_idemp_rcpt_expires_at");
+
+                    b.HasIndex("TenantId", "ActorKey", "Operation", "KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
+
+                    b.ToTable("idempotency_receipts", "crm");
+                });
+
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -1522,10 +2263,32 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.ToTable("outbox_messages", "crm");
                 });
 
+            modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineRule", b =>
+                {
+                    b.HasOne("CRM.Domain.Entities.CrmPipelineTransition", "Transition")
+                        .WithMany("Rules")
+                        .HasForeignKey("TransitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Transition");
+                });
+
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineStage", b =>
                 {
                     b.HasOne("CRM.Domain.Entities.CrmPipeline", "Pipeline")
                         .WithMany("Stages")
+                        .HasForeignKey("PipelineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pipeline");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineTransition", b =>
+                {
+                    b.HasOne("CRM.Domain.Entities.CrmPipeline", "Pipeline")
+                        .WithMany("Transitions")
                         .HasForeignKey("PipelineId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1560,6 +2323,13 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipeline", b =>
                 {
                     b.Navigation("Stages");
+
+                    b.Navigation("Transitions");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineTransition", b =>
+                {
+                    b.Navigation("Rules");
                 });
 #pragma warning restore 612, 618
         }

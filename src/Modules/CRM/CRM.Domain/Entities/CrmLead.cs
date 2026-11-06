@@ -217,6 +217,36 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
     public Guid? VerifiedPartyId { get; set; }
 
     /// <summary>
+    /// Optional Lead workflow pipeline identifier (`SCRIPE-752`).
+    /// </summary>
+    public Guid? PipelineId { get; set; }
+
+    /// <summary>
+    /// Optional Lead workflow stage identifier (`SCRIPE-752`).
+    /// </summary>
+    public Guid? StageId { get; set; }
+
+    /// <summary>
+    /// Dynamic workflow stage key for 2..N stage Lead pipelines (e.g. "lead.new", "lead.qualified", "lead.converted").
+    /// </summary>
+    public string? StageKey { get; set; }
+
+    /// <summary>
+    /// Snapshot of English stage label at the time of entry.
+    /// </summary>
+    public string? StageLabelEnSnapshot { get; set; }
+
+    /// <summary>
+    /// Snapshot of Arabic stage label at the time of entry.
+    /// </summary>
+    public string? StageLabelArSnapshot { get; set; }
+
+    /// <summary>
+    /// UTC timestamp when the lead entered its current workflow stage (for SLA & rotting tracking).
+    /// </summary>
+    public DateTime? EnteredStageAtUtc { get; set; }
+
+    /// <summary>
     /// Concurrency token portable across PostgreSQL, SQL Server, and Oracle.
     /// </summary>
     public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();

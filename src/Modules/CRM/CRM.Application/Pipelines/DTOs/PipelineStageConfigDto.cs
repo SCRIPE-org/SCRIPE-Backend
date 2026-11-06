@@ -12,5 +12,11 @@ public record PipelineStageConfigDto(
     int? ProbabilityPercent,
     IReadOnlyList<string> RequiredExitFields,
     bool RequiresVerifiedParty,
-    string RowVersion
+    string RowVersion,
+    string? StatusCategory = null,
+    int? SlaTargetDays = null,
+    int? CanvasX = null,
+    int? CanvasY = null,
+    string? PropertiesJson = null,
+    bool? TriggerDealConversion = null
 );

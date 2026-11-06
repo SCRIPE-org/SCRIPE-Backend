@@ -179,6 +179,7 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
             : request.StageTransitionNote?.Trim();
 
         var (transitionError, transitionKind, usedOverride) = EvaluateStageTransitionAuthorization(
+            opportunity,
             pipeline,
             stages,
             currentStage,
@@ -195,6 +196,7 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
         var fromStageLabelEn = opportunity.StageLabelEnSnapshot;
         var fromStageLabelAr = opportunity.StageLabelArSnapshot;
         var utcNow = DateTime.UtcNow;
+        var effectivePipelineVersion = pipeline.Version > 0 ? pipeline.Version : 1;
 
         var history = new CrmOpportunityStageHistory
         {
@@ -202,7 +204,7 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
             TenantId = tenantId.Value,
             OpportunityId = opportunity.Id,
             PipelineId = pipeline.Id,
-            PipelineVersion = 1,
+            PipelineVersion = effectivePipelineVersion,
             FromStageKey = fromStageKey,
             ToStageKey = targetStage.StageKey,
             FromStageLabelEnSnapshot = fromStageLabelEn,
@@ -218,7 +220,7 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
             OccurredAtUtc = utcNow
         };
 
-        opportunity.MoveStage(targetStage.Id, targetStage.StageKey, targetStage.LabelEn, targetStage.LabelAr, 1);
+        opportunity.MoveStage(targetStage.Id, targetStage.StageKey, targetStage.LabelEn, targetStage.LabelAr, effectivePipelineVersion);
         _opportunityRepository.AddStageHistory(history);
 
         await AppendStageMovedActivityIfEnabledAsync(

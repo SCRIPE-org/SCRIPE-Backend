@@ -169,6 +169,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
     }
 
     private (Error? Error, OpportunityStageTransitionKind Kind, bool UsedOverride) EvaluateStageTransitionAuthorization(
+        CrmOpportunity opportunity,
         CrmPipeline pipeline,
         List<CrmPipelineStage> stages,
         CrmPipelineStage? currentStage,
@@ -180,13 +181,55 @@ public sealed partial class MoveOpportunityStageCommandHandler
         var idxTarget = stages.IndexOf(targetStage);
         var isAdjacentForward = idxTarget == idxCurrent + 1;
 
-        if (TryMatchConfiguredWorkflowTransition(pipeline.TransitionsJson, fromStageKey, targetStage.StageKey, out var requiredPerm, out var promptComment))
+        if (TryMatchConfiguredWorkflowTransition(
+            pipeline.TransitionsJson,
+            fromStageKey,
+            targetStage.StageKey,
+            out var requiredPerm,
+            out var promptComment,
+            out var isLocked,
+            out var catalogRuleKeys))
         {
+            if (isLocked && !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.opportunities.stage.override"))
+            {
+                return (Error.Forbidden("CRM_WORKFLOW_TRANSITION_LOCKED", "This workflow transition is locked and requires override authorization."), default, false);
+            }
+
             if (!string.IsNullOrWhiteSpace(requiredPerm) &&
                 !_currentUser.IsSystemProtectedAdmin &&
                 !_currentUser.HasPermission(requiredPerm))
             {
                 return (Error.Forbidden("CRM_STAGE_OVERRIDE_FORBIDDEN", $"Transition requires permission '{requiredPerm}'."), default, false);
+            }
+
+            foreach (var ruleKey in catalogRuleKeys)
+            {
+                if (string.Equals(ruleKey, "restrict.api_only", StringComparison.OrdinalIgnoreCase) && !_currentUser.IsSystemProtectedAdmin)
+                {
+                    return (Error.Forbidden("CRM_WORKFLOW_TRANSITION_RESTRICTED", "Transition is restricted to automated system or API triggers."), default, false);
+                }
+
+                if (string.Equals(ruleKey, "input.require_reason_and_note", StringComparison.OrdinalIgnoreCase))
+                {
+                    promptComment = true;
+                }
+
+                if (string.Equals(ruleKey, "validate.verified_party", StringComparison.OrdinalIgnoreCase) && !opportunity.PartyId.HasValue)
+                {
+                    return (Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "Workflow rule requires a verified Customer Account or Contact before transitioning."), default, false);
+                }
+
+                if (string.Equals(ruleKey, "validate.financial_forecast", StringComparison.OrdinalIgnoreCase) &&
+                    (opportunity.EstimatedAmount <= 0m || !opportunity.TargetCloseDate.HasValue))
+                {
+                    return (Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Workflow rule requires a positive Estimated Amount and Target Close Date."), default, false);
+                }
+
+                if (string.Equals(ruleKey, "validate.buying_committee_role", StringComparison.OrdinalIgnoreCase) &&
+                    string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
+                {
+                    return (Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Workflow rule requires a Buying Committee Primary Contact Role."), default, false);
+                }
             }
 
             if (promptComment && (string.IsNullOrWhiteSpace(effectiveReason) || effectiveReason.Length < 5))
@@ -200,7 +243,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     ? OpportunityStageTransitionKind.OverrideSkipForward
                     : OpportunityStageTransitionKind.OverrideBackward;
 
-            return (null, configuredKind, !isAdjacentForward);
+            return (null, configuredKind, !isAdjacentForward || isLocked);
         }
 
         if (isAdjacentForward)

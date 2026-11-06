@@ -73,10 +73,110 @@ public partial class CRMModuleSeeder
             return;
         }
 
+        const string workflowColumnsSql = """
+            CREATE SCHEMA IF NOT EXISTS crm;
+
+            ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+            ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS transitions_json text;
+            ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS entity_type character varying(32) NOT NULL DEFAULT 'deal';
+            ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS is_default boolean NOT NULL DEFAULT true;
+            ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS properties_json character varying(4000);
+
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS row_version bytea;
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS status_category character varying(32) NOT NULL DEFAULT 'in_progress';
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS sla_target_days integer;
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS canvas_x integer;
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS canvas_y integer;
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS properties_json character varying(4000);
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS migrated_to_stage_id uuid;
+            ALTER TABLE IF EXISTS crm.crm_pipeline_stages ADD COLUMN IF NOT EXISTS trigger_deal_conversion boolean NOT NULL DEFAULT false;
+
+            ALTER TABLE IF EXISTS crm.crm_leads ADD COLUMN IF NOT EXISTS pipeline_id uuid;
+            ALTER TABLE IF EXISTS crm.crm_leads ADD COLUMN IF NOT EXISTS stage_id uuid;
+            ALTER TABLE IF EXISTS crm.crm_leads ADD COLUMN IF NOT EXISTS stage_key character varying(64);
+            ALTER TABLE IF EXISTS crm.crm_leads ADD COLUMN IF NOT EXISTS stage_label_en_snapshot character varying(120);
+            ALTER TABLE IF EXISTS crm.crm_leads ADD COLUMN IF NOT EXISTS stage_label_ar_snapshot character varying(120);
+            ALTER TABLE IF EXISTS crm.crm_leads ADD COLUMN IF NOT EXISTS entered_stage_at_utc timestamp with time zone;
+            """;
+
+        try
+        {
+            await context.Database.ExecuteSqlRawAsync(workflowColumnsSql, ct);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Could not ensure crm workflow columns: {Message}", ex.Message);
+        }
+
         const string sql = """
             CREATE SCHEMA IF NOT EXISTS crm;
 
-            ALTER TABLE IF EXISTS crm.crm_pipelines ADD COLUMN IF NOT EXISTS transitions_json text;
+            CREATE TABLE IF NOT EXISTS crm.crm_pipeline_transitions (
+                id uuid NOT NULL,
+                tenant_id uuid NOT NULL,
+                pipeline_id uuid NOT NULL,
+                name_en character varying(120) NOT NULL,
+                name_ar character varying(120),
+                from_stage_keys_json character varying(1000) NOT NULL DEFAULT '["*"]',
+                to_stage_key character varying(64) NOT NULL,
+                direction character varying(32) NOT NULL DEFAULT 'forward',
+                source_port character varying(16),
+                target_port character varying(16),
+                domain_event_key character varying(100) NOT NULL DEFAULT 'GenericEvent',
+                triggers_json character varying(2000),
+                properties_json character varying(4000),
+                created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                created_by uuid,
+                modified_at timestamp with time zone,
+                modified_by uuid,
+                is_deleted boolean NOT NULL DEFAULT false,
+                is_active boolean NOT NULL DEFAULT true,
+                deleted_at timestamp with time zone,
+                deleted_by uuid,
+                notes character varying(500),
+                CONSTRAINT pk_crm_pipeline_transitions PRIMARY KEY (id)
+            );
+
+            CREATE TABLE IF NOT EXISTS crm.crm_pipeline_rules (
+                id uuid NOT NULL,
+                tenant_id uuid NOT NULL,
+                transition_id uuid NOT NULL,
+                category character varying(32) NOT NULL,
+                rule_type_key character varying(100) NOT NULL,
+                title_en character varying(200) NOT NULL,
+                title_ar character varying(200),
+                configuration_json character varying(4000) NOT NULL DEFAULT '{}',
+                sort_order integer NOT NULL DEFAULT 1,
+                created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                created_by uuid,
+                modified_at timestamp with time zone,
+                modified_by uuid,
+                is_deleted boolean NOT NULL DEFAULT false,
+                is_active boolean NOT NULL DEFAULT true,
+                deleted_at timestamp with time zone,
+                deleted_by uuid,
+                notes character varying(500),
+                CONSTRAINT pk_crm_pipeline_rules PRIMARY KEY (id)
+            );
+
+            CREATE TABLE IF NOT EXISTS crm.crm_deal_contact_roles (
+                id uuid NOT NULL,
+                tenant_id uuid NOT NULL,
+                opportunity_id uuid NOT NULL,
+                contact_party_ref_id uuid NOT NULL,
+                role_code character varying(64) NOT NULL DEFAULT 'DecisionMaker',
+                is_primary boolean NOT NULL DEFAULT false,
+                created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                created_by uuid,
+                modified_at timestamp with time zone,
+                modified_by uuid,
+                is_deleted boolean NOT NULL DEFAULT false,
+                is_active boolean NOT NULL DEFAULT true,
+                deleted_at timestamp with time zone,
+                deleted_by uuid,
+                notes character varying(500),
+                CONSTRAINT pk_crm_deal_contact_roles PRIMARY KEY (id)
+            );
 
             CREATE TABLE IF NOT EXISTS crm.crm_tenant_settings (
                 id uuid NOT NULL,

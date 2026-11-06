@@ -73,7 +73,13 @@ public sealed class GetDefaultPipelineQueryHandler : IRequestHandler<GetDefaultP
                 ProbabilityPercent: s.ProbabilityPercent,
                 RequiredExitFields: requiredExitFields,
                 RequiresVerifiedParty: s.RequiresVerifiedParty(proposalSortOrder),
-                RowVersion: stageRowVersion
+                RowVersion: stageRowVersion,
+                StatusCategory: s.StatusCategory,
+                SlaTargetDays: s.SlaTargetDays,
+                CanvasX: s.CanvasX,
+                CanvasY: s.CanvasY,
+                PropertiesJson: s.PropertiesJson,
+                TriggerDealConversion: s.TriggerDealConversion
             );
         }).ToList();
 

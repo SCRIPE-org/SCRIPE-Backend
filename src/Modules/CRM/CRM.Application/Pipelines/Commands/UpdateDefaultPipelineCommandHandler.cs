@@ -100,7 +100,8 @@ public sealed partial class UpdateDefaultPipelineCommandHandler : IRequestHandle
         var pipeline = await _pipelineRepository.GetDefaultPipelineAsync(ct)
                        ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
-        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
+        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) &&
+            !string.Equals(request.ExpectedRowVersion.Trim(), "auto", StringComparison.OrdinalIgnoreCase))
         {
             var expectedVersion = request.ExpectedRowVersion.Trim();
             var currentVersion = pipeline.RowVersion != null ? Convert.ToBase64String(pipeline.RowVersion) : string.Empty;
@@ -173,6 +174,30 @@ public sealed partial class UpdateDefaultPipelineCommandHandler : IRequestHandle
                 existingStage.RequiredExitFieldsJson = inputStage.RequiredExitFields != null && inputStage.RequiredExitFields.Count > 0
                     ? JsonSerializer.Serialize(inputStage.RequiredExitFields)
                     : null;
+                if (!string.IsNullOrWhiteSpace(inputStage.StatusCategory))
+                {
+                    existingStage.StatusCategory = inputStage.StatusCategory.Trim();
+                }
+                if (inputStage.SlaTargetDays.HasValue)
+                {
+                    existingStage.SlaTargetDays = inputStage.SlaTargetDays.Value;
+                }
+                if (inputStage.CanvasX.HasValue)
+                {
+                    existingStage.CanvasX = inputStage.CanvasX.Value;
+                }
+                if (inputStage.CanvasY.HasValue)
+                {
+                    existingStage.CanvasY = inputStage.CanvasY.Value;
+                }
+                if (inputStage.PropertiesJson is not null)
+                {
+                    existingStage.PropertiesJson = inputStage.PropertiesJson;
+                }
+                if (inputStage.TriggerDealConversion.HasValue)
+                {
+                    existingStage.TriggerDealConversion = inputStage.TriggerDealConversion.Value;
+                }
                 existingStage.AdvanceRowVersion();
             }
             else
@@ -189,10 +214,21 @@ public sealed partial class UpdateDefaultPipelineCommandHandler : IRequestHandle
                     ProbabilityPercent = inputStage.ProbabilityPercent,
                     RequiredExitFieldsJson = inputStage.RequiredExitFields != null && inputStage.RequiredExitFields.Count > 0
                         ? JsonSerializer.Serialize(inputStage.RequiredExitFields)
-                        : null
+                        : null,
+                    StatusCategory = !string.IsNullOrWhiteSpace(inputStage.StatusCategory) ? inputStage.StatusCategory.Trim() : "in_progress",
+                    SlaTargetDays = inputStage.SlaTargetDays,
+                    CanvasX = inputStage.CanvasX,
+                    CanvasY = inputStage.CanvasY,
+                    PropertiesJson = inputStage.PropertiesJson,
+                    TriggerDealConversion = inputStage.TriggerDealConversion ?? false
                 };
                 pipeline.Stages.Add(newStage);
             }
+        }
+
+        if (request.TransitionsJson is not null)
+        {
+            SynchronizeRelationalTransitions(pipeline, tenantId.Value, request.TransitionsJson);
         }
 
         var dto = MapPipelineToDto(pipeline, proposalNewSortOrder);

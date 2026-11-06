@@ -37,7 +37,8 @@ public static class PermittedExitFieldKeys
         "rule:",
         "action:",
         "restrict:",
-        "input:"
+        "input:",
+        "validate:"
     };
 
     public static bool IsPermitted(string? key)

@@ -36,7 +36,24 @@ public class CrmPipelineStageConfiguration : IEntityTypeConfiguration<CrmPipelin
         builder.Property(e => e.RequiredExitFieldsJson)
             .HasMaxLength(2000);
 
-        builder.Ignore(e => e.RowVersion);
+        builder.Property(e => e.StatusCategory)
+            .IsRequired()
+            .HasMaxLength(32)
+            .HasDefaultValue("in_progress");
+
+        builder.Property(e => e.SlaTargetDays);
+        builder.Property(e => e.CanvasX);
+        builder.Property(e => e.CanvasY);
+
+        builder.Property(e => e.PropertiesJson)
+            .HasMaxLength(4000);
+
+        builder.Property(e => e.MigratedToStageId);
+        builder.Property(e => e.TriggerDealConversion)
+            .HasDefaultValue(false);
+
+        builder.Property(e => e.RowVersion)
+            .HasMaxLength(16);
 
         builder.HasQueryFilter(e => !e.IsDeleted);
     }

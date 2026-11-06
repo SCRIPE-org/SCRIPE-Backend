@@ -31,6 +31,8 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         await EnsurePipelineColumnsIfNeededAsync(ct);
         return await _context.Pipelines
             .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
             .Where(new NotDeletedSpec<CrmPipeline>())
             .FirstOrDefaultAsync(p => p.Key == "default", ct);
     }
@@ -43,6 +45,8 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         await EnsurePipelineColumnsIfNeededAsync(ct);
         return await _context.Pipelines
             .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
             .Where(new NotDeletedSpec<CrmPipeline>())
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }

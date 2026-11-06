@@ -240,4 +240,52 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
         OwnerTeamId = ownerTeamId;
         AdvanceRowVersion();
     }
+
+    /// <summary>
+    /// Moves the lead into a dynamic 2..N workflow stage and synchronizes <see cref="Status"/> from the stage's category (`SCRIPE-752`).
+    /// </summary>
+    public void MoveWorkflowStage(
+        string stageKey,
+        string statusCategory,
+        string? labelEn = null,
+        string? labelAr = null,
+        Guid? pipelineId = null,
+        Guid? stageId = null)
+    {
+        StageKey = stageKey.Trim();
+        StageLabelEnSnapshot = labelEn ?? stageKey;
+        StageLabelArSnapshot = labelAr ?? labelEn ?? stageKey;
+        PipelineId = pipelineId ?? PipelineId;
+        StageId = stageId ?? StageId;
+        EnteredStageAtUtc = DateTime.UtcNow;
+
+        var normCategory = (statusCategory ?? "in_progress").Trim().ToLowerInvariant();
+        if (normCategory == "todo" || stageKey.EndsWith(".new", StringComparison.OrdinalIgnoreCase))
+        {
+            Status = LeadStatus.New;
+        }
+        else if (normCategory == "lost" || stageKey.EndsWith(".disqualified", StringComparison.OrdinalIgnoreCase))
+        {
+            Status = LeadStatus.Disqualified;
+            QualificationDecision = Enums.QualificationDecision.Disqualified;
+            DisqualifiedAtUtc ??= DateTime.UtcNow;
+        }
+        else if (normCategory == "done" || stageKey.EndsWith(".converted", StringComparison.OrdinalIgnoreCase))
+        {
+            Status = LeadStatus.Converted;
+            ConvertedAtUtc ??= DateTime.UtcNow;
+        }
+        else if (stageKey.Contains("qualif", StringComparison.OrdinalIgnoreCase))
+        {
+            Status = LeadStatus.Qualified;
+            QualificationDecision = Enums.QualificationDecision.Qualified;
+            QualifiedAtUtc ??= DateTime.UtcNow;
+        }
+        else
+        {
+            Status = LeadStatus.Working;
+        }
+
+        AdvanceRowVersion();
+    }
 }

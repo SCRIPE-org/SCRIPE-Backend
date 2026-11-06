@@ -44,6 +44,9 @@ public abstract class CRMDbContext : BaseDbContext
     public DbSet<CrmContactPartyRef> ContactPartyRefs => Set<CrmContactPartyRef>();
     public DbSet<CrmPipeline> Pipelines => Set<CrmPipeline>();
     public DbSet<CrmPipelineStage> PipelineStages => Set<CrmPipelineStage>();
+    public DbSet<CrmPipelineTransition> PipelineTransitions => Set<CrmPipelineTransition>();
+    public DbSet<CrmPipelineRule> PipelineRules => Set<CrmPipelineRule>();
+    public DbSet<CrmDealContactRole> DealContactRoles => Set<CrmDealContactRole>();
     public DbSet<CrmRecordManagerGrant> RecordManagerGrants => Set<CrmRecordManagerGrant>();
     public new DbSet<CrmIdempotencyReceipt> IdempotencyReceipts => Set<CrmIdempotencyReceipt>();
     public DbSet<CrmPartyOperationCorrelation> PartyCorrelations => Set<CrmPartyOperationCorrelation>();

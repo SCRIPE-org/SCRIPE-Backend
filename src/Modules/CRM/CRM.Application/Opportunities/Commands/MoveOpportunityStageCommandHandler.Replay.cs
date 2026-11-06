@@ -137,10 +137,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
         string fromStageKey,
         string toStageKey,
         out string? requiredPermission,
-        out bool promptForComment)
+        out bool promptForComment,
+        out bool isLocked,
+        out IReadOnlyList<string> catalogRuleKeys)
     {
         requiredPermission = null;
         promptForComment = false;
+        isLocked = false;
+        catalogRuleKeys = Array.Empty<string>();
         if (string.IsNullOrWhiteSpace(transitionsJson))
         {
             return false;
@@ -157,22 +161,40 @@ public sealed partial class MoveOpportunityStageCommandHandler
             var matchedWildcard = false;
             string? wildcardPermission = null;
             var wildcardPromptForComment = false;
+            var wildcardLocked = false;
+            List<string>? wildcardRules = null;
 
             foreach (var elem in doc.RootElement.EnumerateArray())
             {
-                var from = elem.TryGetProperty("fromStageKey", out var fProp) ? fProp.GetString() : null;
-                var to = elem.TryGetProperty("toStageKey", out var tProp) ? tProp.GetString() : null;
-                if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to))
+                var from = elem.TryGetProperty("fromStageKey", out var fProp) && fProp.ValueKind == JsonValueKind.String ? fProp.GetString() : null;
+                var to = elem.TryGetProperty("toStageKey", out var tProp) && tProp.ValueKind == JsonValueKind.String ? tProp.GetString() : null;
+                var fromKeys = new List<string>();
+                if (!string.IsNullOrWhiteSpace(from))
+                {
+                    fromKeys.Add(from);
+                }
+                if (elem.TryGetProperty("fromStageKeys", out var fArr) && fArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in fArr.EnumerateArray())
+                    {
+                        if (item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+                        {
+                            fromKeys.Add(item.GetString()!);
+                        }
+                    }
+                }
+                if (fromKeys.Count == 0 || string.IsNullOrWhiteSpace(to))
                 {
                     continue;
                 }
 
-                var isFromWildcard = string.Equals(from, "*", StringComparison.OrdinalIgnoreCase) ||
-                                     string.Equals(from, "any", StringComparison.OrdinalIgnoreCase);
+                var isFromWildcard = fromKeys.Any(k =>
+                    string.Equals(k, "*", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(k, "any", StringComparison.OrdinalIgnoreCase));
                 var isToWildcard = string.Equals(to, "*", StringComparison.OrdinalIgnoreCase) ||
                                    string.Equals(to, "any", StringComparison.OrdinalIgnoreCase);
 
-                var isFromMatch = isFromWildcard || string.Equals(from, fromStageKey, StringComparison.OrdinalIgnoreCase);
+                var isFromMatch = isFromWildcard || fromKeys.Any(k => string.Equals(k, fromStageKey, StringComparison.OrdinalIgnoreCase));
                 var isToMatch = isToWildcard || string.Equals(to, toStageKey, StringComparison.OrdinalIgnoreCase);
                 if (!isFromMatch || !isToMatch)
                 {
@@ -181,6 +203,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
                 string? elemPerm = null;
                 var elemPrompt = false;
+                var elemLocked = false;
                 if (elem.TryGetProperty("rules", out var rules) && rules.ValueKind == JsonValueKind.Object)
                 {
                     if (rules.TryGetProperty("requiredPermission", out var permProp) && permProp.ValueKind == JsonValueKind.String)
@@ -191,12 +214,30 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     {
                         elemPrompt = commentProp.GetBoolean();
                     }
+                    if (rules.TryGetProperty("allowRollback", out var rollbackProp) && rollbackProp.ValueKind == JsonValueKind.False)
+                    {
+                        elemLocked = true;
+                    }
+                }
+
+                var elemCatalogRules = new List<string>();
+                if (elem.TryGetProperty("catalogRules", out var catArr) && catArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var ruleItem in catArr.EnumerateArray())
+                    {
+                        if (ruleItem.TryGetProperty("ruleTypeKey", out var rtkProp) && rtkProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(rtkProp.GetString()))
+                        {
+                            elemCatalogRules.Add(rtkProp.GetString()!);
+                        }
+                    }
                 }
 
                 if (!isFromWildcard && !isToWildcard)
                 {
                     requiredPermission = elemPerm;
                     promptForComment = elemPrompt;
+                    isLocked = elemLocked;
+                    catalogRuleKeys = elemCatalogRules;
                     return true;
                 }
 
@@ -205,6 +246,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     matchedWildcard = true;
                     wildcardPermission = elemPerm;
                     wildcardPromptForComment = elemPrompt;
+                    wildcardLocked = elemLocked;
+                    wildcardRules = elemCatalogRules;
                 }
             }
 
@@ -212,6 +255,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
             {
                 requiredPermission = wildcardPermission;
                 promptForComment = wildcardPromptForComment;
+                isLocked = wildcardLocked;
+                catalogRuleKeys = wildcardRules ?? (IReadOnlyList<string>)Array.Empty<string>();
                 return true;
             }
         }

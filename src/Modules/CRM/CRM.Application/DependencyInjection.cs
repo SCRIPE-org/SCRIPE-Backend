@@ -21,6 +21,7 @@ public static class DependencyInjection
         // Entity-Type Registry (cross-module catalog & non-oracle existence checker)
         services.AddSingleton<IEntityTypeCatalog, CrmEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, CrmEntityExistenceChecker>();
+        services.AddSingleton<Workflows.IWorkflowEngine, Workflows.UniversalWorkflowEngine>();
 
         return services;
     }

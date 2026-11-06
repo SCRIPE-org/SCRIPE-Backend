@@ -71,7 +71,6 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>
     /// Concurrency token for stage edits.
     /// </summary>
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
     /// <summary>
@@ -80,9 +79,38 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
     /// <summary>
+    /// Canonical status category ("todo" | "in_progress" | "done" | "lost").
+    /// </summary>
+    public string StatusCategory { get; set; } = "in_progress";
+
+    /// <summary>
+    /// Optional rotting / stagnation SLA target in days before escalation.
+    /// </summary>
+    public int? SlaTargetDays { get; set; }
+
+    /// <summary>
+    /// 2D Studio canvas X coordinate.
+    /// </summary>
+    public int? CanvasX { get; set; }
+
+    /// <summary>
+    /// 2D Studio canvas Y coordinate.
+    /// </summary>
+    public int? CanvasY { get; set; }
+
+    /// <summary>
+    /// Optional JSON dictionary of key-value metadata properties attached to the stage.
+    /// </summary>
+    public string? PropertiesJson { get; set; }
+
+    /// <summary>
+    /// Optional replacement stage ID when a status is safely retired/replaced.
+    /// </summary>
+    public Guid? MigratedToStageId { get; set; }
+
+    /// <summary>
     /// Whether entering this stage automatically triggers Lead-to-Deal conversion (configurable per stage).
     /// </summary>
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public bool TriggerDealConversion { get; set; }
 
     /// <summary>
