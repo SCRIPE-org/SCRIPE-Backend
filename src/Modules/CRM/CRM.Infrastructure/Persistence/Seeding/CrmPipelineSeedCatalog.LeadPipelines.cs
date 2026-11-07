@@ -103,7 +103,7 @@ public static partial class CrmPipelineSeedCatalog
         return p;
     }
 
-    private static IReadOnlyList<CrmPipeline> BuildLeadWorkflowCatalog(Guid? tenantId) => new List<CrmPipeline>
+    public static IReadOnlyList<CrmPipeline> BuildLeadWorkflowCatalog(Guid? tenantId) => new List<CrmPipeline>
     {
         CreateSeed(
             tenantId,

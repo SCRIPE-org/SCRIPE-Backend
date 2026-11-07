@@ -42,7 +42,8 @@ public sealed class GetDefaultPipelineQueryHandler : IRequestHandler<GetDefaultP
         }
 
         var pipeline = await _pipelineRepository.GetDefaultPipelineAsync(ct)
-                       ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
+                       ?? await _pipelineRepository.GetActivePipelineAsync("deal", ct)
+                       ?? BuildTransientDefaultPipeline(tenantId.Value);
 
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
         var proposalStage = stages.FirstOrDefault(s => string.Equals(s.StageKey, DefaultStageKeys.Proposal, StringComparison.OrdinalIgnoreCase))
@@ -101,6 +102,29 @@ public sealed class GetDefaultPipelineQueryHandler : IRequestHandler<GetDefaultP
         );
 
         return Result<PipelineDefinitionDto>.Success(dto);
+    }
+
+    internal static CRM.Domain.Entities.CrmPipeline BuildTransientDefaultPipeline(Guid tenantId)
+    {
+        var pipelineId = Guid.NewGuid();
+        return new CRM.Domain.Entities.CrmPipeline
+        {
+            Id = pipelineId,
+            TenantId = tenantId,
+            Key = "default",
+            EntityType = "deal",
+            IsDefault = true,
+            NameEn = "Standard Commercial Pipeline",
+            NameAr = "مسار الصفقات القياسي",
+            Stages = new List<CRM.Domain.Entities.CrmPipelineStage>
+            {
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.Discovery, SortOrder = 1, LabelEn = "Discovery", LabelAr = "الاستكشاف", ProbabilityPercent = 10, StatusCategory = "todo", SlaTargetDays = 7 },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.Qualification, SortOrder = 2, LabelEn = "Qualification", LabelAr = "التأهيل", ProbabilityPercent = 25, StatusCategory = "in_progress", SlaTargetDays = 10 },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.SolutionFit, SortOrder = 3, LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", ProbabilityPercent = 50, StatusCategory = "in_progress", SlaTargetDays = 14, RequiredExitFieldsJson = "[\"solutionFitConfirmed\"]" },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.Proposal, SortOrder = 4, LabelEn = "Proposal", LabelAr = "تقديم العرض", ProbabilityPercent = 75, StatusCategory = "in_progress", SlaTargetDays = 14, RequiredExitFieldsJson = "[\"partyId\",\"estimatedAmount\"]" },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.Negotiation, SortOrder = 5, LabelEn = "Negotiation", LabelAr = "التفاوض", ProbabilityPercent = 90, StatusCategory = "in_progress", SlaTargetDays = 21, RequiredExitFieldsJson = "[\"partyId\",\"targetCloseDate\"]" }
+            }
+        };
     }
 }
 

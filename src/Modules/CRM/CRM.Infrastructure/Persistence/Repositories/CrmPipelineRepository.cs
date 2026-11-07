@@ -1,8 +1,8 @@
-using CRM.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
+using CRM.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence.Repositories;
@@ -24,9 +24,38 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
     }
 
     /// <summary>
-    /// Retrieves the tenant's default commercial pipeline with its ordered stages.
+    /// Retrieves the tenant's default commercial pipeline with its ordered stages (untracked).
     /// </summary>
     public async Task<CrmPipeline?> GetDefaultPipelineAsync(CancellationToken ct = default)
+    {
+        var activeDeal = await _context
+            .Pipelines.AsNoTracking()
+            .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
+            .Where(new NotDeletedSpec<CrmPipeline>())
+            .FirstOrDefaultAsync(p => p.EntityType == "deal" && p.IsDefault, ct);
+
+        if (activeDeal != null)
+        {
+            return activeDeal;
+        }
+
+        return await _context
+            .Pipelines.AsNoTracking()
+            .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
+            .Where(new NotDeletedSpec<CrmPipeline>())
+            .FirstOrDefaultAsync(p => p.Key == "default", ct);
+    }
+
+    /// <summary>
+    /// Retrieves the tracked default commercial pipeline for command mutations.
+    /// </summary>
+    public async Task<CrmPipeline?> GetDefaultPipelineWithTrackingAsync(
+        CancellationToken ct = default
+    )
     {
         var activeDeal = await _context
             .Pipelines.Include(p => p.Stages)
@@ -49,9 +78,26 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
     }
 
     /// <summary>
-    /// Retrieves a commercial pipeline by ID with its stages, transitions, and rules.
+    /// Retrieves a commercial pipeline by ID with its stages, transitions, and rules (untracked).
     /// </summary>
     public async Task<CrmPipeline?> GetByIdWithStagesAsync(Guid id, CancellationToken ct = default)
+    {
+        return await _context
+            .Pipelines.AsNoTracking()
+            .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
+            .Where(new NotDeletedSpec<CrmPipeline>())
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
+    /// <summary>
+    /// Retrieves a tracked commercial pipeline by ID with its stages, transitions, and rules.
+    /// </summary>
+    public async Task<CrmPipeline?> GetByIdWithStagesTrackingAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
     {
         return await _context
             .Pipelines.Include(p => p.Stages)
@@ -62,9 +108,26 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
     }
 
     /// <summary>
-    /// Retrieves a commercial pipeline by logical key with its stages, transitions, and rules.
+    /// Retrieves a commercial pipeline by logical key with its stages, transitions, and rules (untracked).
     /// </summary>
     public async Task<CrmPipeline?> GetByKeyWithStagesAsync(
+        string key,
+        CancellationToken ct = default
+    )
+    {
+        return await _context
+            .Pipelines.AsNoTracking()
+            .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
+            .Where(new NotDeletedSpec<CrmPipeline>())
+            .FirstOrDefaultAsync(p => p.Key == key, ct);
+    }
+
+    /// <summary>
+    /// Retrieves a tracked commercial pipeline by logical key with its stages, transitions, and rules.
+    /// </summary>
+    public async Task<CrmPipeline?> GetByKeyWithStagesTrackingAsync(
         string key,
         CancellationToken ct = default
     )
@@ -78,7 +141,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
     }
 
     /// <summary>
-    /// Retrieves the active default pipeline for the specified entity type ("deal" or "lead").
+    /// Retrieves the active default pipeline for the specified entity type ("deal" or "lead") without mutating database state.
     /// </summary>
     public async Task<CrmPipeline?> GetActivePipelineAsync(
         string entityType,
@@ -101,14 +164,17 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
             return active;
         }
 
+        var ambientTenantId = _context.AmbientTenantId ?? Guid.Empty;
         if (normalizedType == "deal")
         {
-            return await EnsureDefaultPipelineAsync(ct);
+            return await GetDefaultPipelineAsync(ct)
+                ?? CrmPipelineSeedCatalog.CreateDefaultDealPipeline(ambientTenantId);
         }
 
         var all = await GetAllPipelinesAsync(ct);
         return all.FirstOrDefault(p => p.EntityType == "lead" && p.IsDefault)
-            ?? all.FirstOrDefault(p => p.EntityType == "lead");
+            ?? all.FirstOrDefault(p => p.EntityType == "lead")
+            ?? CrmPipelineSeedCatalog.BuildLeadWorkflowCatalog(ambientTenantId).FirstOrDefault();
     }
 
     /// <summary>
@@ -187,43 +253,18 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
     }
 
     /// <summary>
-    /// Ensures the tenant's default commercial pipeline exists, creating and persisting a 5-stage default if absent.
+    /// Ensures the tenant's default commercial pipeline exists for command mutations, creating and persisting a 5-stage default if absent.
     /// </summary>
     public async Task<CrmPipeline> EnsureDefaultPipelineAsync(CancellationToken ct = default)
     {
-        var existing = await GetDefaultPipelineAsync(ct);
+        var existing = await GetDefaultPipelineWithTrackingAsync(ct);
         if (existing != null)
         {
             return existing;
         }
 
-        var resolvedTenantId =
-            await _context
-                .Pipelines.AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(p => p.TenantId != null)
-                .Select(p => p.TenantId)
-                .FirstOrDefaultAsync(ct) ?? Guid.Empty;
-
-        var pipelineId = Guid.NewGuid();
-        var pipeline = new CrmPipeline
-        {
-            Id = pipelineId,
-            TenantId = resolvedTenantId,
-            Key = "default",
-            EntityType = "deal",
-            IsDefault = true,
-            NameEn = "Standard Commercial Pipeline",
-            NameAr = "مسار الصفقات القياسي",
-            Stages = new List<CrmPipelineStage>
-            {
-                new() { Id = Guid.NewGuid(), TenantId = resolvedTenantId, PipelineId = pipelineId, StageKey = "default.discovery", SortOrder = 1, LabelEn = "Discovery", LabelAr = "الاستكشاف", ProbabilityPercent = 10, StatusCategory = "todo", SlaTargetDays = 7 },
-                new() { Id = Guid.NewGuid(), TenantId = resolvedTenantId, PipelineId = pipelineId, StageKey = "default.qualification", SortOrder = 2, LabelEn = "Qualification", LabelAr = "التأهيل", ProbabilityPercent = 25, StatusCategory = "in_progress", SlaTargetDays = 10 },
-                new() { Id = Guid.NewGuid(), TenantId = resolvedTenantId, PipelineId = pipelineId, StageKey = "default.solution_fit", SortOrder = 3, LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", ProbabilityPercent = 50, StatusCategory = "in_progress", SlaTargetDays = 14, RequiredExitFieldsJson = "[\"solutionFitConfirmed\"]" },
-                new() { Id = Guid.NewGuid(), TenantId = resolvedTenantId, PipelineId = pipelineId, StageKey = "default.proposal", SortOrder = 4, LabelEn = "Proposal", LabelAr = "تقديم العرض", ProbabilityPercent = 75, StatusCategory = "in_progress", SlaTargetDays = 14, RequiredExitFieldsJson = "[\"partyId\",\"estimatedAmount\"]" },
-                new() { Id = Guid.NewGuid(), TenantId = resolvedTenantId, PipelineId = pipelineId, StageKey = "default.negotiation", SortOrder = 5, LabelEn = "Negotiation", LabelAr = "التفاوض", ProbabilityPercent = 90, StatusCategory = "in_progress", SlaTargetDays = 21, RequiredExitFieldsJson = "[\"partyId\",\"targetCloseDate\"]" }
-            }
-        };
+        var resolvedTenantId = _context.AmbientTenantId ?? Guid.Empty;
+        var pipeline = CrmPipelineSeedCatalog.CreateDefaultDealPipeline(resolvedTenantId);
 
         _context.Pipelines.Add(pipeline);
         await _context.SaveChangesAsync(ct);

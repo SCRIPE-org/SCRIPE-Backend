@@ -38,7 +38,9 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
         foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (rel.Contains("/bin/", StringComparison.OrdinalIgnoreCase) ||
+            if (rel.StartsWith("bin/", StringComparison.OrdinalIgnoreCase) ||
+                rel.StartsWith("obj/", StringComparison.OrdinalIgnoreCase) ||
+                rel.Contains("/bin/", StringComparison.OrdinalIgnoreCase) ||
                 rel.Contains("/obj/", StringComparison.OrdinalIgnoreCase) ||
                 rel.Contains("/Migrations/", StringComparison.OrdinalIgnoreCase))
             {
@@ -52,18 +54,27 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
     [Fact]
     public void All_Crm_Source_Files_Must_Declare_At_Most_One_TopLevel_Type()
     {
-        var crmRoot = ResolveCrmModuleRoot();
+        var backendRoot = ResolveBackendRoot();
+        var roots = new[]
+        {
+            ResolveCrmModuleRoot(),
+            Path.Combine(backendRoot, "src", "Host", "API", "Controllers", "CRM"),
+            Path.Combine(backendRoot, "tests", "CRM.Application.Tests")
+        };
         var violations = new List<string>();
 
-        foreach (var file in EnumerateSourceFiles(crmRoot))
+        foreach (var root in roots.Where(Directory.Exists))
         {
-            var content = File.ReadAllText(file);
-            var matches = TopLevelTypeRegex.Matches(content);
-            var distinctTypes = matches.Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).ToList();
-            if (distinctTypes.Count > 1)
+            foreach (var file in EnumerateSourceFiles(root))
             {
-                var rel = Path.GetRelativePath(crmRoot, file).Replace('\\', '/');
-                violations.Add($"{rel} declares {distinctTypes.Count} types: [{string.Join(", ", distinctTypes)}]");
+                var content = File.ReadAllText(file);
+                var matches = TopLevelTypeRegex.Matches(content);
+                var distinctTypes = matches.Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).ToList();
+                if (distinctTypes.Count > 1)
+                {
+                    var rel = Path.GetRelativePath(backendRoot, file).Replace('\\', '/');
+                    violations.Add($"{rel} declares {distinctTypes.Count} types: [{string.Join(", ", distinctTypes)}]");
+                }
             }
         }
 
@@ -155,39 +166,75 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
     [Fact]
     public void All_Crm_Source_Files_Must_Match_Exact_Folder_Namespace()
     {
-        var crmRoot = ResolveCrmModuleRoot();
+        var backendRoot = ResolveBackendRoot();
+        var rootEntries = new (string ScanDir, string BaseDir)[]
+        {
+            (ResolveCrmModuleRoot(), ResolveCrmModuleRoot()),
+            (Path.Combine(backendRoot, "src", "Host", "API", "Controllers", "CRM"), Path.Combine(backendRoot, "src", "Host")),
+            (Path.Combine(backendRoot, "tests", "CRM.Application.Tests"), Path.Combine(backendRoot, "tests"))
+        };
         var violations = new List<string>();
 
-        foreach (var file in EnumerateSourceFiles(crmRoot))
+        foreach (var (scanDir, baseDir) in rootEntries)
         {
-            if (string.Equals(Path.GetFileName(file), "GlobalUsings.cs", StringComparison.OrdinalIgnoreCase))
+            if (!Directory.Exists(scanDir))
             {
                 continue;
             }
 
-            var rel = Path.GetRelativePath(crmRoot, file).Replace('\\', '/');
-            var parts = rel.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2)
+            foreach (var file in EnumerateSourceFiles(scanDir))
             {
-                continue;
-            }
+                if (string.Equals(Path.GetFileName(file), "GlobalUsings.cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
 
-            var expectedNs = string.Join(".", parts.Take(parts.Length - 1));
-            var content = File.ReadAllText(file);
-            var nsMatch = NamespaceRegex.Match(content);
-            if (!nsMatch.Success)
-            {
-                violations.Add($"{rel} is missing a file-scoped namespace declaration (expected: {expectedNs})");
-                continue;
-            }
+                var rel = Path.GetRelativePath(baseDir, file).Replace('\\', '/');
+                var parts = rel.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2)
+                {
+                    continue;
+                }
 
-            var actualNs = nsMatch.Groups[1].Value;
-            if (!string.Equals(actualNs, expectedNs, StringComparison.Ordinal))
-            {
-                violations.Add($"{rel} declares namespace '{actualNs}' but expected '{expectedNs}'");
+                var expectedNs = string.Join(".", parts.Take(parts.Length - 1));
+                var content = File.ReadAllText(file);
+                var nsMatch = NamespaceRegex.Match(content);
+                if (!nsMatch.Success)
+                {
+                    violations.Add($"{rel} is missing a file-scoped namespace declaration (expected: {expectedNs})");
+                    continue;
+                }
+
+                var actualNs = nsMatch.Groups[1].Value;
+                if (!string.Equals(actualNs, expectedNs, StringComparison.Ordinal))
+                {
+                    violations.Add($"{rel} declares namespace '{actualNs}' but expected '{expectedNs}'");
+                }
             }
         }
 
         Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Crm_Repositories_And_QueryHandlers_Must_Not_Bypass_QueryFilters_Or_Persist_On_Read()
+    {
+        var crmRoot = ResolveCrmModuleRoot();
+        var pipelineRepoPath = Path.Combine(crmRoot, "CRM.Infrastructure", "Persistence", "Repositories", "CrmPipelineRepository.cs");
+        var settingsRepoPath = Path.Combine(crmRoot, "CRM.Infrastructure", "Persistence", "Repositories", "CrmSettingsRepository.cs");
+        var getDefaultQueryPath = Path.Combine(crmRoot, "CRM.Application", "Queries", "Pipelines", "GetDefaultPipelineQueryHandler.cs");
+        var getReportQueryPath = Path.Combine(crmRoot, "CRM.Application", "Queries", "Reports", "GetPipelineReportQueryHandler.cs");
+
+        var pipelineRepoText = File.ReadAllText(pipelineRepoPath);
+        var settingsRepoText = File.ReadAllText(settingsRepoPath);
+        var getDefaultQueryText = File.ReadAllText(getDefaultQueryPath);
+        var getReportQueryText = File.ReadAllText(getReportQueryPath);
+
+        Assert.DoesNotContain("IgnoreQueryFilters", pipelineRepoText, StringComparison.Ordinal);
+        Assert.DoesNotContain("IgnoreQueryFilters", settingsRepoText, StringComparison.Ordinal);
+        Assert.DoesNotContain("EnsureDefaultPipelineAsync", getDefaultQueryText, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveChangesAsync", getDefaultQueryText, StringComparison.Ordinal);
+        Assert.DoesNotContain("EnsureDefaultPipelineAsync", getReportQueryText, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveChangesAsync", getReportQueryText, StringComparison.Ordinal);
     }
 }

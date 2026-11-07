@@ -98,7 +98,8 @@ public sealed partial class UpdateDefaultPipelineCommandHandler : IRequestHandle
             }
         }
 
-        var pipeline = await _pipelineRepository.GetDefaultPipelineAsync(ct)
+        var pipeline = await _pipelineRepository.GetDefaultPipelineWithTrackingAsync(ct)
+                       ?? await _pipelineRepository.GetDefaultPipelineAsync(ct)
                        ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) &&

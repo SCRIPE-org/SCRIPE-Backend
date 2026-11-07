@@ -32,17 +32,21 @@ internal static class PipelineCommandResolutionHelper
         var decryptedId = idEncryption.TryDecrypt(trimmed);
         if (decryptedId.HasValue && decryptedId.Value != Guid.Empty)
         {
-            var byDecrypted = await pipelineRepository.GetByIdWithStagesAsync(decryptedId.Value, ct);
+            var byDecrypted = await pipelineRepository.GetByIdWithStagesTrackingAsync(decryptedId.Value, ct)
+                              ?? await pipelineRepository.GetByIdWithStagesAsync(decryptedId.Value, ct);
             if (byDecrypted is not null) return byDecrypted;
         }
         if (Guid.TryParse(trimmed, out var rawGuid))
         {
-            var byGuid = await pipelineRepository.GetByIdWithStagesAsync(rawGuid, ct);
+            var byGuid = await pipelineRepository.GetByIdWithStagesTrackingAsync(rawGuid, ct)
+                         ?? await pipelineRepository.GetByIdWithStagesAsync(rawGuid, ct);
             if (byGuid is not null) return byGuid;
         }
 
         var mappedCode = MapFrontendIdToCode(trimmed);
-        return await pipelineRepository.GetByKeyWithStagesAsync(mappedCode, ct)
+        return await pipelineRepository.GetByKeyWithStagesTrackingAsync(mappedCode, ct)
+               ?? await pipelineRepository.GetByKeyWithStagesAsync(mappedCode, ct)
+               ?? await pipelineRepository.GetByKeyWithStagesTrackingAsync(trimmed, ct)
                ?? await pipelineRepository.GetByKeyWithStagesAsync(trimmed, ct);
     }
 

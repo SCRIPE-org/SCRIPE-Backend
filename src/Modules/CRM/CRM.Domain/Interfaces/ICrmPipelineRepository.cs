@@ -53,6 +53,24 @@ public interface ICrmPipelineRepository : IRepository<CrmPipeline, Guid>
         => GetDefaultPipelineAsync(ct);
 
     /// <summary>
+    /// Retrieves the tracked default commercial pipeline for command mutations.
+    /// </summary>
+    Task<CrmPipeline?> GetDefaultPipelineWithTrackingAsync(CancellationToken ct = default)
+        => GetDefaultPipelineAsync(ct);
+
+    /// <summary>
+    /// Retrieves a tracked pipeline by ID with stages, transitions, and rules for command mutations.
+    /// </summary>
+    Task<CrmPipeline?> GetByIdWithStagesTrackingAsync(Guid id, CancellationToken ct = default)
+        => GetByIdWithStagesAsync(id, ct);
+
+    /// <summary>
+    /// Retrieves a tracked pipeline by key with stages, transitions, and rules for command mutations.
+    /// </summary>
+    Task<CrmPipeline?> GetByKeyWithStagesTrackingAsync(string key, CancellationToken ct = default)
+        => GetByKeyWithStagesAsync(key, ct);
+
+    /// <summary>
     /// Atomically migrates all Deal or Lead records currently in oldStageKey to replacementStage.
     /// </summary>
     Task<int> ReplaceStageInRecordsAsync(

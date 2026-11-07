@@ -65,7 +65,8 @@ public sealed partial class GetPipelineReportQueryHandler : IRequestHandler<GetP
 
         // 1. Load Default Pipeline & ordered stages
         var pipeline = await _pipelineRepository.GetDefaultPipelineAsync(ct)
-                       ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
+                       ?? await _pipelineRepository.GetActivePipelineAsync("deal", ct)
+                       ?? CRM.Application.Queries.Pipelines.GetDefaultPipelineQueryHandler.BuildTransientDefaultPipeline(tenantId.Value);
         var orderedStages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
         var proposalStage = orderedStages.FirstOrDefault(s => s.StageKey == DefaultStageKeys.Proposal);
         var proposalSortOrder = proposalStage?.SortOrder ?? 4;

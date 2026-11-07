@@ -31,7 +31,6 @@ public class CrmSettingsRepository : ICrmSettingsRepository
     {
         var existing = await _context
             .TenantSettings.AsNoTracking()
-            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && !s.IsDeleted, ct);
 
         if (existing != null)
@@ -67,7 +66,6 @@ public class CrmSettingsRepository : ICrmSettingsRepository
     {
         var existing = await _context
             .UserPreferences.AsNoTracking()
-            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 p => p.TenantId == tenantId && p.UserId == userId && !p.IsDeleted,
                 ct
@@ -101,7 +99,7 @@ public class CrmSettingsRepository : ICrmSettingsRepository
     )
     {
         var tracked = await _context
-            .TenantSettings.IgnoreQueryFilters()
+            .TenantSettings
             .FirstOrDefaultAsync(
                 s => (s.Id == settings.Id || s.TenantId == settings.TenantId) && !s.IsDeleted,
                 ct
@@ -154,7 +152,7 @@ public class CrmSettingsRepository : ICrmSettingsRepository
     )
     {
         var tracked = await _context
-            .UserPreferences.IgnoreQueryFilters()
+            .UserPreferences
             .FirstOrDefaultAsync(
                 p =>
                     (

@@ -21,6 +21,11 @@ public abstract class CRMDbContext : BaseDbContext
     }
 
     /// <summary>
+    /// Gets the ambient tenant identifier resolved from the current user context.
+    /// </summary>
+    public Guid? AmbientTenantId => CurrentTenantId;
+
+    /// <summary>
     /// The logical module name used for schema and connection resolution.
     /// </summary>
     protected override string? ModuleName => "CRM";
