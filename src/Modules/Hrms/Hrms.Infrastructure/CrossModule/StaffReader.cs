@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Infrastructure.CrossModule;
 
@@ -35,5 +36,19 @@ public sealed class StaffReader : IStaffReader
 
         var fullName = $"{staff.FirstName} {staff.LastName}".Trim();
         return new StaffSummary(staff.Id, tenantId, fullName, staff.Email, staff.IsActive);
+    }
+
+    public async Task<Guid?> GetActiveStaffIdForUserAsync(Guid tenantId, Guid identityUserId, CancellationToken ct = default)
+    {
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty)
+            return null;
+
+        var links = await _repository.AsNoTracking()
+            .Where(staff => staff.TenantId == tenantId && staff.IdentityUserId == identityUserId
+                && staff.IsActive && !staff.IsDeleted)
+            .Select(staff => staff.Id)
+            .Take(2)
+            .ToListAsync(ct);
+        return links.Count == 1 ? links[0] : null;
     }
 }

@@ -1,7 +1,6 @@
 using System.Reflection;
-using AstraFlow.Mapper;
 using Microsoft.Extensions.DependencyInjection;
-using Core.Application.Abstractions;
+using Academy.Application.Services;
 
 namespace Academy.Application;
 
@@ -17,7 +16,7 @@ public static class DependencyInjection
         this IServiceCollection services)
     {
 
-        return services;
+        return services.AddScoped<TrainingSessionService>();
     }
 
     /// <summary>
