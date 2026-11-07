@@ -1,4 +1,4 @@
-﻿namespace Identity.Application.DTOs.Auth;
+namespace Identity.Application.DTOs.Auth;
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Passkey / WebAuthn DTOs
@@ -83,7 +83,9 @@ public sealed record PasskeyListResponse(
     DateTime CreatedAt,
     DateTime? LastUsedAt,
     string? Transports,
-    bool IsDiscoverable
+    bool IsDiscoverable,
+    string? Aaguid = null,
+    string? ModelName = null
 );
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -104,7 +106,8 @@ public sealed record CompletePasskeyRegistrationRequest(
     string AttestationObjectBase64,
     string ClientDataJsonBase64,
     string DeviceName,
-    string? Transports
+    string? Transports,
+    object? ClientExtensionResults = null
 );
 
 /// <summary>Request body for POST /passkeys/authentication/begin</summary>
@@ -127,7 +130,25 @@ public sealed record VerifyPasskeyAuthenticationRequest(
     string SignatureBase64,
     string? UserHandleBase64,
     string? TenantId,
-    string? DeviceInfo
+    string? DeviceInfo,
+    object? ClientExtensionResults = null
+);
+
+/// <summary>Request body for POST /auth/me/sudo-verify</summary>
+public sealed record BiometricSudoVerifyRequest(
+    string CredentialIdBase64,
+    string AuthenticatorDataBase64,
+    string ClientDataJsonBase64,
+    string SignatureBase64,
+    object? ClientExtensionResults = null
+);
+
+/// <summary>Response for POST /auth/me/sudo-verify</summary>
+public sealed record SudoVerifyResult(
+    string SudoToken,
+    DateTime ExpiresAt,
+    bool Verified = true,
+    int ExpiresInSeconds = 300
 );
 
 /// <summary>Request body for PATCH /passkeys/{id}/name</summary>

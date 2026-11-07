@@ -9,6 +9,7 @@ using Core.Domain.Entities;
 using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
+using Identity.Application.Queries.Passkey;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
@@ -334,13 +335,14 @@ public sealed class PasskeyHandlersTests
         _passkeyRepository.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(passkeys);
         _idEncryptionService.Encrypt(Arg.Any<Guid>()).Returns("encrypted-passkey-id");
 
-        var handler = new ListPasskeysHandler(_currentUser, _passkeyRepository, _idEncryptionService);
+        var handler = new ListPasskeysQueryHandler(_currentUser, _passkeyRepository, _idEncryptionService);
 
         var result = await handler.Handle(new ListPasskeysQuery(), CancellationToken.None);
 
-        result.Should().HaveCount(1);
-        result[0].DeviceName.Should().Be("YubiKey");
-        result[0].Id.Should().Be("encrypted-passkey-id");
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().HaveCount(1);
+        result.Value[0].DeviceName.Should().Be("YubiKey");
+        result.Value[0].Id.Should().Be("encrypted-passkey-id");
     }
 
     [Fact]
@@ -389,5 +391,91 @@ public sealed class PasskeyHandlersTests
         result.IsSuccess.Should().BeTrue();
         _passkeyRepository.Received(1).Delete(passkey);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task BiometricSudoVerify_ShouldIssueSudoToken_WhenAssertionIsValid()
+    {
+        var adminId = Guid.NewGuid();
+        var passkeyId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+
+        var credentialIdBytes = new byte[] { 1, 2, 3 };
+        var publicKeyBytes = new byte[] { 4, 5, 6 };
+        var credentialIdBase64 = Convert.ToBase64String(credentialIdBytes);
+        var passkey = new AdminPasskey
+        {
+            Id = passkeyId,
+            AdminId = adminId,
+            CredentialId = credentialIdBase64,
+            PublicKey = Convert.ToBase64String(publicKeyBytes),
+            DeviceName = "MacBook Pro Touch ID",
+            SignatureCounter = 5
+        };
+        _passkeyRepository.GetByCredentialIdAsync(credentialIdBase64, Arg.Any<CancellationToken>())
+            .Returns(passkey);
+
+        var challengeBytes = new byte[] { 10, 20, 30, 40 };
+        var challengeString = Convert.ToBase64String(challengeBytes);
+        var challenge = new WebAuthnChallenge
+        {
+            Id = Guid.NewGuid(),
+            Challenge = challengeString,
+            AdminId = adminId,
+            CeremonyType = "authentication"
+        };
+        var clientDataJson = $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeString.Replace('+', '-').Replace('/', '_').TrimEnd('=')}\"}}";
+        var clientDataJsonBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(clientDataJson));
+
+        _challengeRepository.GetByChallengeAsync(challengeString, "authentication", Arg.Any<CancellationToken>())
+            .Returns(challenge);
+
+        _webAuthnService.VerifyAssertionAsync(
+            Arg.Any<byte[]>(), Arg.Any<byte[]>(), Arg.Any<byte[]>(), 5, "auth-data", clientDataJsonBase64, "sig")
+            .Returns((credentialIdBytes, 6u, (byte[]?)null));
+
+        var handler = new BiometricSudoVerifyHandler(
+            _currentUser, _passkeyRepository, _challengeRepository, _unitOfWork, _webAuthnService, _auditService, Substitute.For<ILogger<BiometricSudoVerifyHandler>>());
+
+        var result = await handler.Handle(
+            new BiometricSudoVerifyCommand(credentialIdBase64, "auth-data", clientDataJsonBase64, "sig"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Verified.Should().BeTrue();
+        result.Value.SudoToken.Should().StartWith("sudo_");
+        result.Value.ExpiresInSeconds.Should().BeGreaterThan(0);
+        passkey.SignatureCounter.Should().Be(6);
+        passkey.LastUsedAt.Should().NotBeNull();
+        await _challengeRepository.Received(1).MarkAsUsedAsync(challenge.Id, Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task BiometricSudoVerify_ShouldFail_WhenPasskeyBelongsToAnotherAdmin()
+    {
+        var adminId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+
+        var passkey = new AdminPasskey
+        {
+            Id = Guid.NewGuid(),
+            AdminId = Guid.NewGuid(),
+            CredentialId = "other-cred",
+            PublicKey = "other-key",
+            DeviceName = "Alien YubiKey"
+        };
+        _passkeyRepository.GetByCredentialIdAsync("other-cred", Arg.Any<CancellationToken>())
+            .Returns(passkey);
+
+        var handler = new BiometricSudoVerifyHandler(
+            _currentUser, _passkeyRepository, _challengeRepository, _unitOfWork, _webAuthnService, _auditService, Substitute.For<ILogger<BiometricSudoVerifyHandler>>());
+
+        var result = await handler.Handle(
+            new BiometricSudoVerifyCommand("other-cred", "auth-data", "client-data", "sig"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
     }
 }

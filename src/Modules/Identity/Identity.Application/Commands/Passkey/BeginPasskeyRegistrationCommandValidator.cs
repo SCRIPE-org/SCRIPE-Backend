@@ -1,4 +1,5 @@
 using FluentValidation;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Passkey;
 
@@ -10,5 +11,6 @@ public sealed class BeginPasskeyRegistrationCommandValidator : AbstractValidator
     public BeginPasskeyRegistrationCommandValidator()
     {
         RuleFor(v => v.DeviceName).MaximumLength(200).When(v => v.DeviceName != null);
+        RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }

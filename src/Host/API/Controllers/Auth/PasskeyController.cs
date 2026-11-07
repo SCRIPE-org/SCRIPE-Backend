@@ -4,6 +4,7 @@ using Asp.Versioning;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Passkey;
+using Identity.Application.Queries.Passkey;
 using Identity.Application.DTOs.Auth;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
@@ -78,7 +79,8 @@ public class PasskeyController : ControllerBase
                 body.AttestationObjectBase64,
                 body.ClientDataJsonBase64,
                 body.DeviceName,
-                body.Transports),
+                body.Transports,
+                body.ClientExtensionResults),
             ct);
 
         if (!result.IsSuccess)
@@ -137,7 +139,41 @@ public class PasskeyController : ControllerBase
                 body.UserHandleBase64,
                 body.TenantId,
                 body.DeviceInfo,
-                ip),
+                ip,
+                body.ClientExtensionResults),
+            ct);
+
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return Ok(result.Value);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Step-up Biometric Sudo Mode
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Biometric Sudo Mode step-up verification.
+    /// Re-authenticates the current user using WebAuthn user verification (biometrics)
+    /// to issue a short-lived sudo mode authorization ticket.
+    /// </summary>
+    [HttpPost("sudo-verify")]
+    [HttpPost("/api/v{version:apiVersion}/auth/me/sudo-verify")]
+    [Authorize]
+    [ProducesResponseType(typeof(SudoVerifyResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> SudoVerify(
+        [FromBody] BiometricSudoVerifyRequest body,
+        CancellationToken ct)
+    {
+        var result = await _mediator.Send(
+            new BiometricSudoVerifyCommand(
+                body.CredentialIdBase64,
+                body.AuthenticatorDataBase64,
+                body.ClientDataJsonBase64,
+                body.SignatureBase64,
+                body.ClientExtensionResults),
             ct);
 
         if (!result.IsSuccess)
@@ -155,13 +191,15 @@ public class PasskeyController : ControllerBase
     /// </summary>
     [HttpGet]
     [Authorize]
-    [ProducesResponseType(typeof(List<PasskeyListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IReadOnlyList<PasskeyListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListPasskeys(CancellationToken ct)
     {
-        // ListPasskeysQuery : IQuery<List<PasskeyListResponse>> returns the list
-        // directly (not Result-wrapped) -- Ok(result) here is correct as-is.
         var result = await _mediator.Send(new ListPasskeysQuery(), ct);
-        return Ok(result);
+
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return Ok(result.Value);
     }
 
     /// <summary>
