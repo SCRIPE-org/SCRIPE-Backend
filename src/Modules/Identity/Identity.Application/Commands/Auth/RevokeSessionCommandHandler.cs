@@ -78,7 +78,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         // If the cache is unavailable, the database mutation does not commit; if the database
         // save fails afterward, existing tokens may be logged out unnecessarily, but a revoked
         // session cannot be left without its access-token cutoff.
-        await _revocationCache.MarkRevokedAtAsync(request.AdminId, token.RevokedAt.Value, ct);
+        await _revocationCache.MarkRevokedAtAsync(request.AdminId, token.RevokedAt ?? DateTime.UtcNow, ct);
         _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
         await _unitOfWork.SaveChangesAsync(ct);
 

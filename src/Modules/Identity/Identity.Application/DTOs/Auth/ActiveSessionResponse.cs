@@ -9,5 +9,7 @@ public sealed record ActiveSessionResponse(
     string? IpAddress,
     DateTime CreatedAt,
     DateTime ExpiresAt,
-    bool IsCurrent
+    bool IsCurrent,
+    bool IsImpersonated = false,
+    string? ImpersonatorAdminId = null
 );

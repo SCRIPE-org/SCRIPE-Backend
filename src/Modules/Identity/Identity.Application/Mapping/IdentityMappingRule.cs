@@ -123,7 +123,18 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.PasswordLastChanged.HasValue
                 ? Math.Max(0, 90 - (int)(DateTime.UtcNow - src.PasswordLastChanged.Value).TotalDays)
                 : null,
-            src.PasswordLastChanged);
+            src.PasswordLastChanged,
+            null,
+            src.StaffCode ?? "#SCR-ADM-001",
+            src.Bio,
+            src.ClubAffiliation ?? src.Tenant?.Name ?? "Al-Ahly SC",
+            src.ActiveBranchName ?? "Gezira Central Campus (HQ)",
+            "Enterprise Ultra",
+            src.IsAvailableForOperations,
+            85,
+            src.CoachingLicensesJson,
+            src.TacticalPhilosophyJson,
+            src.AdminSettingsJson);
 
     private AdminListResponse ToAdminList(Admin src) =>
         new(

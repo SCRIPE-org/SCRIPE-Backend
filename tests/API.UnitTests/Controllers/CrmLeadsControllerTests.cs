@@ -6,6 +6,7 @@ using Core.Application.Common;
 using CRM.Application.Commands.Leads;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Application.Queries.Leads;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;

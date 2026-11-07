@@ -202,6 +202,7 @@ public static class AuditEventTypes
     // Passkey / WebAuthn Events
     public const string PasskeyRegistered = "PasskeyRegistered";
     public const string PasskeyRemoved = "PasskeyRemoved";
+    public const string BiometricSudoVerified = "BiometricSudoVerified";
 
     // QR Login Events
     public const string QrSessionCreated = "QrSessionCreated";

@@ -1,4 +1,4 @@
-// FILE-EXCEPTION: file length
+﻿// FILE-EXCEPTION: file length
 using Core.Application.Abstractions.Seeding;
 
 namespace Identity.Infrastructure.Persistence.Seeding;
@@ -307,15 +307,6 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 // since the flat route handler doesn't cascade a parent's flag to children).
                 Children: new List<MenuItemDefinition>
                 {
-                    new(
-                        Slug: "profile",
-                        NameEn: "Profile",
-                        NameAr: "الملف الشخصي",
-                        Route: "/profile",
-                        Icon: "User",
-                        SortOrder: 1,
-                        Resource: "profile"
-                    ),
                     new(
                         Slug: "my-subscription",
                         NameEn: "My Subscription",

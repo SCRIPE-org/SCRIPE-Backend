@@ -228,19 +228,19 @@ public sealed class IdempotencyGovernanceTests
         var cache = new InMemoryMockCacheService();
         var provider = new MockServiceProvider(cache);
 
-        var behavior = new IdempotencyBehavior<CRM.Application.Leads.Commands.CreateLeadCommand, Result<CRM.Application.Leads.DTOs.CrmLeadDto>>(
+        var behavior = new IdempotencyBehavior<CRM.Application.Commands.Leads.CreateLeadCommand, Result<CRM.Application.DTOs.Leads.CrmLeadDto>>(
             provider,
-            NullLogger<IdempotencyBehavior<CRM.Application.Leads.Commands.CreateLeadCommand, Result<CRM.Application.Leads.DTOs.CrmLeadDto>>>.Instance
+            NullLogger<IdempotencyBehavior<CRM.Application.Commands.Leads.CreateLeadCommand, Result<CRM.Application.DTOs.Leads.CrmLeadDto>>>.Instance
         );
 
-        var command = new CRM.Application.Leads.Commands.CreateLeadCommand(
+        var command = new CRM.Application.Commands.Leads.CreateLeadCommand(
             CompanyName: "Acme Corp",
             SubmissionContactName: "John Doe",
             SubmissionEmail: "john@example.com",
             IdempotencyKey: null
         );
 
-        var response = await behavior.Handle(command, () => Task.FromResult(Result.Success<CRM.Application.Leads.DTOs.CrmLeadDto>(null!)), CancellationToken.None);
+        var response = await behavior.Handle(command, () => Task.FromResult(Result.Success<CRM.Application.DTOs.Leads.CrmLeadDto>(null!)), CancellationToken.None);
 
         response.IsFailure.Should().BeTrue();
         response.Error.Type.Should().Be(ErrorType.Validation);

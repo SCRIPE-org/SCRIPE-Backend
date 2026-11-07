@@ -1,3 +1,6 @@
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -40,8 +43,15 @@ public sealed class GetMySessionsQueryHandler
         string? currentTokenHash = null;
         if (!string.IsNullOrEmpty(request.CurrentToken))
         {
-            var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(request.CurrentToken));
-            currentTokenHash = Convert.ToHexString(bytes).ToLowerInvariant();
+            if (request.CurrentToken.Length == 64 && request.CurrentToken.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+            {
+                currentTokenHash = request.CurrentToken.ToLowerInvariant();
+            }
+            else
+            {
+                var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(request.CurrentToken));
+                currentTokenHash = Convert.ToHexString(bytes).ToLowerInvariant();
+            }
         }
 
         var sessions = tokens
@@ -51,7 +61,9 @@ public sealed class GetMySessionsQueryHandler
                 t.IpAddress,
                 t.CreatedAt,
                 t.ExpiresAt,
-                t.Token == currentTokenHash
+                t.Token == currentTokenHash,
+                t.ImpersonatorAdminId.HasValue,
+                t.ImpersonatorAdminId.HasValue ? _idEncryption.Encrypt(t.ImpersonatorAdminId.Value) : null
             ))
             .ToList();
 

@@ -369,19 +369,19 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(API.Controllers.PartiesController)] =
             "Dispatches to person or organization create permission based on party type and returns Forbid if caller lacks it.",
 
-        [typeof(CRM.Application.Leads.Commands.ConvertLeadToOpportunityCommandHandler)] =
+        [typeof(CRM.Application.Commands.Leads.ConvertLeadToOpportunityCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Opportunities.Commands.AssignOpportunityOwnerCommandHandler)] =
+        [typeof(CRM.Application.Commands.Opportunities.AssignOpportunityOwnerCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Opportunities.Commands.CloseOpportunityCommandHandler)] =
+        [typeof(CRM.Application.Commands.Opportunities.CloseOpportunityCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Opportunities.Commands.CreateOpportunityCommandHandler)] =
+        [typeof(CRM.Application.Commands.Opportunities.CreateOpportunityCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Opportunities.Commands.MoveOpportunityStageCommandHandler)] =
+        [typeof(CRM.Application.Commands.Opportunities.MoveOpportunityStageCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Opportunities.Commands.ReopenOpportunityCommandHandler)] =
+        [typeof(CRM.Application.Commands.Opportunities.ReopenOpportunityCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Opportunities.Commands.UpdateOpportunityCommandHandler)] =
+        [typeof(CRM.Application.Commands.Opportunities.UpdateOpportunityCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
         [typeof(Identity.Application.Commands.Role.BulkDeleteRolesCommandHandler)] =
             "HasPermissionForTenant check in handler, awaiting dedicated refusal test.",
@@ -470,9 +470,9 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/PartyKernel.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
 
         // Newly covered refusal handlers across CRM, Communication/Core, Venue, and Identity:
-        [typeof(CRM.Application.Pipelines.Commands.UpdateDefaultPipelineCommandHandler)] =
+        [typeof(CRM.Application.Commands.Pipelines.UpdateDefaultPipelineCommandHandler)] =
             "tests/CRM.Application.Tests/CrmDefaultPipelineAdministrationTests.cs::UpdateDefaultPipeline_WithoutManagePermission_ShouldReturnForbidden",
-        [typeof(CRM.Application.Pipelines.Queries.GetDefaultPipelineQueryHandler)] =
+        [typeof(CRM.Application.Queries.Pipelines.GetDefaultPipelineQueryHandler)] =
             "tests/CRM.Application.Tests/CrmDefaultPipelineAdministrationTests.cs::GetDefaultPipeline_WithoutReadPermission_ShouldReturnForbidden",
         [typeof(Core.Application.Features.Notification.Commands.SendNotificationCommandHandler)] =
             "tests/Communication.Application.Tests/SendNotificationCommandHandlerTests.cs::Handle_RejectsExplicitTenant_ForTenantlessNonProtectedCallerWithoutTenantAccess",

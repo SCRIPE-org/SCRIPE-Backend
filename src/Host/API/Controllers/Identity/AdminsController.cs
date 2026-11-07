@@ -78,7 +78,15 @@ public class AdminsController : ControllerBase
             id,
             request.FirstName,
             request.LastName,
-            request.PhoneNumber
+            request.PhoneNumber,
+            request.Bio,
+            request.IsAvailableForOperations,
+            request.CoachingLicensesJson,
+            request.TacticalPhilosophyJson,
+            request.StaffCode,
+            request.ClubAffiliation,
+            request.ActiveBranchName,
+            request.AdminSettingsJson
         );
 
         var result = await _mediator.Send(command);

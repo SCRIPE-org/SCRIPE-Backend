@@ -38,5 +38,15 @@ public sealed record AdminResponse(
     /// Key = resource name (e.g. "admins"), Value = list of restricted field names.
     /// Used by the frontend to hide columns in CRUD views.
     /// </summary>
-    IReadOnlyDictionary<string, List<string>>? RestrictedFields = null
+    IReadOnlyDictionary<string, List<string>>? RestrictedFields = null,
+    string? StaffCode = null,
+    string? Bio = null,
+    string? ClubAffiliation = null,
+    string? ActiveBranchName = null,
+    string? EditionName = null,
+    bool IsAvailableForOperations = true,
+    int SecurityScore = 85,
+    string? CoachingLicensesJson = null,
+    string? TacticalPhilosophyJson = null,
+    string? AdminSettingsJson = null
 );

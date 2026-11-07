@@ -6,12 +6,13 @@ using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Handler for UpdateMyProfileCommand — self-service profile update.
-/// Only allows updating personal info (FirstName, LastName, PhoneNumber).
+/// Allows updating personal info (FirstName, LastName, PhoneNumber) and sports credentials/operational parameters.
 /// Uses AdminId from JWT claims — no data scope check needed (admin is editing their own profile).
 /// </summary>
 public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProfileCommand, Result>
@@ -20,18 +21,21 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly IMemoryCache? _cache;
 
     public UpdateMyProfileCommandHandler(
         IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IMemoryCache? cache = null
     )
     {
         _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _cache = cache;
     }
 
     public async Task<Result> Handle(UpdateMyProfileCommand request, CancellationToken ct)
@@ -63,12 +67,62 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
             admin.PhoneNumber = request.PhoneNumber;
         }
 
+        if (request.Bio != null && request.Bio != admin.Bio)
+        {
+            changes.Add("Bio updated");
+            admin.Bio = request.Bio;
+        }
+
+        if (request.StaffCode != null && request.StaffCode != admin.StaffCode)
+        {
+            changes.Add($"StaffCode: '{admin.StaffCode}' → '{request.StaffCode}'");
+            admin.StaffCode = request.StaffCode;
+        }
+
+        if (request.ClubAffiliation != null && request.ClubAffiliation != admin.ClubAffiliation)
+        {
+            changes.Add($"ClubAffiliation: '{admin.ClubAffiliation}' → '{request.ClubAffiliation}'");
+            admin.ClubAffiliation = request.ClubAffiliation;
+        }
+
+        if (request.ActiveBranchName != null && request.ActiveBranchName != admin.ActiveBranchName)
+        {
+            changes.Add($"ActiveBranchName: '{admin.ActiveBranchName}' → '{request.ActiveBranchName}'");
+            admin.ActiveBranchName = request.ActiveBranchName;
+        }
+
+        if (request.IsAvailableForOperations.HasValue && request.IsAvailableForOperations.Value != admin.IsAvailableForOperations)
+        {
+            changes.Add($"IsAvailableForOperations: {admin.IsAvailableForOperations} → {request.IsAvailableForOperations.Value}");
+            admin.IsAvailableForOperations = request.IsAvailableForOperations.Value;
+        }
+
+        if (request.CoachingLicensesJson != null && request.CoachingLicensesJson != admin.CoachingLicensesJson)
+        {
+            changes.Add("CoachingLicenses updated");
+            admin.CoachingLicensesJson = request.CoachingLicensesJson;
+        }
+
+        if (request.TacticalPhilosophyJson != null && request.TacticalPhilosophyJson != admin.TacticalPhilosophyJson)
+        {
+            changes.Add("TacticalPhilosophy updated");
+            admin.TacticalPhilosophyJson = request.TacticalPhilosophyJson;
+        }
+
+        if (request.AdminSettingsJson != null && request.AdminSettingsJson != admin.AdminSettingsJson)
+        {
+            changes.Add("AdminSettings updated");
+            admin.AdminSettingsJson = request.AdminSettingsJson;
+        }
+
         if (changes.Count == 0)
         {
             return Result.Success(); // Nothing changed
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        _cache?.Remove($"admin:me:{request.AdminId}");
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ProfileUpdated,

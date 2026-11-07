@@ -1,4 +1,5 @@
 using FluentValidation;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -11,5 +12,6 @@ public sealed class RevokeAllSessionsCommandValidator : AbstractValidator<Revoke
     {
         RuleFor(v => v.AdminId).NotEmpty();
         RuleFor(v => v.CurrentRefreshToken).MaximumLength(200).When(v => v.CurrentRefreshToken != null);
+        RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }
