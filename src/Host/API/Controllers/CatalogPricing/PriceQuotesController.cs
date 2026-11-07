@@ -19,6 +19,7 @@ namespace API.Controllers;
 [BelongsToModule("CatalogPricing")]
 [Authorize]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 public sealed class PriceQuotesController(ISender mediator) : ControllerBase
 {
     [HttpPost("calculate")]
@@ -40,11 +41,10 @@ public sealed class PriceQuotesController(ISender mediator) : ControllerBase
             request.RequestedStartUtc,
             request.RequestedEndUtc,
             request.CurrencyCode,
-            request.ExpiresAtUtc,
-            request.IdempotencyKey), ct);
+            request.ExpiresAtUtc), ct);
 
         return result.IsSuccess
-            ? Created($"/api/v1/catalog-pricing/price-quotes/{result.Value.Id}", result.Value)
+            ? this.ToIdempotentCreatedResult($"/api/v1/catalog-pricing/price-quotes/{result.Value.Id}", result.Value, result.Value.WasIdempotentReplay)
             : this.ErrorResult(result.Error);
     }
 
@@ -63,8 +63,9 @@ public sealed class PriceQuotesController(ISender mediator) : ControllerBase
         var result = await mediator.Send(new OverridePriceQuoteCommand(
             priceQuoteId,
             request.AdjustmentAmount,
-            request.Reason,
-            request.IdempotencyKey), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+            request.Reason), ct);
+        return result.IsSuccess
+            ? this.ToIdempotentOkResult(result.Value, result.Value.WasIdempotentReplay)
+            : this.ErrorResult(result.Error);
     }
 }

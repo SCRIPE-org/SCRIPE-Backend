@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Domain.Enums;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 
@@ -29,8 +30,9 @@ public sealed record AssignEditionSelfServiceCommand(
     string? CheckoutMode = "free",
     /// <summary>Signup email — becomes the Stripe customer email on the hosted page.</summary>
     string? CustomerEmail = null
-) : ICommand<SelfServiceAssignResult>, IInvalidatesCache, IWebhookEmitter
+) : ICommand<SelfServiceAssignResult>, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.created";
 }

@@ -57,6 +57,12 @@ public sealed class UpdateTenantSettingsCommandHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
+        if (!_currentUser.HasPermission("tenants.update")
+            || !_currentUser.CanAccessTenant(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
         if (tenant == null || tenant.IsDeleted)

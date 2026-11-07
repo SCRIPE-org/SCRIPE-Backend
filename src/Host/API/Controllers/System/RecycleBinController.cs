@@ -1,4 +1,4 @@
-﻿
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
@@ -19,6 +19,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/recycle-bin")]
 [AdminOnly]
 [BelongsToModule("System")]
+[EnableRateLimiting("per-user")]
 public class RecycleBinController : ControllerBase
 {
     private readonly ISender _mediator;

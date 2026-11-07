@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 
@@ -17,8 +18,9 @@ public sealed record CreateEditionVersionCommand(
     Dictionary<string, string>? FeatureValues = null,
     /// <summary>Optional pricing to attach to this version. Null = no pricing change.</summary>
     List<PricingSnapshotItem>? PricingSnapshot = null
-) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
     public string WebhookEventType => "edition_version.created";
 }

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
@@ -70,6 +70,7 @@ namespace Venue.Infrastructure
             services.AddScoped<ICapacityLedgerEntryRepository, CapacityLedgerEntryRepository>();
             services.AddScoped<IBookingStatusHistoryRepository, BookingStatusHistoryRepository>();
             services.AddScoped<IBookingIdempotencyRecordRepository, BookingIdempotencyRecordRepository>();
+            services.AddScoped<Core.Application.Idempotency.IIdempotencyReceiptPurger, Venue.Infrastructure.Services.VenueBookingIdempotencyReceiptPurger>();
             services.AddScoped<IGuestReservationAccessRepository, GuestReservationAccessRepository>();
 
             // Background jobs

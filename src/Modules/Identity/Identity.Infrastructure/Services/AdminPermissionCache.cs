@@ -24,6 +24,7 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
     private readonly IMemoryCache _cache;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<AdminPermissionCache> _logger;
+    private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
 
     // Global eviction token — cancelling this evicts ALL cache entries
     private CancellationTokenSource _globalEvictionSource = new();
@@ -63,12 +64,14 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
     public AdminPermissionCache(
         IMemoryCache cache,
         IServiceProvider serviceProvider,
-        ILogger<AdminPermissionCache> logger
+        ILogger<AdminPermissionCache> logger,
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null
     )
     {
         _cache = cache;
         _serviceProvider = serviceProvider;
         _logger = logger;
+        _auditHubSubscriptions = auditHubSubscriptions;
     }
 
     public async Task<HashSet<string>> GetPermissionsAsync(
@@ -319,6 +322,7 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         _cache.Remove(RestrictedFieldsKey(adminId));
         _cache.Remove(PermissionScopesKey(adminId));
         _cache.Remove(IsSystemProtectedKey(adminId));
+        _auditHubSubscriptions?.RequestAdminRevocation(adminId);
 
         _logger.LogDebug("Invalidated permission cache for admin {AdminId}", adminId);
     }
@@ -344,6 +348,7 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             _globalEvictionSource = new CancellationTokenSource();
         }
 
+        _auditHubSubscriptions?.RequestAllRevocation();
         _logger.LogInformation("Invalidated ALL admin permission cache entries");
     }
 

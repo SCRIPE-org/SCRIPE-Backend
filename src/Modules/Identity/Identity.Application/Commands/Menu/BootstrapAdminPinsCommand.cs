@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -13,4 +14,7 @@ namespace Identity.Application.Commands.Menu;
 /// This command exists to keep the auto-pin bootstrap out of the GetMyWorkspacesQueryHandler
 /// (Queries must be side-effect-free — CQRS principle).
 /// </summary>
-public sealed record BootstrapAdminPinsCommand : ICommand<bool>;
+public sealed record BootstrapAdminPinsCommand : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

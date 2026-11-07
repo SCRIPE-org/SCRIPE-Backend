@@ -24,6 +24,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<ResetAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
@@ -38,6 +39,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+    IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<ResetAdminPasswordCommandHandler> logger,
         ILocalizer localizer
@@ -52,6 +54,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
         _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
@@ -77,33 +80,12 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
 
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+            "admins.reset_password",
             ct
         );
-        if (accessibleTenantIds != null)
+        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
-            )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Validate password against tenant policy
@@ -160,11 +142,12 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
 
         // Revoking the refresh token alone doesn't touch any access token this admin already
         // holds — it would otherwise stay valid for its full remaining lifetime. Mark the account
         // so the next request with that token is rejected outright.
-        _revocationCache.MarkRevoked(admin.Id);
+        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
 
         // Audit password reset event
         await _auditService.LogSecurityEventAsync(

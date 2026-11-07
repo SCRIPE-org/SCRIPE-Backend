@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
@@ -24,6 +24,8 @@ public class SchedulableResourceConfiguration : IEntityTypeConfiguration<Schedul
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
         builder.Property(e => e.Description).HasMaxLength(1000);
         builder.Property(e => e.NamedUnitLabel).HasMaxLength(100);
+        builder.Property(e => e.ImageUrl).HasMaxLength(1000);
+        builder.Property(e => e.PhotoMetadata);
 
         // Self-referencing composition FK. Restrict (not Cascade) — deleting a parent must
         // never silently cascade-delete its children; the delete handler enforces the

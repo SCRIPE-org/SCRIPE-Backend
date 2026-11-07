@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -16,8 +17,8 @@ ContactPointType Type,
 string Value,
 bool IsPrimary,
 string? IdempotencyKey = null
-) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
-{
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
     public string? KeyHash => string.IsNullOrWhiteSpace(IdempotencyKey) ? null : Hash(IdempotencyKey);
@@ -42,8 +43,9 @@ public sealed record UpdateContactPointCommand(
     ContactPointType Type,
     string Value,
     bool IsPrimary
-) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -62,8 +64,9 @@ public sealed record UpdateContactPointCommand(
 /// <summary>
 /// Delete a contactPoint (soft delete)
 /// </summary>
-public sealed record DeleteContactPointCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteContactPointCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
 }

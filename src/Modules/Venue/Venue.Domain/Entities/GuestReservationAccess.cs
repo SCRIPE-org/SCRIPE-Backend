@@ -44,6 +44,14 @@ public class GuestReservationAccess : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>True when this credential is active, unrevoked, and within its expiry window.</summary>
     public bool IsValid(DateTime utcNow) => !IsRevoked && ExpiresAtUtc > utcNow;
 
+    /// <summary>Checks whether a specific action is permitted by this guest access credential.</summary>
+    public bool CanPerform(string action)
+    {
+        if (string.IsNullOrWhiteSpace(AllowedActions)) return false;
+        var actions = AllowedActions.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return actions.Contains(action, StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>Records a successful access attempt by the guest.</summary>
     public void RecordAccess(DateTime utcNow)
     {

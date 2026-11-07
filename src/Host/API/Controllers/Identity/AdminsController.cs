@@ -26,6 +26,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[EnableRateLimiting("per-user")]
 public class AdminsController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -101,7 +102,7 @@ public class AdminsController : ControllerBase
             return Unauthorized();
 
         if (image == null || image.Length == 0)
-            return BadRequest(new { error = "No image file provided" });
+            return this.BadRequestError("No image file provided");
 
         await using var stream = image.OpenReadStream();
         var command = new UpdateAdminAvatarCommand(id, stream, image.FileName);
@@ -239,7 +240,7 @@ public class AdminsController : ControllerBase
         {
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
             if (tenantId is null || tenantId == Guid.Empty)
-                return BadRequest(new { error = "Invalid tenant ID" });
+                return this.BadRequestError("Invalid tenant ID");
         }
 
         var command = new CreateAdminCommand(
@@ -563,7 +564,7 @@ public class AdminsController : ControllerBase
     private List<Guid> DecryptIds(IEnumerable<string> ids)
     {
         return ids
-            .Select(id => _idEncryption.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty))
+            .Select(id => _idEncryption.TryDecrypt(id) ?? Guid.Empty)
             .Where(g => g != Guid.Empty)
             .Distinct()
             .ToList();

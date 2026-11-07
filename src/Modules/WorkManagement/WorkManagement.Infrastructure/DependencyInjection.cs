@@ -45,11 +45,17 @@ public static class DependencyInjection
         // Register WorkManagement context in the outbox processing registry
         services.AddOutboxProcessing<WorkManagementDbContext>();
 
+        // Register WorkManagement context for durable idempotency receipts
+        services.AddModuleReceiptContext<WorkManagementDbContext>("WorkManagement");
+
         // Register UnitOfWork for WorkManagement context
         services.AddScoped<IWorkManagementUnitOfWork, WorkManagementUnitOfWork>();
 
         // Register repositories
         services.AddScoped<IWorkItemRepository, WorkItemRepository>();
+
+        // Register cross-module CRM follow-up task service (D5/B)
+        services.AddScoped<Core.Application.Abstractions.Crm.ICrmFollowUpTaskService, Services.CrmFollowUpTaskService>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<WorkManagementSoftDeleteCleanupJob>();

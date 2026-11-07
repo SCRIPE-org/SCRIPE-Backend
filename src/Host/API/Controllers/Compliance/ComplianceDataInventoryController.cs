@@ -82,7 +82,7 @@ public class ComplianceDataInventoryController(
     {
         var itemId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (itemId == Guid.Empty)
-            return BadRequest(new { error = "Invalid item ID format." });
+            return this.BadRequestError("Invalid item ID format.");
         var command = new UpdateDataInventoryCommand(
             itemId, request.ModuleName, request.EntityName, request.FieldName, request.DataCategory,
             request.Description, request.IsErasable, request.IsExportable, request.LegalBasis);
@@ -100,7 +100,7 @@ public class ComplianceDataInventoryController(
     {
         var itemId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (itemId == Guid.Empty)
-            return BadRequest(new { error = "Invalid item ID format." });
+            return this.BadRequestError("Invalid item ID format.");
         var result = await mediator.Send(new DeleteDataInventoryCommand(itemId), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }

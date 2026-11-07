@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
@@ -60,6 +60,29 @@ public sealed class GetReservationsQueryHandler
             resourceId = decrypted.Value;
         }
 
+        Guid? customerPartyId = null;
+        if (!string.IsNullOrWhiteSpace(request.CustomerPartyId))
+        {
+            var decrypted = _idEncryption.TryDecrypt(request.CustomerPartyId);
+            if (!decrypted.HasValue || decrypted == Guid.Empty)
+            {
+                if (Guid.TryParse(request.CustomerPartyId, out var parsedGuid))
+                {
+                    customerPartyId = parsedGuid;
+                }
+                else
+                {
+                    return Error.Validation(
+                        ErrorCodes.InvalidFormat,
+                        _l["entity.invalidId", new { entity = _l.Entity("party") }]);
+                }
+            }
+            else
+            {
+                customerPartyId = decrypted.Value;
+            }
+        }
+
         var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? Guid.Empty;
         IReadOnlyCollection<Guid>? allowedIds = null;
         if (tenantId != Guid.Empty)
@@ -72,7 +95,7 @@ public sealed class GetReservationsQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (items, totalCount) = await _repository.GetPagedAsync(page, pageSize, resourceId, allowedIds, ct);
+        var (items, totalCount) = await _repository.GetPagedAsync(page, pageSize, resourceId, allowedIds, customerPartyId, ct);
 
         var dtos = _mapper.Map<List<ReservationListResponse>>(items);
         return new PagedResult<ReservationListResponse>(

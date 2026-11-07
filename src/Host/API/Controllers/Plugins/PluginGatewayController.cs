@@ -1,8 +1,10 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Plugins;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -59,7 +61,7 @@ public class PluginGatewayController(
         if (tenantId is null)
         {
             logger.LogWarning("PluginGateway: Request rejected — no effective tenant ID in JWT.");
-            return Unauthorized(new { error = "Tenant context is required." });
+            return this.UnauthorizedError("Tenant context is required.");
         }
 
         // This action calls IPluginGateway directly instead of going through the Mediator,
@@ -73,12 +75,12 @@ public class PluginGatewayController(
             logger.LogWarning(
                 "PluginGateway: Request rejected — Plugins.Enabled is false for tenant {TenantId}.",
                 tenantId.Value);
-            return StatusCode(StatusCodes.Status403Forbidden, new { error = "Plugins feature is not available for your edition." });
+            return this.ForbiddenError("Plugins feature is not available for your edition.");
         }
 
         var decryptedInstallationIdOrNull = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationIdOrNull is null || decryptedInstallationIdOrNull == Guid.Empty)
-            return BadRequest(new { error = "Invalid installation ID." });
+            return this.BadRequestError("Invalid installation ID.");
         var decryptedInstallationId = decryptedInstallationIdOrNull.Value;
 
         // Read request body
@@ -116,18 +118,18 @@ public class PluginGatewayController(
         var response = await gateway.ForwardAsync(pluginRequest, ct);
 
         if (response.StatusCode == 429)
-            return StatusCode(429, new { error = response.ErrorMessage });
+            return StatusCode(429, new ErrorResponse(429, "RateLimitExceeded", response.ErrorMessage ?? "Rate limit exceeded."));
 
         if (response.StatusCode == 404)
-            return NotFound(new { error = response.ErrorMessage });
+            return this.NotFoundError(response.ErrorMessage ?? "Not found.");
 
         if (!response.IsSuccess)
         {
             return response.StatusCode switch
             {
-                400 => BadRequest(new { error = response.ErrorMessage }),
-                502 => StatusCode(502, new { error = response.ErrorMessage }),
-                _ => StatusCode(response.StatusCode, new { error = response.ErrorMessage })
+                400 => this.BadRequestError(response.ErrorMessage ?? "Bad request."),
+                502 => StatusCode(502, new ErrorResponse(502, "BadGateway", response.ErrorMessage ?? "Bad gateway.")),
+                _ => StatusCode(response.StatusCode, new ErrorResponse(response.StatusCode, "PluginError", response.ErrorMessage ?? "Plugin error."))
             };
         }
 

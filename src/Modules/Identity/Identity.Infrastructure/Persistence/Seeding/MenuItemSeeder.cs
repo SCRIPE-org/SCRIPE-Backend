@@ -88,6 +88,9 @@ public static class MenuItemSeeder
 
         // Targeted migration: safely retire legacy raw join-table items in party-kernel workspace
         await RetireLegacyPartyKernelMenuItemsAsync(context, logger, ct);
+
+        // Targeted migration: safely retire legacy venue menu items in venue workspace (Phase 2)
+        await RetireLegacyVenueMenuItemsAsync(context, logger, ct);
     }
 
     // ── Counter class (ref ints not allowed in async methods in C#) ──
@@ -385,4 +388,52 @@ public static class MenuItemSeeder
             logger.LogInformation("PartyKernel menu reconciliation complete: retired {Count} raw join-table items.", legacyItems.Count);
         }
     }
+
+    /// <summary>
+    /// Safely retires the 5 legacy Venue menu items in the "venue" workspace
+    /// that were consolidated in Phase 2:
+    /// venue-resource-builder, venue-resource-profiles, venue-sites, venue-setup, venue-availability.
+    /// </summary>
+    public static async Task RetireLegacyVenueMenuItemsAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct = default
+    )
+    {
+        var legacySlugs = new[]
+        {
+            "venue-resource-builder",
+            "venue-resource-profiles",
+            "venue-sites",
+            "venue-setup",
+            "venue-availability"
+        };
+
+        var legacyItems = await context.MenuItems
+            .IgnoreQueryFilters()
+            .Where(m => (legacySlugs.Contains(m.Slug) || legacySlugs.Contains(m.Slug.ToLower())) && !m.IsDeleted)
+            .ToListAsync(ct);
+
+        if (legacyItems.Count > 0)
+        {
+            foreach (var item in legacyItems)
+            {
+                item.IsDeleted = true;
+                item.IsActive = false;
+                item.DeletedAt = DateTime.UtcNow;
+                item.ModifiedAt = DateTime.UtcNow;
+            }
+
+            await context.SaveChangesAsync(ct);
+            logger.LogInformation("Venue menu reconciliation complete: retired {Count} legacy menu items.", legacyItems.Count);
+        }
+    }
+
+    /// <summary>
+    /// Overload for callers specifying only context and optional cancellationToken.
+    /// </summary>
+    public static Task RetireLegacyVenueMenuItemsAsync(
+        IdentityDbContext context,
+        CancellationToken cancellationToken = default
+    ) => RetireLegacyVenueMenuItemsAsync(context, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, cancellationToken);
 }

@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
 
@@ -17,7 +18,8 @@ public sealed record SelfServiceSubscribeCommand(
     Guid UserId,
     string PlanName,
     string BillingCycle
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
 }

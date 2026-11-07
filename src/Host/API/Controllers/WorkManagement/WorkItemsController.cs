@@ -94,12 +94,10 @@ public class WorkItemsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Created($"/api/v1/work-items/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/work-items/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null);
     }
 
     /// <summary>

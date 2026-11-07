@@ -19,6 +19,7 @@ public sealed class GetTenantRolesQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
@@ -27,6 +28,7 @@ public sealed class GetTenantRolesQueryHandler
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         IMapper mapper,
         ILocalizer localizer
     )
@@ -35,6 +37,7 @@ public sealed class GetTenantRolesQueryHandler
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _mapper = mapper;
         _l = localizer;
     }
@@ -53,6 +56,12 @@ public sealed class GetTenantRolesQueryHandler
             );
         }
         var tenantId = tenantIdDecrypted.Value;
+
+        if (!_currentUser.HasPermission("tenants.view_roles")
+            || !_currentUser.CanAccessTenant(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);

@@ -21,12 +21,19 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
 {
     private readonly IUserGroupRepository _repo = Substitute.For<IUserGroupRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields =
         Substitute.For<ICustomFieldRequiredFieldsQuery>();
 
+    public SetGroupRestrictionsCommandHandlerTests()
+    {
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
+    }
+
     private SetGroupRestrictionsCommandHandler CreateHandler() =>
-        new(_repo, _idEncryption, _l, _requiredFields);
+        new(_repo, _idEncryption, _currentUser, _l, _requiredFields);
 
     private static UserGroup SomeGroup(Guid id) =>
         new() { Id = id, NameEn = "HR", NameAr = "الموارد البشرية", Code = "HR" };

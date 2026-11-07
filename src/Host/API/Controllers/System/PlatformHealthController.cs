@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
@@ -23,6 +24,7 @@ namespace API.Controllers;
 [Authorize(Policy = "PlatformAdminPolicy")]
 [PermissionRequired("observability.view")]
 [BelongsToModule("System")]
+[EnableRateLimiting("per-user")]
 public class PlatformHealthController : ControllerBase
 {
     private readonly ISender _mediator;

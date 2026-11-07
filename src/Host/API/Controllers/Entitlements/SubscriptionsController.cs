@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
+using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 using Entitlements.Application.Commands.Overrides.SetOverrideCost;
 using Entitlements.Application.Commands.Pricing.ChangeCurrency;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
@@ -85,10 +85,10 @@ public class SubscriptionsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Created($"/api/v1/subscriptions/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/subscriptions/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null);
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -144,9 +144,7 @@ public class SubscriptionsController : ControllerBase
         var command = new RenewSubscriptionCommand(tenantId, request.Type);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Ok(new { message = _localizer["subscription.renewSuccess"] })
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result, new { message = _localizer["subscription.renewSuccess"] });
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -244,9 +242,7 @@ public class SubscriptionsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Ok(new { message = _localizer["subscription.cancelSuccess"] })
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result, new { message = _localizer["subscription.cancelSuccess"] });
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•

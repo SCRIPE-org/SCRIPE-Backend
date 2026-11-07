@@ -23,6 +23,7 @@ public sealed class GrantScopedAccessCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IAdminPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
@@ -32,6 +33,7 @@ public sealed class GrantScopedAccessCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
+        IAdminPermissionCache permissionCache,
         IPublisher publisher,
         ILocalizer l)
     {
@@ -40,6 +42,7 @@ public sealed class GrantScopedAccessCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _permissionCache = permissionCache;
         _publisher = publisher;
         _l = l;
     }
@@ -82,6 +85,7 @@ public sealed class GrantScopedAccessCommandHandler
 
         await _scopeGrants.AddAsync(grant, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        _permissionCache.InvalidateAdmin(adminId);
 
         await _publisher.Publish(
             new DomainEventNotification<ScopedAccessGrantedEvent>(

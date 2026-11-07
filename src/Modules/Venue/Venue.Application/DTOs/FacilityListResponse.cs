@@ -11,6 +11,7 @@ public sealed record FacilityListResponse(
     string Name,
     string? Description,
     DateTime CreatedAt,
-    string? VenueProfileName = null
+    string? VenueProfileName = null,
+    byte[]? RowVersion = null
 );
 

@@ -1,4 +1,5 @@
-using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
+using CRM.Application.Commands.Leads;
+using CRM.Application.DTOs.Leads;
 using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 using Asp.Versioning;
 using API.Extensions;
@@ -284,7 +285,7 @@ public class SelfServiceSignupController : ControllerBase
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(@ref))
-            return BadRequest(new { error = "ref_required" });
+            return this.BadRequestError("ref_required");
 
         var result = await _mediator.Send(new GetSignupStatusQuery(@ref), ct);
         return Ok(result);
@@ -359,11 +360,11 @@ public class SelfServiceSignupController : ControllerBase
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(body.ResumeToken))
-            return BadRequest(new { error = "ref_required" });
+            return this.BadRequestError("ref_required");
 
         var result = await _mediator.Send(new ResumeSignupSessionQuery(body.ResumeToken), ct);
         if (result == null)
-            return NotFound(new { error = "session_not_found" });
+            return this.NotFoundError("session_not_found");
 
         return Ok(result);
     }

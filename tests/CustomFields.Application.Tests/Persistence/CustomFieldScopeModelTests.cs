@@ -82,7 +82,7 @@ public sealed class CustomFieldScopeModelTests
         using var context = CreateContext(provider);
         var designTimeModel = context.GetService<IDesignTimeModel>().Model;
         var entityType = designTimeModel.FindEntityType(typeof(CustomField))!;
-        var storeObject = StoreObjectIdentifier.Table(tableName, schema: null);
+        var storeObject = StoreObjectIdentifier.Table(tableName, entityType.GetSchema());
 
         entityType.GetTableName().Should().Be(tableName);
         entityType.FindProperty(nameof(CustomField.TenantId))!

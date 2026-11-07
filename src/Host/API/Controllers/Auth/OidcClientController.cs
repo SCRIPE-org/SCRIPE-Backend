@@ -1,4 +1,5 @@
-﻿using Asp.Versioning;
+using Microsoft.AspNetCore.RateLimiting;
+using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -21,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/oidc")]
 [BelongsToModule("Auth")]
+[EnableRateLimiting("Login")]
 public class OidcClientController : ControllerBase
 {
     private readonly ISender _mediator;

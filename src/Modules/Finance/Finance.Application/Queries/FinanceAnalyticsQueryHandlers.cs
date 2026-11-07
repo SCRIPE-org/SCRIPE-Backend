@@ -21,7 +21,10 @@ internal static class FinanceAnalyticsAuthorizationHelper
         var canViewReceivables = currentUser.HasPermission("finance.receivables.view");
         var canViewPayments = currentUser.HasPermission("finance.payments.view");
 
-        if (!canViewReceivables && !canViewPayments)
+        // Every analytics response combines receivables and payment facts. Requiring
+        // both permissions keeps the shared endpoint from disclosing the other category
+        // to a principal who can view only one of them.
+        if (!canViewReceivables || !canViewPayments)
             return Error.Forbidden(ErrorCodes.Forbidden, l["finance.permissionDenied"]);
 
         return tenantId.Value;

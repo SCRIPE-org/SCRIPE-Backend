@@ -1,4 +1,4 @@
-﻿// FILE-EXCEPTION: file length
+// FILE-EXCEPTION: file length
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
@@ -98,6 +98,28 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
         var tenantId = decryptedTenantId.Value;
         var editionId = decryptedEditionId.Value;
+
+        Guid subscriptionId = Guid.NewGuid();
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var keyBytes = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes($"{tenantId:N}:subscriptions.assign:{request.IdempotencyKey.Trim()}"));
+            subscriptionId = new Guid(keyBytes.AsSpan(0, 16));
+            var existingById = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
+            if (existingById is not null && existingById.TenantId == tenantId)
+            {
+                if (existingById.IsDeleted
+                    || existingById.EditionId != editionId
+                    || (request.Type.HasValue && existingById.Type != request.Type.Value))
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected.");
+                }
+
+                return Result.Replay(_idEncryption.Encrypt(existingById.Id));
+            }
+        }
 
         // Validate edition exists and is not retired
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
@@ -388,7 +410,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
 
         var subscription = new TenantSubscription
         {
-            Id = Guid.NewGuid(),
+            Id = subscriptionId,
             TenantId = tenantId,
             EditionId = editionId,
             Type = finalType,
@@ -455,7 +477,27 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             await _snapshotRepo.AddAsync(snapshot, ct);
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception) when (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var raced = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
+            if (raced is not null && !raced.IsDeleted && raced.TenantId == tenantId)
+            {
+                if (raced.EditionId != editionId || (request.Type.HasValue && raced.Type != request.Type.Value))
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected.");
+                }
+
+                return Result.Replay(_idEncryption.Encrypt(raced.Id));
+            }
+
+            throw;
+        }
 
         // Invalidate feature cache for this tenant
         _featureCache.InvalidateTenant(tenantId);

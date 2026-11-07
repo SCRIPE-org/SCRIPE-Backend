@@ -286,4 +286,48 @@ public sealed class CreateBookingDraftCommandHandlerTests
         result.Error.Code.Should().Be("resource.notPublished");
         await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldCreateDraftReservation_WhenBookingEndsAtMidnightBoundary()
+    {
+        Entity? captured = null;
+        await _reservationRepository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var command = ValidCommand() with
+        {
+            RequestedStartUtc = new DateTime(2026, 3, 1, 23, 0, 0, DateTimeKind.Utc),
+            RequestedEndUtc = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc),
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.RequestedStartUtc.Should().Be(new DateTime(2026, 3, 1, 23, 0, 0, DateTimeKind.Utc));
+        captured.RequestedEndUtc.Should().Be(new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc));
+        captured.Status.Should().Be(ReservationStatus.Draft);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateDraftReservation_WhenBookingIsHalfHourEndingAtMidnight()
+    {
+        Entity? captured = null;
+        await _reservationRepository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var command = ValidCommand() with
+        {
+            RequestedStartUtc = new DateTime(2026, 3, 1, 23, 30, 0, DateTimeKind.Utc),
+            RequestedEndUtc = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc),
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.RequestedStartUtc.Should().Be(new DateTime(2026, 3, 1, 23, 30, 0, DateTimeKind.Utc));
+        captured.RequestedEndUtc.Should().Be(new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc));
+        captured.Status.Should().Be(ReservationStatus.Draft);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

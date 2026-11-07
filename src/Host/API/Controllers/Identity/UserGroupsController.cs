@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -20,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[EnableRateLimiting("per-user")]
 public class UserGroupsController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -133,7 +135,7 @@ public class UserGroupsController : ControllerBase
         {
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
             if (tenantId is null || tenantId == Guid.Empty)
-                return BadRequest(new { error = "Invalid tenant ID" });
+                return this.BadRequestError("Invalid tenant ID", ErrorCodes.InvalidId);
         }
 
         var command = new CreateUserGroupCommand(

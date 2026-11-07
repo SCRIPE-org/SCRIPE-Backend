@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
+using Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
 using Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
 using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
@@ -150,7 +150,7 @@ public class UserSubscriptionsController : ControllerBase
         if (!myResult.IsSuccess)
             return this.ErrorResult(myResult.Error);
         if (myResult.Value is null)
-            return NotFound(new { error = _l.NotFound("subscription") });
+            return this.NotFoundError(_l.NotFound("subscription"));
 
         var command = new CancelUserSubscriptionCommand(myResult.Value.Id, encryptedTenantId, null);
         var result = await _mediator.Send(command, ct);

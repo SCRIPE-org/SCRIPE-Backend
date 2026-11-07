@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
+using Core.Application.Idempotency;
 
 namespace Core.Application.Features.Email.Commands;
 
@@ -15,7 +16,10 @@ namespace Core.Application.Features.Email.Commands;
 /// Resend a previously sent or failed email — creates a new SentEmailLog entry
 /// linked to the original, increments retry count, and queues for sending.
 /// </summary>
-public sealed record ResendEmailCommand(string OriginalEmailId) : ICommand<string>;
+public sealed record ResendEmailCommand(string OriginalEmailId) : ICommand<string>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Handler

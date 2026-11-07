@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -34,8 +35,9 @@ namespace CustomFields.Application.Commands;
 /// per-request recomputation cost for that row from then on.
 /// </summary>
 public sealed record MoveDateValuesToDateOnlyCommand
-    : ICommand<MoveDateValuesToDateOnlyResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<MoveDateValuesToDateOnlyResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

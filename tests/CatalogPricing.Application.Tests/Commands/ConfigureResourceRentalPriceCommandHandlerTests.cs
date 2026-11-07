@@ -131,6 +131,33 @@ public sealed class ConfigureResourceRentalPriceCommandHandlerTests
         new CatalogPricingOperationalScopeGuard(_currentUser, _profiles, _scopeResolver), _unitOfWork,
         _currentUser, _ids, _clock, _localizer, Substitute.For<ILogger<ConfigureResourceRentalPriceCommandHandler>>());
 
-    private static ConfigureResourceRentalPriceCommand Command() => new(
-        "resource", "Court rental", "usd", 120m, NowUtc.AddMinutes(1), 30, 180, 30, null, "configuration-key");
+    private static ConfigureResourceRentalPriceCommand Command(DateTime? effectiveFromUtc = null) => new(
+        "resource", "Court rental", "usd", 120m, effectiveFromUtc ?? NowUtc.AddMinutes(1), 30, 180, 30, null, "configuration-key");
+
+    [Fact]
+    public async Task Handle_EffectiveFromWithinFiveMinuteClockSkew_Succeeds()
+    {
+        _rentals.GetByResourceIdForUpdateAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ResourceRentalOffering>());
+
+        var fourMinPast = await Handler().Handle(Command(NowUtc.AddMinutes(-4)), CancellationToken.None);
+        fourMinPast.IsSuccess.Should().BeTrue();
+
+        var exactFiveMinPast = await Handler().Handle(Command(NowUtc.AddMinutes(-5)), CancellationToken.None);
+        exactFiveMinPast.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_EffectiveFromBeyondFiveMinuteClockSkew_FailsValidation()
+    {
+        var sixMinPast = await Handler().Handle(Command(NowUtc.AddMinutes(-6)), CancellationToken.None);
+        sixMinPast.IsSuccess.Should().BeFalse();
+        sixMinPast.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+
+        var fiveMinPlusOneTickPast = await Handler().Handle(Command(NowUtc.AddMinutes(-5).AddTicks(-1)), CancellationToken.None);
+        fiveMinPlusOneTickPast.IsSuccess.Should().BeFalse();
+        fiveMinPlusOneTickPast.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

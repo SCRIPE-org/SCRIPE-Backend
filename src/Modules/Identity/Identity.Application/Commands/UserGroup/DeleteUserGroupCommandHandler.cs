@@ -21,6 +21,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
@@ -28,6 +29,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
     public DeleteUserGroupCommandHandler(
         IUserGroupRepository repo,
         IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ITenantQuotaService quotaService,
         ILocalizer localizer
@@ -35,6 +37,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _idEncryption = idEncryption;
         _quotaService = quotaService;
         _l = localizer;
@@ -51,7 +54,21 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         var id = idDecrypted.Value;
 
         var group = await _repo.GetByIdAsync(id, ct);
-        var tenantId = group?.TenantId;
+        if (group == null)
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
+        if (!_currentUser.HasPermissionForTenant("user_groups.delete", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
 
         var count = await _repo.BulkDeleteAsync(new[] { id }, request.CascadeAdmins, ct);
 
@@ -62,8 +79,8 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             );
 
         // Notify quota counter system of the deleted user group
-        if (tenantId.HasValue)
-            await _quotaService.OnResourceDeletedAsync(tenantId.Value, "usergroup", ct);
+        if (group.TenantId.HasValue)
+            await _quotaService.OnResourceDeletedAsync(group.TenantId.Value, "usergroup", ct);
 
         return Result.Success();
     }

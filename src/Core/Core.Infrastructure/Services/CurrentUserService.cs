@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Core.Application.Abstractions;
+using Core.Application.Constants;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Core.Application.Common;
@@ -14,8 +15,6 @@ namespace Core.Infrastructure.Services;
 public class CurrentUserService : ICurrentUser
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly ILogger<CurrentUserService> _logger;
-    private readonly IIdEncryptionService _idEncryptionService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly IServiceProvider? _serviceProvider;
@@ -29,8 +28,6 @@ public class CurrentUserService : ICurrentUser
     )
     {
         _httpContextAccessor = httpContextAccessor;
-        _logger = logger;
-        _idEncryptionService = idEncryptionService;
         _permissionCache = permissionCache;
         _serviceProvider = serviceProvider;
     }
@@ -44,8 +41,6 @@ public class CurrentUserService : ICurrentUser
     )
     {
         _httpContextAccessor = httpContextAccessor;
-        _logger = logger;
-        _idEncryptionService = idEncryptionService;
         _permissionCache = permissionCache;
         _tenantHierarchyService = tenantHierarchyService;
     }
@@ -162,64 +157,18 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            // Security: The tenants.drill_down permission is THE guard for tenant context switching.
-            if (!HasPermission("tenants.drill_down"))
+            var context = _httpContextAccessor.HttpContext;
+            if (context is null || !HasPermission("tenants.drill_down"))
             {
                 return null;
             }
 
-            var header = _httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Context"];
-            var contextTenantStr = header?.ToString();
-
-            if (string.IsNullOrEmpty(contextTenantStr))
-                return null;
-
-            // Try to decrypt the ID
-            var decryptedId = _idEncryptionService.TryDecrypt(contextTenantStr) ?? Guid.Empty;
-            if (decryptedId != Guid.Empty)
-            {
-                if (IsSystemProtectedAdmin)
-                {
-                    return decryptedId;
-                }
-
-                if (ClaimTenantId.HasValue)
-                {
-                    if (ClaimTenantId.Value == decryptedId)
-                    {
-                        return decryptedId;
-                    }
-
-                    var hierarchyService = _tenantHierarchyService ??
-                        _serviceProvider?.GetService(typeof(ITenantHierarchyService)) as ITenantHierarchyService ??
-                        _httpContextAccessor.HttpContext?.RequestServices?.GetService(typeof(ITenantHierarchyService)) as ITenantHierarchyService;
-
-                    if (hierarchyService != null)
-                    {
-                        var isDescendant = hierarchyService.IsDescendantOrSameAsync(ClaimTenantId.Value, decryptedId).GetAwaiter().GetResult();
-                        if (isDescendant)
-                        {
-                            return decryptedId;
-                        }
-
-                        _logger.LogWarning(
-                            "User {UserId} of tenant {ClaimTenant} attempted context switch to non-descendant tenant {TargetTenant}",
-                            Id,
-                            ClaimTenantId.Value,
-                            decryptedId
-                        );
-                        return null;
-                    }
-
-                    return decryptedId;
-                }
-            }
-
-            _logger.LogWarning(
-                "ContextTenantId failed to decrypt: {HeaderValue}",
-                contextTenantStr
-            );
-            return null;
+            // Only TenantContextMiddleware may set this item after validating the
+            // encrypted header and tenant hierarchy or a live explicit grant.
+            return context.Items.TryGetValue(TenantContextRequestItemKeys.ValidatedTenantId, out var value) &&
+                value is Guid tenantId && tenantId != Guid.Empty
+                    ? tenantId
+                    : null;
         }
     }
 
@@ -305,6 +254,12 @@ public class CurrentUserService : ICurrentUser
         // Null target means system-level - only system protected admin
         if (!targetTenantId.HasValue)
             return IsSystemProtectedAdmin;
+
+        // The system protected admin can access every tenant. Keep this aligned
+        // with HasPermissionForTenant and DataScopeService, which already grant
+        // this principal cross-tenant access.
+        if (IsSystemProtectedAdmin)
+            return true;
 
         // If user has no tenant (and not system protected admin), deny access
         if (!TenantId.HasValue && !IsSystemProtectedAdmin)

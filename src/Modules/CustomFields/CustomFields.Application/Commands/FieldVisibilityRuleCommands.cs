@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using CustomFields.Domain.Enums;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -26,8 +27,9 @@ public sealed record CreateFieldVisibilityRuleCommand(
     /// that question.
     /// </summary>
     FieldVisibilityRuleType RuleType = FieldVisibilityRuleType.Context
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -42,8 +44,9 @@ public sealed record UpdateFieldVisibilityRuleCommand(
     string ExpressionJson,
     int Priority,
     byte[]? RowVersion = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -53,8 +56,9 @@ public sealed record UpdateFieldVisibilityRuleCommand(
 /// again, which is the correct meaning of "no rules" and needs no separate action.
 /// </summary>
 public sealed record DeleteFieldVisibilityRuleCommand(string Id)
-    : ICommand, IInvalidatesCache, IRequireFeature
+    : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

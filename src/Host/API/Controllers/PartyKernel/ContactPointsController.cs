@@ -96,7 +96,6 @@ public class ContactPointsController : ControllerBase
     [PermissionRequired("contact-points.create")]
     public async Task<IActionResult> Create(
           [FromBody] CreateContactPointRequest request,
-          [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
           CancellationToken ct = default)
     {
         if (!TryDecryptPartyId(request.PartyId, out var partyId))
@@ -105,11 +104,10 @@ public class ContactPointsController : ControllerBase
         }
 
         var command = new CreateContactPointCommand(
-        partyId,
-        request.Type,
-        request.Value,
-        request.IsPrimary,
-        idempotencyKey
+            partyId,
+            request.Type,
+            request.Value,
+            request.IsPrimary
         );
         var result = await _mediator.Send(command, ct);
 
@@ -119,7 +117,11 @@ public class ContactPointsController : ControllerBase
         }
 
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetById),
+            new { id = encryptedId },
+            new { id = encryptedId });
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Auth;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.User;
 
@@ -13,4 +14,7 @@ public sealed record UserLoginCommand(
     string? DeviceInfo,
     string? IpAddress,
     bool StaySignedIn = false
-) : ICommand<TokenResponse>;
+) : ICommand<TokenResponse>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

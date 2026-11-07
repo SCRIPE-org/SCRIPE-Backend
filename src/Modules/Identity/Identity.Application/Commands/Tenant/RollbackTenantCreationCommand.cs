@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -13,4 +14,7 @@ namespace Identity.Application.Commands.Tenant;
 /// that were incremented during creation. Idempotent: a missing/already-deleted
 /// tenant is treated as a no-op success.
 /// </summary>
-public sealed record RollbackTenantCreationCommand(string TenantId) : ICommand;
+public sealed record RollbackTenantCreationCommand(string TenantId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

@@ -1,4 +1,4 @@
-﻿
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
@@ -20,6 +20,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Customization")]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 public class ThemesController : ControllerBase
 {
     private readonly ISender _mediator;

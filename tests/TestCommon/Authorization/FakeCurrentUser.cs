@@ -360,6 +360,11 @@ public sealed class FakeCurrentUser : ICurrentUser
             return IsSystemProtectedAdmin;
         }
 
+        if (IsSystemProtectedAdmin)
+        {
+            return true;
+        }
+
         if (!TenantId.HasValue && !IsSystemProtectedAdmin)
         {
             return false;

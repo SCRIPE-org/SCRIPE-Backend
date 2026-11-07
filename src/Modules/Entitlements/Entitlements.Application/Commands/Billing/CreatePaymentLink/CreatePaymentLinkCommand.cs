@@ -2,6 +2,7 @@ using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Billing.CreatePaymentLink;
 
@@ -16,4 +17,7 @@ public sealed record CreatePaymentLinkCommand(
     string EditionId,
     string SubscriptionType,
     string? Currency
-) : ICommand<PaymentLinkResponse>;
+) : ICommand<PaymentLinkResponse>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

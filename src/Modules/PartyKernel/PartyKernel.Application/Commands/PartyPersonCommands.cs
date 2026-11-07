@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace PartyKernel.Application.Commands;
 
@@ -13,8 +14,9 @@ string FirstName,
 string LastName,
 DateTime? DateOfBirth,
 bool IsMinor
-) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyPeople:"];
     public string RestrictableResource => "party-people";
@@ -30,8 +32,9 @@ public sealed record UpdatePartyPersonCommand(
     string? LastName,
     DateTime? DateOfBirth,
     bool IsMinor
-) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -59,8 +62,9 @@ public sealed record UpdatePersonCommand(
     string? FamilyName,
     DateTime? DateOfBirth = null,
     bool? IsMinor = null
-) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>Optional base64 transport token from the canonical Party profile response.</summary>
     public byte[]? RowVersion { get; init; }
     public string RequiredFeatureName => "PartyKernel.Enabled";
@@ -71,8 +75,9 @@ public sealed record UpdatePersonCommand(
 /// <summary>
 /// Delete a partyPerson (soft delete)
 /// </summary>
-public sealed record DeletePartyPersonCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeletePartyPersonCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyPeople:"];
 }

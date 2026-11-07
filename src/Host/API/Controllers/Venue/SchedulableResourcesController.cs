@@ -99,7 +99,9 @@ public class SchedulableResourcesController : ControllerBase
         request.UnitCount,
         request.AllocationMode,
         request.MaxConcurrentUsage,
-        request.SlotPolicy
+        request.SlotPolicy,
+        request.ImageUrl,
+        request.PhotoMetadata
         );
 
         var result = await _mediator.Send(command, ct);
@@ -134,7 +136,9 @@ public class SchedulableResourcesController : ControllerBase
             request.UnitCount,
             request.AllocationMode,
             request.MaxConcurrentUsage,
-            request.SlotPolicy
+            request.SlotPolicy,
+        request.ImageUrl,
+        request.PhotoMetadata
         )
         {
             RowVersion = request.RowVersion

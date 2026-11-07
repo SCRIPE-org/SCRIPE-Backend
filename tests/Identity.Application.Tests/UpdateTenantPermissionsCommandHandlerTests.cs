@@ -33,6 +33,25 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     [Fact]
+    public async Task Handle_RejectsTenantlessCallerBeforeReadingOrChangingTenantPermissions()
+    {
+        var tenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        _idEncryption.TryDecrypt("tenant-token").Returns(tenantId);
+        _currentUser.HasPermission("tenants.update").Returns(true);
+        _currentUser.CanAccessTenant(tenantId).Returns(false);
+
+        var result = await CreateHandler().Handle(
+            new UpdateTenantPermissionsCommand("tenant-token", []),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _tenantRepository.DidNotReceive()
+            .GetByIdAsync(tenantId, Arg.Any<CancellationToken>());
+        await _tenantPermissionRepository.DidNotReceive()
+            .GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldBatchLoadPermissionsAndCollapseDuplicateTenantPermissionRows()
     {
         var tenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
@@ -59,6 +78,8 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
         _idEncryption.TryDecrypt("tenant-token").Returns(tenantId);
         _idEncryption.TryDecrypt("permission-token").Returns(requestedPermissionId);
         _currentUser.Id.Returns(currentAdminId);
+        _currentUser.HasPermission("tenants.update").Returns(true);
+        _currentUser.CanAccessTenant(tenantId).Returns(true);
         _tenantRepository.GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new Tenant { Id = tenantId, Name = "Acme", Code = "ACME" });
         _dataScopeService

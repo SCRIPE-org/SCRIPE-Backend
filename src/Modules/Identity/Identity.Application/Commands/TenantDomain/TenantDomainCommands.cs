@@ -3,6 +3,7 @@ using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.TenantDomain;
 
@@ -15,8 +16,9 @@ public sealed record AddTenantDomainCommand(
     string Domain,
     string? RedirectTo = null,
     int? RedirectStatusCode = null
-) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache
+) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
     public string WebhookEventType => "tenant_domain.added";
 }
@@ -30,8 +32,9 @@ public sealed record UpdateTenantDomainCommand(
     byte[] RowVersion,
     string? RedirectTo = null,
     int? RedirectStatusCode = null
-) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache
+) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
     public string WebhookEventType => "tenant_domain.updated";
 }
@@ -42,8 +45,9 @@ public sealed record UpdateTenantDomainCommand(
 public sealed record RemoveTenantDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand, IWebhookEmitter, IInvalidatesCache
+) : ICommand, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
     public string WebhookEventType => "tenant_domain.removed";
 }
@@ -54,8 +58,10 @@ public sealed record RemoveTenantDomainCommand(
 public sealed record SetPrimaryDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
 }
 
@@ -65,8 +71,9 @@ public sealed record SetPrimaryDomainCommand(
 public sealed record VerifyTenantDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache
+) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
     public string WebhookEventType => "tenant_domain.verified";
 }
@@ -76,4 +83,7 @@ public sealed record VerifyTenantDomainCommand(
 /// </summary>
 public sealed record GetTenantDomainsQuery(
     string TenantId
-) : ICommand<TenantDomainsListResponse>;
+) : ICommand<TenantDomainsListResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

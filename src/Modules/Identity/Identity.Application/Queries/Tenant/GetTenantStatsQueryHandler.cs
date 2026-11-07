@@ -9,7 +9,8 @@ namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
 /// Handler for GetTenantStatsQuery - get dashboard statistics for a tenant
-/// Requires: tenants.view permission
+/// Requires dashboard.view for the caller's own tenant or tenants.view_details
+/// for an accessible tenant, matching the TenantsController route policy.
 /// </summary>
 public sealed class GetTenantStatsQueryHandler
     : IRequestHandler<GetTenantStatsQuery, Result<TenantStatsResponse>>
@@ -19,6 +20,7 @@ public sealed class GetTenantStatsQueryHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ISubscriptionPricingSummary _pricingSummary;
 
@@ -28,6 +30,7 @@ public sealed class GetTenantStatsQueryHandler
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         ILocalizer localizer,
         ISubscriptionPricingSummary pricingSummary
     )
@@ -37,6 +40,7 @@ public sealed class GetTenantStatsQueryHandler
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _l = localizer;
         _pricingSummary = pricingSummary;
     }
@@ -56,21 +60,26 @@ public sealed class GetTenantStatsQueryHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
+        // Match the detailed or own-dashboard permission that authorizes the API route.
+        // A general tenants.view scope can be narrower than tenants.view_details and
+        // must not veto a valid administrative detail request (or grant one by itself).
+        var hasDetailsAccess = _currentUser.HasPermission("tenants.view_details")
+            && _currentUser.CanAccessTenant(tenantId)
+            && await IsWithinPermissionScopeAsync("tenants.view_details", tenantId, ct);
+        var hasOwnDashboardAccess = !hasDetailsAccess
+            && _currentUser.TenantId == tenantId
+            && _currentUser.HasPermission("dashboard.view")
+            && await IsWithinPermissionScopeAsync("dashboard.view", tenantId, ct);
+        if (!hasDetailsAccess && !hasOwnDashboardAccess)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
-
-        // Validate Data Scope - must have access to this tenant
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.view",
-            ct
-        );
-        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant")); // Don't reveal existence
         }
 
         // Fetch counts sequentially (DbContext is not thread-safe, cannot use Task.WhenAll)
@@ -97,5 +106,15 @@ public sealed class GetTenantStatsQueryHandler
             SubscriptionEndDate = pricing?.SubscriptionEndDate,
             OverrideCount = pricing?.HasOverrideAdjustments == true ? 1 : 0,
         };
+    }
+
+    private async Task<bool> IsWithinPermissionScopeAsync(
+        string permissionCode,
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(permissionCode, ct);
+        return accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId);
     }
 }

@@ -60,6 +60,11 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
         // Tenant admins create groups scoped to their own tenant.
         var tenantId = _currentUser.TenantId;
 
+        if (!_currentUser.HasPermissionForTenant("user_groups.create", tenantId))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         if (await _repo.CodeExistsInTenantAsync(request.Code, tenantId, ct: ct))
         {
             return Error.Conflict(

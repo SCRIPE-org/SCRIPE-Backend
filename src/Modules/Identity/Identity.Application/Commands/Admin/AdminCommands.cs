@@ -2,6 +2,7 @@ using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -16,8 +17,9 @@ public sealed record UpdateAdminCommand(
     string? Email,
     string? Notes,
     bool? IsActive
-) : ICommand, IWebhookEmitter, IInvalidatesCache, IHasRestrictableFields
+) : ICommand, IWebhookEmitter, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Admin:"];
@@ -37,16 +39,19 @@ public sealed record UpdateAdminCommand(
 /// <summary>
 /// Delete admin command (soft delete)
 /// </summary>
-public sealed record DeleteAdminCommand(string Id) : ICommand, IWebhookEmitter
+public sealed record DeleteAdminCommand(string Id) : ICommand, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "admin.deleted";
 }
 
 /// <summary>
 /// Activate/deactivate admin command
 /// </summary>
-public sealed record SetAdminActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
+public sealed record SetAdminActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string ResolveWebhookEventType() => IsActive ? "admin.unblocked" : "admin.blocked";
 }
 
@@ -58,8 +63,10 @@ public sealed record ChangeAdminPasswordCommand(
     string CurrentPassword,
     string NewPassword,
     string? TwoFactorCode = null
-) : ICommand, IWebhookEmitter
+) : ICommand, IWebhookEmitter, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "security.password_changed";
 }
 
@@ -69,8 +76,10 @@ public sealed record ChangeAdminPasswordCommand(
 public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword)
     : ICommand,
         IRequireFeature,
-        IWebhookEmitter
+        IWebhookEmitter, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.Admins.ResetPassword.Enabled";
     public string WebhookEventType => "security.password_reset_requested";
 }
@@ -86,8 +95,9 @@ public sealed record ManualSetupAdminCommand(
     string NewPassword,
     string ConfirmPassword,
     bool MustChangePassword
-) : ICommand, IRequireFeature, IWebhookEmitter
+) : ICommand, IRequireFeature, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.Admins.ResetPassword.Enabled";
     public string WebhookEventType => "admin.manual_setup_completed";
 }

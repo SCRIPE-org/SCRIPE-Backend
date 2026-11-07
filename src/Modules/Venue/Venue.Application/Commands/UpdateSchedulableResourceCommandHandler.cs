@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -118,6 +118,8 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
         entity.NamedUnitLabel = request.NamedUnitLabel;
         entity.UnitCount = request.IsComposite ? 0 : request.UnitCount;
         entity.Capacity = capacity;
+        entity.ImageUrl = request.ImageUrl;
+        entity.PhotoMetadata = request.PhotoMetadata;
 
         if (request.SlotPolicy is not null)
         {

@@ -319,7 +319,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
             }
 
-            return Result.Success(receipt.Result);
+            return Result.Replay(receipt.Result);
         }
 
         // Legacy receipts stored only the result. Preserve their reservation identity check; the
@@ -334,7 +334,7 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
             }
         }
 
-        return replay;
+        return replay.IsSuccess ? replay.WithIdempotentReplay() : replay;
     }
 
     private static string CreateRequestFingerprint(

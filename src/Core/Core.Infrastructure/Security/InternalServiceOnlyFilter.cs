@@ -56,9 +56,6 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
     // IConfiguration key for the shared HMAC secret
     public const string InternalApiKeyConfigPath = "Security:InternalApiKey";
 
-    // Clearly labeled dev default — never silently swallows misconfiguration in production
-    private const string DevelopmentDefault = "SCRIPE_DEV_INTERNAL_KEY_not_for_production";
-
     private readonly ILogger<InternalServiceOnlyFilter> _logger;
 
     public InternalServiceOnlyFilter(ILogger<InternalServiceOnlyFilter> logger)
@@ -78,14 +75,17 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
         }
 
         var configuration = context.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
-        var sharedSecret = configuration[InternalApiKeyConfigPath];
-
-        if (string.IsNullOrEmpty(sharedSecret))
+        string sharedSecret;
+        try
         {
-            _logger.LogWarning(
-                "Security:InternalApiKey is not configured. Using development default. " +
-                "DO NOT deploy to production without setting this secret in your secrets manager.");
-            sharedSecret = DevelopmentDefault;
+            sharedSecret = InternalApiKeyProvider.Resolve(configuration);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Fail closed: never accept internal calls signed with a missing or publicly known key.
+            _logger.LogError(ex, "Internal API key misconfigured; rejecting internal request.");
+            Reject(context, "Internal service authentication is not available.");
+            return;
         }
 
         // Extract all three required headers

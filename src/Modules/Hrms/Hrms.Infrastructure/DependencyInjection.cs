@@ -48,6 +48,9 @@ public static class DependencyInjection
         // Register Hrms context in the outbox processing registry
         services.AddOutboxProcessing<HrmsDbContext>();
 
+        // Register Hrms context for durable idempotency receipts
+        services.AddModuleReceiptContext<HrmsDbContext>("Hrms");
+
         // Register UnitOfWork for Hrms context
         services.AddScoped<IHrmsUnitOfWork, HrmsUnitOfWork>();
 

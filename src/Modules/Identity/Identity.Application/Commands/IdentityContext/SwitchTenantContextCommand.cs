@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -9,4 +10,7 @@ namespace Identity.Application.Commands.IdentityContext;
 /// existing X-Tenant-Context header / ICurrentUser.EffectiveTenantId mechanism. This command exists
 /// so a membership-based switch (as opposed to a system-admin drill-down) is validated and audited.
 /// </summary>
-public sealed record SwitchTenantContextCommand(string TargetTenantId) : ICommand;
+public sealed record SwitchTenantContextCommand(string TargetTenantId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

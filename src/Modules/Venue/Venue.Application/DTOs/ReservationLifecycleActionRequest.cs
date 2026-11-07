@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
@@ -6,6 +6,4 @@ namespace Venue.Application.DTOs;
 /// <summary>
 /// Represents the ReservationLifecycleActionRequest type.
 /// </summary>
-public sealed record ReservationLifecycleActionRequest(
-    [Required] string IdempotencyKey
-);
+public sealed record ReservationLifecycleActionRequest();

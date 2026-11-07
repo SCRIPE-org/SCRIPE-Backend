@@ -9,7 +9,7 @@ namespace Identity.Application.Queries.UserGroup;
 
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-// GET PAGINATED LIST (all tenants - super admin)
+// GET PAGINATED LIST (system and accessible tenant scopes)
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
@@ -22,16 +22,19 @@ public sealed class GetUserGroupsQueryHandler
     private readonly IUserGroupRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
 
     public GetUserGroupsQueryHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ICurrentUser currentUser
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<UserGroupListItemResponse>>> Handle(
@@ -47,6 +50,21 @@ public sealed class GetUserGroupsQueryHandler
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID");
         }
 
+        if (!_currentUser.HasPermission("user_groups.view"))
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "You do not have permission to view user groups."
+            );
+        }
+
+        // A null accessible-tenant list may mean unrestricted scope for a platform
+        // principal; it does not authorize a specific tenant target by itself.
+        if (tenantId.HasValue && !_currentUser.CanAccessTenant(tenantId.Value))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
+        }
+
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "user_groups.view",
             ct
@@ -59,6 +77,14 @@ public sealed class GetUserGroupsQueryHandler
         )
         {
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
+        }
+
+        // With no tenant filter and an unrestricted scope, the repository returns
+        // platform-owned groups (TenantId == null). Only the system-protected admin
+        // may access those system-level resources.
+        if (!tenantId.HasValue && accessibleTenantIds is null && !_currentUser.CanAccessTenant(null))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, "User groups not found");
         }
 
         var result = await _repo.GetPagedAsync(

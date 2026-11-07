@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.DTOs;
@@ -16,7 +16,9 @@ public sealed record UpdateSchedulableResourceRequest(
     int UnitCount,
     ResourceAllocationMode AllocationMode,
     int MaxConcurrentUsage,
-    BookingSlotPolicyInput? SlotPolicy = null
+    BookingSlotPolicyInput? SlotPolicy = null,
+    string? ImageUrl = null,
+    string? PhotoMetadata = null
 )
 {
     /// <summary>

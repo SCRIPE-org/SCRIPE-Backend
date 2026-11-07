@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using Asp.Versioning;
@@ -21,6 +22,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [Authorize]
 [BelongsToModule("System")]
+[EnableRateLimiting("per-user")]
 public class DashboardController : ControllerBase
 {
     private readonly ISender _mediator;

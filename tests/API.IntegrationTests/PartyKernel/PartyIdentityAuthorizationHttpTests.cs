@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -847,6 +847,16 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 ? []
                 : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             return Task.FromResult(permissions.ToHashSet(StringComparer.Ordinal));
+        }
+
+        public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+        {
+            var raw = accessor.HttpContext?.Request.Headers["X-Test-Permissions"].ToString();
+            var parsed = string.IsNullOrWhiteSpace(raw)
+                ? []
+                : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            permissions = parsed.ToHashSet(StringComparer.Ordinal);
+            return true;
         }
 
         public Task<IReadOnlyList<string>> GetRolesAsync(Guid adminId, CancellationToken ct = default) =>

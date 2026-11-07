@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -75,14 +75,32 @@ public sealed class CancelSubscriptionCommandHandler : IRequestHandler<CancelSub
                 .FirstOrDefault();
         }
 
+        if (subscription == null && !string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+            var lastCanceled = allSubs
+                .Where(s => s.Status == SubscriptionStatus.Canceled && !s.IsDeleted)
+                .OrderByDescending(s => s.EndDate ?? s.StartDate)
+                .FirstOrDefault();
+            if (lastCanceled != null)
+            {
+                return Result.Replay();
+            }
+        }
+
         if (subscription == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
         if (subscription.Status == SubscriptionStatus.Canceled)
+        {
+            if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+                return Result.Replay();
+
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
                 _l["subscription.alreadyCanceled"]
             );
+        }
 
         // -- FALLBACK DOWNGRADE (ARCH-02: delegated to shared service) --
         if (request.UseFallback)

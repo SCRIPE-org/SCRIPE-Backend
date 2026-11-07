@@ -3,6 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -50,8 +51,8 @@ public class GuestBookingsController : ControllerBase
     [HttpPost("session")]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(ExchangeGuestSessionResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ExchangeSession(
         [FromBody] ExchangeGuestSessionApiRequest request,
         CancellationToken ct = default)
@@ -92,18 +93,13 @@ public class GuestBookingsController : ControllerBase
     [HttpGet("booking")]
     [EnableRateLimiting("PerIp")]
     [ProducesResponseType(typeof(GuestReservationResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetBooking(CancellationToken ct = default)
     {
         var session = ResolveSession();
         if (session is null)
         {
-            return Unauthorized(new ProblemDetails
-            {
-                Title = "Unauthorized",
-                Detail = "A valid guest session is required.",
-                Status = StatusCodes.Status401Unauthorized,
-            });
+            return this.UnauthorizedError("A valid guest session is required.");
         }
 
         var query = new GetGuestReservationViewQuery(session);
@@ -120,9 +116,10 @@ public class GuestBookingsController : ControllerBase
     [HttpPost("booking/cancel")]
     [EnableRateLimiting("PerIp")]
     [ProducesResponseType(typeof(CancelGuestReservationResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CancelBooking(
         [FromBody] GuestCancelBookingApiRequest request,
         CancellationToken ct = default)
@@ -130,38 +127,11 @@ public class GuestBookingsController : ControllerBase
         var session = ResolveSession();
         if (session is null)
         {
-            return Unauthorized(new ProblemDetails
-            {
-                Title = "Unauthorized",
-                Detail = "A valid guest session is required.",
-                Status = StatusCodes.Status401Unauthorized,
-            });
+            return this.UnauthorizedError("A valid guest session is required.");
         }
 
-        var headerKey = Request.Headers["Idempotency-Key"].FirstOrDefault();
-        var bodyKey = request?.IdempotencyKey;
-        if (!string.IsNullOrWhiteSpace(headerKey) &&
-            !string.IsNullOrWhiteSpace(bodyKey) &&
-            !string.Equals(headerKey, bodyKey, StringComparison.Ordinal))
-        {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Invalid request",
-                Detail = "The Idempotency-Key header and body value must match when both are provided.",
-                Status = StatusCodes.Status400BadRequest,
-            });
-        }
-
-        var idempotencyKey = string.IsNullOrWhiteSpace(headerKey) ? bodyKey : headerKey;
-        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 128)
-        {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Invalid request",
-                Detail = "A non-empty Idempotency-Key header of at most 128 characters is required.",
-                Status = StatusCodes.Status400BadRequest,
-            });
-        }
+        var idempotencyKey = IdempotencyContext.ResolveAmbientKey()
+            ?? (Request.Headers.TryGetValue(IdempotencyConstants.HeaderName, out var hk) ? hk.ToString().Trim() : null);
 
         var command = new CancelGuestReservationCommand(
             session,
@@ -170,9 +140,7 @@ public class GuestBookingsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     private GuestSessionData? ResolveSession()
@@ -240,5 +208,4 @@ public class GuestBookingsController : ControllerBase
 public record ExchangeGuestSessionApiRequest(string Token);
 public record GuestCancelBookingApiRequest(
     string? Reason,
-    string? CancellationCode = null,
-    string? IdempotencyKey = null);
+    string? CancellationCode = null);

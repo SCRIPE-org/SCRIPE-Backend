@@ -78,6 +78,12 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         }
         var id = idDecrypted.Value;
 
+        if (!_currentUser.HasPermission("tenants.delete")
+            || !_currentUser.CanAccessTenant(id))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         var tenant = await _tenantRepository.GetByIdAsync(id, ["ChildTenants"], ct);
         if (tenant == null || tenant.IsDeleted)
         {

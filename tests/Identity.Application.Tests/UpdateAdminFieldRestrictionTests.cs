@@ -64,6 +64,8 @@ public sealed class UpdateAdminFieldRestrictionTests
             Email = OriginalEmail,
         };
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(_admin);
+        _dataScopeService.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
         _handler = new UpdateAdminCommandHandler(
             _adminRepository,

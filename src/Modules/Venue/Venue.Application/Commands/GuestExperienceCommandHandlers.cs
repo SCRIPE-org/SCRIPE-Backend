@@ -80,7 +80,7 @@ public sealed class ExchangeGuestSessionCommandHandler
         var access = await _accessRepository.GetByTokenHashAsync(tokenHash, ct);
         var nowUtc = DateTime.UtcNow;
 
-        if (access is null || !access.IsValid(nowUtc))
+        if (access is null || !access.IsValid(nowUtc) || !access.CanPerform("View"))
         {
             _logger.LogWarning("Guest access denied: credential invalid, expired, or revoked.");
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
@@ -163,7 +163,7 @@ public sealed class ExchangeGuestSessionCommandHandler
                 f.Status);
         }
 
-        var canCancel = venueProfile.ExposeCancellationToGuests && reservation.CanTransitionTo(ReservationStatus.Cancelled);
+        var canCancel = access.CanPerform("Cancel") && venueProfile.ExposeCancellationToGuests && reservation.CanTransitionTo(ReservationStatus.Cancelled);
         var allowedActions = canCancel ? new[] { "View", "Cancel" } : new[] { "View" };
 
         var reservationView = new GuestReservationResponse(
@@ -268,6 +268,14 @@ public sealed class CancelGuestReservationCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
+        if (!access.CanPerform("Cancel"))
+        {
+            _logger.LogWarning(
+                "Guest cancellation rejected: GuestAccessId {GuestAccessId} credential does not grant Cancel action.",
+                access.Id);
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["guest.cancellationDisabled"]);
+        }
+
         var reservation = await _reservationRepository.GetByIdAsync(session.ReservationId, ct);
         if (reservation is null || reservation.TenantId != session.TenantId || reservation.IsDeleted)
         {
@@ -296,7 +304,7 @@ public sealed class CancelGuestReservationCommandHandler
                     return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.changeOperationConcurrent"]);
                 }
 
-                return Result.Success(receipt.Response);
+                return Result.Replay(receipt.Response);
             }
         }
 
@@ -643,6 +651,10 @@ public sealed class GenerateGuestAccessCommandHandler
             expiresAtUtc = nowUtc.AddDays(365);
         }
 
+        var canGrantCancel = _currentUser.HasPermission("reservations.cancel") ||
+                             _currentUser.HasPermissionForTenant("reservations.cancel", tenantId.Value);
+        var allowedActions = canGrantCancel ? "View,Cancel" : "View";
+
         var access = new GuestReservationAccess
         {
             Id = Guid.NewGuid(),
@@ -650,7 +662,7 @@ public sealed class GenerateGuestAccessCommandHandler
             ReservationId = reservation.Id,
             TokenHash = tokenHash,
             ExpiresAtUtc = expiresAtUtc,
-            AllowedActions = "View,Cancel",
+            AllowedActions = allowedActions,
         };
 
         await _accessRepository.AddAsync(access, ct);

@@ -84,6 +84,9 @@ public sealed class AssignPermissionsToRoleCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
+        if (!_currentUser.HasPermissionForTenant("roles.manage_permissions", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+
         // Guardian validation: block permission changes on locked roles
         var guardianResult = await _guardianService.ValidateRolePermissionChange(roleId.Value, ct);
         if (guardianResult.IsFailure)

@@ -368,6 +368,23 @@ public sealed class AuthorizationRefusalCoverageTests
 
         [typeof(API.Controllers.PartiesController)] =
             "Dispatches to person or organization create permission based on party type and returns Forbid if caller lacks it.",
+
+        [typeof(CRM.Application.Leads.Commands.ConvertLeadToOpportunityCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Opportunities.Commands.AssignOpportunityOwnerCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Opportunities.Commands.CloseOpportunityCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Opportunities.Commands.CreateOpportunityCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Opportunities.Commands.MoveOpportunityStageCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Opportunities.Commands.ReopenOpportunityCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Opportunities.Commands.UpdateOpportunityCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(Identity.Application.Commands.Role.BulkDeleteRolesCommandHandler)] =
+            "HasPermissionForTenant check in handler, awaiting dedicated refusal test.",
     };
 
     /// <summary>
@@ -409,23 +426,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CustomFields.Application.Tests/Queries/ReconcileEntityFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
 
         // Platform-versus-tenant ownership of a field or group definition.
-        //
-        // CreateCustomFieldCommandHandler USED to be inventoried here. It no longer is, and that is
-        // deliberate rather than a dropped guard: the scope decision moved out of the handler into
-        // ICustomFieldScopePolicy/CustomFieldScopePolicy, which tightened it on the way -- the
-        // platform-authoring test is now IsTrustedPlatformSuperAdmin, requiring IsAdmin AND
-        // IsSuperAdmin AND none of TenantId/EffectiveTenantId/ClaimTenantId/ContextTenantId, where
-        // the old inline check only tested !TenantId.HasValue && IsSuperAdmin. The refusal is still
-        // covered twice -- CreateCustomFieldCommandHandlerTests
-        // ::Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal drives it through the
-        // handler, and Security/CustomFieldScopePolicyTests.cs covers the policy directly.
-        //
-        // It cannot simply be re-pointed at the policy type: Surface() scans only ControllerBase and
-        // IRequestHandler<> implementations (see IsRequestHandlerOrController), so a plain policy
-        // collaborator can never appear on the surface and an entry naming it would fail
-        // EveryDeclaredRefusalClaim_PointsAtSomethingOnTheSurface instead. Worth knowing as a real
-        // limitation of this gate: authority checks extracted into non-handler collaborators leave
-        // the scanned surface entirely. Widening the scanner is its own change, not this one.
         [typeof(CustomFields.Application.Commands.CreateFieldGroupCommandHandler)] =
             "tests/CustomFields.Application.Tests/Commands/CreateFieldGroupCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal",
         [typeof(CustomFields.Application.OptionSets.CreateOptionSetCommandHandler)] =
@@ -449,16 +449,9 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CustomFields.Application.Tests/Queries/ExportCustomFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenCallerLacksOwnerResourcePermission",
 
         // The owning record's update permission, demanded before an upload may claim that record as
-        // the media file's owner. Same permission string and same reasoning as the value-write path
-        // immediately above, because writing the owner pair is what that path later trusts -- and
-        // because CanAccessFileQuery's owner-scoped branch grants a download to anyone who can READ
-        // the owning record, with no second permission check anywhere.
+        // the media file's owner.
         [typeof(API.Controllers.UploadsController)] =
             "tests/Media.Application.Tests/UploadsControllerOwnerPairTests.cs::UploadImage_WithoutUpdatePermissionOnTheOwningRecord_IsRefused",
-
-        // The chunked-upload twin of the entry immediately above: the same optional owner pair,
-        // resolved once at session start instead of per single-request upload, so the same
-        // update-permission gate lives in the command handler rather than the controller.
         [typeof(Media.Application.Commands.StartUploadSessionCommandHandler)] =
             "tests/Media.Application.Tests/Commands/StartUploadSessionCommandOwnerPairTests.cs::WithoutUpdatePermissionOnTheOwningRecord_IsRefused",
 
@@ -475,6 +468,48 @@ public sealed class AuthorizationRefusalCoverageTests
         // PartyKernel backfill search terms platform operator refusal.
         [typeof(PartyKernel.Application.Commands.BackfillPartyLookupSearchTermsCommandHandler)] =
             "tests/PartyKernel.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
+
+        // Newly covered refusal handlers across CRM, Communication/Core, Venue, and Identity:
+        [typeof(CRM.Application.Pipelines.Commands.UpdateDefaultPipelineCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmDefaultPipelineAdministrationTests.cs::UpdateDefaultPipeline_WithoutManagePermission_ShouldReturnForbidden",
+        [typeof(CRM.Application.Pipelines.Queries.GetDefaultPipelineQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmDefaultPipelineAdministrationTests.cs::GetDefaultPipeline_WithoutReadPermission_ShouldReturnForbidden",
+        [typeof(Core.Application.Features.Notification.Commands.SendNotificationCommandHandler)] =
+            "tests/Communication.Application.Tests/SendNotificationCommandHandlerTests.cs::Handle_RejectsExplicitTenant_ForTenantlessNonProtectedCallerWithoutTenantAccess",
+        [typeof(Identity.Application.Commands.Admin.TransferAdminCommandHandler)] =
+            "tests/Identity.Application.Tests/TransferAdminTenantAccessTests.cs::Transfer_DeniesTargetTenantOutsideCallerScopeBeforeLoadingTenantOrRole",
+        [typeof(Identity.Application.Commands.Role.AssignPermissionsToRoleCommandHandler)] =
+            "tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::AssignPermissions_DeniesSystemRoleBeforePermissionMutation",
+        [typeof(Identity.Application.Commands.Tenant.CreateTenantCommandHandler)] =
+            "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::CreateTenant_RejectsTenantlessNonProtectedCallerCreatingRootTenant",
+        [typeof(Identity.Application.Commands.Tenant.UpdateTenantPermissionsCommandHandler)] =
+            "tests/Identity.Application.Tests/UpdateTenantPermissionsCommandHandlerTests.cs::Handle_RejectsTenantlessCallerBeforeReadingOrChangingTenantPermissions",
+        [typeof(Identity.Application.Commands.UserGroup.BulkDeleteAllUserGroupsCommandHandler)] =
+            "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkDeleteAll_DeniesTenantlessNonProtectedCallerBeforeBroadQuery",
+        [typeof(Identity.Application.Commands.UserGroup.BulkDeleteUserGroupsCommandHandler)] =
+            "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkDelete_DeniesTenantlessNonProtectedCallerBeforeRepositoryWrite",
+        [typeof(Identity.Application.Commands.UserGroup.BulkUpdateAllUserGroupsStatusCommandHandler)] =
+            "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkUpdateAll_DeniesTenantlessNonProtectedCallerBeforeBroadQuery",
+        [typeof(Identity.Application.Commands.UserGroup.BulkUpdateUserGroupsStatusCommandHandler)] =
+            "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkUpdate_DeniesTenantlessNonProtectedCallerBeforeRepositoryWrite",
+        [typeof(Identity.Application.Commands.UserGroup.CreateUserGroupCommandHandler)] =
+            "tests/Identity.Application.Tests/CreateUserGroupCommandHandlerTests.cs::Handle_TenantOutsideCallerScope_Rejected",
+        [typeof(Identity.Application.Commands.UserGroup.CreateUserGroupForMyTenantCommandHandler)] =
+            "tests/Identity.Application.Tests/CreateUserGroupForMyTenantCommandHandlerTests.cs::Handle_TenantlessNonProtectedCaller_CannotCreateSystemGroup",
+        [typeof(Identity.Application.Queries.Role.GetRolesQueryHandler)] =
+            "tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles",
+        [typeof(Identity.Application.Queries.Tenant.GetMyChildrenQueryHandler)] =
+            "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetMyChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants",
+        [typeof(Identity.Application.Queries.Tenant.GetMyTenantAndChildrenQueryHandler)] =
+            "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetMyTenantAndChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantsQueryHandler)] =
+            "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetTenants_RejectsTenantlessNonProtectedCallerWithTenantViewPermission",
+        [typeof(Identity.Application.Queries.UserGroup.GetMyTenantUserGroupsQueryHandler)] =
+            "tests/Identity.Application.Tests/Queries/UserGroup/GetMyTenantUserGroupsQueryHandlerTests.cs::Handle_DeniesNonProtectedTenantlessCallerFromListingSystemGroups",
+        [typeof(Identity.Application.Queries.UserGroup.GetUserGroupsQueryHandler)] =
+            "tests/Identity.Application.Tests/Queries/UserGroup/GetUserGroupsByTenantQueryHandlerTests.cs::PagedList_DeniesTenantlessCallerWithUnrestrictedScopeForExplicitTenant",
+        [typeof(Venue.Application.Commands.GenerateGuestAccessCommandHandler)] =
+            "tests/Venue.Application.Tests/Commands/GuestExperienceCommandHandlerTests.cs::GenerateGuestAccess_WhenOperatorLacksCancelPermission_EmitsViewOnlyCredential",
     };
 
     /// <summary>
@@ -486,10 +521,6 @@ public sealed class AuthorizationRefusalCoverageTests
     private static readonly Dictionary<Type, string> ScopeOnlyDecisions = new()
     {
         // ── "Platform admin sees all tenants, tenant admin sees its own" ────────
-        // The single most common scoping shape in the codebase: IsSuperAdmin (or
-        // IsSystemProtectedAdmin) chooses between a null tenant filter and the caller's own. No
-        // refusal exists, so there is nothing for a refusal test to assert -- but the tenant
-        // isolation itself is worth its own test, which is a different gate than this one.
         [typeof(API.Controllers.ComplianceDashboardController)] =
             "IsSuperAdmin picks null (all tenants) or the caller's tenant as the query filter.",
         [typeof(API.Controllers.ComplianceDsrController)] =
@@ -508,26 +539,17 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSuperAdmin determines whether Platform Master Keyring status is returned when tenant context is null.",
         [typeof(CustomFields.Application.Commands.ImportSchemaBundleCommandHandler)] =
             "IsSuperAdmin decides whether a Global field group, or a Global field within it, may be " +
-            "created from the imported bundle. Unlike the single-create handlers' own IsGlobal " +
-            "re-check, a violation here does not refuse the whole import -- the command's own Result " +
-            "stays Success, and only that ONE group's outcome is marked Failed; every other group in " +
-            "the same call is unaffected. Covered by " +
+            "created from the imported bundle. Covered by " +
             "tests/CustomFields.Application.Tests/Commands/ImportSchemaBundleCommandHandlerTests.cs" +
             "::Handle_ShouldFailTheGroup_WhenItRequestsGlobal_AndTheCallerIsNotSuperAdmin.",
         [typeof(Entitlements.Application.Queries.Editions.GetEditions.GetEditionsQueryHandler)] =
             "IsSystemProtectedAdmin decides whether unpublished editions are listed.",
-        [typeof(Identity.Application.Queries.Tenant.GetMyTenantAndChildrenQueryHandler)] =
-            "IsSystemProtectedAdmin widens the subtree returned to the whole hierarchy.",
         [typeof(Identity.Application.Queries.Workspace.GetAllWorkspacesQueryHandler)] =
             "IsSuperAdmin decides whether platform-scoped workspaces are listed.",
         [typeof(Identity.Application.Commands.TenantDomain.UpdateTenantDomainCommandHandler)] =
             "IsSystemProtectedAdmin allows a platform caller with no tenant claim to update domain configuration.",
 
         // ── Menu and navigation projection ──────────────────────────────────────
-        // These shape what the caller is shown, and a bug narrows the menu rather than widening
-        // access: the endpoints behind each item are separately gated by their own
-        // [PermissionRequired]. Worth stating explicitly, because "the menu decides what you can
-        // reach" is the wrong mental model and the reason to look twice at anything here.
         [typeof(Identity.Application.Commands.Menu.BootstrapAdminPinsCommandHandler)] =
             "IsSuperAdmin selects which default pins a new admin receives.",
         [typeof(Identity.Application.Queries.Menu.GetMyMenuQueryHandler)] =
@@ -540,10 +562,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "Reports the caller's own IsSuperAdmin/IsSystemProtectedAdmin back to it as context.",
 
         // ── Filtering by reachable tenant ───────────────────────────────────────
-        // CanAccessTenant(Async) here narrows a result set or skips an item rather than refusing
-        // the request. Each is a candidate to become a refusal if the product decides a
-        // cross-tenant request should be rejected rather than silently empty -- worth revisiting
-        // together, since "silently empty" and "refused" leak different amounts.
         [typeof(Entitlements.Application.Commands.Billing.SendInvoiceEmail.SendInvoiceEmailCommandHandler)] =
             "CanAccessTenantAsync decides whether the invoice is in scope before sending.",
         [typeof(Entitlements.Application.Queries.Analytics.GetTenantHealthById.GetTenantHealthByIdQueryHandler)] =
@@ -556,18 +574,10 @@ public sealed class AuthorizationRefusalCoverageTests
             "CanAccessTenant filters the offered permission list to reachable tenants.",
 
         // ── Role and admin movement ─────────────────────────────────────────────
-        [typeof(Identity.Application.Commands.Admin.TransferAdminCommandHandler)] =
-            "IsSystemProtectedAdmin decides whether a transfer may cross a tenant boundary.",
         [typeof(Identity.Application.Commands.Role.CloneRoleCommandHandler)] =
             "IsSystemProtectedAdmin decides whether a system role may be cloned across tenants.",
 
         // ── Refusals the scanner cannot see: NotFound, not Forbidden ────────────
-        // Both DO refuse -- IsSuperAdmin gates a real Result failure -- but the scanner's
-        // ProducesRefusal flag only fires on Error.Forbidden/Forbid(), and these two return
-        // Error.NotFound on purpose (same reasoning as their cross-tenant check two lines above:
-        // a Forbidden response would confirm a platform-owned row exists). Landing here rather than
-        // in KnownUncoveredRefusals is the scanner's literal classification, stated honestly rather
-        // than reclassified by changing the response shape to satisfy a heuristic.
         [typeof(CustomFields.Application.Commands.UpdateFieldVisibilityRuleCommandHandler)] =
             "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
             "caller editing a platform-owned rule. Covered by " +
@@ -580,9 +590,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
 
         // ── The 2026-08-27 null-tenant ownership-guard fix, NotFound-surface handlers ────────
-        // Same reasoning as the two entries immediately above: each of these returns NotFound, not
-        // Forbidden, for a null-tenant caller lacking the platform flag, so the scanner classifies
-        // them ScopeOnly rather than RefusalSurface. All newly covered in tests/AuthorizationGates.Tests/.
         [typeof(Identity.Application.Commands.Admin.RemoveRoleFromAdminCommandHandler)] =
             "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
             "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs" +
@@ -675,9 +682,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
             "::UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
 
-        // ── The same 2026-08-27 fix, found later in the same rollout in a file tree outside every
-        // module's own Commands/ folder (Core.Application/Features/MessageTemplates), which is why
-        // it was missed by the original module-scoped grep. Same NotFound-not-Forbidden reasoning.
         [typeof(Core.Application.Features.MessageTemplates.Commands.UpdateMessageTemplateCommandHandler)] =
             "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
             "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs" +
@@ -699,6 +703,64 @@ public sealed class AuthorizationRefusalCoverageTests
 
         [typeof(PartyKernel.Application.Queries.GetPartiesQueryHandler)] =
             "HasPermission decides whether people, organizations, contact points, and roles sub-entities are projected.",
+
+        // ── Identity Role, Tenant, and UserGroup NotFound-surface and scope-only handlers ──
+        [typeof(Identity.Application.Commands.Role.CreateRoleCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized tenant role creation. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::CreateRole_DeniesGlobalRoleToNonProtectedCaller.",
+        [typeof(Identity.Application.Commands.Role.DeleteRoleCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized tenant role deletion. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::DeleteRole_DeniesSystemRoleBeforeGuardianOrDelete.",
+        [typeof(Identity.Application.Commands.Role.RemovePermissionFromRoleCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role permission removal. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RemovePermission_DeniesSystemRoleBeforeMutation.",
+        [typeof(Identity.Application.Commands.Role.UpdateRoleCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized tenant role update. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::UpdateRole_DeniesSystemRoleToNonProtectedCaller.",
+        [typeof(Identity.Application.Commands.Tenant.UpdateTenantCommandHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant update. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::UpdateTenant_RejectsTenantlessCallerBeforeReadingTenant.",
+        [typeof(Identity.Application.Commands.Tenant.UploadTenantLogoCommandHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant logo upload.",
+        [typeof(Identity.Application.Commands.UserGroup.AddMembersToGroupCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized group member addition.",
+        [typeof(Identity.Application.Commands.UserGroup.DeleteUserGroupCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group deletion.",
+        [typeof(Identity.Application.Commands.UserGroup.RemoveMemberFromGroupCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized group member removal.",
+        [typeof(Identity.Application.Commands.UserGroup.SetGroupRestrictionsCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized group restriction mutation.",
+        [typeof(Identity.Application.Commands.UserGroup.SetGroupRolesCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized group role mutation.",
+        [typeof(Identity.Application.Commands.UserGroup.UpdateUserGroupCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group update.",
+        [typeof(Identity.Application.Queries.Role.GetMyTenantRolesQueryHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized tenant role list. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::MyTenantRoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles.",
+        [typeof(Identity.Application.Queries.Role.GetRoleAdminCountQueryHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role admin count. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleAdminCount_DeniesCallerOutsideTargetTenantBeforeCounting.",
+        [typeof(Identity.Application.Queries.Role.GetRoleByIdQueryHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role lookup. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleDetails_DeniesCallerOutsideTargetTenant.",
+        [typeof(Identity.Application.Queries.Role.GetRolePermissionsQueryHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role permissions lookup.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantAdminsQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant admins list. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetTenantAdmins_RejectsTenantlessCallerEvenWhenPermissionScopeIsUnrestricted.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantByIdQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant detail lookup.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantChildrenQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant children lookup. Covered by tests/Identity.Application.Tests/Queries/Tenant/GetTenantChildrenScopeAuthorizationTests.cs::Handle_RejectsTenantlessNonProtectedAdminEvenWithUnrestrictedPermissionScope.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantDescendantCountQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant descendant count.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantPermissionsGroupedQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized grouped tenant permissions lookup.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantPermissionsQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant permissions lookup.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantRolesQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant roles lookup. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetTenantRoles_RejectsTenantlessCallerBeforeReadingTenant.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantSettingsQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant settings lookup.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantStatsQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant stats lookup.",
+        [typeof(Identity.Application.Queries.Tenant.UpdateTenantSettingsCommandHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant settings update. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::UpdateTenantSettings_RejectsTenantlessCallerBeforeReadingTenant.",
+        [typeof(Identity.Application.Queries.UserGroup.GetUserGroupByIdQueryHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group detail lookup.",
+        [typeof(Identity.Application.Queries.UserGroup.GetUserGroupsByTenantQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant user groups lookup.",
     };
 
     [Fact]

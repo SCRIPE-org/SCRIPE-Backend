@@ -58,6 +58,13 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
         // TenantId is optional — null means a system-level group (like system roles)
         Guid? tenantId = request.TenantId;
 
+        // Data scope does not establish target access when it resolves to null. Enforce
+        // the shared permission + tenant policy for both tenant and system-level targets.
+        if (!_currentUser.HasPermissionForTenant("user_groups.create", tenantId))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         // Data-scope guard: this endpoint accepts an explicit client-supplied TenantId (unlike
         // the safer createForMyTenant sibling, which always uses the caller's own ambient
         // tenant) -- without this check, any admin holding the ordinary user_groups.create

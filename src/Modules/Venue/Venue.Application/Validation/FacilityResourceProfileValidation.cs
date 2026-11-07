@@ -42,7 +42,13 @@ public static class FacilityResourceProfileValidation
             return Error.Validation(ErrorCodes.Required, l["operatingPolicy.hoursRequired"]);
         }
 
-        if (opensAt.Value >= closesAt.Value)
+        var effectiveClosesAt = closesAt.Value;
+        if (effectiveClosesAt == TimeOnly.MinValue && opensAt.Value > TimeOnly.MinValue)
+        {
+            effectiveClosesAt = new TimeOnly(23, 59, 59);
+        }
+
+        if (opensAt.Value >= effectiveClosesAt)
         {
             return Error.Validation(ErrorCodes.InvalidFormat, l["operatingPolicy.opensBeforeCloses"]);
         }
@@ -62,7 +68,7 @@ public static class FacilityResourceProfileValidation
             TimeZoneId = timeZoneId,
             Days = days,
             OpensAt = opensAt.Value,
-            ClosesAt = closesAt.Value,
+            ClosesAt = effectiveClosesAt,
             SetupBufferMinutes = setupBufferMinutes,
             CleanupBufferMinutes = cleanupBufferMinutes,
         };

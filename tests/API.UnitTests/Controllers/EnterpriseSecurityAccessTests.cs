@@ -10,6 +10,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Core.Infrastructure;
+using Identity.Infrastructure;
+using Identity.Infrastructure.Persistence;
 using NSubstitute;
 using Xunit;
 
@@ -222,65 +228,11 @@ public sealed class EnterpriseSecurityAccessTests
         // WP4 Acceptance: OnTokenValidated rejects active JWTs when the account revocation cache
         // marks the account revoked prior to or at the token's issued-at timestamp.
         var accountId = Guid.NewGuid();
-        var issuedAtUtc = DateTime.UtcNow.AddMinutes(-10);
-        var iatSeconds = new DateTimeOffset(issuedAtUtc).ToUnixTimeSeconds();
-
         var revocationCache = Substitute.For<IAccountRevocationCache>();
-        revocationCache.IsTokenRevoked(accountId, Arg.Any<DateTime>()).Returns(true);
-
-        var serviceProvider = Substitute.For<IServiceProvider>();
-        serviceProvider.GetService(typeof(IAccountRevocationCache)).Returns(revocationCache);
-
-        var httpContext = new DefaultHttpContext
-        {
-            RequestServices = serviceProvider
-        };
-
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, accountId.ToString()),
-            new Claim(JwtRegisteredClaimNames.Iat, iatSeconds.ToString()),
-            new Claim("admin", "true")
-        };
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
-
-        var scheme = new AuthenticationScheme(
-            JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler));
-        var options = new JwtBearerOptions();
-        var context = new TokenValidatedContext(httpContext, scheme, options)
-        {
-            Principal = principal
-        };
-
-        var events = new JwtBearerEvents
-        {
-            OnTokenValidated = ctx =>
-            {
-                var accountIdClaim = ctx.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                var iatClaim = ctx.Principal?.FindFirst(JwtRegisteredClaimNames.Iat)?.Value;
-
-                if (Guid.TryParse(accountIdClaim, out var accId)
-                    && long.TryParse(iatClaim, out var iatUnixSeconds))
-                {
-                    var tokenIssuedAtUtc = DateTimeOffset.FromUnixTimeSeconds(iatUnixSeconds).UtcDateTime;
-                    var cache = ctx.HttpContext.RequestServices
-                        .GetRequiredService<IAccountRevocationCache>();
-
-                    if (cache.IsTokenRevoked(accId, tokenIssuedAtUtc))
-                    {
-                        ctx.Fail("Token has been revoked.");
-                    }
-                }
-
-                return Task.CompletedTask;
-            }
-        };
-
-        await events.TokenValidated(context);
-
-        context.Result.Should().NotBeNull();
-        context.Result!.Failure.Should().NotBeNull();
-        context.Result!.Failure!.Message.Should().Be("Token has been revoked.");
+        revocationCache.IsTokenRevokedAsync(accountId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
+        var result = await InvokeProductionTokenValidatedAsync(revocationCache, accountId, DateTime.UtcNow.AddMinutes(-10));
+        result!.Failure.Should().NotBeNull();
+        result.Failure!.Message.Should().Be("Token has been revoked.");
     }
 
     [Fact]
@@ -288,62 +240,111 @@ public sealed class EnterpriseSecurityAccessTests
     {
         // When not revoked, authentication succeeds without failure.
         var accountId = Guid.NewGuid();
-        var issuedAtUtc = DateTime.UtcNow;
-        var iatSeconds = new DateTimeOffset(issuedAtUtc).ToUnixTimeSeconds();
-
         var revocationCache = Substitute.For<IAccountRevocationCache>();
-        revocationCache.IsTokenRevoked(accountId, Arg.Any<DateTime>()).Returns(false);
+        revocationCache.IsTokenRevokedAsync(accountId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
+        var result = await InvokeProductionTokenValidatedAsync(revocationCache, accountId, DateTime.UtcNow);
+        result?.Failure.Should().BeNull();
+    }
 
-        var serviceProvider = Substitute.For<IServiceProvider>();
-        serviceProvider.GetService(typeof(IAccountRevocationCache)).Returns(revocationCache);
+    [Fact]
+    public async Task OnTokenValidated_WhenRevocationCacheFails_FailsAuthenticationContext()
+    {
+        var accountId = Guid.NewGuid();
+        var revocationCache = Substitute.For<IAccountRevocationCache>();
+        revocationCache.IsTokenRevokedAsync(accountId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<bool>(new InvalidOperationException("cache unavailable")));
 
-        var httpContext = new DefaultHttpContext
+        var result = await InvokeProductionTokenValidatedAsync(revocationCache, accountId, DateTime.UtcNow);
+
+        result!.Failure.Should().NotBeNull();
+        result.Failure!.Message.Should().Be("Token revocation status could not be verified.");
+    }
+
+    [Fact]
+    public async Task IdentityJwtValidation_PreservesCoreRevocationCheck()
+    {
+        var accountId = Guid.NewGuid();
+        var revocationCache = Substitute.For<IAccountRevocationCache>();
+        revocationCache.IsTokenRevokedAsync(accountId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(true));
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Secret"] = new string('s', 64),
+                ["Jwt:Issuer"] = "SCRIPE",
+                ["Jwt:Audience"] = "SCRIPE",
+                ["Database:Provider"] = "SqlServer",
+                ["Database:ConnectionString"] = "Server=localhost;Database=SCRIPE;User Id=sa;Password=Dummy_password_123!;TrustServerCertificate=True",
+            })
+            .Build();
+        var environment = Substitute.For<IHostEnvironment>();
+        environment.EnvironmentName.Returns(Environments.Development);
+        environment.ApplicationName.Returns("API.UnitTests");
+
+        services.AddJwtAuthentication(configuration);
+        services.AddIdentityModule(configuration, environment);
+        services.AddSingleton(revocationCache);
+        services.AddScoped<IdentityDbContext>(_ => throw new InvalidOperationException(
+            "Identity account-state validation ran before the revoked-token check stopped the callback."));
+
+        using var provider = services.BuildServiceProvider();
+        var httpContext = new DefaultHttpContext { RequestServices = provider };
+        var scheme = new AuthenticationScheme(JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler));
+        var options = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
+        var issuedAtUtc = DateTime.UtcNow.AddMinutes(-5);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
         {
-            RequestServices = serviceProvider
-        };
+            new Claim(ClaimTypes.NameIdentifier, accountId.ToString()),
+            new Claim(JwtRegisteredClaimNames.Iat, new DateTimeOffset(issuedAtUtc).ToUnixTimeSeconds().ToString()),
+            new Claim("scripe_iat_ms", new DateTimeOffset(issuedAtUtc).ToUnixTimeMilliseconds().ToString()),
+            new Claim("admin", "true"),
+        }, JwtBearerDefaults.AuthenticationScheme));
+        var context = new TokenValidatedContext(httpContext, scheme, options) { Principal = principal };
 
+        await options.Events.OnTokenValidated(context);
+
+        context.Result.Should().NotBeNull();
+        context.Result!.Failure!.Message.Should().Be("Token has been revoked.");
+        await revocationCache.Received(1).IsTokenRevokedAsync(accountId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    private static async Task<AuthenticateResult?> InvokeProductionTokenValidatedAsync(
+        IAccountRevocationCache revocationCache,
+        Guid accountId,
+        DateTime issuedAtUtc)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(revocationCache);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Secret"] = new string('s', 64),
+                ["Jwt:Issuer"] = "SCRIPE",
+                ["Jwt:Audience"] = "SCRIPE",
+            })
+            .Build();
+        services.AddJwtAuthentication(configuration);
+
+        using var provider = services.BuildServiceProvider();
+        var httpContext = new DefaultHttpContext { RequestServices = provider };
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, accountId.ToString()),
-            new Claim(JwtRegisteredClaimNames.Iat, iatSeconds.ToString()),
-            new Claim("admin", "true")
+            new Claim(JwtRegisteredClaimNames.Iat, new DateTimeOffset(issuedAtUtc).ToUnixTimeSeconds().ToString()),
+            new Claim("scripe_iat_ms", new DateTimeOffset(issuedAtUtc).ToUnixTimeMilliseconds().ToString()),
+            new Claim("admin", "true"),
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
+        var scheme = new AuthenticationScheme(JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler));
+        var options = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
+        var context = new TokenValidatedContext(httpContext, scheme, options) { Principal = principal };
 
-        var scheme = new AuthenticationScheme(
-            JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler));
-        var options = new JwtBearerOptions();
-        var context = new TokenValidatedContext(httpContext, scheme, options)
-        {
-            Principal = principal
-        };
-
-        var events = new JwtBearerEvents
-        {
-            OnTokenValidated = ctx =>
-            {
-                var accountIdClaim = ctx.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                var iatClaim = ctx.Principal?.FindFirst(JwtRegisteredClaimNames.Iat)?.Value;
-
-                if (Guid.TryParse(accountIdClaim, out var accId)
-                    && long.TryParse(iatClaim, out var iatUnixSeconds))
-                {
-                    var tokenIssuedAtUtc = DateTimeOffset.FromUnixTimeSeconds(iatUnixSeconds).UtcDateTime;
-                    var cache = ctx.HttpContext.RequestServices
-                        .GetRequiredService<IAccountRevocationCache>();
-
-                    if (cache.IsTokenRevoked(accId, tokenIssuedAtUtc))
-                    {
-                        ctx.Fail("Token has been revoked.");
-                    }
-                }
-
-                return Task.CompletedTask;
-            }
-        };
-
-        await events.TokenValidated(context);
-
-        context.Result?.Failure.Should().BeNull();
+        await options.Events.OnTokenValidated(context);
+        return context.Result;
     }
 }

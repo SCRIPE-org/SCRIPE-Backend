@@ -61,7 +61,7 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
             displayName.Length > 200 || request.UnitPrice < 0m || currency is null || currency.Length != 3 ||
             !currency.All(char.IsLetter) || string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 120 ||
             (!string.IsNullOrWhiteSpace(request.TaxCategoryId) && (!taxCategoryId.HasValue || taxCategoryId == Guid.Empty)) ||
-            request.EffectiveFromUtc.Kind != DateTimeKind.Utc || request.EffectiveFromUtc < clock.UtcNow ||
+            request.EffectiveFromUtc.Kind != DateTimeKind.Utc || request.EffectiveFromUtc < clock.UtcNow.AddMinutes(-5) ||
             !ValidDurationBounds(request.MinDurationMinutes, request.MaxDurationMinutes, request.IncrementMinutes))
         {
             return Error.Validation(ErrorCodes.ValidationFailed, localizer["pricing.configurationInputInvalid"]);

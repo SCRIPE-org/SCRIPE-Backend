@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -11,4 +12,7 @@ public sealed record RegisterDeviceCommand(
     string? DeviceName,
     string? Platform,
     string? PushToken
-) : ICommand<string>;
+) : ICommand<string>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

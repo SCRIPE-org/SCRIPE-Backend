@@ -70,6 +70,16 @@ public sealed class UpdateTenantPermissionsCommandHandler
             return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
         }
         var tenantId = tenantIdDecrypted.Value;
+
+        if (!_currentUser.HasPermission("tenants.update")
+            || !_currentUser.CanAccessTenant(tenantId))
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("tenant") }]
+            );
+        }
+
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
         if (tenant == null)
         {

@@ -8,6 +8,7 @@ using AstraFlow.Mediator;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 
@@ -18,4 +19,7 @@ namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 public sealed record SendInvoiceEmailCommand(
     string InvoiceId,
     string? OverrideEmail = null
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

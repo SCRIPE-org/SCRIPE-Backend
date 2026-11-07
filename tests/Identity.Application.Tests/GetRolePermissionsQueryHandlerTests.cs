@@ -16,9 +16,10 @@ public sealed class GetRolePermissionsQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private GetRolePermissionsQueryHandler CreateHandler() =>
-        new(_roleRepository, _idEncryption, _mapper, _localizer);
+        new(_roleRepository, _idEncryption, _mapper, _localizer, _currentUser);
 
     [Fact]
     public async Task Handle_ShouldSupportEncryptedRoleId()
@@ -39,6 +40,7 @@ public sealed class GetRolePermissionsQueryHandlerTests
 
         _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(role);
+        _currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(true);
 
         var expectedResponses = new List<RolePermissionResponse>
         {
@@ -71,6 +73,7 @@ public sealed class GetRolePermissionsQueryHandlerTests
         };
         _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(role);
+        _currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(true);
         _mapper.Map<List<RolePermissionResponse>>(Arg.Any<List<RolePermission>>())
             .Returns(new List<RolePermissionResponse>());
 
@@ -79,6 +82,22 @@ public sealed class GetRolePermissionsQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         await _roleRepository.Received(1).GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldDenyNonProtectedCallerForGlobalRolePermissions()
+    {
+        var roleId = Guid.NewGuid();
+        var role = new Role { Id = roleId, TenantId = null, Code = "System_Role" };
+        _idEncryption.TryDecrypt("encrypted-role").Returns(roleId);
+        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
+        _currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(false);
+
+        var result = await CreateHandler().Handle(
+            new GetRolePermissionsQuery("encrypted-role"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        _mapper.DidNotReceive().Map<List<RolePermissionResponse>>(Arg.Any<List<RolePermission>>());
     }
 
     [Fact]

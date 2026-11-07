@@ -21,15 +21,24 @@ public sealed class RemoveMemberFromGroupCommandHandler
     : IRequestHandler<RemoveMemberFromGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
+    private readonly IAdminRepository _adminRepository;
+    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _l;
 
     public RemoveMemberFromGroupCommandHandler(
         IUserGroupRepository repo,
-        IIdEncryptionService idEncryption
+        IAdminRepository adminRepository,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
     )
     {
         _repo = repo;
+        _adminRepository = adminRepository;
+        _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(RemoveMemberFromGroupCommand request, CancellationToken ct)
@@ -43,9 +52,42 @@ public sealed class RemoveMemberFromGroupCommandHandler
         var groupId = groupIdDecrypted.Value;
         var adminId = adminIdDecrypted.Value;
 
+        var group = await _repo.GetByIdAsync(groupId, ct);
+        if (group == null)
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
+        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
+        if (group.TenantId.HasValue)
+        {
+            var memberAdminIds = await _adminRepository.GetExistingIdsIgnoreFiltersAsync(
+                [adminId], group.TenantId, ct);
+            if (memberAdminIds.Count == 0)
+            {
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l["entity.notFound", new { entity = _l.Entity("admin") }]
+                );
+            }
+        }
+
         var removed = await _repo.RemoveMemberAsync(groupId, adminId, ct);
         if (!removed)
-            return Error.NotFound(ErrorCodes.NotFound, "Member not found in this group");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
 
         return Result.Success();
     }

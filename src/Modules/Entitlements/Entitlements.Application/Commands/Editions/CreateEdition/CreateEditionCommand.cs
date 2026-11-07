@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Editions.CreateEdition;
 
@@ -40,8 +41,9 @@ public sealed record CreateEditionCommand(
     // â”€â”€ Self-Service Controls â”€â”€
     bool IsSelfServiceEnabled = true,
     bool IsContactSalesOnly = false
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string RequiredFeatureName => "Entitlements.Editions.Enabled";
     public string WebhookEventType => "edition.created";

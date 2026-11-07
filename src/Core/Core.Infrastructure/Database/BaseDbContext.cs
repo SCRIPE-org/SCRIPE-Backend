@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Core.Domain.Primitives;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
@@ -42,7 +43,7 @@ public abstract class BaseDbContext : DbContext
     }
 
     // ══════════════════════════════════════════════════════════════
-    // Outbox / Inbox DbSets — inherited by ALL module DbContexts
+    // Outbox / Inbox / Idempotency DbSets — inherited by ALL module DbContexts
     // ══════════════════════════════════════════════════════════════
 
     /// <summary>
@@ -56,6 +57,12 @@ public abstract class BaseDbContext : DbContext
     /// Prevents double-processing of the same integration event.
     /// </summary>
     public DbSet<InboxMessage> InboxMessages { get; set; } = null!;
+
+    /// <summary>
+    /// Durable idempotency receipts for at-most-once command execution and atomic snapshot replay.
+    /// Schema-isolated per module with unique constraint on (TenantId, ActorKey, Operation, KeyHash).
+    /// </summary>
+    public DbSet<ModuleIdempotencyReceipt> IdempotencyReceipts { get; set; } = null!;
 
     /// <summary>
     /// The logical name of the module owning this DbContext (e.g., "Analytics", "Identity").
@@ -144,6 +151,9 @@ public abstract class BaseDbContext : DbContext
         // Apply outbox/inbox entity configurations (from Core, not module assembly)
         ApplyOutboxConfigurations(modelBuilder, effectiveSchema);
 
+        // Apply idempotency receipt entity configuration (from Core, schema-isolated per module)
+        ApplyIdempotencyConfigurations(modelBuilder, effectiveSchema);
+
         // Apply database-specific conventions (handles Guid/DateTime/String naming)
         // Uses DetectProvider() which reads the ACTUAL EF provider, not shared config
         DatabaseConventions.ApplyConventions(modelBuilder, Provider, effectiveSchema);
@@ -201,22 +211,73 @@ public abstract class BaseDbContext : DbContext
         });
     }
 
+    /// <summary>
+    /// Configure ModuleIdempotencyReceipt entity.
+    /// Maps idempotency_receipts into each module's isolated schema with compound unique index
+    /// on (TenantId, ActorKey, Operation, KeyHash) and purge index on ExpiresAtUtc.
+    /// Both index names are strictly &lt;= 30 chars for Oracle identifier compliance.
+    /// </summary>
+    private void ApplyIdempotencyConfigurations(ModelBuilder modelBuilder, string? schema)
+    {
+        modelBuilder.Entity<ModuleIdempotencyReceipt>(entity =>
+        {
+            if (!string.IsNullOrWhiteSpace(schema))
+            {
+                entity.ToTable("idempotency_receipts", schema);
+            }
+            else
+            {
+                entity.ToTable("idempotency_receipts");
+            }
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.TenantId).IsRequired();
+            entity.Property(x => x.ActorKey).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Operation).IsRequired().HasMaxLength(128);
+            entity.Property(x => x.KeyHash).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.PayloadHash).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Status).IsRequired();
+            entity.Property(x => x.SnapshotJson).IsUnicode(true);
+            entity.Property(x => x.CreatedAtUtc).IsRequired();
+            entity.Property(x => x.ExpiresAtUtc).IsRequired();
+
+            // Oracle <= 30 char identifier limit:
+            // "IX_idemp_rcpt_ten_act_op_key" = 28 chars (<= 30)
+            entity.HasIndex(x => new { x.TenantId, x.ActorKey, x.Operation, x.KeyHash })
+                .IsUnique()
+                .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
+
+            // "IX_idemp_rcpt_expires_at" = 23 chars (<= 30)
+            entity.HasIndex(x => x.ExpiresAtUtc)
+                .HasDatabaseName("IX_idemp_rcpt_expires_at");
+        });
+    }
+
     // ══════════════════════════════════════════════════════════════
     // SaveChanges — Auditing + Outbox Capture (same transaction)
     // ══════════════════════════════════════════════════════════════
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
     {
         CaptureOutboxMessages();
         HandleAuditableEntities();
-        return base.SaveChangesAsync(cancellationToken);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    public override int SaveChanges()
+    public override int SaveChanges() =>
+        SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         CaptureOutboxMessages();
         HandleAuditableEntities();
-        return base.SaveChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     /// <summary>
@@ -317,11 +378,13 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     public async Task EnsureSchemaCreatedAsync(CancellationToken cancellationToken = default)
     {
-        var schema = Schema;
+        // DDL identifiers cannot be parameterized: allow-list validate before interpolating.
+        var schema = SqlIdentifier.RequireOptional(Schema);
 
         if (string.IsNullOrWhiteSpace(schema))
             return;
 
+#pragma warning disable EF1002 // schema validated by SqlIdentifier above
         if (Provider == DatabaseProvider.PostgreSql)
         {
             await Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS \"{schema}\";", cancellationToken);
@@ -335,6 +398,7 @@ public abstract class BaseDbContext : DbContext
                 END
                 """, cancellationToken);
         }
+#pragma warning restore EF1002
     }
 
     /// <summary>

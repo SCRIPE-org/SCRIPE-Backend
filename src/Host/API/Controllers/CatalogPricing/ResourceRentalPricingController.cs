@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Asp.Versioning;
 using API.Extensions;
 using AstraFlow.Mediator;
@@ -13,6 +14,8 @@ namespace API.Controllers.CatalogPricing;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/catalog-pricing/resource-rental-prices")]
+[BelongsToModule("CatalogPricing")]
+[EnableRateLimiting("per-user")]
 public sealed class ResourceRentalPricingController(ISender mediator) : ControllerBase
 {
     /// <summary>Returns the authoritative configured standard rate for one operationally scoped resource.</summary>
@@ -35,7 +38,9 @@ public sealed class ResourceRentalPricingController(ISender mediator) : Controll
         var result = await mediator.Send(new ConfigureResourceRentalPriceCommand(
             request.SchedulableResourceId, request.DisplayName, request.CurrencyCode, request.UnitPrice,
             request.EffectiveFromUtc, request.MinDurationMinutes, request.MaxDurationMinutes,
-            request.IncrementMinutes, request.TaxCategoryId, request.IdempotencyKey), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+            request.IncrementMinutes, request.TaxCategoryId), ct);
+        return result.IsSuccess
+            ? this.ToIdempotentOkResult(result.Value, result.Value.WasIdempotentReplay)
+            : this.ErrorResult(result.Error);
     }
 }

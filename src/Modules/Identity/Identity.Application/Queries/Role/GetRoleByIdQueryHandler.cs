@@ -17,18 +17,21 @@ public sealed class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, 
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public GetRoleByIdQueryHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<RoleResponse>> Handle(GetRoleByIdQuery request, CancellationToken ct)
@@ -48,6 +51,9 @@ public sealed class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, 
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
+
+        if (!_currentUser.HasPermissionForTenant("roles.view", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         return _mapper.Map<RoleResponse>(role);
     }

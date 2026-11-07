@@ -52,7 +52,7 @@ public class DeveloperProfileController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid developer profile ID." });
+            return this.NotFoundError("Invalid developer profile ID.");
         var result = await mediator.Send(new GetDeveloperProfileByIdQuery(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
@@ -67,7 +67,7 @@ public class DeveloperProfileController(
     {
         var decryptedTenantId = idEncryption.TryDecrypt(tenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-            return NotFound(new { error = "Invalid tenant ID." });
+            return this.NotFoundError("Invalid tenant ID.");
         var result = await mediator.Send(new GetDeveloperProfileByTenantQuery(decryptedTenantId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
@@ -85,7 +85,7 @@ public class DeveloperProfileController(
     {
         var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-            return BadRequest(new { error = "Invalid tenant ID." });
+            return this.BadRequestError("Invalid tenant ID.");
         var command = new RegisterDeveloperProfileCommand(
             decryptedTenantId.Value, request.DeveloperName,
             request.Website, request.SupportEmail, request.Bio);
@@ -107,7 +107,7 @@ public class DeveloperProfileController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid developer profile ID." });
+            return this.BadRequestError("Invalid developer profile ID.");
         var command = new UpdateDeveloperProfileCommand(
             decryptedId.Value, request.DeveloperName, request.Website,
             request.SupportEmail, request.Bio);
@@ -128,7 +128,7 @@ public class DeveloperProfileController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid developer profile ID." });
+            return this.BadRequestError("Invalid developer profile ID.");
         var result = await mediator.Send(new VerifyDeveloperCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();

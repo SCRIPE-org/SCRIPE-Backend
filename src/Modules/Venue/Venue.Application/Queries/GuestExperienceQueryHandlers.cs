@@ -55,7 +55,7 @@ public sealed class GetGuestReservationViewQueryHandler
         var nowUtc = DateTime.UtcNow;
 
         var access = await _accessRepository.GetByIdAsync(session.GuestAccessId, ct);
-        if (access is null || !access.IsValid(nowUtc) || access.TenantId != session.TenantId || access.ReservationId != session.ReservationId)
+        if (access is null || !access.IsValid(nowUtc) || !access.CanPerform("View") || access.TenantId != session.TenantId || access.ReservationId != session.ReservationId)
         {
             _logger.LogWarning("Guest reservation query rejected: invalid or expired session.");
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
@@ -105,8 +105,8 @@ public sealed class GetGuestReservationViewQueryHandler
                 f.Status);
         }
 
-        var canCancel = venueProfile.ExposeCancellationToGuests && reservation.CanTransitionTo(ReservationStatus.Cancelled);
-        var allowedActions = canCancel ? new[] { "View", "Cancel" } : new[] { "View" };
+        var canCancel = access.CanPerform("Cancel") && venueProfile.ExposeCancellationToGuests && reservation.CanTransitionTo(ReservationStatus.Cancelled);
+        var allowedActions = access.CanPerform("Cancel") && canCancel ? new[] { "View", "Cancel" } : new[] { "View" };
 
         return Result.Success(new GuestReservationResponse(
             ReservationNumber: reservation.ReservationNumber,

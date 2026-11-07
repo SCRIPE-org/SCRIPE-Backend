@@ -8,6 +8,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using System.Security.Cryptography;
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -121,10 +122,7 @@ public sealed class ProcessPayPalWebhookCommandHandler : IRequestHandler<Process
             "BILLING.SUBSCRIPTION.SUSPENDED" => await _orchestrator.SuspendTenantSubscriptionAsync(
                 verification.Metadata.GetValueOrDefault("paypal_subscription_id", ""), graceDays: 7, ct),
             "PAYMENT.SALE.COMPLETED" => await HandlePaymentCompleted(verification, ct),
-            "PAYMENT.SALE.REFUNDED" => await _orchestrator.RecordTenantRefundAsync(
-                verification.EventId,
-                decimal.TryParse(verification.Metadata.GetValueOrDefault("amount", "0"), out var ra) ? ra : 0,
-                PaymentGatewayType.PayPal, ct),
+            "PAYMENT.SALE.REFUNDED" => await HandleSaleRefunded(verification, ct),
             "CHECKOUT.ORDER.APPROVED" => await HandleOrderApproved(verification, ct),
             _ => HandleUnknownEvent(verification),
         };
@@ -153,20 +151,64 @@ public sealed class ProcessPayPalWebhookCommandHandler : IRequestHandler<Process
 
     private async Task<Result> HandlePaymentCompleted(WebhookVerificationResult evt, CancellationToken ct)
     {
-        var amountStr = evt.Metadata.GetValueOrDefault("amount", "0");
-        decimal.TryParse(amountStr, out var amount);
-        var currency = evt.Metadata.GetValueOrDefault("currency", "USD");
-        var currencyEnum = Enum.TryParse<Currency>(currency, true, out var curr) ? curr : Currency.USD;
+        if (!TryParseAmountAndCurrency(evt, out var amount, out var currencyEnum))
+            return InvalidPaymentResource();
+
         var paypalSubId = evt.Metadata.GetValueOrDefault("paypal_subscription_id", "");
+        var paypalSaleId = evt.Metadata.GetValueOrDefault("paypal_sale_id", "");
+
+        if (string.IsNullOrWhiteSpace(paypalSubId) || string.IsNullOrWhiteSpace(paypalSaleId))
+            return InvalidPaymentResource();
 
         return await _orchestrator.RecordTenantRecurringPaymentAsync(
             gatewaySubscriptionId: paypalSubId,
             gateway: PaymentGatewayType.PayPal,
-            gatewayTransactionId: evt.EventId,
+            gatewayTransactionId: paypalSaleId,
             amount: amount,
             currency: currencyEnum,
             ct);
     }
+
+    private async Task<Result> HandleSaleRefunded(WebhookVerificationResult evt, CancellationToken ct)
+    {
+        if (!TryParseAmountAndCurrency(evt, out var amount, out var currency))
+            return InvalidPaymentResource();
+
+        var saleId = evt.Metadata.GetValueOrDefault("paypal_sale_id", "");
+        var refundId = evt.Metadata.GetValueOrDefault("paypal_refund_id", "");
+        if (string.IsNullOrWhiteSpace(saleId) || string.IsNullOrWhiteSpace(refundId))
+            return InvalidPaymentResource();
+
+        return await _orchestrator.RecordTenantRefundAsync(
+            saleId,
+            refundId,
+            amount,
+            currency,
+            PaymentGatewayType.PayPal,
+            ct);
+    }
+
+    private static bool TryParseAmountAndCurrency(
+        WebhookVerificationResult evt,
+        out decimal amount,
+        out Currency currency)
+    {
+        amount = 0;
+        currency = default;
+        return decimal.TryParse(
+                   evt.Metadata.GetValueOrDefault("amount"),
+                   NumberStyles.Number,
+                   CultureInfo.InvariantCulture,
+                   out amount) &&
+               amount > 0 &&
+               Enum.TryParse(evt.Metadata.GetValueOrDefault("currency"), true, out currency) &&
+               Enum.IsDefined(currency);
+    }
+
+    private static Result InvalidPaymentResource() =>
+        Result.Failure(Error.Validation(
+            "PayPal.InvalidPaymentWebhook",
+            "The PayPal payment notification did not include valid transaction, amount, and currency details."));
 
     private async Task<Result> HandleOrderApproved(WebhookVerificationResult evt, CancellationToken ct)
     {

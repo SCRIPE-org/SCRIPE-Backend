@@ -4,6 +4,7 @@ using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace PartyKernel.Application.Commands;
 
@@ -14,8 +15,8 @@ public sealed record CreateOrganizationCommand(
     string? IdempotencyKey = null,
     Guid? LinkedAdminId = null,
     Guid? LinkedUserId = null,
-    string? TaxId = null) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
-{
+    string? TaxId = null) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:", "PartyOrganizations:"];
     // This command is dispatched by the typed /Parties/organizations action whose explicit

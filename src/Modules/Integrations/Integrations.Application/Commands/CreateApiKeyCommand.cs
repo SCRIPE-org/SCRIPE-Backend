@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 ﻿using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mediator;
@@ -21,8 +22,9 @@ public record CreateApiKeyCommand(
     int? RateLimitPerMinute = null,
     int? MonthlyQuota = null,
     string? IpWhitelist = null
-) : ICommand<CreateApiKeyResult>, IRequireFeature
+) : ICommand<CreateApiKeyResult>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
 }
 

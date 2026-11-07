@@ -64,7 +64,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
             if (existing is not null)
             {
                 return existing.RequestHash == request.RequestHash
-                    ? existing.PartyId
+                    ? Result.Replay(existing.PartyId)
                     : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
             }
         }
@@ -138,7 +138,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
                 if (winner is not null)
                 {
                     return winner.RequestHash == request.RequestHash
-                        ? winner.PartyId
+                        ? Result.Replay(winner.PartyId)
                         : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
                 }
             }
@@ -154,7 +154,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
                 if (winner is not null)
                 {
                     return winner.RequestHash == request.RequestHash
-                        ? winner.PartyId
+                        ? Result.Replay(winner.PartyId)
                         : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
                 }
             }

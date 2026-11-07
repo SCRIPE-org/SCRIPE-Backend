@@ -129,23 +129,26 @@ public static class RoleAssignabilityGuard
         // Priority-based check: Can't link roles with equal or higher priority than the
         // caller's own best (lowest-number) active role priority.
         // Lower Priority number = higher privilege (0 is highest)
+        var now = DateTime.UtcNow;
+        var activeAssignments = currentAdminWithRoles?.AdminRoles
+            .Where(ar => ar.IsActive && !ar.IsDeleted)
+            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+            .ToList() ?? [];
+
         var assignerBestPriority =
-            currentAdminWithRoles
-                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+            activeAssignments
                 .Select(ar => ar.Role.Priority)
                 .DefaultIfEmpty(int.MaxValue)
-                .Min() ?? int.MaxValue;
+                .Min();
 
         // Permission-based check: Can't link a role granting a permission the caller
         // doesn't already hold.
         var currentPermissions =
-            currentAdminWithRoles
-                ?.AdminRoles.Where(ar => ar.IsActive)
+            activeAssignments
                 .SelectMany(ar =>
                     ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode)
                 )
-                .ToHashSet() ?? [];
+                .ToHashSet();
 
         foreach (var role in roles)
         {

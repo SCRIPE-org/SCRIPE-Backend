@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace OrganizationCore.Application.Commands;
 
@@ -11,8 +12,9 @@ public sealed record CreateBusinessUnitCommand(
 string Name,
 string LegalEntityId,
 string? ParentBusinessUnitId
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["BusinessUnits:"];
 }
@@ -25,8 +27,9 @@ public sealed record UpdateBusinessUnitCommand(
     string Name,
     string LegalEntityId,
     string? ParentBusinessUnitId
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -46,8 +49,9 @@ public sealed record UpdateBusinessUnitCommand(
 /// <summary>
 /// Delete a businessUnit (soft delete)
 /// </summary>
-public sealed record DeleteBusinessUnitCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteBusinessUnitCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["BusinessUnits:"];
 }

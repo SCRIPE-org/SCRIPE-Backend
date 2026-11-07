@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using CustomFields.Domain.Enums;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.OptionSets;
 
@@ -48,8 +49,9 @@ public sealed record CreateOptionSetCommand(
     string? LabelAr,
     string? Description,
     bool IsGlobal = false
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -65,8 +67,9 @@ public sealed record UpdateOptionSetCommand(
     string? LabelAr,
     string? Description,
     byte[]? RowVersion = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -83,8 +86,9 @@ public sealed record UpdateOptionSetCommand(
 /// have to be unbound first.
 /// </para>
 /// </summary>
-public sealed record DeleteOptionSetCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteOptionSetCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -100,8 +104,9 @@ public sealed record DeleteOptionSetCommand(string Id) : ICommand, IInvalidatesC
 public sealed record CreateOptionSetVersionCommand(
     string OptionSetId,
     IReadOnlyList<OptionSetItemInput> Items
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -119,8 +124,9 @@ public sealed record UpdateOptionSetVersionCommand(
     string Id,
     IReadOnlyList<OptionSetItemInput> Items,
     byte[]? RowVersion = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -136,8 +142,9 @@ public sealed record UpdateOptionSetVersionCommand(
 /// </para>
 /// </summary>
 public sealed record PublishOptionSetVersionCommand(string Id)
-    : ICommand, IInvalidatesCache, IRequireFeature
+    : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

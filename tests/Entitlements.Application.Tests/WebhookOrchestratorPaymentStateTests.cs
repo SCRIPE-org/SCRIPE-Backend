@@ -78,6 +78,28 @@ public sealed class WebhookOrchestratorPaymentStateTests
     }
 
     [Fact]
+    public async Task RecordTenantRecurringPaymentAsync_UnknownSubscription_FailsWithoutWritingUnboundPayment()
+    {
+        _subscriptions.GetByGatewaySubscriptionIdAsync("missing-subscription", Arg.Any<CancellationToken>())
+            .Returns((TenantSubscription?)null);
+
+        var result = await CreateSut().RecordTenantRecurringPaymentAsync(
+            "missing-subscription",
+            PaymentGatewayType.PayPal,
+            "sale-1",
+            125m,
+            Currency.EUR,
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Payment.SubscriptionNotFound");
+        await _transactions.DidNotReceive().AddAsync(
+            Arg.Any<PaymentTransaction>(),
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task RecordTenantRefundAsync_OriginalPayment_UsesOriginalTenantAndCurrency()
     {
         var tenantId = Guid.NewGuid();
@@ -111,6 +133,100 @@ public sealed class WebhookOrchestratorPaymentStateTests
                 transaction.Currency == Currency.EGP &&
                 transaction.Status == TransactionStatus.Refunded),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordTenantRefundAsync_UnknownOriginalPayment_FailsWithoutWritingUnboundRefund()
+    {
+        _transactions.GetByGatewayTransactionIdAsync("missing-sale", Arg.Any<CancellationToken>())
+            .Returns((PaymentTransaction?)null);
+
+        var result = await CreateSut().RecordTenantRefundAsync(
+            "missing-sale",
+            "refund-1",
+            125m,
+            Currency.EUR,
+            PaymentGatewayType.PayPal,
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Payment.OriginalTransactionNotFound");
+        await _transactions.DidNotReceive().AddAsync(
+            Arg.Any<PaymentTransaction>(),
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordTenantRefundAsync_UsesRefundIdentityAndOriginalPaymentCurrency()
+    {
+        var tenantId = Guid.NewGuid();
+        _transactions.GetByGatewayTransactionIdAsync("paypal-refund-1_refund", Arg.Any<CancellationToken>())
+            .Returns((PaymentTransaction?)null);
+        _transactions.GetByGatewayTransactionIdAsync("paypal-sale-1", Arg.Any<CancellationToken>())
+            .Returns(new PaymentTransaction
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Gateway = PaymentGatewayType.PayPal,
+                GatewayTransactionId = "paypal-sale-1",
+                Currency = Currency.EUR,
+                Amount = 200m,
+                Status = TransactionStatus.Succeeded,
+            });
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
+
+        var result = await CreateSut().RecordTenantRefundAsync(
+            "paypal-sale-1",
+            "paypal-refund-1",
+            125m,
+            Currency.EUR,
+            PaymentGatewayType.PayPal,
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _transactions.Received(1).AddAsync(
+            Arg.Is<PaymentTransaction>(transaction =>
+                transaction.TenantId == tenantId &&
+                transaction.GatewayTransactionId == "paypal-refund-1_refund" &&
+                transaction.Amount == -125m &&
+                transaction.Currency == Currency.EUR &&
+                transaction.Status == TransactionStatus.Refunded),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordTenantRefundAsync_CurrencyMismatch_FailsWithoutWritingRefund()
+    {
+        var tenantId = Guid.NewGuid();
+        _transactions.GetByGatewayTransactionIdAsync("paypal-refund-1_refund", Arg.Any<CancellationToken>())
+            .Returns((PaymentTransaction?)null);
+        _transactions.GetByGatewayTransactionIdAsync("paypal-sale-1", Arg.Any<CancellationToken>())
+            .Returns(new PaymentTransaction
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Gateway = PaymentGatewayType.PayPal,
+                GatewayTransactionId = "paypal-sale-1",
+                Currency = Currency.USD,
+                Amount = 200m,
+                Status = TransactionStatus.Succeeded,
+            });
+
+        var result = await CreateSut().RecordTenantRefundAsync(
+            "paypal-sale-1",
+            "paypal-refund-1",
+            125m,
+            Currency.EUR,
+            PaymentGatewayType.PayPal,
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Payment.RefundCurrencyMismatch");
+        await _transactions.DidNotReceive().AddAsync(
+            Arg.Any<PaymentTransaction>(),
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

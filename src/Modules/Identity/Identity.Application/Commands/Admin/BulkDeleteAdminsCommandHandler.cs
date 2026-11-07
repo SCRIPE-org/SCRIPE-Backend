@@ -16,24 +16,32 @@ public sealed class BulkDeleteAdminsCommandHandler : IRequestHandler<BulkDeleteA
     private readonly IAdminRepository _adminRepository;
     private readonly IAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IDataScopeService _dataScopeService;
 
     public BulkDeleteAdminsCommandHandler(
         IAdminRepository adminRepository,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        IDataScopeService dataScopeService
     )
     {
         _adminRepository = adminRepository;
         _auditService = auditService;
         _permissionCache = permissionCache;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<int>> Handle(BulkDeleteAdminsCommand request, CancellationToken ct)
     {
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.delete",
+            ct
+        );
         var count = await _adminRepository.BulkDeleteAsync(
             request.Ids,
             request.Search,
             request.IsActive,
+            accessibleTenantIds,
             ct
         );
 

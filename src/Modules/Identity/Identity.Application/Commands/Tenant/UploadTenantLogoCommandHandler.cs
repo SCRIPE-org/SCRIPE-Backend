@@ -22,6 +22,8 @@ public sealed class UploadTenantLogoCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly IMediaFileRegistrar _mediaFileRegistrar;
+    private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
 
     public UploadTenantLogoCommandHandler(
         ITenantRepository tenantRepository,
@@ -29,7 +31,9 @@ public sealed class UploadTenantLogoCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
-        IMediaFileRegistrar mediaFileRegistrar
+        IMediaFileRegistrar mediaFileRegistrar,
+        ICurrentUser currentUser,
+        IDataScopeService dataScopeService
     )
     {
         _tenantRepository = tenantRepository;
@@ -38,6 +42,8 @@ public sealed class UploadTenantLogoCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _mediaFileRegistrar = mediaFileRegistrar;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<string>> Handle(
@@ -57,6 +63,25 @@ public sealed class UploadTenantLogoCommandHandler
         }
         var decryptedId = decryptedIdDecrypted.Value;
 
+        if (!_currentUser.HasPermission("tenants.update")
+            || !_currentUser.CanAccessTenant(decryptedId))
+        {
+            return Result.Failure<string>(
+                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"))
+            );
+        }
+
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.update",
+            cancellationToken
+        );
+        if (accessibleTenantIds is not null && !accessibleTenantIds.Contains(decryptedId))
+        {
+            return Result.Failure<string>(
+                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"))
+            );
+        }
+
         // Use GetByIdWithSettingsAsync to ensure Settings are loaded
         // This prevents creating a duplicate settings record and violating unique constraints
         var tenant = await _tenantRepository.GetByIdWithSettingsAsync(
@@ -70,9 +95,10 @@ public sealed class UploadTenantLogoCommandHandler
             );
         }
 
-        // Generate filename based on Tenant Code as requested
+        // Tenant codes are user-controlled and can contain path separators. Use
+        // the immutable tenant ID so local storage cannot escape its scheme root.
         var extension = Path.GetExtension(request.FileName).TrimStart('.').ToLowerInvariant();
-        var storedFileName = $"{tenant.Code}_logo.{extension}";
+        var storedFileName = $"{tenant.Id:N}_logo.{extension}";
 
         try
         {

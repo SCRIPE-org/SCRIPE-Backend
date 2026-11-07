@@ -2,6 +2,7 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Role;
 
@@ -15,8 +16,9 @@ public sealed record UpdateRoleCommand(
     string? DescriptionEn,
     string? DescriptionAr,
     int Priority
-) : ICommand, IInvalidatesCache, IWebhookEmitter
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Roles:"];
@@ -34,8 +36,9 @@ public sealed record UpdateRoleCommand(
 public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
     : ICommand,
         IInvalidatesCache,
-        IWebhookEmitter
+        IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Roles:"];
     public string WebhookEventType => "role.deleted";
 }
@@ -45,7 +48,8 @@ public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
 /// </summary>
 public sealed record RemovePermissionFromRoleCommand(string RoleId, string PermissionId)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Roles:"];
 }

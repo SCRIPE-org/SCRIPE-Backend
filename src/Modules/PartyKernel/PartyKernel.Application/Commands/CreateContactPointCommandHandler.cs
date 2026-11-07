@@ -55,7 +55,7 @@ public sealed class CreateContactPointCommandHandler : IRequestHandler<CreateCon
             if (existingReceipt is not null)
             {
                 return existingReceipt.RequestHash == request.RequestHash
-                    ? existingReceipt.ContactPointId
+                    ? Result.Replay(existingReceipt.ContactPointId)
                     : Error.Conflict(
                         ErrorCodes.AlreadyExists,
                         "Idempotency-Key was already used for a different request.");
@@ -102,7 +102,7 @@ public sealed class CreateContactPointCommandHandler : IRequestHandler<CreateCon
             if (winner is not null)
             {
                 return winner.RequestHash == request.RequestHash
-                    ? winner.ContactPointId
+                    ? Result.Replay(winner.ContactPointId)
                     : Error.Conflict(
                         ErrorCodes.AlreadyExists,
                         "Idempotency-Key was already used for a different request.");

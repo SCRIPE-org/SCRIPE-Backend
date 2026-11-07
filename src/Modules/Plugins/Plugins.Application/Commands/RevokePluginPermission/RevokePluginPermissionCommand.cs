@@ -1,4 +1,5 @@
 ﻿using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.RevokePluginPermission;
 
@@ -10,7 +11,8 @@ public sealed record RevokePluginPermissionCommand(
     Guid InstallationId,
     Guid TenantId,
     string Permission
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Plugins.Enabled";
 }

@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -413,6 +413,7 @@ public class CustomFieldsController : ControllerBase
         [FromQuery] int pageSize = 25,
         CancellationToken ct = default)
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetFieldHistoryQuery(id, page, pageSize), ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

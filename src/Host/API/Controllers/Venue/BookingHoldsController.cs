@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -92,15 +92,12 @@ public class BookingHoldsController : ControllerBase
           [FromBody] CreateHoldRequest request,
           CancellationToken ct = default)
     {
-        var command = new CreateHoldCommand(request.ReservationId, request.IdempotencyKey);
+        var command = new CreateHoldCommand(request.ReservationId);
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Created($"/api/v1/booking-holds/{result.Value.BookingHoldId}", result.Value);
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/booking-holds/{result.Value.BookingHoldId}" : string.Empty);
     }
 }

@@ -7,6 +7,7 @@ using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
 using Media.Application.DTOs;
 using Media.Domain.Entities;
+using Core.Application.Idempotency;
 
 namespace Media.Application.Commands;
 
@@ -14,8 +15,9 @@ namespace Media.Application.Commands;
 /// Command to upload a single chunk of a file.
 /// </summary>
 public record UploadChunkCommand(Guid SessionId, int ChunkIndex, byte[] ChunkData)
-    : ICommand<UploadChunkResult>, IRequireFeature
+    : ICommand<UploadChunkResult>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Media.Enabled";
 }
 

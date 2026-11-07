@@ -1,4 +1,4 @@
-﻿using Venue.Domain.Entities;
+using Venue.Domain.Entities;
 
 namespace Venue.Application.DTOs;
 
@@ -13,5 +13,6 @@ public sealed record SchedulableResourceListResponse(
     string? Description,
     bool IsComposite,
     PublicationStatus PublicationStatus,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? ImageUrl = null
 );

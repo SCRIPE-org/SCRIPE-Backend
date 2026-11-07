@@ -238,4 +238,19 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
         await _repository.DidNotReceive().CodeExistsAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
+    [Fact]
+    public async Task Handle_ShouldNormalizeMidnightClosing_WhenClosesAtIs0000()
+    {
+        var command = ValidCommand(timeZoneId: "Africa/Cairo") with { OpensAt = new TimeOnly(8, 0), ClosesAt = new TimeOnly(0, 0) };
+        _repository.CodeExistsAsync(_facilityId, command.Code, null, Arg.Any<CancellationToken>()).Returns(false);
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured!.OperatingPolicy.Should().NotBeNull();
+        captured.OperatingPolicy!.OpensAt.Should().Be(new TimeOnly(8, 0));
+        captured.OperatingPolicy!.ClosesAt.Should().Be(new TimeOnly(23, 59, 59));
+    }
 }

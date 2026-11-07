@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
 
@@ -30,8 +31,9 @@ public sealed record UpdateEditionCategoryCommand(
     string? DisplayNameAr,
     string? Description,
     int SortOrder
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionCategories:"];

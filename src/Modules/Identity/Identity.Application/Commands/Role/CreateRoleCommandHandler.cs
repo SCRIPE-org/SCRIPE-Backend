@@ -123,6 +123,11 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
             }
         }
 
+        if (!_currentUser.HasPermissionForTenant("roles.create", tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         // ===== BUILD TENANT CODE PREFIX =====
         string prefix = "System";
         if (tenantId.HasValue)

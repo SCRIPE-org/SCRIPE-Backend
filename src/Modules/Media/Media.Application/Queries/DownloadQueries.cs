@@ -7,6 +7,7 @@ using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
 using Media.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Core.Application.Idempotency;
 
 namespace Media.Application.Queries;
 
@@ -24,8 +25,9 @@ public record GetFileStreamQuery(string FilePath, long? RangeStart, long? RangeE
 /// Command to create a temporary download session.
 /// </summary>
 public record CreateDownloadSessionCommand(string FilePath, TimeSpan Expiration)
-    : ICommand<string>, IRequireFeature
+    : ICommand<string>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Media.Enabled";
 }
 

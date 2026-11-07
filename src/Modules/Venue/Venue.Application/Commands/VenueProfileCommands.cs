@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Venue.Application.Commands;
 
@@ -15,8 +16,9 @@ public sealed record CreateVenueProfileCommand(
     string? Description,
     bool? EnableGuestExperience = null,
     bool? ExposeCancellationToGuests = null
-) : ICommand<string>, IRequireFeature, IInvalidatesCache
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["VenueProfiles:"];
 }
@@ -33,8 +35,9 @@ public sealed record UpdateVenueProfileCommand(
     bool IsActive,
     bool? EnableGuestExperience = null,
     bool? ExposeCancellationToGuests = null
-) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
+) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -56,8 +59,9 @@ public sealed record UpdateVenueProfileCommand(
 /// Delete a venue profile (soft delete). Blocked while it still owns any non-deleted
 /// <c>Facility</c> — deleting the parent silently would strand child aggregates.
 /// </summary>
-public sealed record DeleteVenueProfileCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache
+public sealed record DeleteVenueProfileCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["VenueProfiles:"];
 }

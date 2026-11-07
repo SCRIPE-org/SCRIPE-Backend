@@ -1,0 +1,63 @@
+using System.Linq.Expressions;
+using Core.Domain.Abstractions;
+using CRM.Domain.Entities;
+using CRM.Domain.Enums;
+
+namespace CRM.Domain.Interfaces;
+
+/// <summary>
+/// Repository interface for CRM Lead aggregate roots.
+/// Manages lead lifecycle, qualification, duplicate checks, and D4/B visibility.
+/// </summary>
+public interface ICrmLeadRepository : IRepository<CrmLead, Guid>
+{
+    /// <summary>
+    /// Gets a paged list of CRM leads filtered by D4 visibility predicate, search query, and status.
+    /// </summary>
+    /// <param name="page">Page index (1-based).</param>
+    /// <param name="pageSize">Number of items per page.</param>
+    /// <param name="visibilityFilter">Optional D4/B row-level security predicate.</param>
+    /// <param name="search">Optional text search across contact and company names.</param>
+    /// <param name="status">Optional lead status filter.</param>
+    /// <param name="includeEmailInSearch">Whether to include email field in text search.</param>
+    /// <param name="includePhoneInSearch">Whether to include phone field in text search.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Paged tuple containing matched leads and total count.</returns>
+    Task<(IReadOnlyList<CrmLead> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmLead, bool>>? visibilityFilter = null,
+        string? search = null,
+        LeadStatus? status = null,
+        bool includeEmailInSearch = true,
+        bool includePhoneInSearch = true,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieves a lead by ID with tracking for state modifications.
+    /// </summary>
+    /// <param name="id">Lead identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Tracked lead aggregate root or null if not found.</returns>
+    Task<CrmLead?> GetByIdWithTrackingAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks if a lead with the specified email already exists for the tenant.
+    /// </summary>
+    /// <param name="email">Email address to check.</param>
+    /// <param name="excludeId">Optional lead ID to exclude from deduplication check.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>True if duplicate email exists for tenant; otherwise false.</returns>
+    Task<bool> ExistsByEmailAsync(string email, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Finds any active lead matching company name or email address.
+    /// </summary>
+    Task<CrmLead?> FindActiveLeadByCompanyOrEmailAsync(string company, string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Counts leads created today (UTC).
+    /// </summary>
+    Task<int> CountTodayAsync(CancellationToken ct = default);
+}
+

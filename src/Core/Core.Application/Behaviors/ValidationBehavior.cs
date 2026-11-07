@@ -1,6 +1,8 @@
-﻿using Core.Application.Common;
+using Core.Application.Common;
+using Core.Application.Idempotency;
 using FluentValidation;
 using AstraFlow.Mediator;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Behaviors;
 
@@ -17,10 +19,15 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
     where TRequest : notnull
 {
     private readonly IEnumerable<IValidator<TRequest>> _validators;
+    private readonly IServiceProvider? _serviceProvider;
 
-    public ValidationBehavior(IEnumerable<IValidator<TRequest>> validators)
+    public ValidationBehavior(
+        IEnumerable<IValidator<TRequest>> validators,
+        IServiceProvider? serviceProvider = null
+    )
     {
         _validators = validators;
+        _serviceProvider = serviceProvider;
     }
 
     public async Task<TResponse> Handle(
@@ -28,6 +35,12 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
+        // Hydrate IdempotencyKey from ambient IIdempotencyContext before running validators
+        IdempotencyKeyHydrator<TRequest>.SynchronizeAndResolveKey(
+            request,
+            _serviceProvider?.GetService<IIdempotencyContext>()
+        );
+
         if (!_validators.Any())
         {
             return await next();

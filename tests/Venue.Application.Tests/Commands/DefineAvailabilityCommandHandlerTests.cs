@@ -249,4 +249,29 @@ public sealed class DefineAvailabilityCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         await _calendarRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
+    [Fact]
+    public async Task Handle_ShouldNormalizeMidnightClosing_WhenEndIs0000AndStartIsGreaterThan0000()
+    {
+        Entity? captured = null;
+        await _calendarRepository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+        var midnightWindow = new AvailabilityWindowInput(DayOfWeek.Monday, new TimeOnly(8, 0), new TimeOnly(0, 0), null);
+
+        var result = await _handler.Handle(ValidCommand(windows: [midnightWindow]), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.Windows.Should().HaveCount(1);
+        captured.Windows.First().EndLocal.Should().Be(new TimeOnly(23, 59, 59));
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectMidnightWindow_WhenBothStartAndEndAre0000()
+    {
+        var zeroWindow = new AvailabilityWindowInput(DayOfWeek.Monday, new TimeOnly(0, 0), new TimeOnly(0, 0), null);
+
+        var result = await _handler.Handle(ValidCommand(windows: [zeroWindow]), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Range);
+    }
 }

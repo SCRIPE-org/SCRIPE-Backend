@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -205,12 +205,12 @@ public class MediasController : ControllerBase
     {
         if (!Guid.TryParse(sessionId, out var sessionGuid))
         {
-            return BadRequest(new { error = "Invalid session ID format." });
+            return this.BadRequestError("Invalid session ID format.", ErrorCodes.InvalidFormat);
         }
 
         if (file == null || file.Length == 0)
         {
-            return BadRequest(new { error = "No file data received." });
+            return this.BadRequestError("No file data received.");
         }
 
         using var memoryStream = new MemoryStream();

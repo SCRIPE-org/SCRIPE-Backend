@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -65,6 +67,24 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         if (!tenantId.HasValue)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        Guid entityId = Guid.NewGuid();
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            entityId = DeriveDeterministicId(tenantId.Value, request.IdempotencyKey.Trim());
+            var existing = await _repository.GetByIdAsync(entityId, ct);
+            if (existing is not null && existing.TenantId == tenantId.Value)
+            {
+                if (!MatchesPayload(existing, request) || existing.IsDeleted)
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected.");
+                }
+
+                return Result.Replay(_idEncryption.Encrypt(existing.Id));
+            }
         }
 
         // Quota-bypass edge case (WorkManagement.md §2, distinct from F-29 below):
@@ -136,7 +156,7 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
 
         var entity = new Entity
         {
-            Id = Guid.NewGuid(),
+            Id = entityId,
             // tenantId is captured by the CountAsync predicate lambda above, which
             // makes the compiler's null-flow analysis lose track of the HasValue
             // guard at the top of this method (CS8629) -- ! is safe: we returned
@@ -155,8 +175,45 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         };
 
         await _repository.AddAsync(entity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception) when (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var raced = await _repository.GetByIdAsync(entityId, ct);
+            if (raced is not null && !raced.IsDeleted && raced.TenantId == tenantId!.Value)
+            {
+                if (!MatchesPayload(raced, request))
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected.");
+                }
+
+                return Result.Replay(_idEncryption.Encrypt(raced.Id));
+            }
+
+            throw;
+        }
 
         return _idEncryption.Encrypt(entity.Id);
     }
+
+    private static Guid DeriveDeterministicId(Guid tenantId, string idempotencyKey)
+    {
+        var input = $"{tenantId:N}:work-items.create:{idempotencyKey}";
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
+    private static bool MatchesPayload(Entity existing, CreateWorkItemCommand request) =>
+        string.Equals(existing.Title, request.Title, StringComparison.Ordinal)
+        && string.Equals(existing.Description, request.Description, StringComparison.Ordinal)
+        && existing.Status == request.Status
+        && existing.Priority == request.Priority
+        && existing.DueAt == request.DueAt
+        && string.Equals(existing.OwnerEntityTypeKey, request.OwnerEntityTypeKey, StringComparison.Ordinal)
+        && existing.OwnerEntityId == request.OwnerEntityId
+        && existing.AssignedToId == request.AssignedToId;
 }

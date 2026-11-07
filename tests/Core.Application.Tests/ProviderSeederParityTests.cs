@@ -29,41 +29,15 @@ public sealed class ProviderSeederParityTests
         typeof(Plugins.Infrastructure.Providers.PluginsFeatureProvider).Assembly,
         typeof(Marketplace.Infrastructure.Providers.MarketplaceFeatureProvider).Assembly,
         typeof(Analytics.Infrastructure.Providers.AnalyticsFeatureProvider).Assembly,
+        typeof(CRM.Infrastructure.Providers.CRMFeatureProvider).Assembly,
+        typeof(Venue.Infrastructure.Providers.VenueFeatureProvider).Assembly,
+        typeof(Finance.Infrastructure.Providers.FinanceFeatureProvider).Assembly,
+        typeof(CatalogPricing.Infrastructure.Providers.CatalogPricingFeatureProvider).Assembly,
     };
 
-    [Fact]
-    public void AllDefinedFeatures_MustBePresentInEveryBaseEditionFeatureMatrixExactlyOnce()
+    private static Dictionary<string, Feature> BuildDummyFeatureLookup(List<FeatureDefinition> definedFeatures)
     {
-        // Arrange
-        var providerTypes = ProviderAssemblies
-            .SelectMany(a => a.GetTypes())
-            .Where(t =>
-                typeof(IModuleFeatureProvider).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract
-            )
-            .ToList();
-
-        var definedFeatures = new List<FeatureDefinition>();
-        foreach (var type in providerTypes)
-        {
-            try
-            {
-                var provider = (IModuleFeatureProvider)Activator.CreateInstance(type)!;
-                definedFeatures.AddRange(provider.GetFeatures());
-            }
-            catch (Exception ex)
-            {
-                throw new InvalidOperationException(
-                    $"Failed to instantiate provider {type.FullName}",
-                    ex
-                );
-            }
-        }
-
-        var definedFeatureKeys = definedFeatures.Select(f => f.Key).ToHashSet();
-        definedFeatureKeys.Should().NotBeEmpty("there should be defined features in the modules.");
-
-        // Construct a dummy Dictionary<string, Feature> to pass to the seeder's Get*FeatureValues helpers
-        var dummyFeatureLookup = definedFeatures.ToDictionary(
+        return definedFeatures.ToDictionary(
             f => f.Key,
             f => new Feature
             {
@@ -79,8 +53,43 @@ public sealed class ProviderSeederParityTests
                 IsMarketingOnly = f.IsMarketingOnly,
             }
         );
+    }
 
-        // Fetch each matrix from EditionSeeder static helper methods
+    private static List<FeatureDefinition> GetAllDefinedFeatures()
+    {
+        var providerTypes = ProviderAssemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t => typeof(IModuleFeatureProvider).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract)
+            .ToList();
+
+        var definedFeatures = new List<FeatureDefinition>();
+        foreach (var type in providerTypes)
+        {
+            try
+            {
+                var provider = (IModuleFeatureProvider)Activator.CreateInstance(type)!;
+                definedFeatures.AddRange(provider.GetFeatures());
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"Failed to instantiate provider {type.FullName}", ex);
+            }
+        }
+
+        return definedFeatures;
+    }
+
+    [Fact]
+    public void AllDefinedFeatures_MustBePresentInEveryBaseEditionFeatureMatrixExactlyOnce()
+    {
+        // Arrange
+        var definedFeatures = GetAllDefinedFeatures();
+        var definedFeatureKeys = definedFeatures.Select(f => f.Key).ToHashSet();
+        definedFeatureKeys.Should().NotBeEmpty("there should be defined features in the modules.");
+
+        var dummyFeatureLookup = BuildDummyFeatureLookup(definedFeatures);
+
+        // Fetch each matrix from EditionSeeder static helper methods, including all 4 Sports editions
         var matrices = new Dictionary<string, List<EditionFeature>>
         {
             ["Free"] = EditionSeeder.GetFreeFeatureValues(dummyFeatureLookup),
@@ -88,6 +97,10 @@ public sealed class ProviderSeederParityTests
             ["Enterprise"] = EditionSeeder.GetEnterpriseFeatureValues(dummyFeatureLookup),
             ["ErpFree"] = EditionSeeder.GetErpFreeFeatureValues(dummyFeatureLookup),
             ["ErpStandard"] = EditionSeeder.GetErpStandardFeatureValues(dummyFeatureLookup),
+            ["SportsStarter"] = EditionSeeder.GetSportsStarterFeatureValues(dummyFeatureLookup),
+            ["SportsPro"] = EditionSeeder.GetSportsProFeatureValues(dummyFeatureLookup),
+            ["SportsUltra"] = EditionSeeder.GetSportsUltraFeatureValues(dummyFeatureLookup),
+            ["SportsEnterprise"] = EditionSeeder.GetSportsEnterpriseFeatureValues(dummyFeatureLookup),
         };
 
         // Populate Feature navigation property on all EditionFeatures since BuildFeatures only sets FeatureId
@@ -147,5 +160,150 @@ public sealed class ProviderSeederParityTests
             .BeEmpty(
                 "every base edition feature matrix must map every provider feature key exactly once with no duplicates, and no stale keys."
             );
+    }
+
+    [Theory]
+    [InlineData("SportsStarter")]
+    [InlineData("SportsPro")]
+    [InlineData("SportsUltra")]
+    [InlineData("SportsEnterprise")]
+    public void AllSportsEditions_MustHaveCrmEnabledAndUncappedLimits(string sportsEditionKey)
+    {
+        // Arrange
+        var definedFeatures = GetAllDefinedFeatures();
+        var dummyFeatureLookup = BuildDummyFeatureLookup(definedFeatures);
+
+        List<EditionFeature> features = sportsEditionKey switch
+        {
+            "SportsStarter" => EditionSeeder.GetSportsStarterFeatureValues(dummyFeatureLookup),
+            "SportsPro" => EditionSeeder.GetSportsProFeatureValues(dummyFeatureLookup),
+            "SportsUltra" => EditionSeeder.GetSportsUltraFeatureValues(dummyFeatureLookup),
+            "SportsEnterprise" => EditionSeeder.GetSportsEnterpriseFeatureValues(dummyFeatureLookup),
+            _ => throw new ArgumentOutOfRangeException(nameof(sportsEditionKey))
+        };
+
+        foreach (var ef in features)
+        {
+            ef.Feature = dummyFeatureLookup.Values.First(f => f.Id == ef.FeatureId);
+        }
+
+        var featuresByName = features.ToDictionary(f => f.Feature.Name, f => f.Value);
+
+        // Assert: CRM must be enabled across all sports editions
+        featuresByName.Should().ContainKey("CRM.Enabled");
+        featuresByName["CRM.Enabled"].Should().Be("true", $"{sportsEditionKey} must have CRM.Enabled set to true");
+
+        // Assert: Uncapped Leads & Opportunities quotas (-1)
+        featuresByName.Should().ContainKey("CRM.MaxLeads");
+        featuresByName["CRM.MaxLeads"].Should().Be("-1", $"{sportsEditionKey} must have uncapped CRM.MaxLeads (-1)");
+
+        featuresByName.Should().ContainKey("CRM.MaxOpportunities");
+        featuresByName["CRM.MaxOpportunities"].Should().Be("-1", $"{sportsEditionKey} must have uncapped CRM.MaxOpportunities (-1)");
+
+        // Assert: Activities enabled
+        featuresByName.Should().ContainKey("CRM.Activities.Enabled");
+        featuresByName["CRM.Activities.Enabled"].Should().Be("true", $"{sportsEditionKey} must have CRM.Activities.Enabled set to true");
+
+        // Assert: Tier-specific pipeline and manager grant rules
+        if (sportsEditionKey is "SportsUltra" or "SportsEnterprise")
+        {
+            featuresByName["CRM.MaxPipelines"].Should().Be("-1", $"{sportsEditionKey} must have unlimited commercial pipelines (-1)");
+            featuresByName["CRM.Pipelines.Custom"].Should().Be("true", $"{sportsEditionKey} must allow custom pipelines");
+            featuresByName["CRM.ManagerGrants.Enabled"].Should().Be("true", $"{sportsEditionKey} must allow manager delegation grants");
+        }
+        else
+        {
+            featuresByName["CRM.MaxPipelines"].Should().Be("1", $"{sportsEditionKey} must have 1 default pipeline");
+            featuresByName["CRM.Pipelines.Custom"].Should().Be("false", $"{sportsEditionKey} does not allow custom pipelines");
+            featuresByName["CRM.ManagerGrants.Enabled"].Should().Be("false", $"{sportsEditionKey} does not allow manager delegation grants");
+        }
+    }
+
+    [Fact]
+    public void AllModuleMenuProviderResources_MustCorrespondToDeclaredPermissions()
+    {
+        // 1. Collect all declared permissions across all IModulePermissionProvider implementations
+        var permissionProviderTypes = ProviderAssemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t => typeof(IModulePermissionProvider).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract)
+            .ToList();
+
+        var declaredPermissions = new List<PermissionDefinition>();
+        foreach (var type in permissionProviderTypes)
+        {
+            var provider = (IModulePermissionProvider)Activator.CreateInstance(type)!;
+            declaredPermissions.AddRange(provider.GetPermissions());
+        }
+
+        var validPermissionKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in declaredPermissions)
+        {
+            validPermissionKeys.Add($"{p.Resource}.{p.Action}");
+            validPermissionKeys.Add(p.Resource);
+            validPermissionKeys.Add($"{p.Resource}.view");
+            validPermissionKeys.Add($"{p.Resource}.read");
+        }
+
+        // 2. Collect all IModuleMenuProvider implementations
+        var menuProviderTypes = ProviderAssemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t => typeof(IModuleMenuProvider).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract)
+            .ToList();
+
+        var allMenuItems = new List<(string ProviderName, MenuItemDefinition Item)>();
+        foreach (var type in menuProviderTypes)
+        {
+            var provider = (IModuleMenuProvider)Activator.CreateInstance(type)!;
+            CollectMenuItems(type.Name, provider.GetMenuItems(), allMenuItems);
+        }
+
+        allMenuItems.Should().NotBeEmpty("there should be menu items declared across module menu providers.");
+
+        // 3. Verify each menu item's Resource against valid declared permissions
+        var errors = new List<string>();
+        foreach (var (providerName, item) in allMenuItems)
+        {
+            if (string.IsNullOrWhiteSpace(item.Resource))
+                continue;
+
+            var alternatives = item.Resource.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var alt in alternatives)
+            {
+                var tokens = alt.Split(['&', '+'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                foreach (var token in tokens)
+                {
+                    var isValid = validPermissionKeys.Contains(token)
+                        || validPermissionKeys.Contains($"{token}.view")
+                        || validPermissionKeys.Contains($"{token}.read")
+                        || validPermissionKeys.Contains($"{token}s")
+                        || validPermissionKeys.Contains($"{token}s.view")
+                        || validPermissionKeys.Contains($"{token}s.read");
+
+                    if (!isValid)
+                    {
+                        errors.Add(
+                            $"Menu item '{item.Slug}' in provider '{providerName}' defines Resource token '{token}' (from '{item.Resource}') which does not correspond to any declared permission."
+                        );
+                    }
+                }
+            }
+        }
+
+        errors.Should().BeEmpty("every Resource defined in IModuleMenuProvider must correspond to valid permissions declared in IModulePermissionProvider.");
+    }
+
+    private static void CollectMenuItems(
+        string providerName,
+        IEnumerable<MenuItemDefinition> items,
+        List<(string ProviderName, MenuItemDefinition Item)> result)
+    {
+        foreach (var item in items)
+        {
+            result.Add((providerName, item));
+            if (item.Children != null && item.Children.Count > 0)
+            {
+                CollectMenuItems(providerName, item.Children, result);
+            }
+        }
     }
 }

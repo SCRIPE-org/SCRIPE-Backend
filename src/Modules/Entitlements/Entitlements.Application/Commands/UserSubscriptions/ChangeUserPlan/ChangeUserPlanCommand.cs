@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
 
@@ -18,8 +19,10 @@ public sealed record ChangeUserPlanCommand(
     string NewTenantPlanId,
     string BillingCycle,
     string? Reason = null
-) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
     public string WebhookEventType => "user_subscription.plan_changed";
 }

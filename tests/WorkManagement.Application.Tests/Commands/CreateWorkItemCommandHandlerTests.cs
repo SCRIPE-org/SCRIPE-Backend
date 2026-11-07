@@ -238,4 +238,71 @@ public sealed class CreateWorkItemCommandHandlerTests
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReplayExistingWorkItem_WhenIdempotencyKeyMatchesSamePayload()
+    {
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>():N}");
+
+        Entity? created = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => created = e), Arg.Any<CancellationToken>());
+        _repository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci => created != null && created.Id == ci.Arg<Guid>() ? created : null);
+
+        var cmd = new CreateWorkItemCommand(
+            "Prepare training plan",
+            "Draft the U12 plan",
+            WorkItemStatus.Todo,
+            WorkItemPriority.Normal,
+            null,
+            null,
+            null,
+            null,
+            "idem-workitem-001");
+
+        var first = await _handler.Handle(cmd, CancellationToken.None);
+        var second = await _handler.Handle(cmd, CancellationToken.None);
+
+        first.IsSuccess.Should().BeTrue();
+        second.IsSuccess.Should().BeTrue();
+        second.Value.Should().Be(first.Value);
+        await _repository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenIdempotencyKeyReusedWithMismatchedPayload()
+    {
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>():N}");
+
+        Entity? created = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => created = e), Arg.Any<CancellationToken>());
+        _repository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci => created != null && created.Id == ci.Arg<Guid>() ? created : null);
+
+        var firstCmd = new CreateWorkItemCommand(
+            "Prepare training plan",
+            "Draft the U12 plan",
+            WorkItemStatus.Todo,
+            WorkItemPriority.Normal,
+            null,
+            null,
+            null,
+            null,
+            "idem-workitem-002");
+
+        var mismatchedCmd = firstCmd with { Title = "Different title" };
+
+        var first = await _handler.Handle(firstCmd, CancellationToken.None);
+        var second = await _handler.Handle(mismatchedCmd, CancellationToken.None);
+
+        first.IsSuccess.Should().BeTrue();
+        second.IsSuccess.Should().BeFalse();
+        second.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await _repository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
 }

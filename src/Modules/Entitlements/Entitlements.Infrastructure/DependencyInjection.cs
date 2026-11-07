@@ -57,6 +57,9 @@ public static class DependencyInjection
         // Register Entitlements context in the outbox processing registry
         services.AddOutboxProcessing<EntitlementsDbContext>();
 
+        // Register Entitlements context for durable idempotency receipts
+        services.AddModuleReceiptContext<EntitlementsDbContext>("Entitlements");
+
         // Register UnitOfWork for Entitlements context
         services.AddScoped<IEntitlementsUnitOfWork, EntitlementsUnitOfWork>();
 
@@ -77,9 +80,6 @@ public static class DependencyInjection
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
         services.AddScoped<IRecurringBillingAttemptRepository, RecurringBillingAttemptRepository>();
         services.AddScoped<IOperationalAlertRepository, OperationalAlertRepository>();
-        services.AddScoped<IPlatformLeadRepository, PlatformLeadRepository>();
-        services.AddScoped<ILeadActivityRepository, LeadActivityRepository>();
-        services.AddScoped<ILeadCommunicationLogRepository, LeadCommunicationLogRepository>();
 
         // ── Onboarding Engine ──
         services.AddScoped<IOnboardingQuestionRepository, OnboardingQuestionRepository>();

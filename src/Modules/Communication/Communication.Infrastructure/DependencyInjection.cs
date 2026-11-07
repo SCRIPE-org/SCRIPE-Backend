@@ -44,6 +44,9 @@ public static class DependencyInjection
         // Register Communication context in the outbox processing registry
         services.AddOutboxProcessing<CommunicationDbContext>();
 
+        // Register Communication context for durable idempotency receipts
+        services.AddModuleReceiptContext<CommunicationDbContext>("Communication");
+
         // Register repositories
         services.AddScoped<Core.Domain.Abstractions.IMessageTemplateRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateRepository>();
         services.AddScoped<Communication.Domain.Interfaces.IMessageTemplateVersionRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateVersionRepository>();

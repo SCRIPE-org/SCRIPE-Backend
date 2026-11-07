@@ -2,6 +2,7 @@
 using Core.Application.Caching;
 using Core.Application.Common;
 using CustomFields.Domain.Enums;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.TypeChange;
 
@@ -35,8 +36,10 @@ public sealed record ChangeFieldTypeCommand(
     string FieldId,
     CustomFieldValueType TargetType,
     bool ConfirmDataLoss = false)
-    : ICommand<ChangeFieldTypeResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<ChangeFieldTypeResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
 
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];

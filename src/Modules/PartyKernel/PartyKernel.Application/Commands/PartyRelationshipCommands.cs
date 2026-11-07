@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace PartyKernel.Application.Commands;
 
@@ -13,8 +14,9 @@ Guid TargetPartyId,
 PartyRelationshipType RelationshipType,
 DateTime ValidFrom,
 DateTime? ValidTo
-) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];
     public string RestrictableResource => "partyrelationships";
@@ -30,8 +32,9 @@ public sealed record UpdatePartyRelationshipCommand(
     PartyRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -50,8 +53,9 @@ public sealed record UpdatePartyRelationshipCommand(
 /// <summary>
 /// Delete a partyRelationship (soft delete)
 /// </summary>
-public sealed record DeletePartyRelationshipCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeletePartyRelationshipCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];
 }

@@ -71,26 +71,49 @@ public sealed class FinanceAnalyticsQueryHandlersTests
     }
 
     [Fact]
-    public async Task GetSummary_WhenCallerHasPaymentsViewPermissionOnly_Succeeds()
+    public async Task GetSummary_WhenCallerHasReceivablesViewPermissionOnly_FailsForbidden()
+    {
+        _currentUser.HasPermission("finance.receivables.view").Returns(true);
+        _currentUser.HasPermission("finance.payments.view").Returns(false);
+
+        var handler = new GetVenueMoneySummaryQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
+
+        var result = await handler.Handle(new GetVenueMoneySummaryQuery(), CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorCodes.Forbidden, result.Error.Code);
+        await _analytics.DidNotReceive().GetSummaryAsync(
+            Arg.Any<Guid>(), Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<Guid?>(),
+            Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetSummary_WhenCallerHasPaymentsViewPermissionOnly_FailsForbidden()
     {
         _currentUser.HasPermission("finance.receivables.view").Returns(false);
         _currentUser.HasPermission("finance.payments.view").Returns(true);
 
-        var expectedItem = new VenueMoneySummaryItem(
-            CurrencyCode: "EGP",
-            CommercialValue: 5000m,
-            Collected: 3500m,
-            CollectedToday: 1200m,
-            Outstanding: 1500m,
-            Refunds: 200m,
-            NetCollected: 3300m,
-            OpenReceivablesCount: 3,
-            PaymentsCount: 5,
-            UnallocatedPaymentsCount: 1,
-            UnallocatedPaymentsAmount: 500m);
+        var handler = new GetVenueMoneySummaryQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
 
+        var result = await handler.Handle(new GetVenueMoneySummaryQuery(), CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorCodes.Forbidden, result.Error.Code);
+        await _analytics.DidNotReceive().GetSummaryAsync(
+            Arg.Any<Guid>(), Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<Guid?>(),
+            Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetSummary_WhenCallerHasBothFinancePermissions_Succeeds()
+    {
+        var expectedItem = new VenueMoneySummaryItem(
+            CurrencyCode: "EGP", CommercialValue: 5000m, Collected: 3500m, CollectedToday: 1200m,
+            Outstanding: 1500m, Refunds: 200m, NetCollected: 3300m, OpenReceivablesCount: 3,
+            PaymentsCount: 5, UnallocatedPaymentsCount: 1, UnallocatedPaymentsAmount: 500m);
         _analytics.GetSummaryAsync(
-            _tenantId, Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+            _tenantId, Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<Guid?>(),
+            Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(new[] { expectedItem });
 
         var handler = new GetVenueMoneySummaryQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);

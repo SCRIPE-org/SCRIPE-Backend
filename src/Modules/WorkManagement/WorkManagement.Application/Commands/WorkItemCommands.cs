@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 using WorkManagement.Domain.Enums;
 
 namespace WorkManagement.Application.Commands;
@@ -17,9 +18,11 @@ public sealed record CreateWorkItemCommand(
     DateTime? DueAt,
     string? OwnerEntityTypeKey,
     Guid? OwnerEntityId,
-    Guid? AssignedToId
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+    Guid? AssignedToId,
+    string? IdempotencyKey = null
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "WorkManagement.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkItems:"];
 }
@@ -59,8 +62,9 @@ public sealed record UpdateWorkItemCommand(
 /// <summary>
 /// Delete a work item (soft delete).
 /// </summary>
-public sealed record DeleteWorkItemCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteWorkItemCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "WorkManagement.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkItems:"];
 }

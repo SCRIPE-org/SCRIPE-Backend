@@ -48,6 +48,8 @@ public static class DependencyInjection
 
         services.AddOutboxProcessing<PluginsDbContext>();
 
+        services.AddModuleReceiptContext<PluginsDbContext>("Plugins");
+
         services.AddScoped<IPluginsUnitOfWork, PluginsUnitOfWork>();
 
         // Repositories

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using AwesomeAssertions;
 using Xunit;
 
@@ -27,5 +28,20 @@ public class HealthCheckTests : BaseIntegrationTest
     {
         var response = await Client.GetAsync("/health/ready");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task HealthReady_Endpoint_ExposesAggregateStatusWithoutCheckDetails()
+    {
+        var response = await Client.GetAsync("/health/ready");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = payload.RootElement;
+
+        root.TryGetProperty("status", out _).Should().BeTrue();
+        root.TryGetProperty("duration", out _).Should().BeTrue();
+        root.TryGetProperty("checks", out _).Should().BeFalse();
+        root.ToString().Should().NotContainEquivalentOf("astraflow");
     }
 }

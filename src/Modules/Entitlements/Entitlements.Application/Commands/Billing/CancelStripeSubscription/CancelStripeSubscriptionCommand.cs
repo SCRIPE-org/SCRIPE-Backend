@@ -1,6 +1,7 @@
 using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Billing.CancelStripeSubscription;
 
@@ -12,4 +13,7 @@ namespace Entitlements.Application.Commands.Billing.CancelStripeSubscription;
 public sealed record CancelStripeSubscriptionCommand(
     string TenantId,
     bool Immediately
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

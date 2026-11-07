@@ -14,22 +14,30 @@ namespace Identity.Application.Events;
 public sealed class DeviceRevokedEventHandler : IDomainEventHandler<DeviceRevokedEvent>
 {
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
 
-    public DeviceRevokedEventHandler(IAccountRevocationCache revocationCache)
+    public DeviceRevokedEventHandler(
+        IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions
+    )
     {
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
     }
 
-    public Task Handle(DomainEventNotification<DeviceRevokedEvent> notification, CancellationToken ct)
+    public async Task Handle(DomainEventNotification<DeviceRevokedEvent> notification, CancellationToken ct)
     {
         var @event = notification.Event;
         var accountId = @event.AdminId ?? @event.UserId;
 
         if (accountId.HasValue)
         {
-            _revocationCache.MarkRevoked(accountId.Value);
-        }
+            if (@event.AdminId.HasValue)
+            {
+                _auditHubSubscriptions.RequestAdminRevocation(@event.AdminId.Value);
+            }
 
-        return Task.CompletedTask;
+            await _revocationCache.MarkRevokedAsync(accountId.Value, ct);
+        }
     }
 }

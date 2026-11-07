@@ -92,7 +92,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
                     return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
                 }
 
-                return Result.Success(receipt.Result);
+                return Result.Replay(receipt.Result);
             }
 
             // Older receipts did not include the request reason. Preserve their established
@@ -105,7 +105,7 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
                     return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
             }
 
-            return replay;
+            return replay.IsSuccess ? replay.WithIdempotentReplay() : replay;
         }
 
         if (string.IsNullOrWhiteSpace(reason)) return Error.Validation(ErrorCodes.Required, _l["booking.cancellationReasonRequired"]);
@@ -490,7 +490,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
                 return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
             }
 
-            return Result.Success(receipt.Result);
+            return Result.Replay(receipt.Result);
         }
 
         // Older receipts did not persist their request payload. Their resulting allocation still
@@ -508,7 +508,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
             }
         }
 
-        return replay;
+        return replay.IsSuccess ? replay.WithIdempotentReplay() : replay;
     }
 
     private sealed record ChangeIdempotencyReceipt(

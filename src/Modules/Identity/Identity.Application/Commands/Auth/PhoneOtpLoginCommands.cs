@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -13,7 +14,10 @@ public sealed record RequestPhoneOtpLoginCommand(
     string Identifier,
     /// <summary>Optional tenant scope for multi-tenant disambiguation</summary>
     string? TenantId
-) : ICommand<PhoneOtpRequestResponse>;
+) : ICommand<PhoneOtpRequestResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Verify a phone OTP and issue JWT tokens on success.
@@ -25,4 +29,7 @@ public sealed record VerifyPhoneOtpLoginCommand(
     string? TenantId,
     string? DeviceInfo,
     string? IpAddress
-) : ICommand<TokenResponse>;
+) : ICommand<TokenResponse>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

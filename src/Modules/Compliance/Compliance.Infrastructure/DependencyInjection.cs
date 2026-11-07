@@ -46,6 +46,9 @@ public static class DependencyInjection
         // Register Compliance context in the outbox processing registry
         services.AddOutboxProcessing<ComplianceDbContext>();
 
+        // Register Compliance context for durable idempotency receipts
+        services.AddModuleReceiptContext<ComplianceDbContext>("Compliance");
+
         // Register UnitOfWork for Compliance context
         services.AddScoped<IComplianceUnitOfWork, ComplianceUnitOfWork>();
 

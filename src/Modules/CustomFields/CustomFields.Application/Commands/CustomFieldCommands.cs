@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using CustomFields.Application.DTOs;
 using CustomFields.Domain.Enums;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -57,8 +58,9 @@ public sealed record CreateCustomFieldCommand(
     string? ReferenceTargetEntityTypeKey = null,
     CustomFieldScope? Scope = null,
     string? OptionSetVersionId = null
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -108,8 +110,9 @@ public sealed record UpdateCustomFieldCommand(
     CustomFieldScope? Scope = null,
     bool? IsGlobal = null,
     byte[]? RowVersion = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+        public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -144,8 +147,9 @@ public sealed record UpdateCustomFieldCommand(
 /// Represents the DeleteCustomFieldCommand type.
 /// </summary>
 public sealed record DeleteCustomFieldCommand(string Id, bool Force = false)
-    : ICommand, IInvalidatesCache, IRequireFeature
+    : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

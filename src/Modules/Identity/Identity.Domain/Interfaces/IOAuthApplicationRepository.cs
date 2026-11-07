@@ -9,10 +9,14 @@ namespace Identity.Domain.Interfaces;
 public interface IOAuthApplicationRepository : IRepository<OAuthApplication, Guid>
 {
     /// <summary>
-    /// Get an OAuth application by its client_id.
-    /// Used during OIDC Server token exchange flows.
+    /// Get an OAuth application by client ID only when it is platform-wide or belongs
+    /// to the supplied authenticated user's tenant. Used by the OIDC authorization flow.
     /// </summary>
-    Task<OAuthApplication?> GetByClientIdAsync(string clientId, CancellationToken ct = default);
+    Task<OAuthApplication?> GetByClientIdForAuthorizationAsync(
+        string clientId,
+        Guid? userTenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get an OAuth application by its SAML SP Entity ID (Issuer).

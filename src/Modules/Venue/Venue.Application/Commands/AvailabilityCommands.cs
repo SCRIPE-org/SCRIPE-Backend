@@ -1,7 +1,8 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Venue.Domain.Entities;
+using Core.Application.Idempotency;
 
 namespace Venue.Application.Commands;
 
@@ -31,8 +32,9 @@ public sealed record DefineAvailabilityCommand(
     DateTime EffectiveFrom,
     DateTime? EffectiveTo,
     IReadOnlyList<AvailabilityWindowInput> Windows
-) : ICommand<string>, IRequireFeature, IInvalidatesCache
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["AvailabilityCalendars:"];
 }
@@ -48,8 +50,9 @@ public sealed record ReplaceAvailabilityCalendarCommand(
     DateTime? EffectiveTo,
     IReadOnlyList<AvailabilityWindowInput> Windows,
     long ExpectedVersion
-) : ICommand, IRequireFeature, IInvalidatesCache
+) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["AvailabilityCalendars:"];
 }
@@ -71,8 +74,9 @@ public sealed record CreateAvailabilityExceptionCommand(
     AvailabilityExceptionMode Mode,
     string Reason,
     int Priority
-) : ICommand<string>, IRequireFeature, IInvalidatesCache
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["AvailabilityExceptions:"];
 }

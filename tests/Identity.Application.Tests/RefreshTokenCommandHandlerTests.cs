@@ -20,10 +20,19 @@ public sealed class RefreshTokenCommandHandlerTests
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminSecurityService _adminSecurityService = Substitute.For<IAdminSecurityService>();
     private readonly IAdminPermissionCache _permissionCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IAccountRevocationCache _accountRevocationCache = Substitute.For<IAccountRevocationCache>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider = Substitute.For<ISubscriptionStatusProvider>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     private readonly RefreshTokenCommandHandler _handler;
+
+    private void ConfigureTransactionExecution() => _unitOfWork
+        .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>())
+        .Returns(call => call.Arg<Func<CancellationToken, Task<bool>>>()(call.Arg<CancellationToken>()));
+
+    private void ConfigureVoidTransactionExecution() => _unitOfWork
+        .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+        .Returns(call => call.Arg<Func<CancellationToken, Task>>()(call.Arg<CancellationToken>()));
 
     public RefreshTokenCommandHandlerTests()
     {
@@ -36,6 +45,7 @@ public sealed class RefreshTokenCommandHandlerTests
             _unitOfWork,
             _adminSecurityService,
             _permissionCache,
+            _accountRevocationCache,
             _subscriptionStatusProvider,
             _localizer);
     }
@@ -108,8 +118,28 @@ public sealed class RefreshTokenCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldRejectRefresh_WhenAccountCutoffRevokedTheRefreshToken()
+    {
+        var userId = Guid.NewGuid();
+        var token = CreateUserToken(userId);
+        _refreshTokenRepository.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
+        _accountRevocationCache.IsTokenRevokedAsync(userId, token.CreatedAt, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var result = await _handler.Handle(
+            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.SessionRevoked);
+        await _refreshTokenRepository.DidNotReceiveWithAnyArgs().TryRevokeAsync(default, default!, default, default);
+        await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
     public async Task Handle_ShouldIssueNewToken_WhenUserIsActive()
     {
+        ConfigureTransactionExecution();
         var userId = Guid.NewGuid();
         var token = CreateUserToken(userId);
         var user = new User
@@ -121,6 +151,7 @@ public sealed class RefreshTokenCommandHandlerTests
             IsDeleted = false,
         };
         _refreshTokenRepository.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
+        _refreshTokenRepository.TryRevokeAsync(token.Id, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(true);
         _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _jwtService.GenerateUserToken(userId, user.Username, user.TenantId).Returns("new-access-token");
         _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
@@ -135,5 +166,122 @@ public sealed class RefreshTokenCommandHandlerTests
         await _refreshTokenRepository.Received(1).AddAsync(
             Arg.Is<RefreshToken>(rt => rt.UserId == userId && rt.Token == "new-refresh-token"),
             Arg.Any<CancellationToken>());
+        await _refreshTokenRepository.Received(1).TryRevokeAsync(
+            token.Id,
+            "Replaced by new token",
+            "new-refresh-token",
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectRefresh_WhenCompareAndSetLosesWithoutConfirmedReuse()
+    {
+        ConfigureTransactionExecution();
+        ConfigureVoidTransactionExecution();
+        var userId = Guid.NewGuid();
+        var token = CreateUserToken(userId);
+        var user = new User
+        {
+            Id = userId,
+            Username = "active-user",
+            TenantId = Guid.NewGuid(),
+            IsActive = true,
+            IsDeleted = false,
+        };
+        _refreshTokenRepository.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
+        _refreshTokenRepository.TryRevokeAsync(token.Id, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(false);
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _jwtService.GenerateUserToken(userId, user.Username, user.TenantId).Returns("new-access-token");
+        _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
+
+        var result = await _handler.Handle(
+            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.SessionRevoked);
+        await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _refreshTokenRepository.DidNotReceiveWithAnyArgs().RevokeAllForUserAsync(default, default, default);
+        await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRevokeAccountSessions_WhenCompareAndSetLosesToConfirmedRotation()
+    {
+        ConfigureTransactionExecution();
+        ConfigureVoidTransactionExecution();
+        var userId = Guid.NewGuid();
+        var token = CreateUserToken(userId);
+        var latest = CreateUserToken(userId);
+        latest.RevokedAt = DateTime.UtcNow.AddSeconds(-1);
+        latest.ReplacedByToken = "hashed-replacement";
+        var reads = 0;
+        _refreshTokenRepository.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<RefreshToken?>(reads++ == 0 ? token : latest));
+        _refreshTokenRepository.TryRevokeAsync(token.Id, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(false);
+        var user = new User
+        {
+            Id = userId,
+            Username = "active-user",
+            TenantId = Guid.NewGuid(),
+            IsActive = true,
+            IsDeleted = false,
+        };
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _jwtService.GenerateUserToken(userId, user.Username, user.TenantId).Returns("new-access-token");
+        _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
+
+        var result = await _handler.Handle(
+            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _refreshTokenRepository.Received(1).RevokeAllForUserAsync(
+            userId,
+            "Refresh token reuse detected",
+            Arg.Any<CancellationToken>());
+        await _accountRevocationCache.Received(1).MarkRevokedAsync(userId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRevokeAccountSessions_WhenPreviouslyRotatedTokenIsReused()
+    {
+        var transactionCallbackActive = false;
+        _unitOfWork
+            .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                transactionCallbackActive = true;
+                try
+                {
+                    await call.Arg<Func<CancellationToken, Task>>()(call.Arg<CancellationToken>());
+                }
+                finally
+                {
+                    transactionCallbackActive = false;
+                }
+            });
+        var userId = Guid.NewGuid();
+        var token = CreateUserToken(userId);
+        token.RevokedAt = DateTime.UtcNow.AddMinutes(-1);
+        token.ReplacedByToken = "hashed-replacement";
+        _refreshTokenRepository.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
+        _accountRevocationCache.MarkRevokedAsync(userId, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            transactionCallbackActive.Should().BeTrue();
+            return Task.CompletedTask;
+        });
+
+        var result = await _handler.Handle(
+            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.SessionRevoked);
+        await _refreshTokenRepository.Received(1).RevokeAllForUserAsync(
+            userId,
+            "Refresh token reuse detected",
+            Arg.Any<CancellationToken>());
+        await _accountRevocationCache.Received(1).MarkRevokedAsync(userId, Arg.Any<CancellationToken>());
     }
 }

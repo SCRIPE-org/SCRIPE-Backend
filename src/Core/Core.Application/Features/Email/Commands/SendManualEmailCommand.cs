@@ -7,6 +7,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Core.Application.Idempotency;
 
 namespace Core.Application.Features.Email.Commands;
 
@@ -67,8 +68,9 @@ public sealed record SendManualEmailCommand(
     /// Falls back to the current user's language if not provided.
     /// </summary>
     string? TemplateLanguage = null
-) : ICommand<string>, IRequireFeature
+) : ICommand<string>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.ManualEmails.Enabled";
 }
 

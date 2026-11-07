@@ -60,6 +60,10 @@ public static class DevSeedConstants
     public static readonly Guid AhlyComplianceOfficerRoleId = new("5eeec368-a966-41e3-a72f-42dd62599c77");
     public static readonly Guid AhlyReadonlyAuditorAdminId = new("01ed59df-0cde-46b6-8c08-7b8848c8592c");
     public static readonly Guid AhlyReadonlyAuditorRoleId = new("c688cefc-9326-4c2f-9b51-20fe2c96984f");
+    public static readonly Guid AhlyCrmManagerAdminId = new("7a110001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyCrmManagerRoleId = new("7a110002-6c0f-4767-88ef-a413e395d1fa");
+    public static readonly Guid AhlyCrmSalesRepAdminId = new("7a220001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyCrmSalesRepRoleId = new("7a220002-6c0f-4767-88ef-a413e395d1fa");
     public static readonly Guid AhlySuspendedAdminId = new("23adaea6-a527-4951-b80f-9b831f1d35b4");
 
     // City Football Performance (Pro Academy Tenant)
@@ -126,6 +130,46 @@ public static class DevSeedConstants
     public static readonly Guid ApexHydroFacilityId = new("66778899-aabb-4ccc-ddee-ff0011223344");
     public static readonly Guid CommunityHubFacilityId = new("d8b344a1-2592-43fb-b065-16f541169995");
     public static readonly Guid CommunityFiveASideFacilityId = new("778899aa-bbcc-4ddd-eeff-001122334455");
+
+    // ── Well-Known Schedulable Resource / Court IDs (Venue) ──
+    public static readonly Guid AhlyCourt1Id = new("5baea5a8-5e69-4219-b8b0-b9f1aa311b97"); // Pitch 1 (11v11 FIFA Grade)
+    public static readonly Guid AhlyCourt2Id = new("05a52076-e361-4bc1-a154-fe3180e5b704"); // Athletics 400m Track
+    public static readonly Guid AhlyPitchTrainBId = new("4ba125fd-0a4b-4ac4-a535-61ba7a4750dc");
+    public static readonly Guid AhlyPitch5aSideId = new("10ef1bf1-3ea9-4327-aed8-9c350cf43d92");
+    public static readonly Guid AhlyOlympicPoolId = new("5d4b629d-ab8b-46a3-aedd-1699abfcc87b");
+    public static readonly Guid AhlySquashShowcourtId = new("35eec8df-1667-43c4-b4ad-d6396ec648ff");
+    public static readonly Guid AhlySquashCourt1Id = new("542d2f5c-545b-45d4-b2c5-7c76373933f3");
+    public static readonly Guid AhlyBasketballArenaId = new("3921e047-5c46-447a-b2e5-2c6df5a0fa1d");
+    public static readonly Guid AhlyVolleyballHallId = new("3dd69dc2-b6a5-4288-8841-9f244c97b889");
+    public static readonly Guid AhlyConditioningGymId = new("f0296326-91dc-4eb9-9fb8-f07510a2931b");
+    public static readonly Guid AhlyZayedPadel1Id = new("16bbe01c-5d55-4cca-8678-7669f0b02b31");
+    public static readonly Guid AhlyZayedPadel2Id = new("788a9953-3734-4a85-9a30-034eec9133f7");
+    public static readonly Guid AhlyZayedPitch7aSideId = new("a493fd5e-e456-4ffd-83c5-c23b3a4c8f76");
+    public static readonly Guid AhlyBadmintonArenaId = new("6c39a90c-38ca-40de-94e8-109f2084dad5");
+    public static readonly Guid AhlyTableTennisArenaId = new("593e5d70-be4e-424a-8e95-beea42dcbcc9");
+    public static readonly Guid AhlyHandballHallId = new("6c41bd2e-81a2-4c4f-a363-4325fdf75351");
+    public static readonly Guid AhlyMartialArtsDojoId = new("0e941343-c1cb-480c-b846-2654ca58f4d7");
+
+    public static readonly IReadOnlyList<Guid> AllAhlyCourtIds =
+    [
+        AhlyCourt1Id,
+        AhlyCourt2Id,
+        AhlyPitchTrainBId,
+        AhlyPitch5aSideId,
+        AhlyOlympicPoolId,
+        AhlySquashShowcourtId,
+        AhlySquashCourt1Id,
+        AhlyBasketballArenaId,
+        AhlyVolleyballHallId,
+        AhlyConditioningGymId,
+        AhlyZayedPadel1Id,
+        AhlyZayedPadel2Id,
+        AhlyZayedPitch7aSideId,
+        AhlyBadmintonArenaId,
+        AhlyTableTennisArenaId,
+        AhlyHandballHallId,
+        AhlyMartialArtsDojoId
+    ];
 
     // ── Well-Known Catalog Items & PriceBooks (CatalogPricing) ──
     public static readonly Guid AhlyPitchCatalogItemId = new("01c35cd7-f3e6-470c-967c-77cb5f2ff72b");

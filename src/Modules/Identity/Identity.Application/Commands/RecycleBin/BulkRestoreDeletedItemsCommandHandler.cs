@@ -13,8 +13,10 @@ namespace Identity.Application.Commands.RecycleBin;
 /// </summary>
 public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
     : ICommand<int>,
-        IRequireFeature
+        IRequireFeature,
+        Core.Application.Idempotency.IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
 }
 

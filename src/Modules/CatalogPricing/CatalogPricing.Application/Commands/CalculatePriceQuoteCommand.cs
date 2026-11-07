@@ -1,6 +1,7 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using CatalogPricing.Application.DTOs;
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace CatalogPricing.Application.Commands;
 
@@ -19,8 +20,8 @@ public sealed record CalculatePriceQuoteCommand(
     DateTime RequestedEndUtc,
     string CurrencyCode,
     DateTime ExpiresAtUtc,
-    string IdempotencyKey)
-    : ICommand<PriceQuoteResponse>, IRequireFeature
-{
+    string IdempotencyKey = "")
+    : ICommand<PriceQuoteResponse>, IRequireFeature, IIdempotentCommand{
+    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

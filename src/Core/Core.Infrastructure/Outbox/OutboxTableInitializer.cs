@@ -1,3 +1,5 @@
+// EF1002: only schema identifiers are interpolated; they are validated by SqlIdentifier.Require (DDL identifiers cannot be parameterized).
+#pragma warning disable EF1002
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -104,7 +106,7 @@ public class OutboxTableInitializer : IHostedService
 
     private async Task EnsureSqlServerTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
     {
-        var schemaName = schema ?? "dbo";
+        var schemaName = SqlIdentifier.Require(schema ?? "dbo");
 
         await db.Database.ExecuteSqlRawAsync($"""
             IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = '{schemaName}')
@@ -148,7 +150,7 @@ public class OutboxTableInitializer : IHostedService
 
     private async Task EnsurePostgreSqlTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
     {
-        var schemaName = !string.IsNullOrWhiteSpace(schema) ? schema : "public";
+        var schemaName = SqlIdentifier.Require(!string.IsNullOrWhiteSpace(schema) ? schema : "public");
         var tableQualifier = $"\"{schemaName}\".";
         var indexPrefix = $"IX_{schemaName}_";
 
@@ -272,6 +274,7 @@ public class OutboxTableInitializer : IHostedService
 
     private async Task EnsureOracleTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
     {
+        schema = SqlIdentifier.RequireOptional(schema);
         var schemaClause = !string.IsNullOrWhiteSpace(schema) ? $"\"{schema}\"." : string.Empty;
         var schemaPrefix = !string.IsNullOrWhiteSpace(schema) ? $"{schema}_" : string.Empty;
 

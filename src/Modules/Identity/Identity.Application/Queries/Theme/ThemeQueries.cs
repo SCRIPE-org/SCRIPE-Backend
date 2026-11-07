@@ -2,6 +2,7 @@ using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Queries.Theme;
 
@@ -91,7 +92,10 @@ public sealed record CreateThemeCommand(
     bool HasAccessibilityPreset,
     bool HasContentBlocks,
     bool IsSystem
-) : ICommand<ThemeDetailDto>;
+) : ICommand<ThemeDetailDto>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 
 /// <summary>
@@ -131,8 +135,9 @@ public sealed record UpdateThemeCommand(
     bool? HasAccessibilityPreset,
     bool? HasContentBlocks,
     bool? IsSystem
-) : ICommand
-{ public byte[]? RowVersion { get; set; } }
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(); public byte[]? RowVersion { get; set; } }
 
 
 /// <summary>
@@ -140,7 +145,10 @@ public sealed record UpdateThemeCommand(
 /// System themes cannot be deleted.
 /// Requires: system admin.
 /// </summary>
-public sealed record DeleteThemeCommand(string Slug) : ICommand;
+public sealed record DeleteThemeCommand(string Slug) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 
 /// <summary>
@@ -152,7 +160,10 @@ public sealed record DeprecateThemeCommand(
     string Slug,
     string? DeprecationNotice,
     string? ReplacedBySlug
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 
 /// <summary>
@@ -166,7 +177,10 @@ public sealed record ApplyThemeCommand(
     string Slug,
     bool MergeWithCurrent = false,
     Guid? TargetTenantId = null
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 
 /// <summary>
@@ -174,7 +188,11 @@ public sealed record ApplyThemeCommand(
 /// Atomically updates LikeCount on the theme.
 /// Requires: any authenticated admin.
 /// </summary>
-public sealed record ToggleThemeFavoriteCommand(string Slug) : ICommand;
+public sealed record ToggleThemeFavoriteCommand(string Slug) : ICommand, IIdempotentCommand
+{
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 
 /// <summary>
@@ -182,7 +200,10 @@ public sealed record ToggleThemeFavoriteCommand(string Slug) : ICommand;
 /// Requires: system admin.
 /// </summary>
 public sealed record DuplicateThemeCommand(string SourceSlug, string NewSlug, string NewName)
-    : ICommand<ThemeDetailDto>;
+    : ICommand<ThemeDetailDto>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 
 /// <summary>
@@ -190,5 +211,9 @@ public sealed record DuplicateThemeCommand(string SourceSlug, string NewSlug, st
 /// Requires: system admin.
 /// </summary>
 public sealed record ReorderThemesCommand(Dictionary<string, int> SlugToDisplayOrder)
-    : ICommand;
+    : ICommand, IIdempotentCommand
+{
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 

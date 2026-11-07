@@ -2,13 +2,17 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.DashboardPreset;
 
 /// <summary>
 /// Query to get all dashboard presets visible to the current tenant/admin.
 /// </summary>
-public sealed record GetDashboardPresetsQuery() : ICommand<List<DashboardPresetListResponse>>;
+public sealed record GetDashboardPresetsQuery() : ICommand<List<DashboardPresetListResponse>>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // ═══════════════════════════════════════════════════════════
 // DASHBOARD PRESET COMMANDS
@@ -24,8 +28,9 @@ public sealed record SaveDashboardPresetCommand(
     string? Category = null,
     string? AccentColor = null,
     string? TagsJson = null
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["SaveDashboardPreset:"];
 } // Returns encrypted ID
 
@@ -35,11 +40,17 @@ public sealed record SaveDashboardPresetCommand(
 /// </summary>
 public sealed record ApplyDashboardPresetCommand(
     string PresetId
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Delete a tenant-owned dashboard preset (cannot delete system presets).
 /// </summary>
 public sealed record DeleteDashboardPresetCommand(
     string PresetId
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

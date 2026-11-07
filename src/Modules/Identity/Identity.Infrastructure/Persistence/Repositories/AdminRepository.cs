@@ -408,14 +408,17 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public async Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid>? ids,
         bool isActive,
+        bool protectTenantGuardians,
         string? search = null,
         bool? currentStatus = null,
         string? deactivationReason = null,
         string? deactivationReasonFilter = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     )
     {
-        var query = AsQueryable().Where(new NotDeletedSpec<Admin>());
+        var query = ApplyBulkMutationTenantScope(AsQueryable(), accessibleTenantIds)
+            .Where(new NotDeletedSpec<Admin>());
 
         // If specific IDs provided, filter by them
         if (ids != null && ids.Any())
@@ -438,6 +441,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         if (!string.IsNullOrEmpty(deactivationReasonFilter))
             query = query.Where(a => a.DeactivationReason == deactivationReasonFilter);
 
+        if (protectTenantGuardians && !isActive)
+        {
+            query = ApplyTenantGuardianProtection(query);
+        }
+
         // H1: Set/clear DeactivationReason alongside IsActive
         return await query.ExecuteUpdateAsync(
             setters => setters
@@ -451,10 +459,12 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         IEnumerable<Guid>? ids,
         string? search = null,
         bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     )
     {
-        var query = AsQueryable().Where(new NotDeletedSpec<Admin>());
+        var query = ApplyBulkMutationTenantScope(AsQueryable(), accessibleTenantIds)
+            .Where(new NotDeletedSpec<Admin>());
 
         // If specific IDs provided, filter by them
         if (ids != null && ids.Any())
@@ -473,11 +483,59 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 query = query.Where(new AdminStatusSpec(isActive.Value));
         }
 
+        query = ApplyTenantGuardianProtection(query);
+
         // Soft delete: Set IsDeleted = true
         return await query.ExecuteUpdateAsync(
             setters => setters.SetProperty(a => a.IsDeleted, true),
             ct
         );
+    }
+
+    /// <summary>
+    /// Applies the permission's tenant scope to account-wide bulk mutations. Finite scopes
+    /// replace ambient filters with a home-tenant fence and reject accounts with a non-deleted
+    /// role assignment outside the scope, including global roles.
+    /// </summary>
+    internal IQueryable<Admin> ApplyBulkMutationTenantScope(
+        IQueryable<Admin> query,
+        IReadOnlyList<Guid>? accessibleTenantIds
+    )
+    {
+        if (accessibleTenantIds is null)
+        {
+            return query;
+        }
+
+        var tenantIds = accessibleTenantIds.Distinct().ToArray();
+        if (tenantIds.Length == 0)
+        {
+            return query.Where(_ => false);
+        }
+
+        query = query
+            .IgnoreQueryFilters()
+            .Where(admin =>
+                !admin.IsDeleted
+                && admin.TenantId.HasValue
+                && tenantIds.Contains(admin.TenantId.Value)
+            );
+
+        var outOfScopeAdminIds = Context.Set<AdminRole>()
+            .IgnoreQueryFilters()
+            .Where(role =>
+                !role.IsDeleted
+                && (!role.TenantId.HasValue || !tenantIds.Contains(role.TenantId.Value))
+            )
+            .Select(role => role.AdminId);
+
+        return query.Where(admin => !outOfScopeAdminIds.Contains(admin.Id));
+    }
+
+    /// <summary>Exclude protected and last tenant super-admin accounts from user bulk mutations.</summary>
+    internal static IQueryable<Admin> ApplyTenantGuardianProtection(IQueryable<Admin> query)
+    {
+        return query.Where(admin => !admin.IsProtected && !admin.IsLastSuperAdminInTenant);
     }
 
     public async Task<int> BulkSoftDeleteByTenantIdsAsync(

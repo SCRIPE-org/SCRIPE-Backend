@@ -1,4 +1,4 @@
-﻿
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -22,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("System")]
+[EnableRateLimiting("per-user")]
 public class MenusController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -226,7 +227,7 @@ public class MenusController : ControllerBase
         {
             parentId = _idEncryption.TryDecrypt(request.ParentMenuItemId);
             if (parentId is null || parentId == Guid.Empty)
-                return BadRequest(new { message = "Invalid parent menu item ID." });
+                return this.BadRequestError("Invalid parent menu item ID.", ErrorCodes.InvalidId);
         }
 
         Guid? workspaceId = null;
@@ -234,7 +235,7 @@ public class MenusController : ControllerBase
         {
             workspaceId = _idEncryption.TryDecrypt(request.WorkspaceId);
             if (workspaceId is null || workspaceId == Guid.Empty)
-                return BadRequest(new { message = "Invalid workspace ID." });
+                return this.BadRequestError("Invalid workspace ID.", ErrorCodes.InvalidId);
         }
 
         var command = new CreateMenuItemCommand(
@@ -284,7 +285,7 @@ public class MenusController : ControllerBase
     {
         var decryptedIdOrNull = _idEncryption.TryDecrypt(id);
         if (decryptedIdOrNull is null || decryptedIdOrNull == Guid.Empty)
-            return BadRequest(new { message = "Invalid menu item ID." });
+            return this.BadRequestError("Invalid menu item ID.", ErrorCodes.InvalidId);
         var decryptedId = decryptedIdOrNull.Value;
 
         Guid? parentId = null;
@@ -292,7 +293,7 @@ public class MenusController : ControllerBase
         {
             parentId = _idEncryption.TryDecrypt(request.ParentMenuItemId);
             if (parentId is null || parentId == Guid.Empty)
-                return BadRequest(new { message = "Invalid parent menu item ID." });
+                return this.BadRequestError("Invalid parent menu item ID.", ErrorCodes.InvalidId);
         }
 
         Guid? workspaceId = null;
@@ -300,7 +301,7 @@ public class MenusController : ControllerBase
         {
             workspaceId = _idEncryption.TryDecrypt(request.WorkspaceId);
             if (workspaceId is null || workspaceId == Guid.Empty)
-                return BadRequest(new { message = "Invalid workspace ID." });
+                return this.BadRequestError("Invalid workspace ID.", ErrorCodes.InvalidId);
         }
 
         var command = new UpdateMenuItemCommand(
@@ -348,7 +349,7 @@ public class MenusController : ControllerBase
     {
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { message = "Invalid menu item ID." });
+            return this.BadRequestError("Invalid menu item ID.", ErrorCodes.InvalidId);
         var result = await _mediator.Send(new DeleteMenuItemCommand(decryptedId.Value));
 
         if (result.IsFailure)
@@ -380,14 +381,14 @@ public class MenusController : ControllerBase
         {
             var decryptedItemId = _idEncryption.TryDecrypt(i.Id);
             if (decryptedItemId is null || decryptedItemId == Guid.Empty)
-                return BadRequest(new { message = "Invalid menu item ID in reorder list." });
+                return this.BadRequestError("Invalid menu item ID in reorder list.", ErrorCodes.InvalidId);
 
             Guid? decryptedParentId = null;
             if (i.ParentMenuItemId != null)
             {
                 decryptedParentId = _idEncryption.TryDecrypt(i.ParentMenuItemId);
                 if (decryptedParentId is null || decryptedParentId == Guid.Empty)
-                    return BadRequest(new { message = "Invalid parent menu item ID in reorder list." });
+                    return this.BadRequestError("Invalid parent menu item ID in reorder list.", ErrorCodes.InvalidId);
             }
 
             items.Add(new ReorderItem(decryptedItemId.Value, i.Order, decryptedParentId));
@@ -423,7 +424,7 @@ public class MenusController : ControllerBase
         var decryptedMenuItemId = _idEncryption.TryDecrypt(request.MenuItemId);
         if (decryptedRoleId is null || decryptedRoleId == Guid.Empty ||
             decryptedMenuItemId is null || decryptedMenuItemId == Guid.Empty)
-            return BadRequest(new { message = "Invalid role or menu item ID." });
+            return this.BadRequestError("Invalid role or menu item ID.", ErrorCodes.InvalidId);
 
         var result = await _mediator.Send(
             new SetRoleMenuVisibilityCommand(
@@ -463,7 +464,7 @@ public class MenusController : ControllerBase
     {
         var decryptedMenuItemIdOrNull = _idEncryption.TryDecrypt(request.MenuItemId);
         if (decryptedMenuItemIdOrNull is null || decryptedMenuItemIdOrNull == Guid.Empty)
-            return BadRequest(new { message = "Invalid menu item ID." });
+            return this.BadRequestError("Invalid menu item ID.", ErrorCodes.InvalidId);
         var decryptedMenuItemId = decryptedMenuItemIdOrNull.Value;
 
         // Handle ParentMenuItemIdOverride:
@@ -483,7 +484,7 @@ public class MenusController : ControllerBase
         {
             var decryptedOverrideParentId = _idEncryption.TryDecrypt(request.ParentMenuItemIdOverride);
             if (decryptedOverrideParentId is null || decryptedOverrideParentId == Guid.Empty)
-                return BadRequest(new { message = "Invalid parent menu item override ID." });
+                return this.BadRequestError("Invalid parent menu item override ID.", ErrorCodes.InvalidId);
             decryptedParentId = decryptedOverrideParentId.Value;
         }
 
@@ -526,7 +527,7 @@ public class MenusController : ControllerBase
     {
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { message = "Invalid menu override ID." });
+            return this.BadRequestError("Invalid menu override ID.", ErrorCodes.InvalidId);
         var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId.Value));
 
         if (result.IsFailure)

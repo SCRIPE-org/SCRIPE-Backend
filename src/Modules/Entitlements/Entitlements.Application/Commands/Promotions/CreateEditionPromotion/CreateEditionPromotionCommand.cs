@@ -2,6 +2,7 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 
@@ -28,7 +29,8 @@ public sealed record CreateEditionPromotionCommand(
     DateTime? ValidUntil,
     int? MaxRedemptions,
     bool FirstTimeOnly
-) : ICommand<string>, IWebhookEmitter
+) : ICommand<string>, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "promotion.created";
 }

@@ -1,4 +1,4 @@
-﻿
+
 using System.Text.Json.Serialization;
 using API.Serialization;
 using Asp.Versioning;
@@ -53,6 +53,7 @@ public static class ServiceExtensions
             .AddControllers(options =>
             {
                 options.Filters.Add<API.Filters.RestrictedFieldsAuthorizationFilter>();
+                options.Filters.Add<API.Filters.IdempotencyResultFilter>();
                 options.Filters.Add<Core.Infrastructure.Security.InternalServiceOnlyFilter>();
                 options.Conventions.Add(
                     new Microsoft.AspNetCore.Mvc.ApplicationModels.RouteTokenTransformerConvention(

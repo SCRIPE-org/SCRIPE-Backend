@@ -16,8 +16,8 @@ services:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
     container_name: scripe-aspire-dashboard
     ports:
-      - "18888:18888" # Dashboard UI
-      - "4317:18889" # OTLP gRPC (external access for local dev)
+      - "127.0.0.1:18888:18888" # Dashboard UI
+      - "127.0.0.1:4317:18889" # OTLP gRPC (local host only)
     environment:
       - DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
       - DASHBOARD__OTLP__PRIMARYAPIKEY=""
@@ -63,7 +63,7 @@ services:
       - SA_PASSWORD=${DB_PASSWORD:-YourStrong!Passw0rd}
       - MSSQL_PID=Developer
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
     volumes:
       - scripe-db-data:/var/opt/mssql
     healthcheck:
@@ -79,7 +79,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - scripe-redis-data:/data
     command: redis-server --save 60 1 --loglevel warning

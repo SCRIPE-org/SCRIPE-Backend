@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -281,10 +281,9 @@ public class FieldVersionsController : ControllerBase
     /// on a submitted field, it is an unusable request line.
     /// </summary>
     private IActionResult InvalidIdResult() =>
-        BadRequest(new ErrorResponse(
-            StatusCodes.Status400BadRequest,
-            ErrorCodes.InvalidId,
-            "The custom field id is invalid."));
+        this.BadRequestError(
+            "The custom field id is invalid.",
+            ErrorCodes.InvalidId);
 
     private FieldVersionDraftResponse ToResponse(FieldVersionDraftResult result) => new(
         _idEncryption.Encrypt(result.DraftVersionId),

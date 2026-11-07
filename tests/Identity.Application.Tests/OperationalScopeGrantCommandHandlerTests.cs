@@ -82,6 +82,72 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     }
 
     [Fact]
+    public async Task Grant_TenantContextRequiresReasonExpiryAndProtectedPlatformRecipient()
+    {
+        _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
+        _ids.TryDecrypt("tenant-target").Returns(_tenantId);
+        _admins.GetByIdIgnoreFiltersAsync(_recipientId, Arg.Any<CancellationToken>())
+            .Returns(new Admin
+            {
+                Id = _recipientId,
+                IsActive = true,
+                IsProtected = true,
+                IsSuperAdmin = true,
+                TenantId = null,
+            });
+        _ids.Encrypt(Arg.Any<Guid>()).Returns("grant-id");
+
+        var command = new GrantOperationalScopeCommand(
+            "admin-id",
+            OperationalScopeTargetKind.TenantContext,
+            "tenant-target",
+            "incident review",
+            DateTime.UtcNow.AddHours(1));
+        var result = await GrantHandler().Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _grants.Received(1).AddAsync(
+            Arg.Is<OperationalScopeGrant>(grant =>
+                grant.AdminId == _recipientId
+                && grant.TenantId == _tenantId
+                && grant.TargetKind == OperationalScopeTargetKind.TenantContext
+                && grant.TargetId == _tenantId
+                && grant.Reason == "incident review"
+                && grant.ExpiresAt.HasValue),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("reason required", false)]
+    public async Task Grant_TenantContextRejectsMissingReasonOrExpiry(string? reason, bool includeExpiry)
+    {
+        _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
+        _ids.TryDecrypt("tenant-target").Returns(_tenantId);
+        _admins.GetByIdIgnoreFiltersAsync(_recipientId, Arg.Any<CancellationToken>())
+            .Returns(new Admin
+            {
+                Id = _recipientId,
+                IsActive = true,
+                IsProtected = true,
+                IsSuperAdmin = true,
+                TenantId = null,
+            });
+
+        var command = new GrantOperationalScopeCommand(
+            "admin-id",
+            OperationalScopeTargetKind.TenantContext,
+            "tenant-target",
+            reason,
+            includeExpiry ? DateTime.UtcNow.AddHours(1) : null);
+        var result = await GrantHandler().Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _grants.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
     public async Task Revoke_RejectsDirectDispatchWithoutScopeManagementPermission()
     {
         _ids.TryDecrypt("grant-id").Returns(Guid.NewGuid());

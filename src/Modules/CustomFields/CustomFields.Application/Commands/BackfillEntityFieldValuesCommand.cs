@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -16,8 +17,9 @@ namespace CustomFields.Application.Commands;
 /// live.
 /// </summary>
 public sealed record BackfillEntityFieldValuesCommand
-    : ICommand<BackfillEntityFieldValuesResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<BackfillEntityFieldValuesResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

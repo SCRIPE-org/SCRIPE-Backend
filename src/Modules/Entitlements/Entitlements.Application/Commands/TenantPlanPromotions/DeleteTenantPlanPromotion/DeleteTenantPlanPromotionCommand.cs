@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.TenantPlanPromotions.DeleteTenantPlanPromotion;
 
@@ -12,7 +13,8 @@ namespace Entitlements.Application.Commands.TenantPlanPromotions.DeleteTenantPla
 /// Represents the DeleteTenantPlanPromotionCommand type.
 /// </summary>
 public sealed record DeleteTenantPlanPromotionCommand(string Id, string TenantId)
-    : ICommand, IInvalidatesCache
+    : ICommand, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }

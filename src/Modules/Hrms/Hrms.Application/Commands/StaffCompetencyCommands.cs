@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Hrms.Application.Commands;
 
@@ -11,8 +12,9 @@ public sealed record CreateStaffCompetencyCommand(
 string StaffMemberId,
 string CompetencyName,
 string Level
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffCompetencies:"];
 }
@@ -25,8 +27,9 @@ public sealed record UpdateStaffCompetencyCommand(
     string StaffMemberId,
     string CompetencyName,
     string Level
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -35,17 +38,18 @@ public sealed record UpdateStaffCompetencyCommand(
     public string[] CachePrefixesToInvalidate => ["StaffCompetencies:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "staffcompetencies" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name.
+    /// FLS write-path enforcement key; it must match the canonical <c>staff-competencies</c>
+    /// permission resource used by the server-side restriction map.
     /// </summary>
-    public string RestrictableResource => "staffcompetencies";
+    public string RestrictableResource => "staff-competencies";
 }
 
 /// <summary>
 /// Delete a staffCompetency (soft delete)
 /// </summary>
-public sealed record DeleteStaffCompetencyCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteStaffCompetencyCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffCompetencies:"];
 }

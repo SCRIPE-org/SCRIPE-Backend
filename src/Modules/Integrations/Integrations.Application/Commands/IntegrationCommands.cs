@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Integrations.Application.Commands;
 
@@ -10,8 +11,9 @@ namespace Integrations.Application.Commands;
 public sealed record CreateIntegrationCommand(
 string Name,
 string? Description
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
 }
@@ -24,8 +26,9 @@ string Id,
 string Name,
 string? Description,
 bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -46,8 +49,9 @@ bool IsActive
 /// <summary>
 /// Delete a integration (soft delete)
 /// </summary>
-public sealed record DeleteIntegrationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteIntegrationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
 }

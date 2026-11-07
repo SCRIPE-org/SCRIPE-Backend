@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Editions.SetEditionFeature;
 
@@ -41,8 +42,10 @@ public sealed record SetEditionFeatureCommand(
     : ICommand,
         IInvalidatesCache,
         IWebhookEmitter,
-        IBlanketRestrictedWrite
+        IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:", "Features:"];
     public string WebhookEventType => "edition.feature_changed";
     public string RestrictableResource => "editions";

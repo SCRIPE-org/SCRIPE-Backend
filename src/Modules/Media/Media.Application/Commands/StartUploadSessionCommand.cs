@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
 using Media.Domain.Entities;
+using Core.Application.Idempotency;
 
 namespace Media.Application.Commands;
 
@@ -35,8 +36,9 @@ public record StartUploadSessionCommand(
     Guid? FolderId,
     string? OwnerEntityTypeKey = null,
     string? OwnerEntityId = null
-) : ICommand<StartUploadSessionResult>, IRequireFeature
+) : ICommand<StartUploadSessionResult>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Gets the name of the feature entitlement required to initiate media uploads.
     /// </summary>

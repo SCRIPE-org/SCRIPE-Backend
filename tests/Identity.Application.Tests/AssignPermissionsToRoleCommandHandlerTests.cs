@@ -310,6 +310,7 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
 
     private AssignPermissionsToRoleCommandHandler CreateHandler()
     {
+        _currentUser.HasPermissionForTenant("roles.manage_permissions", Arg.Any<Guid?>()).Returns(true);
         return new AssignPermissionsToRoleCommandHandler(
             _roleRepository,
             _permissionRepository,

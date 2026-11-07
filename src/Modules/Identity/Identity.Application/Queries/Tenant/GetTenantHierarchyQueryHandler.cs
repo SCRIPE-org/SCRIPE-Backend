@@ -47,6 +47,12 @@ public sealed class GetTenantHierarchyQueryHandler
         CancellationToken cancellationToken
     )
     {
+        if (!_currentUser.HasPermission("tenants.view")
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         // Get accessible tenant IDs based on user's scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "tenants.view",
@@ -74,6 +80,11 @@ public sealed class GetTenantHierarchyQueryHandler
             if (rootId is null)
             {
                 return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+            }
+
+            if (!_currentUser.CanAccessTenant(rootId.Value))
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
 
             // Verify user has access to the requested root

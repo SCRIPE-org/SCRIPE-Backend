@@ -23,6 +23,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
@@ -34,6 +35,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
+        IAccountRevocationCache accountRevocationCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer
     )
@@ -45,6 +47,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _accountRevocationCache = accountRevocationCache;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
     }
@@ -59,16 +62,29 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         if (token == null)
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
 
+        var accountId = token.AdminId ?? token.UserId;
+        if (accountId.HasValue && await _accountRevocationCache.IsTokenRevokedAsync(
+            accountId.Value,
+            token.CreatedAt,
+            ct))
+        {
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        }
+
 
 
         if (token.RevokedAt.HasValue)
+        {
+            // A replaced token presented again is refresh-token reuse. Revoke all account
+            // sessions so the replacement chain cannot be used to establish a fresh JWT.
+            if (token.ReplacedByToken != null)
+                await RevokeAccountSessionsAsync(token, ct);
+
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        }
 
         if (token.ExpiresAt < DateTime.UtcNow)
             return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
-
-        token.RevokedAt = DateTime.UtcNow;
-        token.RevokedReason = "Replaced by new token";
 
         string accessToken;
         string newRefreshTokenValue = _jwtService.GenerateRefreshToken();
@@ -93,8 +109,6 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
-
-        token.ReplacedByToken = newRefreshTokenValue;
 
         if (token.AdminId.HasValue)
         {
@@ -192,8 +206,32 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
         }
 
-        await _refreshTokenRepository.AddAsync(newRefreshToken, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        var rotationSucceeded = await _unitOfWork.ExecuteInTransactionAsync(async transactionCt =>
+        {
+            if (!await _refreshTokenRepository.TryRevokeAsync(
+                token.Id,
+                "Replaced by new token",
+                newRefreshTokenValue,
+                transactionCt))
+            {
+                return false;
+            }
+
+            await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
+            return true;
+        }, ct);
+
+        if (!rotationSucceeded)
+        {
+            // Re-read the authoritative row: a failed CAS also means the token may simply have
+            // expired between the initial check and the conditional update. Only a token already
+            // replaced by a successful rotation is treated as reuse.
+            var latestToken = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
+            if (latestToken?.ReplacedByToken != null)
+                await RevokeAccountSessionsAsync(latestToken, ct);
+
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        }
 
         return new TokenResponse(
             AccessToken: accessToken,
@@ -205,6 +243,38 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             GracePhase: gracePhase,
             EditionName: editionName
         );
+    }
+
+    private async Task RevokeAccountSessionsAsync(RefreshToken token, CancellationToken ct)
+    {
+        await _unitOfWork.ExecuteInTransactionAsync(async transactionCt =>
+        {
+            if (token.AdminId.HasValue)
+            {
+                await _refreshTokenRepository.RevokeAllForAdminAsync(
+                    token.AdminId.Value,
+                    "Refresh token reuse detected",
+                    transactionCt);
+            }
+            else if (token.UserId.HasValue)
+            {
+                await _refreshTokenRepository.RevokeAllForUserAsync(
+                    token.UserId.Value,
+                    "Refresh token reuse detected",
+                    transactionCt);
+            }
+
+            var accountId = token.AdminId ?? token.UserId;
+            if (accountId.HasValue)
+            {
+                // Persist the access-token cutoff before UnitOfWork saves and commits the
+                // refresh-token revocations. Cache failure therefore rolls back the transaction.
+                await _accountRevocationCache.MarkRevokedAsync(accountId.Value, transactionCt);
+            }
+        }, ct);
+
+        if (token.AdminId.HasValue)
+            _permissionCache.InvalidateAdmin(token.AdminId.Value);
     }
 }
 

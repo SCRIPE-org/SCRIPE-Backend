@@ -22,18 +22,21 @@ public sealed class SetGroupRestrictionsCommandHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
 
     public SetGroupRestrictionsCommandHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer,
         ICustomFieldRequiredFieldsQuery requiredFields
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
         _requiredFields = requiredFields;
     }
@@ -54,6 +57,14 @@ public sealed class SetGroupRestrictionsCommandHandler
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+
+        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
 
         // Tier 1 field-level security, ruling R6, the GROUP-RESTRICTION half of the
         // guard -- same reasoning as AssignPermissionsToRoleCommandHandler's, and it

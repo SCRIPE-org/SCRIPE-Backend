@@ -102,7 +102,7 @@ public class AccountSetupController : ControllerBase
 
         if (!result.Value.Success)
         {
-            return BadRequest(new { error = result.Value.ErrorMessage });
+            return this.BadRequestError(result.Value.ErrorMessage ?? "Account setup failed.");
         }
 
         return Ok(result.Value);
