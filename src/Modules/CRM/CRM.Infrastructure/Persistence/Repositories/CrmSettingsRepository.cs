@@ -107,40 +107,55 @@ public class CrmSettingsRepository : ICrmSettingsRepository
 
         if (tracked != null)
         {
-            tracked.BaseCurrencyCode = settings.BaseCurrencyCode;
-            tracked.DefaultDealCurrencyCode = settings.DefaultDealCurrencyCode;
-            tracked.AutoConvertAmountsToBase = settings.AutoConvertAmountsToBase;
-            tracked.ShowDualCurrencyBadges = settings.ShowDualCurrencyBadges;
-            tracked.AllowUserCurrencyOverride = settings.AllowUserCurrencyOverride;
-            tracked.SnapshotExchangeRateOnDealCreation =
-                settings.SnapshotExchangeRateOnDealCreation;
-            tracked.StageGateStrictness = settings.StageGateStrictness;
-            tracked.RequireVerifiedPartyOnProposal = settings.RequireVerifiedPartyOnProposal;
-            tracked.RequireCloseNotesOnWin = settings.RequireCloseNotesOnWin;
-            tracked.DefaultLeadSource = settings.DefaultLeadSource;
-            tracked.SlaLeadResponseHours = settings.SlaLeadResponseHours;
-            tracked.StalledDealThresholdDays = settings.StalledDealThresholdDays;
-            tracked.DuplicateDetectionMode = settings.DuplicateDetectionMode;
-            tracked.LeadAutoAssignmentRule = settings.LeadAutoAssignmentRule;
-            tracked.EnableCatalogPricingQuoteHandoff = settings.EnableCatalogPricingQuoteHandoff;
-            tracked.EnableVenueAcademyCommercialHandoff =
-                settings.EnableVenueAcademyCommercialHandoff;
-            tracked.AutoCreateWorkItemsOnStageMove = settings.AutoCreateWorkItemsOnStageMove;
-            tracked.DefaultCommunicationChannel = settings.DefaultCommunicationChannel;
-            tracked.AutoSyncPartyKernelOnConvert = settings.AutoSyncPartyKernelOnConvert;
-            tracked.DefaultDealViewMode = settings.DefaultDealViewMode;
-            tracked.DefaultPipelineCode = settings.DefaultPipelineCode;
-            tracked.CardDensity = settings.CardDensity;
-            tracked.CustomFieldsConfigJson = settings.CustomFieldsConfigJson;
-            tracked.AdvanceRowVersion();
-            settings.AdvanceRowVersion();
-            await _context.SaveChangesAsync(ct);
+            ApplyTenantSettingsValues(tracked, settings);
+            try
+            {
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await _context.Entry(tracked).ReloadAsync(ct);
+                ApplyTenantSettingsValues(tracked, settings);
+                await _context.SaveChangesAsync(ct);
+            }
             return;
         }
 
         settings.AdvanceRowVersion();
         _context.TenantSettings.Add(settings);
         await _context.SaveChangesAsync(ct);
+    }
+
+    private static void ApplyTenantSettingsValues(
+        CrmTenantSettings tracked,
+        CrmTenantSettings settings
+    )
+    {
+        tracked.BaseCurrencyCode = settings.BaseCurrencyCode;
+        tracked.DefaultDealCurrencyCode = settings.DefaultDealCurrencyCode;
+        tracked.AutoConvertAmountsToBase = settings.AutoConvertAmountsToBase;
+        tracked.ShowDualCurrencyBadges = settings.ShowDualCurrencyBadges;
+        tracked.AllowUserCurrencyOverride = settings.AllowUserCurrencyOverride;
+        tracked.SnapshotExchangeRateOnDealCreation = settings.SnapshotExchangeRateOnDealCreation;
+        tracked.StageGateStrictness = settings.StageGateStrictness;
+        tracked.RequireVerifiedPartyOnProposal = settings.RequireVerifiedPartyOnProposal;
+        tracked.RequireCloseNotesOnWin = settings.RequireCloseNotesOnWin;
+        tracked.DefaultLeadSource = settings.DefaultLeadSource;
+        tracked.SlaLeadResponseHours = settings.SlaLeadResponseHours;
+        tracked.StalledDealThresholdDays = settings.StalledDealThresholdDays;
+        tracked.DuplicateDetectionMode = settings.DuplicateDetectionMode;
+        tracked.LeadAutoAssignmentRule = settings.LeadAutoAssignmentRule;
+        tracked.EnableCatalogPricingQuoteHandoff = settings.EnableCatalogPricingQuoteHandoff;
+        tracked.EnableVenueAcademyCommercialHandoff = settings.EnableVenueAcademyCommercialHandoff;
+        tracked.AutoCreateWorkItemsOnStageMove = settings.AutoCreateWorkItemsOnStageMove;
+        tracked.DefaultCommunicationChannel = settings.DefaultCommunicationChannel;
+        tracked.AutoSyncPartyKernelOnConvert = settings.AutoSyncPartyKernelOnConvert;
+        tracked.DefaultDealViewMode = settings.DefaultDealViewMode;
+        tracked.DefaultPipelineCode = settings.DefaultPipelineCode;
+        tracked.CardDensity = settings.CardDensity;
+        tracked.CustomFieldsConfigJson = settings.CustomFieldsConfigJson;
+        tracked.AdvanceRowVersion();
+        settings.AdvanceRowVersion();
     }
 
     /// <summary>
@@ -164,22 +179,39 @@ public class CrmSettingsRepository : ICrmSettingsRepository
 
         if (tracked != null)
         {
-            tracked.OverrideCurrencyCode = preferences.OverrideCurrencyCode;
-            tracked.DefaultDealViewMode = preferences.DefaultDealViewMode;
-            tracked.DefaultPipelineCode = preferences.DefaultPipelineCode;
-            tracked.CardDensity = preferences.CardDensity;
-            tracked.AutoConvertAmountsOverride = preferences.AutoConvertAmountsOverride;
-            tracked.ShowDualCurrencyBadgesOverride = preferences.ShowDualCurrencyBadgesOverride;
-            tracked.DailyDigestEnabled = preferences.DailyDigestEnabled;
-            tracked.StageMoveNotificationsEnabled = preferences.StageMoveNotificationsEnabled;
-            tracked.AdvanceRowVersion();
-            preferences.AdvanceRowVersion();
-            await _context.SaveChangesAsync(ct);
+            ApplyUserPreferencesValues(tracked, preferences);
+            try
+            {
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await _context.Entry(tracked).ReloadAsync(ct);
+                ApplyUserPreferencesValues(tracked, preferences);
+                await _context.SaveChangesAsync(ct);
+            }
             return;
         }
 
         preferences.AdvanceRowVersion();
         _context.UserPreferences.Add(preferences);
         await _context.SaveChangesAsync(ct);
+    }
+
+    private static void ApplyUserPreferencesValues(
+        CrmUserPreferenceSettings tracked,
+        CrmUserPreferenceSettings preferences
+    )
+    {
+        tracked.OverrideCurrencyCode = preferences.OverrideCurrencyCode;
+        tracked.DefaultDealViewMode = preferences.DefaultDealViewMode;
+        tracked.DefaultPipelineCode = preferences.DefaultPipelineCode;
+        tracked.CardDensity = preferences.CardDensity;
+        tracked.AutoConvertAmountsOverride = preferences.AutoConvertAmountsOverride;
+        tracked.ShowDualCurrencyBadgesOverride = preferences.ShowDualCurrencyBadgesOverride;
+        tracked.DailyDigestEnabled = preferences.DailyDigestEnabled;
+        tracked.StageMoveNotificationsEnabled = preferences.StageMoveNotificationsEnabled;
+        tracked.AdvanceRowVersion();
+        preferences.AdvanceRowVersion();
     }
 }

@@ -267,8 +267,26 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         var pipeline = CrmPipelineSeedCatalog.CreateDefaultDealPipeline(resolvedTenantId);
 
         _context.Pipelines.Add(pipeline);
-        await _context.SaveChangesAsync(ct);
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+            return pipeline;
+        }
+        catch (DbUpdateException)
+        {
+            _context.Entry(pipeline).State = EntityState.Detached;
+            foreach (var stage in pipeline.Stages)
+            {
+                _context.Entry(stage).State = EntityState.Detached;
+            }
 
-        return pipeline;
+            var concurrentWinner = await GetDefaultPipelineWithTrackingAsync(ct);
+            if (concurrentWinner != null)
+            {
+                return concurrentWinner;
+            }
+
+            throw;
+        }
     }
 }

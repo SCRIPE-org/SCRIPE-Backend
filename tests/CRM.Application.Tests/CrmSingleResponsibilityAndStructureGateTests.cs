@@ -232,6 +232,19 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
 
         Assert.DoesNotContain("IgnoreQueryFilters", pipelineRepoText, StringComparison.Ordinal);
         Assert.DoesNotContain("IgnoreQueryFilters", settingsRepoText, StringComparison.Ordinal);
+
+        var pipelineReadSectionEnd = pipelineRepoText.IndexOf("EnsureDefaultPipelineAsync", StringComparison.Ordinal);
+        Assert.True(pipelineReadSectionEnd > 0, "Expected EnsureDefaultPipelineAsync in CrmPipelineRepository.cs");
+        var pipelineReadMethodsText = pipelineRepoText[..pipelineReadSectionEnd];
+        Assert.Contains("AsNoTracking()", pipelineReadMethodsText, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveChangesAsync", pipelineReadMethodsText, StringComparison.Ordinal);
+
+        var settingsReadSectionEnd = settingsRepoText.IndexOf("UpdateTenantSettingsAsync", StringComparison.Ordinal);
+        Assert.True(settingsReadSectionEnd > 0, "Expected UpdateTenantSettingsAsync in CrmSettingsRepository.cs");
+        var settingsReadMethodsText = settingsRepoText[..settingsReadSectionEnd];
+        Assert.Contains("AsNoTracking()", settingsReadMethodsText, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveChangesAsync", settingsReadMethodsText, StringComparison.Ordinal);
+
         Assert.DoesNotContain("EnsureDefaultPipelineAsync", getDefaultQueryText, StringComparison.Ordinal);
         Assert.DoesNotContain("SaveChangesAsync", getDefaultQueryText, StringComparison.Ordinal);
         Assert.DoesNotContain("EnsureDefaultPipelineAsync", getReportQueryText, StringComparison.Ordinal);
