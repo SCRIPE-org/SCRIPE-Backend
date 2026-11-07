@@ -4,7 +4,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using CRM.Application.Reports.Queries;
+using CRM.Application.Queries.Reports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;

@@ -5,16 +5,16 @@ using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using CRM.Application.Abstractions;
-using CRM.Application.Accounts.Commands;
-using CRM.Application.Accounts.DTOs;
-using CRM.Application.Accounts.Queries;
-using CRM.Application.Activities.Commands;
-using CRM.Application.Activities.Queries;
+using CRM.Application.Commands.Accounts;
+using CRM.Application.DTOs.Accounts;
+using CRM.Application.Queries.Accounts;
+using CRM.Application.Commands.Activities;
+using CRM.Application.Queries.Activities;
 using CRM.Application.Authorization;
-using CRM.Application.Contacts.Commands;
-using CRM.Application.Contacts.DTOs;
-using CRM.Application.Contacts.Queries;
-using CRM.Application.Leads.Commands;
+using CRM.Application.Commands.Contacts;
+using CRM.Application.DTOs.Contacts;
+using CRM.Application.Queries.Contacts;
+using CRM.Application.Commands.Leads;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -749,13 +749,13 @@ public class CrmAccountsAndContactsTests
                 new(personPartyId, "Ahly Delegate", null, "Person", true)
             });
 
-        var handler = new CRM.Application.Accounts.Queries.LookupCandidatePartiesQueryHandler(
+        var handler = new CRM.Application.Queries.Accounts.LookupCandidatePartiesQueryHandler(
             _partyReadService,
             _currentUser,
             _idEncryption);
 
         var result = await handler.Handle(
-            new CRM.Application.Accounts.Queries.LookupCandidatePartiesQuery("Ahly", "Organization"),
+            new CRM.Application.Queries.Accounts.LookupCandidatePartiesQuery("Ahly", "Organization"),
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();

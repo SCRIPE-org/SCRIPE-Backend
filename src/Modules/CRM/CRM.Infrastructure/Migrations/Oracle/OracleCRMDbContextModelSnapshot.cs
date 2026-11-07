@@ -383,7 +383,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ResponsePayloadJson")
                         .IsRequired()
-                        .HasMaxLength(8000)
                         .HasColumnType("CLOB")
                         .HasColumnName("RESPONSE_PAYLOAD_JSON");
 
@@ -1258,8 +1257,7 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnName("NOTES");
 
                     b.Property<string>("PropertiesJson")
-                        .HasMaxLength(4000)
-                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("PROPERTIES_JSON");
 
                     b.Property<byte[]>("RowVersion")
@@ -1274,7 +1272,13 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("TransitionsJson")
                         .HasColumnType("CLOB")
-                        .HasColumnName("transitions_json");
+                        .HasColumnName("TRANSITIONS_JSON");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(1)
+                        .HasColumnName("VERSION");
 
                     b.HasKey("Id");
 
@@ -1464,6 +1468,11 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("REQUIRED_EXIT_FIELDS_JSON");
+
+                    b.Property<byte[]>("RowVersion")
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<int?>("SlaTargetDays")
                         .HasColumnType("NUMBER(10)")

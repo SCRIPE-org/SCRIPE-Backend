@@ -13,6 +13,7 @@ public class CrmPipelineStageConfiguration : IEntityTypeConfiguration<CrmPipelin
     {
         builder.ToTable("crm_pipeline_stages");
         builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);

@@ -5,8 +5,8 @@ using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using CRM.Application.DTOs.Settings;
-using CRM.Application.Settings.Commands;
-using CRM.Application.Settings.Queries;
+using CRM.Application.Commands.Settings;
+using CRM.Application.Queries.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -49,6 +49,17 @@ public class SettingsController : ControllerBase
     }
 
     /// <summary>
+    /// Gets the server-authoritative CRM workflow &amp; governance catalog (rules, principals, permissions, fields, operators, default roles).
+    /// </summary>
+    [HttpGet("governance-catalog")]
+    [PermissionRequired("crm.overview.read")]
+    public async Task<IActionResult> GetGovernanceCatalog(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetCrmGovernanceCatalogQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Updates tenant-wide CRM configuration across all 4 governance domains.
     /// </summary>
     [HttpPut("tenant")]
@@ -81,7 +92,8 @@ public class SettingsController : ControllerBase
             ExpectedRowVersion: request.ExpectedRowVersion,
             DefaultDealViewMode: request.DefaultDealViewMode,
             DefaultPipelineCode: request.DefaultPipelineCode,
-            CardDensity: request.CardDensity
+            CardDensity: request.CardDensity,
+            ExchangeRatesJson: request.ExchangeRatesJson
         );
 
         var result = await _mediator.Send(command, ct);

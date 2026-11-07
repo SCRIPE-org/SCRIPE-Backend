@@ -13,6 +13,7 @@ public class CrmPipelineRuleConfiguration : IEntityTypeConfiguration<CrmPipeline
     {
         builder.ToTable("crm_pipeline_rules");
         builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);

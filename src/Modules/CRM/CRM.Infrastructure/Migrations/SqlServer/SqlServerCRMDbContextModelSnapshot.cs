@@ -383,7 +383,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("ResponsePayloadJson")
                         .IsRequired()
-                        .HasMaxLength(8000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ResponsePayloadJson");
 
@@ -1258,8 +1257,7 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Notes");
 
                     b.Property<string>("PropertiesJson")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("PropertiesJson");
 
                     b.Property<byte[]>("RowVersion")
@@ -1274,7 +1272,13 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("TransitionsJson")
                         .HasColumnType("nvarchar(max)")
-                        .HasColumnName("transitions_json");
+                        .HasColumnName("TransitionsJson");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1)
+                        .HasColumnName("Version");
 
                     b.HasKey("Id");
 
@@ -1464,6 +1468,11 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)")
                         .HasColumnName("RequiredExitFieldsJson");
+
+                    b.Property<byte[]>("RowVersion")
+                        .HasMaxLength(16)
+                        .HasColumnType("varbinary(16)")
+                        .HasColumnName("RowVersion");
 
                     b.Property<int?>("SlaTargetDays")
                         .HasColumnType("int")

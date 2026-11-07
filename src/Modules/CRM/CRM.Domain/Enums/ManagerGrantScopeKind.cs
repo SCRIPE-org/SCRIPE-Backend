@@ -1,3 +1,4 @@
+using CRM.Domain.Entities;
 namespace CRM.Domain.Enums;
 
 /// <summary>

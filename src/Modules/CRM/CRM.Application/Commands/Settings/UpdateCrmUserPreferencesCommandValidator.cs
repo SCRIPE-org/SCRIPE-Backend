@@ -1,6 +1,7 @@
+using Core.Application.Idempotency;
 using FluentValidation;
 
-namespace CRM.Application.Settings.Commands;
+namespace CRM.Application.Commands.Settings;
 
 /// <summary>
 /// FluentValidation validator for <see cref="UpdateCrmUserPreferencesCommand"/>.
@@ -27,5 +28,8 @@ public sealed class UpdateCrmUserPreferencesCommandValidator : AbstractValidator
         RuleFor(x => x.CardDensity)
             .NotEmpty().WithMessage("CardDensity is required.")
             .MaximumLength(32);
+
+        RuleFor(x => x.IdempotencyKey)
+            .MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }

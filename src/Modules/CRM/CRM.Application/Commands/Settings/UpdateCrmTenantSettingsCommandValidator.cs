@@ -1,6 +1,7 @@
+using Core.Application.Idempotency;
 using FluentValidation;
 
-namespace CRM.Application.Settings.Commands;
+namespace CRM.Application.Commands.Settings;
 
 /// <summary>
 /// FluentValidation validator for <see cref="UpdateCrmTenantSettingsCommand"/>.
@@ -33,5 +34,16 @@ public sealed class UpdateCrmTenantSettingsCommandValidator : AbstractValidator<
 
         RuleFor(x => x.StalledDealThresholdDays)
             .InclusiveBetween(1, 365).WithMessage("StalledDealThresholdDays must be between 1 and 365 days.");
+
+        RuleFor(x => x.CustomFieldsConfigJson)
+            .MaximumLength(65536).WithMessage("CustomFieldsConfigJson must not exceed 65,536 characters.")
+            .When(x => x.CustomFieldsConfigJson is not null);
+
+        RuleFor(x => x.ExchangeRatesJson)
+            .MaximumLength(65536).WithMessage("ExchangeRatesJson must not exceed 65,536 characters.")
+            .When(x => x.ExchangeRatesJson is not null);
+
+        RuleFor(x => x.IdempotencyKey)
+            .MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }

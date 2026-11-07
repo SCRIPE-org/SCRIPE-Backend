@@ -1,3 +1,5 @@
+using CRM.Application.Abstractions;
+using CRM.Domain.Entities;
 using Core.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Domain.Enums;

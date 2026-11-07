@@ -1,3 +1,4 @@
+using CRM.Application.Mapping;
 using System.Linq.Expressions;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -5,9 +6,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
-using CRM.Application.Leads.Commands;
-using CRM.Application.Leads.DTOs;
-using CRM.Application.Leads.Queries;
+using CRM.Application.Commands.Leads;
+using CRM.Application.DTOs.Leads;
+using CRM.Application.Queries.Leads;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;

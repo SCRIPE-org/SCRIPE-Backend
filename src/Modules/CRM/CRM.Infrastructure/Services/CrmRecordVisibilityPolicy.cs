@@ -1,7 +1,8 @@
+using CRM.Application.Abstractions;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using CRM.Application.Authorization;
-using CRM.Domain.Common;
+using CRM.Domain.Interfaces;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
-using CRM.Application.Settings.Commands;
-using CRM.Application.Settings.Queries;
+using CRM.Application.Commands.Settings;
+using CRM.Application.Queries.Settings;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
 

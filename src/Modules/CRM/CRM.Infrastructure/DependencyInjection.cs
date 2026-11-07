@@ -93,13 +93,3 @@ public static class DependencyInjection
     }
 }
 
-/// <summary>
-/// CRM module registration (auto-registers in ModuleRegistry at startup)
-/// </summary>
-internal class CRMModuleRegistration : IModuleRegistration
-{
-    public void Register(ModuleRegistry registry)
-    {
-        registry.Register("CRM", "/api/v1/crm", "1.0");
-    }
-}

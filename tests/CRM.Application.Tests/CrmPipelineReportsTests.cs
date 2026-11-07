@@ -1,9 +1,10 @@
+using CRM.Application.Abstractions;
+using CRM.Domain.Constants;
 using System.Linq.Expressions;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using CRM.Application.Authorization;
-using CRM.Application.Pipelines.Common;
-using CRM.Application.Reports.Queries;
+using CRM.Application.Queries.Reports;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;

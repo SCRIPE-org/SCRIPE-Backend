@@ -1,10 +1,11 @@
+using CRM.Infrastructure.Persistence;
 using System.Linq.Expressions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence.Repositories;
 
@@ -29,14 +30,17 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
         LeadStatus? status = null,
         bool includeEmailInSearch = true,
         bool includePhoneInSearch = true,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
-        var query = AsNoTracking()
-            .Where(new NotDeletedSpec<CrmLead>());
+        var query = AsNoTracking().Where(new NotDeletedSpec<CrmLead>());
 
         // Apply D4/B Row-Level Visibility filter
         if (visibilityFilter != null)
@@ -53,12 +57,13 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
         {
             var term = search.Trim().ToLower();
             query = query.Where(x =>
-                (x.Title != null && x.Title.ToLower().Contains(term)) ||
-                (x.FirstName != null && x.FirstName.ToLower().Contains(term)) ||
-                (x.LastName != null && x.LastName.ToLower().Contains(term)) ||
-                (x.CompanyName != null && x.CompanyName.ToLower().Contains(term)) ||
-                (includeEmailInSearch && x.Email != null && x.Email.ToLower().Contains(term)) ||
-                (includePhoneInSearch && x.Phone != null && x.Phone.ToLower().Contains(term)));
+                (x.Title != null && x.Title.ToLower().Contains(term))
+                || (x.FirstName != null && x.FirstName.ToLower().Contains(term))
+                || (x.LastName != null && x.LastName.ToLower().Contains(term))
+                || (x.CompanyName != null && x.CompanyName.ToLower().Contains(term))
+                || (includeEmailInSearch && x.Email != null && x.Email.ToLower().Contains(term))
+                || (includePhoneInSearch && x.Phone != null && x.Phone.ToLower().Contains(term))
+            );
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -74,14 +79,19 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
 
     public async Task<CrmLead?> GetByIdWithTrackingAsync(Guid id, CancellationToken ct = default)
     {
-        return await _context.Leads
-            .Where(new NotDeletedSpec<CrmLead>())
+        return await _context
+            .Leads.Where(new NotDeletedSpec<CrmLead>())
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
-    public async Task<bool> ExistsByEmailAsync(string email, Guid? excludeId = null, CancellationToken ct = default)
+    public async Task<bool> ExistsByEmailAsync(
+        string email,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
-        if (string.IsNullOrWhiteSpace(email)) return false;
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
 
         var normalizedEmail = email.Trim().ToLower();
         var query = AsNoTracking()
@@ -96,16 +106,23 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
         return await query.AnyAsync(ct);
     }
 
-    public async Task<CrmLead?> FindActiveLeadByCompanyOrEmailAsync(string company, string email, CancellationToken ct = default)
+    public async Task<CrmLead?> FindActiveLeadByCompanyOrEmailAsync(
+        string company,
+        string email,
+        CancellationToken ct = default
+    )
     {
         var normalizedEmail = email.Trim().ToLower();
         var normalizedCompany = company.Trim().ToLower();
 
-        return await _context.Leads
+        return await _context
+            .Leads.AsNoTracking()
             .Where(new NotDeletedSpec<CrmLead>())
             .Where(x => x.Status != LeadStatus.Converted && x.Status != LeadStatus.Disqualified)
-            .Where(x => (x.Email != null && x.Email.ToLower() == normalizedEmail) ||
-                        (x.CompanyName != null && x.CompanyName.ToLower() == normalizedCompany))
+            .Where(x =>
+                (x.Email != null && x.Email.ToLower() == normalizedEmail)
+                || (x.CompanyName != null && x.CompanyName.ToLower() == normalizedCompany)
+            )
             .OrderByDescending(x => x.CreatedAt)
             .FirstOrDefaultAsync(ct);
     }
@@ -113,10 +130,10 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
     public async Task<int> CountTodayAsync(CancellationToken ct = default)
     {
         var todayUtc = DateTime.UtcNow.Date;
-        return await _context.Leads
+        return await _context
+            .Leads.AsNoTracking()
             .Where(new NotDeletedSpec<CrmLead>())
             .Where(x => x.CreatedAt >= todayUtc)
             .CountAsync(ct);
     }
 }
-

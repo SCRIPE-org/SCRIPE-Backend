@@ -6,9 +6,9 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using CRM.Application.Contacts.Commands;
-using CRM.Application.Contacts.DTOs;
-using CRM.Application.Contacts.Queries;
+using CRM.Application.Commands.Contacts;
+using CRM.Application.DTOs.Contacts;
+using CRM.Application.Queries.Contacts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -45,10 +45,16 @@ public class ContactsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? accountId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = new GetContactsQuery(Page: page, PageSize: pageSize, Search: search, AccountId: accountId);
+        var query = new GetContactsQuery(
+            Page: page,
+            PageSize: pageSize,
+            Search: search,
+            AccountId: accountId
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -74,7 +80,8 @@ public class ContactsController : ControllerBase
     [PermissionRequired("crm.contacts.create")]
     public async Task<IActionResult> CreateContact(
         [FromBody] CreateContactRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateContactCommand(
             PersonPartyId: request.PersonPartyId,
@@ -95,7 +102,8 @@ public class ContactsController : ControllerBase
             result,
             dto => dto.IsReplay,
             nameof(GetContactById),
-            dto => new { id = dto.Id });
+            dto => new { id = dto.Id }
+        );
     }
 
     /// <summary>
@@ -106,7 +114,8 @@ public class ContactsController : ControllerBase
     public async Task<IActionResult> UpdateContact(
         string id,
         [FromBody] UpdateContactRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateContactCommand(
             Id: id,
@@ -123,33 +132,3 @@ public class ContactsController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 }
-
-/// <summary>
-/// Request payload for updating an existing commercial contact reference.
-/// </summary>
-public sealed record UpdateContactRequestDto(
-    string? PrimaryAccountId = null,
-    string? JobTitleSnapshot = null,
-    string? DepartmentName = null,
-    string? CommercialNotes = null,
-    string? OwnerUserId = null,
-    string? OwnerTeamId = null,
-    string? ExpectedRowVersion = null
-);
-
-/// <summary>
-/// Request payload for creating a new commercial contact reference.
-/// </summary>
-public sealed record CreateContactRequestDto(
-    string? PersonPartyId = null,
-    string? PrimaryAccountId = null,
-    string? JobTitleSnapshot = null,
-    string? DepartmentName = null,
-    string? CommercialNotes = null,
-    string? OwnerUserId = null,
-    string? OwnerTeamId = null,
-    string? FullNameEn = null,
-    string? FullNameAr = null,
-    string? Email = null,
-    string? Phone = null
-);

@@ -16,6 +16,7 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
     {
         builder.ToTable("crm_pipelines");
         builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);
@@ -33,20 +34,18 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
             .HasMaxLength(120);
 
         builder.Property(e => e.EntityType)
-            .HasColumnName("entity_type")
             .IsRequired()
             .HasMaxLength(32)
             .HasDefaultValue("deal");
 
         builder.Property(e => e.IsDefault)
-            .HasColumnName("is_default")
             .HasDefaultValue(true);
 
         builder.Property(e => e.PropertiesJson)
-            .HasColumnName("properties_json");
+            .HasMaxLength(16000);
 
         builder.Property(e => e.TransitionsJson)
-            .HasColumnName("transitions_json");
+            .HasMaxLength(64000);
 
         builder.Property(e => e.RowVersion)
             .HasMaxLength(16)

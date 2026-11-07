@@ -1,3 +1,4 @@
+using CRM.Domain.Constants;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using Xunit;

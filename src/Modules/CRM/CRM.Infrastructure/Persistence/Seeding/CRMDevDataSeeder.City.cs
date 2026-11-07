@@ -1,3 +1,4 @@
+using CRM.Infrastructure.Persistence;
 using Core.Infrastructure.Architecture;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;

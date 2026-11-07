@@ -383,8 +383,7 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ResponsePayloadJson")
                         .IsRequired()
-                        .HasMaxLength(8000)
-                        .HasColumnType("character varying(8000)")
+                        .HasColumnType("text")
                         .HasColumnName("response_payload_json");
 
                     b.Property<int>("StatusCode")
@@ -1258,8 +1257,7 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("notes");
 
                     b.Property<string>("PropertiesJson")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
+                        .HasColumnType("text")
                         .HasColumnName("properties_json");
 
                     b.Property<byte[]>("RowVersion")
@@ -1275,6 +1273,12 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.Property<string>("TransitionsJson")
                         .HasColumnType("text")
                         .HasColumnName("transitions_json");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
 
                     b.HasKey("Id");
 
@@ -1464,6 +1468,11 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("required_exit_fields_json");
+
+                    b.Property<byte[]>("RowVersion")
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<int?>("SlaTargetDays")
                         .HasColumnType("integer")

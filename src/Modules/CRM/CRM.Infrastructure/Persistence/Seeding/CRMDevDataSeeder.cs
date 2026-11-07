@@ -1,3 +1,5 @@
+using CRM.Infrastructure;
+using CRM.Infrastructure.Persistence;
 using Core.Infrastructure.Architecture;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -27,11 +29,10 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
 
         logger.LogInformation("🌱 Seeding CRM development test data...");
 
-        await EnsureAhlyCrmUsersAndRolesAsync(serviceProvider, logger, ct);
-
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
-            await CRMModuleSeeder.SeedDefaultPipelineAsync(context, logger, tenantId, ct);
+            await CrmPipelineSeeder.SeedDefaultPipelinesAsync(context, logger, tenantId, ct);
+            await CrmSettingsSeeder.SeedDefaultTenantSettingsAsync(context, logger, tenantId, ct);
         }
 
         await SeedAhlyCrmDataAsync(context, logger, ct);
@@ -42,20 +43,6 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation("CRM development seeding complete ✅");
-    }
-
-    /// <summary>
-    /// Ensures Ahly CRM Manager and Sales Rep users and roles exist idempotently.
-    /// Delegates to IdentityDevDataSeeder which owns the Identity schema and entities.
-    /// </summary>
-    public static async Task EnsureAhlyCrmUsersAndRolesAsync(IServiceProvider serviceProvider, ILogger logger, CancellationToken ct = default)
-    {
-        var identitySeeder = serviceProvider.GetServices<IModuleDevDataSeeder>().FirstOrDefault(s => s.ModuleName == "Identity");
-        if (identitySeeder != null)
-        {
-            logger.LogInformation("Ensuring Ahly CRM Manager and Sales Rep roles and personas via IdentityDevDataSeeder...");
-            await identitySeeder.SeedDevAsync(serviceProvider, ct);
-        }
     }
 
     private static async Task SeedAhlyCrmDataAsync(CRMDbContext context, ILogger logger, CancellationToken ct)
@@ -78,7 +65,6 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         var stagesByKey = pipeline.Stages.ToDictionary(s => s.StageKey);
 
         // 0. AL-AHLY DEMO TENANT GOVERNANCE & PIPELINE ROLE PERSONAS
-        await CRMModuleSeeder.EnsureSettingsTablesAsync(context, logger, ct);
         var ahlySettings = await context.TenantSettings
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && !s.IsDeleted, ct);
@@ -169,18 +155,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         {
             await context.Leads.AddAsync(new CrmLead
             {
-                Id = leadNewId,
-                TenantId = tenantId,
-                Title = "Corporate Academy Group Sponsorship 2027",
-                CompanyName = "Red Sea Logistics Group",
-                ContactName = "Amr Mansour",
-                FirstName = "Amr",
-                LastName = "Mansour",
-                Email = "amr.mansour@redsealogistics.example",
-                Phone = "+201012345678",
-                EstimatedValue = 180000m,
-                Currency = "EGP",
-                Source = "Inbound Web",
+                Id = leadNewId, TenantId = tenantId, Title = "Corporate Academy Group Sponsorship 2027", CompanyName = "Red Sea Logistics Group", ContactName = "Amr Mansour", FirstName = "Amr", LastName = "Mansour", Email = "amr.mansour@redsealogistics.example", Phone = "+201012345678", EstimatedValue = 180000m, Currency = "EGP", Source = "Inbound Web",
                 Notes = "Interested in branding rights for the youth academy season.",
                 Status = LeadStatus.New,
                 OwnerUserId = adminUserId,
@@ -194,18 +169,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         {
             await context.Leads.AddAsync(new CrmLead
             {
-                Id = leadWorkingId,
-                TenantId = tenantId,
-                Title = "Summer Football Camp Group Booking",
-                CompanyName = "Modern English School Cairo",
-                ContactName = "Laila El-Gammal",
-                FirstName = "Laila",
-                LastName = "El-Gammal",
-                Email = "laila.g@mescairo.example",
-                Phone = "+201023456789",
-                EstimatedValue = 95000m,
-                Currency = "EGP",
-                Source = "Referral",
+                Id = leadWorkingId, TenantId = tenantId, Title = "Summer Football Camp Group Booking", CompanyName = "Modern English School Cairo", ContactName = "Laila El-Gammal", FirstName = "Laila", LastName = "El-Gammal", Email = "laila.g@mescairo.example", Phone = "+201023456789", EstimatedValue = 95000m, Currency = "EGP", Source = "Referral",
                 Notes = "Meeting scheduled for next Tuesday with athletics coordinator.",
                 Status = LeadStatus.Working,
                 OwnerUserId = adminUserId,
@@ -219,18 +183,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         {
             await context.Leads.AddAsync(new CrmLead
             {
-                Id = leadQualifiedId,
-                TenantId = tenantId,
-                Title = "VIP Executive Pitch Hospitality Package",
-                CompanyName = "Nile Valley Capital",
-                ContactName = "Sherif Hashem",
-                FirstName = "Sherif",
-                LastName = "Hashem",
-                Email = "s.hashem@nilevalley.example",
-                Phone = "+201034567890",
-                EstimatedValue = 320000m,
-                Currency = "EGP",
-                Source = "Direct Contact",
+                Id = leadQualifiedId, TenantId = tenantId, Title = "VIP Executive Pitch Hospitality Package", CompanyName = "Nile Valley Capital", ContactName = "Sherif Hashem", FirstName = "Sherif", LastName = "Hashem", Email = "s.hashem@nilevalley.example", Phone = "+201034567890", EstimatedValue = 320000m, Currency = "EGP", Source = "Direct Contact",
                 Notes = "Budget approved by board. Proceeding to formal proposal.",
                 Status = LeadStatus.Qualified,
                 QualificationDecision = QualificationDecision.Qualified,
@@ -249,18 +202,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         {
             await context.Leads.AddAsync(new CrmLead
             {
-                Id = leadConvertedId,
-                TenantId = tenantId,
-                Title = "Kit & Apparel Multi-Year Partnership",
-                CompanyName = "ProSport Athletic Equipment",
-                ContactName = "Tarek El-Sayed",
-                FirstName = "Tarek",
-                LastName = "El-Sayed",
-                Email = "tarek.coach@scripe-dev.local",
-                Phone = "+201001122334",
-                EstimatedValue = 750000m,
-                Currency = "EGP",
-                Source = "Partner Network",
+                Id = leadConvertedId, TenantId = tenantId, Title = "Kit & Apparel Multi-Year Partnership", CompanyName = "ProSport Athletic Equipment", ContactName = "Tarek El-Sayed", FirstName = "Tarek", LastName = "El-Sayed", Email = "tarek.coach@scripe-dev.local", Phone = "+201001122334", EstimatedValue = 750000m, Currency = "EGP", Source = "Partner Network",
                 Status = LeadStatus.Converted,
                 ConvertedAccountId = account1Id,
                 ConvertedContactId = contact1Id,
@@ -281,18 +223,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         {
             await context.Leads.AddAsync(new CrmLead
             {
-                Id = leadDisqualifiedId,
-                TenantId = tenantId,
-                Title = "Single Pitch Weekend Tournament Hire",
-                CompanyName = "Amateur Sunday League",
-                ContactName = "Karim Zaki",
-                FirstName = "Karim",
-                LastName = "Zaki",
-                Email = "karim.zaki@freemail.example",
-                Phone = "+201056789012",
-                EstimatedValue = 12000m,
-                Currency = "EGP",
-                Source = "Inbound Web",
+                Id = leadDisqualifiedId, TenantId = tenantId, Title = "Single Pitch Weekend Tournament Hire", CompanyName = "Amateur Sunday League", ContactName = "Karim Zaki", FirstName = "Karim", LastName = "Zaki", Email = "karim.zaki@freemail.example", Phone = "+201056789012", EstimatedValue = 12000m, Currency = "EGP", Source = "Inbound Web",
                 Status = LeadStatus.Disqualified,
                 DisqualificationReason = "Budget below minimum enterprise threshold and weekend availability fully booked.",
                 DisqualificationReasonCode = "BUDGET_MISALIGNMENT",
@@ -304,29 +235,9 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
             }, ct);
         }
 
-        await SeedAhlyOpenOpportunitiesAsync(
-            context,
-            tenantId,
-            adminUserId,
-            utcNow,
-            pipeline,
-            stagesByKey,
-            account1Id,
-            leadConvertedId,
-            convertedOppId,
-            ct);
+        await SeedAhlyOpenOpportunitiesAsync(context, tenantId, adminUserId, utcNow, pipeline, stagesByKey, account1Id, leadConvertedId, convertedOppId, ct);
 
-        await SeedAhlyClosedAndActivitiesAsync(
-            context,
-            tenantId,
-            adminUserId,
-            utcNow,
-            pipeline,
-            stagesByKey,
-            account1Id,
-            leadNewId,
-            convertedOppId,
-            ct);
+        await SeedAhlyClosedAndActivitiesAsync(context, tenantId, adminUserId, utcNow, pipeline, stagesByKey, account1Id, leadNewId, convertedOppId, ct);
     }
 
     private static string BuildAhlyDevGovernanceConfigJson() =>

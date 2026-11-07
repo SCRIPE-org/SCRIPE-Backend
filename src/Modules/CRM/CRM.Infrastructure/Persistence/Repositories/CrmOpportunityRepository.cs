@@ -1,10 +1,11 @@
+using CRM.Infrastructure.Persistence;
 using System.Linq.Expressions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence.Repositories;
 
@@ -29,14 +30,17 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
         OpportunityStatus? status = null,
         string? stageKey = null,
         string? currencyCode = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
-        var query = AsNoTracking()
-            .Where(new NotDeletedSpec<CrmOpportunity>());
+        var query = AsNoTracking().Where(new NotDeletedSpec<CrmOpportunity>());
 
         if (visibilityFilter != null)
         {
@@ -62,9 +66,13 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
         {
             var term = search.Trim().ToLower();
             query = query.Where(x =>
-                x.Title.ToLower().Contains(term) ||
-                (x.StageLabelEnSnapshot != null && x.StageLabelEnSnapshot.ToLower().Contains(term)) ||
-                (x.CompetitorName != null && x.CompetitorName.ToLower().Contains(term)));
+                x.Title.ToLower().Contains(term)
+                || (
+                    x.StageLabelEnSnapshot != null
+                    && x.StageLabelEnSnapshot.ToLower().Contains(term)
+                )
+                || (x.CompetitorName != null && x.CompetitorName.ToLower().Contains(term))
+            );
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -78,17 +86,23 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
         return (items, totalCount);
     }
 
-    public async Task<CrmOpportunity?> GetByIdWithTrackingAsync(Guid id, CancellationToken ct = default)
+    public async Task<CrmOpportunity?> GetByIdWithTrackingAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
     {
-        return await _context.Opportunities
-            .Where(new NotDeletedSpec<CrmOpportunity>())
+        return await _context
+            .Opportunities.Where(new NotDeletedSpec<CrmOpportunity>())
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
-    public async Task<IReadOnlyList<CrmOpportunityStageHistory>> GetStageHistoryAsync(Guid opportunityId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CrmOpportunityStageHistory>> GetStageHistoryAsync(
+        Guid opportunityId,
+        CancellationToken ct = default
+    )
     {
-        return await _context.OpportunityStageHistory
-            .AsNoTracking()
+        return await _context
+            .OpportunityStageHistory.AsNoTracking()
             .Where(x => x.OpportunityId == opportunityId)
             .OrderByDescending(x => x.OccurredAtUtc)
             .Take(100)
@@ -100,7 +114,9 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
         _context.OpportunityStageHistory.Add(history);
     }
 
-    public async Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutPartyAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutPartyAsync(
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(new NotDeletedSpec<CrmOpportunity>())
@@ -109,10 +125,13 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<CrmDealContactRole>> GetContactRolesAsync(Guid opportunityId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CrmDealContactRole>> GetContactRolesAsync(
+        Guid opportunityId,
+        CancellationToken ct = default
+    )
     {
-        return await _context.DealContactRoles
-            .AsNoTracking()
+        return await _context
+            .DealContactRoles.AsNoTracking()
             .Where(new NotDeletedSpec<CrmDealContactRole>())
             .Where(x => x.OpportunityId == opportunityId)
             .OrderByDescending(x => x.IsPrimary)
@@ -121,16 +140,23 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
             .ToListAsync(ct);
     }
 
-    public Task<CrmDealContactRole> AddContactRoleAsync(CrmDealContactRole role, CancellationToken ct = default)
+    public Task<CrmDealContactRole> AddContactRoleAsync(
+        CrmDealContactRole role,
+        CancellationToken ct = default
+    )
     {
         _context.DealContactRoles.Add(role);
         return Task.FromResult(role);
     }
 
-    public async Task<bool> RemoveContactRoleAsync(Guid opportunityId, Guid roleId, CancellationToken ct = default)
+    public async Task<bool> RemoveContactRoleAsync(
+        Guid opportunityId,
+        Guid roleId,
+        CancellationToken ct = default
+    )
     {
-        var existing = await _context.DealContactRoles
-            .Where(new NotDeletedSpec<CrmDealContactRole>())
+        var existing = await _context
+            .DealContactRoles.Where(new NotDeletedSpec<CrmDealContactRole>())
             .FirstOrDefaultAsync(x => x.OpportunityId == opportunityId && x.Id == roleId, ct);
 
         if (existing is null)
@@ -143,5 +169,3 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
         return true;
     }
 }
-
-

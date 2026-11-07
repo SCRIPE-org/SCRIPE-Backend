@@ -1,3 +1,4 @@
+using CRM.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using CRM.Domain.Entities;

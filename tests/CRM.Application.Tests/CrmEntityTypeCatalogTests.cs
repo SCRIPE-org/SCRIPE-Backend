@@ -1,5 +1,5 @@
+using CRM.Application;
 using Core.Application.Abstractions;
-using CRM.Application.Catalogs;
 using NSubstitute;
 using Xunit;
 

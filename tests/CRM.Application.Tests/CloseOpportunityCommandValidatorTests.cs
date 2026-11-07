@@ -1,4 +1,4 @@
-using CRM.Application.Opportunities.Commands;
+using CRM.Application.Commands.Opportunities;
 using CRM.Domain.Enums;
 using FluentValidation.TestHelper;
 using Xunit;

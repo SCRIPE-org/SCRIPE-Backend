@@ -6,9 +6,9 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
-using CRM.Application.Opportunities.Commands;
-using CRM.Application.Opportunities.DTOs;
-using CRM.Application.Opportunities.Queries;
+using CRM.Application.Commands.Opportunities;
+using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Queries.Opportunities;
 using CRM.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -230,53 +230,4 @@ public class OpportunitiesController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
-
-    /// <summary>
-    /// Gets Buying Committee stakeholder contact roles for an Opportunity (`SCRIPE-765`).
-    /// </summary>
-    [HttpGet("{id}/contact-roles")]
-    [PermissionRequired("crm.opportunities.read")]
-    public async Task<IActionResult> GetContactRoles(
-        string id,
-        CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(new GetDealContactRolesQuery(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Adds a Buying Committee stakeholder contact role to an Opportunity (`SCRIPE-765`).
-    /// </summary>
-    [HttpPost("{id}/contact-roles")]
-    [PermissionRequired("crm.opportunities.update")]
-    public async Task<IActionResult> AddContactRole(
-        string id,
-        [FromBody] AddDealContactRoleRequestDto request,
-        CancellationToken ct = default)
-    {
-        var command = new AddDealContactRoleCommand(
-            OpportunityId: id,
-            ContactPartyId: request.ContactPartyId,
-            StakeholderRole: request.StakeholderRole,
-            IsPrimary: request.IsPrimary,
-            Notes: request.Notes
-        );
-        var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Removes a Buying Committee stakeholder contact role from an Opportunity (`SCRIPE-765`).
-    /// </summary>
-    [HttpDelete("{id}/contact-roles/{roleId}")]
-    [PermissionRequired("crm.opportunities.update")]
-    public async Task<IActionResult> RemoveContactRole(
-        string id,
-        string roleId,
-        CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(new RemoveDealContactRoleCommand(id, roleId), ct);
-        return result.IsSuccess ? Ok(new { deleted = result.Value }) : this.ErrorResult(result.Error);
-    }
 }
-

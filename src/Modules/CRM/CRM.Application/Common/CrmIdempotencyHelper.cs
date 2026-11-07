@@ -4,7 +4,6 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using CRM.Application.Abstractions;
 using CRM.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Application.Common;
 
@@ -18,11 +17,10 @@ public static class CrmIdempotencyHelper
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        WriteIndented = false
+        WriteIndented = false,
     };
 
-    public static string ComputeSha256(string input) =>
-        IdempotencyFingerprint.ComputeSha256(input);
+    public static string ComputeSha256(string input) => IdempotencyFingerprint.ComputeSha256(input);
 
     public static bool HashesMatch(string? storedHash, string? incomingHash) =>
         IdempotencyFingerprint.HashesMatch(storedHash, incomingHash);
@@ -30,7 +28,8 @@ public static class CrmIdempotencyHelper
     public static string SerializeSnapshot<T>(T responseDto) =>
         JsonSerializer.Serialize(responseDto, SnapshotJsonOptions);
 
-    public static T? TryDeserializeSnapshot<T>(string? payloadJson) where T : class
+    public static T? TryDeserializeSnapshot<T>(string? payloadJson)
+        where T : class
     {
         if (string.IsNullOrWhiteSpace(payloadJson))
             return null;
@@ -48,37 +47,53 @@ public static class CrmIdempotencyHelper
     public static Error PayloadMismatchError() =>
         Error.Conflict(
             "CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
-            "An idempotency key collision with mismatched payload was detected.");
+            "An idempotency key collision with mismatched payload was detected."
+        );
 
     public static Error InProgressConflictError() =>
         Error.Conflict(
             "CRM_IDEMPOTENCY_IN_PROGRESS",
-            "An operation with the same Idempotency-Key is currently in progress.");
+            "An operation with the same Idempotency-Key is currently in progress."
+        );
 
     /// <summary>
     /// Commits the unit of work and recovers from a concurrent unique-constraint race on <see cref="CrmIdempotencyReceipt"/>.
     /// Returns <c>null</c> when the primary save succeeded; returns the winning <see cref="CrmIdempotencyReceipt"/>
     /// (or an <see cref="Error"/> on payload mismatch / in-progress conflict) when a concurrent writer won the race.
     /// </summary>
-    public static async Task<(bool SavedPrimary, CrmIdempotencyReceipt? WinningReceipt, Error? RaceError)> SaveWithRaceRecoveryAsync(
+    public static async Task<(
+        bool SavedPrimary,
+        CrmIdempotencyReceipt? WinningReceipt,
+        Error? RaceError
+    )> SaveWithRaceRecoveryAsync(
         ICRMUnitOfWork unitOfWork,
         ICrmIdempotencyStore? idempotencyStore,
         Guid tenantId,
         string operationKey,
         string keyHash,
         string payloadHash,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         try
         {
             await unitOfWork.SaveChangesAsync(ct);
             return (true, null, null);
         }
-        catch (DbUpdateException) when (idempotencyStore is not null && !string.IsNullOrEmpty(keyHash))
+        catch (Exception ex)
+            when (idempotencyStore is not null
+                && !string.IsNullOrEmpty(keyHash)
+                && ex.GetType().Name.Contains("DbUpdate", StringComparison.Ordinal)
+            )
         {
             idempotencyStore.DiscardTrackedChangesAfterFailedSave();
 
-            var winningReceipt = await idempotencyStore.GetReceiptAsync(tenantId, operationKey, keyHash, ct);
+            var winningReceipt = await idempotencyStore.GetReceiptAsync(
+                tenantId,
+                operationKey,
+                keyHash,
+                ct
+            );
             if (winningReceipt is null)
                 return (false, null, InProgressConflictError());
 
@@ -106,7 +121,8 @@ public static class CrmIdempotencyHelper
         string keyHash,
         string payloadHash,
         Func<CrmIdempotencyReceipt, Task<Result<TResponse>>> replayBuilder,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (savedPrimary, winningReceipt, raceError) = await SaveWithRaceRecoveryAsync(
             unitOfWork,
@@ -115,7 +131,8 @@ public static class CrmIdempotencyHelper
             operationKey,
             keyHash,
             payloadHash,
-            ct);
+            ct
+        );
 
         if (savedPrimary)
             return new RaceRecoveryOutcome<TResponse>(false, default!);

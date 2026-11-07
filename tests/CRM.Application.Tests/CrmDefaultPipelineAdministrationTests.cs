@@ -1,12 +1,13 @@
+using CRM.Application.Commands.Opportunities;
+using CRM.Domain.Constants;
 using System.Text.Json;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
-using CRM.Application.Pipelines.Commands;
-using CRM.Application.Pipelines.Common;
-using CRM.Application.Pipelines.DTOs;
-using CRM.Application.Pipelines.Queries;
+using CRM.Application.Commands.Pipelines;
+using CRM.Application.DTOs.Pipelines;
+using CRM.Application.Queries.Pipelines;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -683,7 +684,7 @@ public class CrmDefaultPipelineAdministrationTests
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
 
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
-        var visibilityPolicy = Substitute.For<CRM.Application.Authorization.ICrmRecordVisibilityPolicy>();
+        var visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
         visibilityPolicy.CanViewRecordAsync(
             Arg.Any<CrmOpportunity>(), Arg.Any<Guid>(), Arg.Any<Guid>(),
             Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(),
@@ -693,7 +694,7 @@ public class CrmDefaultPipelineAdministrationTests
             .Returns(new HashSet<string>());
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(oppId);
 
-        var moveHandler = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommandHandler(
+        var moveHandler = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
             _unitOfWork,
@@ -705,7 +706,7 @@ public class CrmDefaultPipelineAdministrationTests
         );
 
         // 1. Missing required comment when promptForComment=true should fail validation
-        var missingCommentCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+        var missingCommentCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
             OpportunityId: "enc_" + oppId.ToString("N"),
             TargetStageKey: DefaultStageKeys.SolutionFit,
             Reason: null,
@@ -716,7 +717,7 @@ public class CrmDefaultPipelineAdministrationTests
         missingCommentResult.Error.Code.Should().Be("CRM_OVERRIDE_REASON_REQUIRED");
 
         // 2. Providing comment allows non-adjacent forward jump Discovery -> SolutionFit without override permission
-        var validJumpCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+        var validJumpCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
             OpportunityId: "enc_" + oppId.ToString("N"),
             TargetStageKey: DefaultStageKeys.SolutionFit,
             Reason: "Customer already completed technical discovery workshop",
@@ -727,7 +728,7 @@ public class CrmDefaultPipelineAdministrationTests
         jumpResult.Value.StageKey.Should().Be(DefaultStageKeys.SolutionFit);
 
         // 3. Wildcard '*' transition allows returning from SolutionFit -> Discovery without override permission
-        var wildcardBackCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+        var wildcardBackCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
             OpportunityId: "enc_" + oppId.ToString("N"),
             TargetStageKey: DefaultStageKeys.Discovery,
             IdempotencyKey: Guid.NewGuid().ToString()
@@ -770,7 +771,7 @@ public class CrmDefaultPipelineAdministrationTests
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
 
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
-        var visibilityPolicy = Substitute.For<CRM.Application.Authorization.ICrmRecordVisibilityPolicy>();
+        var visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
         visibilityPolicy.CanViewRecordAsync(
             Arg.Any<CrmOpportunity>(), Arg.Any<Guid>(), Arg.Any<Guid>(),
             Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(),
@@ -780,7 +781,7 @@ public class CrmDefaultPipelineAdministrationTests
             .Returns(new HashSet<string>());
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(oppId);
 
-        var moveHandler = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommandHandler(
+        var moveHandler = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
             _unitOfWork,
@@ -792,7 +793,7 @@ public class CrmDefaultPipelineAdministrationTests
         );
 
         // 1. Exact rule (promptForComment: false) takes precedence over earlier wildcard rule (promptForComment: true)
-        var exactJumpCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+        var exactJumpCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
             OpportunityId: "enc_" + oppId.ToString("N"),
             TargetStageKey: DefaultStageKeys.SolutionFit,
             Reason: null,
@@ -803,7 +804,7 @@ public class CrmDefaultPipelineAdministrationTests
         exactResult.Value.StageKey.Should().Be(DefaultStageKeys.SolutionFit);
 
         // 2. Outbound wildcard (toStageKey: "any") allows moving backward SolutionFit -> Qualification without override permission
-        var outboundWildcardCmd = new CRM.Application.Opportunities.Commands.MoveOpportunityStageCommand(
+        var outboundWildcardCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
             OpportunityId: "enc_" + oppId.ToString("N"),
             TargetStageKey: DefaultStageKeys.Qualification,
             Reason: null,

@@ -57,7 +57,10 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
         {
             if (value.HasValue && (value.Value < 0 || value.Value > 100))
             {
-                throw new ArgumentOutOfRangeException(nameof(value), "Probability percent must be between 0 and 100.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    "Probability percent must be between 0 and 100."
+                );
             }
             _probabilityPercent = value;
         }
@@ -118,13 +121,46 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
     /// when entering Proposal stage (or configured party-gated stage) or any stage ordered at or after it,
     /// except for lost/disqualified stages.
     /// </summary>
-    public bool RequiresVerifiedParty(int proposalStageSortOrder)
+    public bool RequiresVerifiedParty(int? proposalStageSortOrder = null)
     {
-        if (string.Equals(StatusCategory, "lost", StringComparison.OrdinalIgnoreCase) ||
-            ProbabilityPercent == 0)
+        if (
+            string.Equals(StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+            || ProbabilityPercent == 0
+        )
         {
             return false;
         }
-        return SortOrder >= proposalStageSortOrder;
+
+        if (
+            !string.IsNullOrWhiteSpace(RequiredExitFieldsJson)
+            && RequiredExitFieldsJson.Contains("partyId", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return true;
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(PropertiesJson)
+            && (
+                PropertiesJson.Contains(
+                    "\"requiresVerifiedParty\":\"true\"",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || PropertiesJson.Contains(
+                    "\"requiresVerifiedParty\":true",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+        )
+        {
+            return true;
+        }
+
+        if (proposalStageSortOrder.HasValue)
+        {
+            return SortOrder >= proposalStageSortOrder.Value;
+        }
+
+        return false;
     }
 }

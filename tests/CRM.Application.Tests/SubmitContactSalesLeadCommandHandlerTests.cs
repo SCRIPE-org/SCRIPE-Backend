@@ -1,3 +1,4 @@
+using CRM.Application.Commands.Leads;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -6,7 +7,6 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using CRM.Application.Abstractions;
-using CRM.Application.Leads.Commands.SubmitContactSalesLead;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;

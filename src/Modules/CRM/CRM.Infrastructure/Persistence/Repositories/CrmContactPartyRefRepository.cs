@@ -1,16 +1,19 @@
+using CRM.Infrastructure.Persistence;
 using System.Linq.Expressions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// EF Core implementation of ICrmContactPartyRefRepository.
 /// </summary>
-public class CrmContactPartyRefRepository : Repository<CrmContactPartyRef, Guid>, ICrmContactPartyRefRepository
+public class CrmContactPartyRefRepository
+    : Repository<CrmContactPartyRef, Guid>,
+        ICrmContactPartyRefRepository
 {
     private readonly CRMDbContext _context;
 
@@ -20,17 +23,24 @@ public class CrmContactPartyRefRepository : Repository<CrmContactPartyRef, Guid>
         _context = context;
     }
 
-    public async Task<CrmContactPartyRef?> GetByPersonPartyIdAsync(Guid personPartyId, CancellationToken ct = default)
+    public async Task<CrmContactPartyRef?> GetByPersonPartyIdAsync(
+        Guid personPartyId,
+        CancellationToken ct = default
+    )
     {
-        return await _context.ContactPartyRefs
+        return await _context
+            .ContactPartyRefs.AsNoTracking()
             .Where(new NotDeletedSpec<CrmContactPartyRef>())
             .FirstOrDefaultAsync(x => x.PersonPartyId == personPartyId, ct);
     }
 
-    public async Task<CrmContactPartyRef?> GetByIdWithTrackingAsync(Guid id, CancellationToken ct = default)
+    public async Task<CrmContactPartyRef?> GetByIdWithTrackingAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
     {
-        return await _context.ContactPartyRefs
-            .Where(new NotDeletedSpec<CrmContactPartyRef>())
+        return await _context
+            .ContactPartyRefs.Where(new NotDeletedSpec<CrmContactPartyRef>())
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
@@ -40,14 +50,17 @@ public class CrmContactPartyRefRepository : Repository<CrmContactPartyRef, Guid>
         Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
         string? search = null,
         Guid? primaryAccountId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
-        var query = AsNoTracking()
-            .Where(new NotDeletedSpec<CrmContactPartyRef>());
+        var query = AsNoTracking().Where(new NotDeletedSpec<CrmContactPartyRef>());
 
         if (visibilityFilter != null)
         {
@@ -63,9 +76,10 @@ public class CrmContactPartyRefRepository : Repository<CrmContactPartyRef, Guid>
         {
             var s = search.Trim();
             query = query.Where(x =>
-                (x.JobTitleSnapshot != null && x.JobTitleSnapshot.Contains(s)) ||
-                (x.DepartmentName != null && x.DepartmentName.Contains(s)) ||
-                (x.CommercialNotes != null && x.CommercialNotes.Contains(s)));
+                (x.JobTitleSnapshot != null && x.JobTitleSnapshot.Contains(s))
+                || (x.DepartmentName != null && x.DepartmentName.Contains(s))
+                || (x.CommercialNotes != null && x.CommercialNotes.Contains(s))
+            );
         }
 
         var totalCount = await query.CountAsync(ct);

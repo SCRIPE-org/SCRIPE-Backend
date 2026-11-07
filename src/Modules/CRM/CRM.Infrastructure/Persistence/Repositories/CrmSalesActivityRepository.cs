@@ -1,3 +1,4 @@
+using CRM.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -9,7 +10,9 @@ namespace CRM.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// EF Core implementation of <see cref="ICrmSalesActivityRepository"/>.
 /// </summary>
-public class CrmSalesActivityRepository : Repository<CrmSalesActivity, Guid>, ICrmSalesActivityRepository
+public class CrmSalesActivityRepository
+    : Repository<CrmSalesActivity, Guid>,
+        ICrmSalesActivityRepository
 {
     private readonly CRMDbContext _crmContext;
 
@@ -19,18 +22,25 @@ public class CrmSalesActivityRepository : Repository<CrmSalesActivity, Guid>, IC
         _crmContext = context;
     }
 
-    public async Task<(IReadOnlyList<CrmSalesActivity> Items, int TotalCount)> GetPagedActivitiesAsync(
+    public async Task<(
+        IReadOnlyList<CrmSalesActivity> Items,
+        int TotalCount
+    )> GetPagedActivitiesAsync(
         int page,
         int pageSize,
         Guid? leadId = null,
         Guid? accountId = null,
         Guid? opportunityId = null,
         SalesActivityKind? activityKind = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
         var query = AsNoTracking().Where(a => !a.IsDeleted);
 
@@ -69,7 +79,8 @@ public class CrmSalesActivityRepository : Repository<CrmSalesActivity, Guid>, IC
         Guid? leadId,
         Guid? accountId,
         Guid? opportunityId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking().Where(a => !a.IsDeleted);
 
@@ -88,9 +99,6 @@ public class CrmSalesActivityRepository : Repository<CrmSalesActivity, Guid>, IC
             query = query.Where(a => a.OpportunityId == opportunityId.Value);
         }
 
-        return await query
-            .OrderByDescending(a => a.OccurredAtUtc)
-            .Take(100)
-            .ToListAsync(ct);
+        return await query.OrderByDescending(a => a.OccurredAtUtc).Take(100).ToListAsync(ct);
     }
 }

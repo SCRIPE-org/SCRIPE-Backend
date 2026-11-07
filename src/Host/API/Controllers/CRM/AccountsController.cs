@@ -6,9 +6,9 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using CRM.Application.Accounts.Commands;
-using CRM.Application.Accounts.DTOs;
-using CRM.Application.Accounts.Queries;
+using CRM.Application.Commands.Accounts;
+using CRM.Application.DTOs.Accounts;
+using CRM.Application.Queries.Accounts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -49,10 +49,16 @@ public class AccountsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? tierCode = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = new GetAccountsQuery(Page: page, PageSize: pageSize, Search: search, TierCode: tierCode);
+        var query = new GetAccountsQuery(
+            Page: page,
+            PageSize: pageSize,
+            Search: search,
+            TierCode: tierCode
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -66,7 +72,8 @@ public class AccountsController : ControllerBase
     public async Task<IActionResult> LookupCandidateParties(
         [FromQuery] string? search = null,
         [FromQuery] string? partyKind = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = new LookupCandidatePartiesQuery(Search: search, PartyKind: partyKind);
         var result = await _mediator.Send(query, ct);
@@ -94,7 +101,8 @@ public class AccountsController : ControllerBase
     [PermissionRequired("crm.accounts.create")]
     public async Task<IActionResult> CreateAccount(
         [FromBody] CreateAccountRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateAccountCommand(
             PartyId: request.PartyId,
@@ -114,7 +122,8 @@ public class AccountsController : ControllerBase
             result,
             dto => dto.IsReplay,
             nameof(GetAccountById),
-            dto => new { id = dto.Id });
+            dto => new { id = dto.Id }
+        );
     }
 
     /// <summary>
@@ -125,7 +134,8 @@ public class AccountsController : ControllerBase
     public async Task<IActionResult> UpdateAccount(
         string id,
         [FromBody] UpdateAccountRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateAccountCommand(
             Id: id,
@@ -141,37 +151,3 @@ public class AccountsController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 }
-
-/// <summary>
-/// Request payload for creating a new commercial account projection.
-/// </summary>
-public sealed record CreateAccountRequestDto(
-    string? PartyId = null,
-    string? CommercialTierCode = "Standard",
-    string? PreferredCurrencyCode = "SAR",
-    string? CommercialNotes = null,
-    string? OwnerUserId = null,
-    string? OwnerTeamId = null,
-    string? OrganizationNameEn = null,
-    string? OrganizationNameAr = null,
-    string? Email = null,
-    string? Phone = null
-);
-
-/// <summary>
-/// Request payload for updating an existing commercial account projection.
-/// </summary>
-/// <param name="CommercialTierCode">Updated commercial tier code.</param>
-/// <param name="PreferredCurrencyCode">Updated ISO currency code.</param>
-/// <param name="CommercialNotes">Updated commercial notes.</param>
-/// <param name="OwnerUserId">Updated assigned owner user ID.</param>
-/// <param name="OwnerTeamId">Updated assigned team ID under D4/B.</param>
-/// <param name="ExpectedRowVersion">Base64 concurrency token to prevent lost updates.</param>
-public sealed record UpdateAccountRequestDto(
-    string? CommercialTierCode = null,
-    string? PreferredCurrencyCode = null,
-    string? CommercialNotes = null,
-    string? OwnerUserId = null,
-    string? OwnerTeamId = null,
-    string? ExpectedRowVersion = null
-);

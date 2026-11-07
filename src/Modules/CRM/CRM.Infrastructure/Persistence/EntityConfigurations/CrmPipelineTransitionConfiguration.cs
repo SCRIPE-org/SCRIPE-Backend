@@ -13,6 +13,7 @@ public class CrmPipelineTransitionConfiguration : IEntityTypeConfiguration<CrmPi
     {
         builder.ToTable("crm_pipeline_transitions");
         builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);

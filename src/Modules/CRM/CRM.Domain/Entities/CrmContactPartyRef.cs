@@ -1,6 +1,6 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using CRM.Domain.Common;
+using CRM.Domain.Interfaces;
 
 namespace CRM.Domain.Entities;
 

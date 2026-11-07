@@ -1,14 +1,12 @@
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
-using Core.Application.Abstractions;
-using Core.Application.Authorization;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using CRM.Application.Leads.Commands;
-using CRM.Application.Leads.DTOs;
-using CRM.Application.Leads.Queries;
+using CRM.Application.Commands.Leads;
+using CRM.Application.DTOs.Leads;
+using CRM.Application.Queries.Leads;
 using CRM.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +29,9 @@ public class LeadsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LeadsController"/> class.
+    /// </summary>
     public LeadsController(ISender mediator)
     {
         _mediator = mediator;
@@ -49,10 +50,7 @@ public class LeadsController : ControllerBase
         CancellationToken ct = default)
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
-
-        var query = new GetLeadsQuery(page, pageSize, search, status);
-        var result = await _mediator.Send(query, ct);
-
+        var result = await _mediator.Send(new GetLeadsQuery(page, pageSize, search, status), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -63,51 +61,28 @@ public class LeadsController : ControllerBase
     [PermissionRequired("crm.leads.read")]
     public async Task<IActionResult> GetLeadById(string id, CancellationToken ct = default)
     {
-        var query = new GetLeadByIdQuery(id);
-        var result = await _mediator.Send(query, ct);
-
+        var result = await _mediator.Send(new GetLeadByIdQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
     /// Creates a new CRM Lead under authenticated tenant context with caller as owner.
-    /// Enforces idempotency via the unified idempotency pipeline.
     /// </summary>
     [HttpPost]
     [PermissionRequired("crm.leads.create")]
-    public async Task<IActionResult> CreateLead(
-        [FromBody] CreateLeadRequestDto request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> CreateLead([FromBody] CreateLeadRequestDto request, CancellationToken ct = default)
     {
         var command = new CreateLeadCommand(
-            Title: request.Title,
-            FirstName: request.FirstName,
-            LastName: request.LastName,
-            SubmissionCompanyName: request.SubmissionCompanyName,
-            SubmissionContactName: request.SubmissionContactName,
-            CompanyName: request.CompanyName,
-            Email: request.Email,
-            SubmissionEmail: request.SubmissionEmail,
-            Phone: request.Phone,
-            SubmissionPhone: request.SubmissionPhone,
-            SubmissionMessage: request.SubmissionMessage,
-            Source: request.Source,
-            SourceCode: request.SourceCode,
-            SourceReference: request.SourceReference,
-            EstimatedValue: request.EstimatedValue,
-            Currency: request.Currency,
-            Notes: request.Notes,
-            AssignedTeamId: null,
-            OwnerUserId: request.OwnerUserId,
-            OwnerTeamId: request.OwnerTeamId ?? request.AssignedTeamId
-        );
+            Title: request.Title, FirstName: request.FirstName, LastName: request.LastName,
+            SubmissionCompanyName: request.SubmissionCompanyName, SubmissionContactName: request.SubmissionContactName,
+            CompanyName: request.CompanyName, Email: request.Email, SubmissionEmail: request.SubmissionEmail,
+            Phone: request.Phone, SubmissionPhone: request.SubmissionPhone, SubmissionMessage: request.SubmissionMessage,
+            Source: request.Source, SourceCode: request.SourceCode, SourceReference: request.SourceReference,
+            EstimatedValue: request.EstimatedValue, Currency: request.Currency, Notes: request.Notes,
+            AssignedTeamId: null, OwnerUserId: request.OwnerUserId, OwnerTeamId: request.OwnerTeamId ?? request.AssignedTeamId);
 
         var result = await _mediator.Send(command, ct);
-        return this.ToIdempotentCreatedAtActionResult(
-            result,
-            dto => dto.IsReplay,
-            nameof(GetLeadById),
-            dto => new { id = dto.Id });
+        return this.ToIdempotentCreatedAtActionResult(result, dto => dto.IsReplay, nameof(GetLeadById), dto => new { id = dto.Id });
     }
 
     /// <summary>
@@ -115,34 +90,16 @@ public class LeadsController : ControllerBase
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("crm.leads.update")]
-    public async Task<IActionResult> UpdateLead(
-        string id,
-        [FromBody] UpdateLeadRequestDto request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> UpdateLead(string id, [FromBody] UpdateLeadRequestDto request, CancellationToken ct = default)
     {
         var command = new UpdateLeadCommand(
-            LeadId: id,
-            Title: request.Title,
-            FirstName: request.FirstName,
-            LastName: request.LastName,
-            SubmissionCompanyName: request.SubmissionCompanyName,
-            SubmissionContactName: request.SubmissionContactName,
-            CompanyName: request.CompanyName,
-            Email: request.Email,
-            SubmissionEmail: request.SubmissionEmail,
-            Phone: request.Phone,
-            SubmissionPhone: request.SubmissionPhone,
-            SubmissionMessage: request.SubmissionMessage,
-            Source: request.Source,
-            SourceCode: request.SourceCode,
-            SourceReference: request.SourceReference,
-            EstimatedValue: request.EstimatedValue,
-            Currency: request.Currency,
-            Notes: request.Notes,
-            MarkWorking: request.MarkWorking,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            TargetStatus: request.TargetStatus
-        );
+            LeadId: id, Title: request.Title, FirstName: request.FirstName, LastName: request.LastName,
+            SubmissionCompanyName: request.SubmissionCompanyName, SubmissionContactName: request.SubmissionContactName,
+            CompanyName: request.CompanyName, Email: request.Email, SubmissionEmail: request.SubmissionEmail,
+            Phone: request.Phone, SubmissionPhone: request.SubmissionPhone, SubmissionMessage: request.SubmissionMessage,
+            Source: request.Source, SourceCode: request.SourceCode, SourceReference: request.SourceReference,
+            EstimatedValue: request.EstimatedValue, Currency: request.Currency, Notes: request.Notes,
+            MarkWorking: request.MarkWorking, ExpectedRowVersion: request.ExpectedRowVersion, TargetStatus: request.TargetStatus);
 
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
@@ -153,19 +110,11 @@ public class LeadsController : ControllerBase
     /// </summary>
     [HttpPut("{id}/owner")]
     [PermissionRequired("crm.records.assign")]
-    public async Task<IActionResult> AssignLeadOwner(
-        string id,
-        [FromBody] AssignLeadOwnerRequestDto request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> AssignLeadOwner(string id, [FromBody] AssignLeadOwnerRequestDto request, CancellationToken ct = default)
     {
         var command = new AssignLeadOwnerCommand(
-            LeadId: id,
-            OwnerUserId: request.OwnerUserId,
-            OwnerTeamId: request.OwnerTeamId,
-            AssignmentReason: request.AssignmentReason,
-            ExpectedRowVersion: request.ExpectedRowVersion
-        );
-
+            LeadId: id, OwnerUserId: request.OwnerUserId, OwnerTeamId: request.OwnerTeamId,
+            AssignmentReason: request.AssignmentReason, ExpectedRowVersion: request.ExpectedRowVersion);
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
@@ -175,20 +124,12 @@ public class LeadsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/qualify")]
     [PermissionRequired("crm.leads.qualify")]
-    public async Task<IActionResult> QualifyLead(
-        string id,
-        [FromBody] QualifyLeadRequestDto request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> QualifyLead(string id, [FromBody] QualifyLeadRequestDto request, CancellationToken ct = default)
     {
         var command = new QualifyLeadCommand(
-            LeadId: id,
-            Decision: request.Decision,
-            DisqualificationReasonCode: request.DisqualificationReasonCode,
-            DisqualificationReason: request.DisqualificationReason,
-            QualificationNotes: request.QualificationNotes,
-            ExpectedRowVersion: request.ExpectedRowVersion
-        );
-
+            LeadId: id, Decision: request.Decision, DisqualificationReasonCode: request.DisqualificationReasonCode,
+            DisqualificationReason: request.DisqualificationReason, QualificationNotes: request.QualificationNotes,
+            ExpectedRowVersion: request.ExpectedRowVersion);
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
@@ -198,20 +139,11 @@ public class LeadsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/link-party")]
     [PermissionRequired("crm.leads.qualify")]
-    public async Task<IActionResult> LinkParty(
-        string id,
-        [FromBody] LinkPartyToLeadRequestDto request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> LinkParty(string id, [FromBody] LinkPartyToLeadRequestDto request, CancellationToken ct = default)
     {
         var command = new LinkPartyToLeadCommand(
-            LeadId: id,
-            OrganizationPartyId: request.OrganizationPartyId,
-            PersonPartyId: request.PersonPartyId,
-            AccountId: request.AccountId,
-            CreateMissingParties: request.CreateMissingParties,
-            ExpectedRowVersion: request.ExpectedRowVersion
-        );
-
+            LeadId: id, OrganizationPartyId: request.OrganizationPartyId, PersonPartyId: request.PersonPartyId,
+            AccountId: request.AccountId, CreateMissingParties: request.CreateMissingParties, ExpectedRowVersion: request.ExpectedRowVersion);
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
     }
@@ -222,52 +154,28 @@ public class LeadsController : ControllerBase
     [HttpPost("{id}/convert")]
     [PermissionRequired("crm.leads.qualify")]
     [PermissionRequired("crm.opportunities.create")]
-    public async Task<IActionResult> ConvertLead(
-        string id,
-        [FromBody] ConvertLeadRequestDto request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> ConvertLead(string id, [FromBody] ConvertLeadRequestDto request, CancellationToken ct = default)
     {
         var command = new ConvertLeadToOpportunityCommand(
-            LeadId: id,
-            OpportunityTitle: request.OpportunityTitle,
-            EstimatedAmount: request.EstimatedAmount,
-            CurrencyCode: request.CurrencyCode,
-            TargetStageKey: request.TargetStageKey,
-            TargetCloseDate: request.TargetCloseDate,
-            DealKind: request.DealKind,
-            DirectCreateRationale: request.DirectCreateRationale,
-            ExpectedRowVersion: request.ExpectedRowVersion
-        );
-
+            LeadId: id, OpportunityTitle: request.OpportunityTitle, EstimatedAmount: request.EstimatedAmount,
+            CurrencyCode: request.CurrencyCode, TargetStageKey: request.TargetStageKey, TargetCloseDate: request.TargetCloseDate,
+            DealKind: request.DealKind, DirectCreateRationale: request.DirectCreateRationale, ExpectedRowVersion: request.ExpectedRowVersion);
         var result = await _mediator.Send(command, ct);
-        return this.ToIdempotentCreatedResult(
-            result,
-            dto => dto.Lead.IsReplay || dto.Opportunity.IsReplay);
+        return this.ToIdempotentCreatedResult(result, dto => dto.Lead.IsReplay || dto.Opportunity.IsReplay);
     }
 
     /// <summary>
-    /// Moves a CRM Lead across dynamic 2..N workflow stages (`SCRIPE-752`), evaluating exit gates and 4-category workflow rules via <see cref="CRM.Application.Workflows.IWorkflowEngine"/>.
+    /// Moves a CRM Lead across dynamic 2..N workflow stages (`SCRIPE-752`), evaluating exit gates and 4-category workflow rules.
     /// </summary>
     [HttpPost("{id}/move-stage")]
     [PermissionRequired("crm.leads.update")]
-    public async Task<IActionResult> MoveLeadStage(
-        string id,
-        [FromBody] MoveLeadStageRequestDto request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> MoveLeadStage(string id, [FromBody] MoveLeadStageRequestDto request, CancellationToken ct = default)
     {
         var command = new MoveLeadStageCommand(
-            LeadId: id,
-            TargetStageKey: request.TargetStageKey,
-            Reason: request.Reason,
-            AuditNote: request.AuditNote,
-            QualificationNotes: request.QualificationNotes,
-            DisqualificationReasonCode: request.DisqualificationReasonCode,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            CustomFields: request.CustomFields
-        );
-
+            LeadId: id, TargetStageKey: request.TargetStageKey, Reason: request.Reason, AuditNote: request.AuditNote,
+            QualificationNotes: request.QualificationNotes, DisqualificationReasonCode: request.DisqualificationReasonCode,
+            ExpectedRowVersion: request.ExpectedRowVersion, CustomFields: request.CustomFields);
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
-

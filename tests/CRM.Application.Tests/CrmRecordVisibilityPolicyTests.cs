@@ -1,22 +1,14 @@
 using System.Linq.Expressions;
 using CRM.Application.Authorization;
-using CRM.Domain.Common;
+using CRM.Application.Tests.TestDoubles;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Services;
 using FluentAssertions = AwesomeAssertions;
 using Xunit;
 
 namespace CRM.Application.Tests;
-
-public class TestCrmScopedRecord : ICrmScopedRecord
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid? TenantId { get; set; }
-    public bool IsDeleted { get; set; }
-    public Guid? OwnerUserId { get; set; }
-    public Guid? OwnerTeamId { get; set; }
-}
 
 public class CrmRecordVisibilityPolicyTests
 {
