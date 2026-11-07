@@ -95,10 +95,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
     {
         var partyGateStage = stages
             .OrderBy(s => s.SortOrder)
-            .FirstOrDefault(s =>
-                s.RequiresVerifiedParty() ||
-                s.StageKey.EndsWith(".proposal", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(s.StageKey, "proposal", StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(s => s.RequiresVerifiedParty());
 
         if (targetStage.RequiresVerifiedParty(partyGateStage?.SortOrder) && !opportunity.PartyId.HasValue)
         {

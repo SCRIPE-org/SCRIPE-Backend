@@ -81,6 +81,16 @@ public sealed partial class MoveLeadStageCommandHandler
             return Error.NotFound("NotFound", "Lead was not found.");
         }
 
+        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
+        {
+            var expectedVersion = request.ExpectedRowVersion.Trim();
+            var currentVersion = lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
+            if (!string.Equals(expectedVersion, currentVersion, StringComparison.Ordinal))
+            {
+                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The lead was modified by another operation.");
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(request.QualificationNotes))
         {
             lead.QualificationNotes = request.QualificationNotes.Trim();
@@ -161,33 +171,7 @@ public sealed partial class MoveLeadStageCommandHandler
                 ? request.Reason.Trim()
                 : request.AuditNote?.Trim();
 
-            var recordFields = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["leadPhoneOrEmail"] = !string.IsNullOrWhiteSpace(lead.Email)
-                    ? lead.Email
-                    : lead.Phone,
-                ["leadSource"] = lead.Source,
-                ["leadBantNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
-                    ? lead.QualificationNotes
-                    : lead.Notes,
-                ["qualificationNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
-                    ? lead.QualificationNotes
-                    : lead.Notes,
-            };
-            if (request.CustomFields is { Count: > 0 })
-            {
-                foreach (var kv in request.CustomFields)
-                {
-                    if (!string.IsNullOrWhiteSpace(kv.Key))
-                    {
-                        recordFields[kv.Key.Trim()] = kv.Value;
-                        if (!kv.Key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
-                        {
-                            recordFields[$"custom:{kv.Key.Trim()}"] = kv.Value;
-                        }
-                    }
-                }
-            }
+            var recordFields = BuildLeadRecordFields(lead, request.CustomFields);
 
             var userRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (_currentUser.Roles != null)

@@ -117,6 +117,26 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
     public bool TriggerDealConversion { get; set; }
 
     /// <summary>
+    /// Determines whether this stage represents a terminal outcome ("done" or "lost").
+    /// </summary>
+    public bool IsTerminalOutcome() =>
+        string.Equals(StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+        || IsLegacyTerminalStageKey(StageKey);
+
+    /// <summary>
+    /// Evaluates whether a raw stage key corresponds to a canonical terminal outcome key.
+    /// </summary>
+    public static bool IsLegacyTerminalStageKey(string? stageKey) =>
+        !string.IsNullOrWhiteSpace(stageKey)
+        && (
+            stageKey.EndsWith(".closed_won", StringComparison.OrdinalIgnoreCase)
+            || stageKey.EndsWith(".closed_lost", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(stageKey, "terminal-won", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(stageKey, "terminal-lost", StringComparison.OrdinalIgnoreCase)
+        );
+
+    /// <summary>
     /// Evaluates server-authoritative rule: Verified Party is required
     /// when entering Proposal stage (or configured party-gated stage) or any stage ordered at or after it,
     /// except for lost/disqualified stages.
@@ -150,6 +170,17 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
                     "\"requiresVerifiedParty\":true",
                     StringComparison.OrdinalIgnoreCase
                 )
+            )
+        )
+        {
+            return true;
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(StageKey)
+            && (
+                StageKey.EndsWith(".proposal", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(StageKey, "proposal", StringComparison.OrdinalIgnoreCase)
             )
         )
         {

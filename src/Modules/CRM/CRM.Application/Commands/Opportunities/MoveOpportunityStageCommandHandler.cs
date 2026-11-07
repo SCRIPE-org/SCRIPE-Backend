@@ -151,7 +151,7 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
             return Error.Validation("CRM_OPPORTUNITY_CLOSED", "Cannot move stage on a closed opportunity.");
         }
 
-        if (request.TargetStageKey is "default.closed_won" or "default.closed_lost" or "terminal-won" or "terminal-lost")
+        if (CrmPipelineStage.IsLegacyTerminalStageKey(request.TargetStageKey))
         {
             return Error.Validation("CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT", "Closed Won and Closed Lost are terminal outcomes, use the close endpoint.");
         }
@@ -166,8 +166,7 @@ public sealed partial class MoveOpportunityStageCommandHandler : IRequestHandler
             return Error.Validation("CRM_VALIDATION_FAILED", $"Target stage '{request.TargetStageKey}' does not exist in pipeline.");
         }
 
-        if (string.Equals(targetStage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase))
+        if (targetStage.IsTerminalOutcome())
         {
             return Error.Validation("CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT", "Terminal stages (done/lost) must be finalized through the close endpoint.");
         }

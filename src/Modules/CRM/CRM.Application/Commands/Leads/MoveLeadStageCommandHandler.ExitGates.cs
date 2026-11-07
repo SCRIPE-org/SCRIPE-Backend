@@ -135,6 +135,41 @@ public sealed partial class MoveLeadStageCommandHandler
         return null;
     }
 
+    private static Dictionary<string, string?> BuildLeadRecordFields(
+        CrmLead lead,
+        IReadOnlyDictionary<string, string>? customFields
+    )
+    {
+        var recordFields = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["leadPhoneOrEmail"] = !string.IsNullOrWhiteSpace(lead.Email)
+                ? lead.Email
+                : lead.Phone,
+            ["leadSource"] = lead.Source,
+            ["leadBantNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
+                ? lead.QualificationNotes
+                : lead.Notes,
+            ["qualificationNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
+                ? lead.QualificationNotes
+                : lead.Notes,
+        };
+        if (customFields is { Count: > 0 })
+        {
+            foreach (var kv in customFields)
+            {
+                if (!string.IsNullOrWhiteSpace(kv.Key))
+                {
+                    recordFields[kv.Key.Trim()] = kv.Value;
+                    if (!kv.Key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        recordFields[$"custom:{kv.Key.Trim()}"] = kv.Value;
+                    }
+                }
+            }
+        }
+        return recordFields;
+    }
+
     private static string MapStatusToStageKey(LeadStatus status) =>
         status switch
         {

@@ -146,10 +146,7 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
 
         var partyGateStage = pipeline.Stages
             .OrderBy(s => s.SortOrder)
-            .FirstOrDefault(s =>
-                s.RequiresVerifiedParty() ||
-                s.StageKey.EndsWith(".proposal", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(s.StageKey, "proposal", StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(s => s.RequiresVerifiedParty());
         var currentStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == opportunity.StageKey);
 
         var traversedExitFields = CollectTraversedExitFields(pipeline, currentStage);
