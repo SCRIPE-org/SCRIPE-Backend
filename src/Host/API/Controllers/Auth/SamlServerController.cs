@@ -1,4 +1,6 @@
-
+using Asp.Versioning;
+using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using System.Security.Claims;
 using Core.Application.Abstractions;
 using global::Identity.Application.Abstractions;
@@ -17,8 +19,10 @@ namespace API.Controllers;
 /// and generates signed SAML Assertions asserting identity.
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/saml")]
 [BelongsToModule("Auth")]
+[EnableRateLimiting("Login")]
 public class SamlServerController : ControllerBase
 {
     private readonly ISamlServerService _samlServerService;
@@ -52,14 +56,14 @@ public class SamlServerController : ControllerBase
 
         if (string.IsNullOrEmpty(issuer))
         {
-            return BadRequest(new { error = "Invalid SAML Request: Missing Issuer" });
+            return this.BadRequestError("Invalid SAML Request: Missing Issuer");
         }
 
         var appResult = await _mediator.Send(new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationBySamlIssuerQuery(issuer));
         var application = appResult.IsSuccess ? appResult.Value : null;
         if (application == null)
         {
-            return BadRequest(new { error = $"Unregistered SAML SP: {issuer}" });
+            return this.BadRequestError($"Unregistered SAML SP: {issuer}");
         }
 
         // 2. Validate Authentication
@@ -111,7 +115,7 @@ public class SamlServerController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            return this.BadRequestError(ex.Message);
         }
     }
 
@@ -130,7 +134,7 @@ public class SamlServerController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            return this.BadRequestError(ex.Message);
         }
     }
 }

@@ -63,7 +63,7 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
     );
 
     private static readonly Regex ProviderClassDeclaration = new(
-        @"class\s+\w+\s*:\s*[^{]*\bIModulePermissionProvider\b",
+        @"class\s+\w+\s*:\s*[^{]*\bIModulePermissionProvider\b|class\s+\w*PermissionProvider\b",
         RegexOptions.Compiled
     );
 

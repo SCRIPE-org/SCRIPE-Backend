@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Editions.UpdateEdition;
 
@@ -59,8 +60,9 @@ public sealed record UpdateEditionCommand(
     // â”€â”€ Self-Service Controls â”€â”€
     bool? IsSelfServiceEnabled = null,
     bool? IsContactSalesOnly = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Editions:"];

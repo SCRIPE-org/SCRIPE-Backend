@@ -140,7 +140,7 @@ public class TenantStripeConnectController : ControllerBase
 
         // OWASP A04: Date range guard — max 1 year
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
-            return BadRequest(new { error = "Date range must not exceed 1 year." });
+            return this.BadRequestError("Date range must not exceed 1 year.");
 
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(

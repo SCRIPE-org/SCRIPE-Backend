@@ -34,7 +34,11 @@ public class DataScopeService : IDataScopeService
         // regardless of their own scope overrides or super admin status.
         if (_currentUser.ContextTenantId.HasValue)
         {
-            return DataScope.ContextTenant;
+            return _currentUser.HasPermissionForTenant(
+                permissionCode,
+                _currentUser.ContextTenantId.Value)
+                ? DataScope.ContextTenant
+                : DataScope.Own;
         }
 
         // Priority 2 (Wave 2A-02): ad-hoc ScopeGrant override, if one is active for this admin
@@ -42,11 +46,11 @@ public class DataScopeService : IDataScopeService
         // grant is a deliberate, auditable, time-bound exception issued for this specific admin.
         if (_scopeGrantResolver is not null && _currentUser.Id.HasValue)
         {
-            var grantedScope = await _scopeGrantResolver.GetActiveGrantScopeAsync(
+            var grantedScope = await _scopeGrantResolver.GetActiveGrantAsync(
                 _currentUser.Id.Value, permissionCode, ct);
             if (grantedScope is not null)
             {
-                return NormalizeScope(grantedScope);
+                return NormalizeScope(grantedScope.Scope);
             }
         }
 
@@ -78,8 +82,10 @@ public class DataScopeService : IDataScopeService
             return DataScope.OwnTenant;
         }
 
-        // No tenant = global access (but typically restricted by permissions)
-        return DataScope.AllTenants;
+        // A tenantless principal is not automatically a platform-wide principal.
+        // Only the system-protected admin receives unrestricted tenant scope.
+        // ResolveAllTenantsAsync returns an empty set for other tenantless callers.
+        return DataScope.OwnTenant;
     }
 
     public bool CanAccessScope(string requiredScope)
@@ -138,7 +144,9 @@ public class DataScopeService : IDataScopeService
         if (_currentUser.TenantId.HasValue)
             return DataScope.OwnTenant;
 
-        return DataScope.AllTenants;
+        // Tenantless non-protected principals have no tenant scope. Do not let a
+        // broad permission scope turn this into cross-tenant access.
+        return DataScope.OwnTenant;
     }
 
     private async Task<IReadOnlyList<Guid>> GetHierarchyTenantIdsAsync(CancellationToken ct)
@@ -180,9 +188,10 @@ public class DataScopeService : IDataScopeService
     /// </summary>
     private async Task<IReadOnlyList<Guid>?> ResolveAllTenantsAsync(CancellationToken ct)
     {
-        // True system admin (no home tenant) → unrestricted
+        // Only the protected system admin is unrestricted. A missing home tenant
+        // on any other principal must fail closed instead of being treated as platform access.
         if (!_currentUser.ClaimTenantId.HasValue)
-            return null;
+            return _currentUser.IsSystemProtectedAdmin ? null : Array.Empty<Guid>();
 
         // Tenant admin with "all_tenants" → cap to own hierarchy
         // This prevents a tenant admin from EVER seeing parent/sibling tenant data

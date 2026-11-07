@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
+using Core.Application.Idempotency;
 
 namespace Core.Application.Features.Email.Commands;
 
@@ -14,7 +15,10 @@ namespace Core.Application.Features.Email.Commands;
 /// <summary>
 /// Cancel a pending email — only emails with Pending status can be cancelled.
 /// </summary>
-public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>;
+public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Handler

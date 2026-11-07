@@ -5,6 +5,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 
+using Core.Application.Idempotency;
+
 namespace PartyKernel.Application.Commands;
 
 public sealed record CreatePersonCommand(
@@ -17,8 +19,8 @@ public sealed record CreatePersonCommand(
     Guid? LinkedAdminId = null,
     Guid? LinkedUserId = null,
     DateTime? DateOfBirth = null,
-    bool IsMinor = false) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite
-{
+    bool IsMinor = false) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:", "PartyPeople:"];
     public string RestrictableResource => "party-people";

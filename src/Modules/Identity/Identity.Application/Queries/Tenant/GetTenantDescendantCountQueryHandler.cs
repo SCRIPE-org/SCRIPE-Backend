@@ -14,16 +14,22 @@ public sealed class GetTenantDescendantCountQueryHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
     public GetTenantDescendantCountQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _l = localizer;
     }
 
@@ -41,6 +47,18 @@ public sealed class GetTenantDescendantCountQueryHandler
             );
         }
         var decryptedId = decryptedIdDecrypted.Value;
+
+        if (!_currentUser.HasPermission("tenants.view")
+            || !_currentUser.CanAccessTenant(decryptedId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        if (accessibleTenantIds is not null && !accessibleTenantIds.Contains(decryptedId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         var count = await _tenantRepository.GetDescendantCountAsync(
             decryptedId,

@@ -1,6 +1,7 @@
 using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 
@@ -11,4 +12,7 @@ namespace Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 public sealed record ProcessPayPalWebhookCommand(
     string Payload,
     string SignatureHeaders
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

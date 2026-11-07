@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.Dsr;
 
@@ -11,8 +12,9 @@ public sealed record ReviewDsrCommand(
     bool IsApproved,
     Guid ReviewingAdminId,
     string? Resolution
-) : ICommand, IRequireFeature, IHasRestrictableFields
+) : ICommand, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Compliance.Enabled";
 
     /// <summary>

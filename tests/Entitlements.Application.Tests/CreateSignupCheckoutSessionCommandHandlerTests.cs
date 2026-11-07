@@ -186,4 +186,80 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
         capturedCheckoutRequest.Metadata["scripe_checkout_flow"].Should().Be("direct_signup");
         capturedCheckoutRequest.Metadata["payment_gateway"].Should().Be("Paymob");
     }
+
+    [Fact]
+    public async Task Handle_WhenIdempotencyKeyAlreadyExistsWithDifferentEdition_ReturnsConflict()
+    {
+        var editionId = Guid.NewGuid();
+        var encryptedEditionId = "enc_edition";
+
+        var pendingSessions = Substitute.For<IPendingSignupSessionRepository>();
+        pendingSessions.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(call => new PendingSignupSession
+            {
+                Id = call.Arg<Guid>(),
+                EditionId = "enc_other_edition",
+                BillingCycle = "Monthly",
+                Currency = "USD",
+                ContactEmail = "customer@example.com",
+                Status = "CheckoutCreated"
+            });
+
+        var editionRepo = Substitute.For<IEditionRepository>();
+        editionRepo.GetByIdAsync(editionId, Arg.Any<CancellationToken>())
+            .Returns(new Edition
+            {
+                Id = editionId,
+                Name = "pro",
+                IsActive = true,
+                IsSelfServiceEnabled = true,
+                AllowMonthly = true
+            });
+
+        var priceRepo = Substitute.For<IEditionPriceRepository>();
+        priceRepo.GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(new EditionPrice
+            {
+                Id = Guid.NewGuid(),
+                EditionId = editionId,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 99m
+            });
+
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt(encryptedEditionId).Returns(editionId);
+
+        var gatewayResolver = Substitute.For<IPaymentGatewayResolver>();
+        var stripeGateway = Substitute.For<IPaymentGateway>();
+        stripeGateway.GatewayName.Returns("Stripe");
+        gatewayResolver.DefaultGatewayType.Returns(PaymentGatewayType.Stripe);
+        gatewayResolver.Resolve(PaymentGatewayType.Stripe).Returns(stripeGateway);
+
+        var handler = new CreateSignupCheckoutSessionCommandHandler(
+            pendingSessions,
+            editionRepo,
+            priceRepo,
+            idEncryption,
+            gatewayResolver,
+            Substitute.For<IEntitlementsUnitOfWork>(),
+            Options.Create(new SignupSettings { FrontendBaseUrl = "https://app.scripe.test" }),
+            Options.Create(new BrandingSettings { MetricsPrefix = "scripe" }),
+            Substitute.For<ILogger<CreateSignupCheckoutSessionCommandHandler>>());
+
+        var result = await handler.Handle(
+            new CreateSignupCheckoutSessionCommand(
+                encryptedEditionId,
+                "Monthly",
+                "usd",
+                "customer@example.com",
+                "Acme",
+                "signup-idem-key-1"),
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(Core.Application.Localization.ErrorCodes.OperationConflict);
+    }
 }
+
+

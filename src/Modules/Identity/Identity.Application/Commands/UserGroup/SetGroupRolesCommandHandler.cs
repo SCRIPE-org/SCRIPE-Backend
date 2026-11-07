@@ -61,6 +61,14 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
+        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
         var roleIds = request
             .RoleIds.Select(id => _idEncryption.TryDecrypt(id))
             .Where(id => id.HasValue && id.Value != Guid.Empty)

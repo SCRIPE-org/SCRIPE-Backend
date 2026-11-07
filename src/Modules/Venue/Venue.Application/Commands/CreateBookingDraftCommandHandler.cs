@@ -275,7 +275,7 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
             return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
         }
 
-        return Result.Success(receipt.EncryptedReservationId);
+        return Result.Replay(receipt.EncryptedReservationId);
     }
 
     private static bool FingerprintsMatch(int version, string storedFingerprint, string requestFingerprint)

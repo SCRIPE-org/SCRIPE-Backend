@@ -352,6 +352,7 @@ public sealed class PrivilegeEscalationRefusalTests
             Substitute.For<ITenantRepository>(),
             _enc,
             caller,
+            Substitute.For<IDataScopeService>(),
             unitOfWork,
             Substitute.For<IRoleAuditService>(),
             Substitute.For<IAdminPermissionCache>(),

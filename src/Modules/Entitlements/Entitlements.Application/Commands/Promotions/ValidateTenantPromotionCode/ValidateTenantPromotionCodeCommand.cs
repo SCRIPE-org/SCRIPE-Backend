@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCode;
 
@@ -15,4 +16,7 @@ public sealed record ValidateTenantPromotionCodeCommand(
     string TenantId,
     string Code,
     string? TenantPlanId
-) : ICommand<TenantPlanPromotionResponse>;
+) : ICommand<TenantPlanPromotionResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

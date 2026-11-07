@@ -41,13 +41,16 @@ public sealed class GetAuditLogDetailQueryHandler
                 Error.NotFound("AuditLog.NotFound", "Audit log entry not found.")
             );
 
-        // Verify tenant scope: user can only view logs they have access to
+        // Match the repository's audit scope semantics: a tenant-bounded caller can see
+        // only logs belonging to an allowed tenant, while a platform-scoped caller can
+        // see only platform-owned logs (TenantId == null). The repository query filter
+        // currently enforces the same distinction, but keep it explicit here so the
+        // application authorization contract remains enforced if persistence behavior changes.
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("audit.view", ct);
-        if (
-            tenantIds != null
-            && entry.TenantId.HasValue
-            && !tenantIds.Contains(entry.TenantId.Value)
-        )
+        var isWithinScope = tenantIds is null
+            ? !entry.TenantId.HasValue
+            : entry.TenantId.HasValue && tenantIds.Contains(entry.TenantId.Value);
+        if (!isWithinScope)
             return Result.Failure<AuditLogDetailResponse>(
                 Error.Forbidden(
                     "AuditLog.AccessDenied",

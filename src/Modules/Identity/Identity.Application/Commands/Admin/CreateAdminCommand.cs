@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -22,8 +23,9 @@ public sealed record CreateAdminCommand(
     Guid? TenantId = null,
     bool SendSetupEmail = true,
     bool MustChangePassword = false
-) : ICommand<string>, IRequireFeature, IWebhookEmitter
+) : ICommand<string>, IRequireFeature, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.Admins.Enabled";
     public string WebhookEventType => "admin.created";
 }

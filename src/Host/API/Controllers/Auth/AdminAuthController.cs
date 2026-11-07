@@ -1,4 +1,4 @@
-﻿
+
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
@@ -107,6 +107,7 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
+    [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
     {
@@ -388,29 +389,15 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpGet("external-logins")]
     [AdminOnly]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetExternalLogins(
-        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo
-    )
+    [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
-        var logins = await externalLoginRepo.GetByAdminIdAsync(id);
-
-        return Ok(
-            logins.Select(el => new
-            {
-                el.Id,
-                el.ProviderName,
-                providerKey = el.ProviderKey,
-                email = el.Email,
-                displayName = el.DisplayName,
-                el.LinkedAt,
-                lastUsedAt = el.LastUsedAt,
-            })
-        );
+        var result = await _mediator.Send(new GetAdminExternalLoginsQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -419,69 +406,34 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("external-logins/link")]
     [AdminOnly]
-    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(LinkedExternalLoginDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> LinkExternalAccount(
         [FromBody] LinkExternalAccountRequest request,
-        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
-        [FromServices] global::Identity.Domain.Interfaces.IIdentityProviderRepository idpRepo,
-        [FromServices] global::Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+        CancellationToken ct = default
     )
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
-        // Verify identity provider exists
-        var idp = await idpRepo.GetByIdAsync(request.IdentityProviderId);
-        if (idp == null)
-            return BadRequest(new { error = "Identity provider not found" });
-
-        if (!idp.EnabledForAdmins)
-            return BadRequest(
-                new { error = "This identity provider is not enabled for admin accounts" }
-            );
-
-        // Check if this external identity is already linked to another account
-        var existing = await externalLoginRepo.GetByProviderAsync(
-            request.ProviderName,
-            request.ProviderKey
+        var result = await _mediator.Send(
+            new LinkAdminExternalAccountCommand(
+                id,
+                request.IdentityProviderId,
+                request.ProviderName,
+                request.ProviderKey,
+                request.Email,
+                request.DisplayName
+            ),
+            ct
         );
-        if (existing != null)
-        {
-            if (existing.AdminId == id)
-                return Conflict(
-                    new { error = "This external identity is already linked to your account" }
-                );
-            return Conflict(
-                new { error = "This external identity is already linked to another account" }
-            );
-        }
 
-        var externalLogin = new global::Identity.Domain.Entities.ExternalLogin
-        {
-            ProviderName = request.ProviderName,
-            ProviderKey = request.ProviderKey,
-            Email = request.Email,
-            DisplayName = request.DisplayName,
-            AdminId = id,
-            IdentityProviderId = request.IdentityProviderId,
-            LinkedAt = DateTime.UtcNow,
-        };
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
 
-        await externalLoginRepo.AddAsync(externalLogin);
-        await unitOfWork.SaveChangesAsync();
-
-        return StatusCode(
-            StatusCodes.Status201Created,
-            new
-            {
-                externalLogin.Id,
-                externalLogin.ProviderName,
-                externalLogin.Email,
-            }
-        );
+        return this.ToIdempotentCreatedResult(result, string.Empty, result.Value);
     }
 
     /// <summary>
@@ -493,22 +445,15 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UnlinkExternalAccount(
         Guid externalLoginId,
-        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
-        [FromServices] global::Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+        CancellationToken ct = default
     )
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
-        var login = await externalLoginRepo.GetByIdAsync(externalLoginId);
-        if (login == null || login.AdminId != id)
-            return NotFound(new { error = "External login not found or does not belong to you" });
-
-        externalLoginRepo.Delete(login);
-        await unitOfWork.SaveChangesAsync();
-
-        return NoContent();
+        var result = await _mediator.Send(new UnlinkAdminExternalAccountCommand(id, externalLoginId), ct);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     #endregion

@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mapper;
+using AstraFlow.Mapper;
 using Venue.Application.DTOs;
 
 namespace Venue.Application.Mapping;
@@ -48,7 +48,8 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 entity.Description,
                 entity.IsComposite,
                 entity.PublicationStatus,
-                entity.CreatedAt);
+                entity.CreatedAt,
+                entity.ImageUrl);
         }
 
         if (destinationType == typeof(SchedulableResourceResponse))
@@ -83,7 +84,9 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 entity.CreatedAt,
                 entity.ModifiedAt,
                 slotPolicy,
-                entity.RowVersion);
+                entity.RowVersion,
+                entity.ImageUrl,
+                entity.PhotoMetadata);
         }
 
         throw new InvalidOperationException(

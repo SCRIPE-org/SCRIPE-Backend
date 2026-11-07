@@ -21,6 +21,7 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly ITenantGuardianService _guardianService;
@@ -32,6 +33,7 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         ITenantGuardianService guardianService,
@@ -43,6 +45,7 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _guardianService = guardianService;
@@ -86,6 +89,19 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         else if (!_currentUser.IsSystemProtectedAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.assign_roles",
+            ct
+        );
+        if (!AdminMutationScopeGuard.CanMutateRoleTenant(
+            _currentUser,
+            scopeTenantId,
+            accessibleTenantIds
+        ))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }
 
         // 3. Decrypt and validate all incoming RoleIds

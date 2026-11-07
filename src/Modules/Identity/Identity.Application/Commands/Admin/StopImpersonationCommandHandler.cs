@@ -64,6 +64,18 @@ public sealed class StopImpersonationCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
         }
 
+        // The route requires an authenticated admin, but the supplied refresh token is a
+        // separate bearer credential. Bind it to that admin before using its impersonator
+        // reference to mint credentials for a more privileged account.
+        if (
+            !_currentUser.IsAdmin
+            || !currentToken.AdminId.HasValue
+            || currentToken.AdminId != _currentUser.Id
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
+        }
+
         if (!currentToken.ImpersonatorAdminId.HasValue)
         {
             return Error.Validation(
@@ -74,10 +86,7 @@ public sealed class StopImpersonationCommandHandler
 
         var impersonatorId = currentToken.ImpersonatorAdminId.Value;
 
-        // 2. Revoke the impersonation refresh token
-        currentToken.Revoke("Impersonation stopped");
-
-        // 3. Load the original admin
+        // 2. Load the original admin
         var originalAdmin = await _adminRepository.GetWithRolesAsync(impersonatorId, ct);
 
         if (originalAdmin == null)
@@ -85,10 +94,10 @@ public sealed class StopImpersonationCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        // 4. Extract token data for the original admin
+        // 3. Extract token data for the original admin
         var tokenData = _adminSecurityService.ExtractTokenData(originalAdmin);
 
-        // 5. Prime the permission cache for the original admin
+        // 4. Prime the permission cache for the original admin
         _permissionCache.PrimeCache(
             originalAdmin.Id,
             tokenData.Roles,
@@ -98,7 +107,7 @@ public sealed class StopImpersonationCommandHandler
             tokenData.IsSystemProtectedAdmin
         );
 
-        // 6. Generate new tokens for the original admin
+        // 5. Generate new tokens for the original admin
         var accessToken = _jwtService.GenerateAdminToken(
             originalAdmin.Id,
             originalAdmin.Username,
@@ -120,9 +129,25 @@ public sealed class StopImpersonationCommandHandler
             IpAddress = _currentUser.IpAddress,
         };
 
-        await _refreshTokenRepository.AddAsync(newRefreshToken, ct);
+        var rotationSucceeded = await _unitOfWork.ExecuteInTransactionAsync(async transactionCt =>
+        {
+            if (!await _refreshTokenRepository.TryRevokeAsync(
+                currentToken.Id,
+                "Impersonation stopped",
+                refreshTokenValue,
+                transactionCt))
+            {
+                return false;
+            }
 
-        // 7. Audit
+            await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
+            return true;
+        }, ct);
+
+        if (!rotationSucceeded)
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+
+        // 6. Audit
         await _auditService.WriteLogAsync(
             new AuditLog
             {
@@ -141,7 +166,7 @@ public sealed class StopImpersonationCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // 8. Return TokenResponse for CookieAuthMiddleware
+        // 7. Return TokenResponse for CookieAuthMiddleware
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,

@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 
 using Core.Application.Common;
+using Core.Application.Idempotency;
 namespace Identity.Application.Commands.OAuthApplication;
 
 /// <summary>
@@ -25,8 +26,9 @@ public sealed record CreateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : ICommand<CreateOAuthApplicationResult>, IWebhookEmitter, IInvalidatesCache
+) : ICommand<CreateOAuthApplicationResult>, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["OAuthApplication:"];
 
     public string WebhookEventType => "oauth_app.created";
@@ -61,8 +63,9 @@ public sealed record UpdateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : ICommand, IWebhookEmitter
+) : ICommand, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string WebhookEventType => "oauth_app.updated";
@@ -71,8 +74,9 @@ public sealed record UpdateOAuthApplicationCommand(
 /// <summary>
 /// Delete an OAuth application.
 /// </summary>
-public sealed record DeleteOAuthApplicationCommand(string Id) : ICommand, IWebhookEmitter
+public sealed record DeleteOAuthApplicationCommand(string Id) : ICommand, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "oauth_app.deleted";
 }
 
@@ -81,8 +85,9 @@ public sealed record DeleteOAuthApplicationCommand(string Id) : ICommand, IWebho
 /// Returns the client ID and new plain secret (shown once).
 /// </summary>
 public sealed record RegenerateOAuthSecretCommand(string Id)
-    : ICommand<RegenerateOAuthSecretResult>, IWebhookEmitter
+    : ICommand<RegenerateOAuthSecretResult>, IWebhookEmitter, IIdempotentCommand, IContainsSecretsInResponse
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "oauth_app.secret_regenerated";
 }
 

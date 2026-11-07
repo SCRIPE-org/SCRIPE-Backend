@@ -1,4 +1,6 @@
 
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 
 namespace API.Extensions;
 
@@ -12,6 +14,7 @@ namespace API.Extensions;
 ///   • Email__Pass        → overrides Email:Pass
 ///   • Csrf__Secret        → overrides Csrf:Secret
 ///   • SignupSecurity__HmacKey → overrides SignupSecurity:HmacKey
+///   • Verification__VerifierKey → overrides Verification:VerifierKey
 ///
 /// In development: appsettings.json values are used directly.
 /// In production (Render): set env vars in Render dashboard → they auto-override.
@@ -36,6 +39,7 @@ public static class SecretValidationExtensions
     ///   Email__User               → Email:User
     ///   Csrf__Secret              → Csrf:Secret
     ///   SignupSecurity__HmacKey   → SignupSecurity:HmacKey
+    ///   Verification__VerifierKey → Verification:VerifierKey
     /// </summary>
     public static WebApplicationBuilder ValidateProductionSecrets(
         this WebApplicationBuilder builder
@@ -68,6 +72,12 @@ public static class SecretValidationExtensions
             errors.Add(
                 $"Jwt:Secret is too short ({jwtSecret.Length} chars). "
                     + "Must be at least 32 characters for HMAC-SHA256."
+            );
+        }
+        else if (IsConfiguredInProductionAppSettings(builder.Configuration, "Jwt:Secret"))
+        {
+            errors.Add(
+                "Jwt:Secret is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
             );
         }
 
@@ -110,6 +120,33 @@ public static class SecretValidationExtensions
             errors.Add(
                 "Csrf:Secret contains a placeholder value. "
                     + "Set the 'Csrf__Secret' environment variable to a real secret (min 32 chars)."
+            );
+        }
+
+        // ─── OTP verifier key ────────────────────────────────────────
+        var otpVerifierKey = config["Verification:VerifierKey"];
+        if (string.IsNullOrWhiteSpace(otpVerifierKey))
+        {
+            errors.Add(
+                "Verification:VerifierKey is not configured. Set the 'Verification__VerifierKey' environment variable."
+            );
+        }
+        else if (otpVerifierKey.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add(
+                "Verification:VerifierKey contains a placeholder value. Set 'Verification__VerifierKey' to a dedicated secret of at least 32 characters."
+            );
+        }
+        else if (otpVerifierKey.Length < 32)
+        {
+            errors.Add(
+                $"Verification:VerifierKey is too short ({otpVerifierKey.Length} chars). Must be at least 32 characters for HMAC-SHA256."
+            );
+        }
+        else if (IsConfiguredInProductionAppSettings(builder.Configuration, "Verification:VerifierKey"))
+        {
+            errors.Add(
+                "Verification:VerifierKey is present in appsettings.Production.json. Move it to an external secret provider."
             );
         }
 
@@ -188,5 +225,30 @@ public static class SecretValidationExtensions
         }
 
         return builder;
+    }
+
+    private static bool IsConfiguredInProductionAppSettings(IConfiguration configuration, string key)
+    {
+        if (configuration is not IConfigurationRoot root)
+            return false;
+
+        foreach (var provider in root.Providers)
+        {
+            if (provider is not JsonConfigurationProvider json
+                || !string.Equals(
+                    System.IO.Path.GetFileName(json.Source.Path),
+                    "appsettings.Production.json",
+                    StringComparison.OrdinalIgnoreCase)
+                || !provider.TryGet(key, out var value)
+                || string.IsNullOrWhiteSpace(value)
+                || value.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
     }
 }

@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 
@@ -13,4 +14,7 @@ namespace Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 public sealed record ProcessConnectWebhookCommand(
     string StripeEventJson,
     string StripeSignature
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

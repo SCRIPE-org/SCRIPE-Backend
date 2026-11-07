@@ -79,7 +79,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
         await _refreshTokenRepository.Received(1).RevokeAllForUserAsync(
             userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        _revocationCache.Received(1).MarkRevoked(userId);
+        _revocationCache.Received(1).MarkRevokedAsync(userId);
     }
 
     [Fact]
@@ -94,6 +94,6 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         await _refreshTokenRepository.DidNotReceiveWithAnyArgs().RevokeAllForUserAsync(default, default, default);
-        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevoked(default);
+        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
     }
 }

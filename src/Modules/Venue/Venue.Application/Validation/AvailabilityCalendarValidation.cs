@@ -7,7 +7,8 @@ namespace Venue.Application.Validation;
 
 internal sealed record ValidatedAvailabilityCalendar(
     DateTime EffectiveFromUtc,
-    DateTime? EffectiveToUtc);
+    DateTime? EffectiveToUtc,
+    IReadOnlyList<AvailabilityWindowInput> NormalizedWindows);
 
 internal static class AvailabilityCalendarValidation
 {
@@ -42,9 +43,17 @@ internal static class AvailabilityCalendarValidation
             return Error.Validation(ErrorCodes.Range, l["availability.windowsRequired"]);
         }
 
+        var normalizedWindows = new List<AvailabilityWindowInput>(windows.Count);
         foreach (var window in windows)
         {
-            if (window.StartLocal >= window.EndLocal)
+            var endLocal = window.EndLocal;
+            // Interpret 00:00:00 as end-of-day midnight when start is strictly greater than 00:00
+            if (endLocal == TimeOnly.MinValue && window.StartLocal > TimeOnly.MinValue)
+            {
+                endLocal = new TimeOnly(23, 59, 59);
+            }
+
+            if (window.StartLocal >= endLocal)
             {
                 return Error.Validation(ErrorCodes.Range, l["availability.windowInvalid"]);
             }
@@ -55,14 +64,16 @@ internal static class AvailabilityCalendarValidation
             {
                 return Error.Validation(ErrorCodes.Range, l["availability.capacityOverrideInvalid"]);
             }
+
+            normalizedWindows.Add(window with { EndLocal = endLocal });
         }
 
-        for (var i = 0; i < windows.Count; i++)
+        for (var i = 0; i < normalizedWindows.Count; i++)
         {
-            for (var j = i + 1; j < windows.Count; j++)
+            for (var j = i + 1; j < normalizedWindows.Count; j++)
             {
-                var a = windows[i];
-                var b = windows[j];
+                var a = normalizedWindows[i];
+                var b = normalizedWindows[j];
                 if (a.DayOfWeek == b.DayOfWeek && a.StartLocal < b.EndLocal && b.StartLocal < a.EndLocal)
                 {
                     return Error.Validation(ErrorCodes.Range, l["availability.windowOverlap"]);
@@ -70,6 +81,6 @@ internal static class AvailabilityCalendarValidation
             }
         }
 
-        return Result.Success(new ValidatedAvailabilityCalendar(fromResult.Value, toUtc));
+        return Result.Success(new ValidatedAvailabilityCalendar(fromResult.Value, toUtc, normalizedWindows));
     }
 }

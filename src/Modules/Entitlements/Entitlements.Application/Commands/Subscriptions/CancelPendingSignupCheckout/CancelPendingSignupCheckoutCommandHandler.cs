@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -18,6 +19,7 @@ namespace Entitlements.Application.Commands.Subscriptions.CancelPendingSignupChe
 ///
 /// Both fields are optional — pass null when the relevant object was never created.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Cancels pending checkout subscription and expires Stripe session safely")]
 public sealed record CancelPendingSignupCheckoutCommand(
     /// <summary>Encrypted TenantSubscription ID. Null → skip subscription cancellation.</summary>
     string? SubscriptionId,

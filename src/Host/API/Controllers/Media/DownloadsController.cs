@@ -1,4 +1,4 @@
-
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -20,6 +20,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Media")]
 [Authorize]
+[EnableRateLimiting("per-user")]
 public class DownloadsController : ControllerBase
 {
     private readonly ISender _mediator;

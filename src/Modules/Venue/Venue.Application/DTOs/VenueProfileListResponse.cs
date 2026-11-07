@@ -14,6 +14,7 @@ public sealed record VenueProfileListResponse(
     DateTime CreatedAt,
     string? SiteName = null,
     bool EnableGuestExperience = false,
-    bool ExposeCancellationToGuests = false
+    bool ExposeCancellationToGuests = false,
+    byte[]? RowVersion = null
 );
 

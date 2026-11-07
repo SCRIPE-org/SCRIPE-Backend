@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
 
@@ -41,8 +42,9 @@ public sealed record UpdateTenantPlanPromotionCommand(
     string? ApplicableCycles,
     bool IsAutoApplied,
     bool IsStackable
-) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];

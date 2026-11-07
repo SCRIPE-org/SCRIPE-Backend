@@ -13,8 +13,9 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Same gap as CreateUserGroupCommandHandler (unvalidated RoleIds -> SetRolesAsync could link
-/// the TenantId=null SYSTEM_SUPER_ADMIN role to any group), but this endpoint's TenantId is
-/// already ambient-safe (_currentUser.TenantId) -- only the role validation was missing.
+/// the TenantId=null SYSTEM_SUPER_ADMIN role to any group). This endpoint derives its target
+/// from _currentUser.TenantId, but must still reject a tenantless non-protected caller before
+/// that null target is treated as a system-level group.
 /// </summary>
 public sealed class CreateUserGroupForMyTenantCommandHandlerTests
 {
@@ -36,8 +37,10 @@ public sealed class CreateUserGroupForMyTenantCommandHandlerTests
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
         _l.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
+        _l["auth.forbidden"].Returns("Forbidden");
 
         _currentUser.TenantId.Returns(TenantId);
+        _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
         _idEncryption.TryDecrypt("role-id").Returns(RoleId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => "encrypted-" + ci.Arg<Guid>());
         _quotaService.CanCreateUserGroupAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -82,6 +85,36 @@ public sealed class CreateUserGroupForMyTenantCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse("SYSTEM_SUPER_ADMIN must never be linkable via group management");
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_TenantlessNonProtectedCaller_CannotCreateSystemGroup()
+    {
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.HasPermissionForTenant("user_groups.create", (Guid?)null).Returns(false);
+
+        var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _repo.DidNotReceive().CodeExistsInTenantAsync(
+            Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ProtectedPlatformAdmin_CanCreateSystemGroup()
+    {
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+
+        var command = new CreateUserGroupForMyTenantCommand(
+            "System Group EN", "System Group AR", "SYSTEM_GROUP", null, null, []);
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _repo.Received(1).AddAsync(
+            Arg.Is<UserGroup>(group => group.TenantId == null), Arg.Any<CancellationToken>());
     }
 
     [Fact]

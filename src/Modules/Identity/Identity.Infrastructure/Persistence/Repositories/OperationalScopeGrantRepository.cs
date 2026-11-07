@@ -23,4 +23,26 @@ public sealed class OperationalScopeGrantRepository
                      && !g.IsRevoked
                      && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow))
             .ToListAsync(ct);
+
+    public Task<bool> HasActiveTenantContextGrantAsync(
+        Guid adminId,
+        Guid tenantId,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return DbSet.IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(g => g.AdminId == adminId
+                && g.TenantId == tenantId
+                && g.TargetKind == Identity.Domain.Enums.OperationalScopeTargetKind.TenantContext
+                && g.TargetId == tenantId
+                && !g.IsDeleted
+                && !g.IsRevoked
+                && g.GrantedAt <= now
+                && g.ExpiresAt.HasValue
+                && g.ExpiresAt.Value > now
+                && !g.Tenant.IsDeleted
+                && !g.Tenant.IsSuspended,
+                ct);
+    }
 }

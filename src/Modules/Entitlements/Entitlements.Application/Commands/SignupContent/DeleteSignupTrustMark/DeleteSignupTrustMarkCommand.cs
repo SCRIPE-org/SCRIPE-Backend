@@ -1,6 +1,7 @@
 ﻿using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.SignupContent.DeleteSignupTrustMark;
 
@@ -8,7 +9,8 @@ namespace Entitlements.Application.Commands.SignupContent.DeleteSignupTrustMark;
 /// <summary>
 /// Represents the DeleteSignupTrustMarkCommand type.
 /// </summary>
-public sealed record DeleteSignupTrustMarkCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteSignupTrustMarkCommand(string Id) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["SignupTrustMark:"];
 }

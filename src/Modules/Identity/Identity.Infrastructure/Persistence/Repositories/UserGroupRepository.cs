@@ -68,6 +68,7 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
 
         var items = await query
             .OrderBy(g => g.NameEn)
+            .ThenBy(g => g.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

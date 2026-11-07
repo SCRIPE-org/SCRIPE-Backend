@@ -1,6 +1,7 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -16,22 +17,28 @@ public sealed class GetTenantsQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ISubscriptionPricingSummary _pricingSummary;
+    private readonly ILocalizer _l;
 
     public GetTenantsQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         IMapper mapper,
-        ISubscriptionPricingSummary pricingSummary
+        ISubscriptionPricingSummary pricingSummary,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _mapper = mapper;
         _pricingSummary = pricingSummary;
+        _l = localizer;
     }
 
     public async Task<Result<PagedResult<TenantListResponse>>> Handle(
@@ -39,6 +46,14 @@ public sealed class GetTenantsQueryHandler
         CancellationToken ct
     )
     {
+        // Null tenant scope is unrestricted in DataScopeService. Only the protected
+        // platform admin may use that scope to enumerate tenants.
+        if (!_currentUser.HasPermission("tenants.view")
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         Guid? parentId = null;
         if (!string.IsNullOrEmpty(request.ParentTenantId))
         {

@@ -15,8 +15,9 @@ public sealed record RestoreDeletedItemCommand(
     string EntityType,
     string Id,
     bool RestoreAdmins = false
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, Core.Application.Idempotency.IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
 }
 

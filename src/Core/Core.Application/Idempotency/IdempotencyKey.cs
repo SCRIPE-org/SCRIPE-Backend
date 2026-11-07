@@ -11,7 +11,7 @@ namespace Core.Application.Idempotency;
 /// </summary>
 public sealed record IdempotencyKey
 {
-    private const int MaxKeyLength = 128;
+    public const int MaxKeyLength = IdempotencyConstants.MaxKeyLength;
 
     private IdempotencyKey(Guid tenantId, string operationName, string key)
     {

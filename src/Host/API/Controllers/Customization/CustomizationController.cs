@@ -1,4 +1,4 @@
-
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -25,6 +25,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/customization")]
 [BelongsToModule("Customization")]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 public class CustomizationController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -67,9 +68,7 @@ public class CustomizationController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(domain) && string.IsNullOrWhiteSpace(code))
         {
-            return BadRequest(
-                new { error = "Either 'domain' or 'code' query parameter is required" }
-            );
+            return this.BadRequestError("Either 'domain' or 'code' query parameter is required");
         }
 
         var query = new ResolveTenantByDomainQuery(domain, code, page);
@@ -295,12 +294,7 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> ResetBranding([FromBody] ResetBrandingRequest request)
     {
         if (!Enum.TryParse<ResetType>(request.Type, true, out var resetType))
-            return BadRequest(
-                new
-                {
-                    error = "Invalid reset type. Valid values: Published, GlobalDefault, FactoryDefault",
-                }
-            );
+            return this.BadRequestError("Invalid reset type. Valid values: Published, GlobalDefault, FactoryDefault");
 
         var result = await _mediator.Send(new ResetBrandingToDefaultCommand(resetType));
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

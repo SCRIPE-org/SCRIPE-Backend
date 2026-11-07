@@ -113,7 +113,7 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
+            return this.BadRequestError("Invalid DSR ID format.");
         var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
         var result = await mediator.Send(new GetDsrByIdQuery(dsrId, tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -129,7 +129,7 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
+            return this.BadRequestError("Invalid DSR ID format.");
         var command = new ReviewDsrCommand(dsrId, request.IsApproved, currentUser.Id ?? Guid.Empty, request.Resolution);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -145,7 +145,7 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
+            return this.BadRequestError("Invalid DSR ID format.");
         var result = await mediator.Send(new ConfirmErasureCommand(dsrId, currentUser.Id ?? Guid.Empty), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -159,7 +159,7 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
+            return this.BadRequestError("Invalid DSR ID format.");
         var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
         var result = await mediator.Send(new GetDsrExportDownloadQuery(dsrId, tenantId), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
@@ -176,7 +176,7 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
+            return this.BadRequestError("Invalid DSR ID format.");
         var result = await mediator.Send(new CancelDsrCommand(dsrId, currentUser.Id ?? Guid.Empty, reason), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }

@@ -53,10 +53,11 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 TotalAmount = 4500m,
                 AdjustmentAmount = 0m,
                 PaidAmount = 4500m,
+                ReservationId = new Guid("d7381f81-7384-4213-b464-f39bc207da9d"), // RES-AHLY-1008 (Cancelled)
                 IssuedAtUtc = utcNow.AddDays(-10),
                 DueAtUtc = utcNow.AddDays(-3),
-                Source = "Registration",
-                SourceReference = "TERM-Q4-2026",
+                Source = "VenueReservation",
+                SourceReference = "RES-AHLY-1008",
                 CreatedAt = utcNow.AddDays(-10)
             };
             context.CustomerInvoices.Add(inv1);
@@ -101,6 +102,7 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Amount = 4500m,
                 AllocatedAmount = 4500m,
                 PayerPartyId = DevSeedConstants.ParentFaroukPartyId,
+                ReservationId = new Guid("d7381f81-7384-4213-b464-f39bc207da9d"), // RES-AHLY-1008 (Cancelled)
                 RecordedAtUtc = utcNow.AddDays(-9),
                 RecordedByActorId = DevSeedConstants.AhlySuperAdminId,
                 IdempotencyKey = "seed-pay-ahly-001",
@@ -168,10 +170,11 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 TotalAmount = 1200m,
                 AdjustmentAmount = 0m,
                 PaidAmount = 0m,
+                ReservationId = new Guid("67be5d07-9229-4479-85de-2f42af14c530"), // RES-AHLY-1002 (Confirmed)
                 IssuedAtUtc = utcNow.AddDays(-2),
                 DueAtUtc = utcNow.AddDays(5),
-                Source = "Clinic",
-                SourceReference = "CLINIC-STRIKER-01",
+                Source = "VenueReservation",
+                SourceReference = "RES-AHLY-1002",
                 CreatedAt = utcNow.AddDays(-2)
             };
             context.CustomerInvoices.Add(inv2);
@@ -209,10 +212,11 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 TotalAmount = 2500m,
                 AdjustmentAmount = 0m,
                 PaidAmount = 1500m,
+                ReservationId = new Guid("6c101382-e3fc-4b81-a90f-4714fc9c15d1"), // RES-AHLY-1007 (Confirmed)
                 IssuedAtUtc = utcNow.AddDays(-5),
                 DueAtUtc = utcNow.AddDays(2),
-                Source = "Rental",
-                SourceReference = "RENT-PITCH-TAREK",
+                Source = "VenueReservation",
+                SourceReference = "RES-AHLY-1007",
                 CreatedAt = utcNow.AddDays(-5)
             };
             context.CustomerInvoices.Add(inv3);
@@ -243,6 +247,7 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Amount = 1500m,
                 AllocatedAmount = 1500m,
                 PayerPartyId = DevSeedConstants.CoachTarekPartyId,
+                ReservationId = new Guid("6c101382-e3fc-4b81-a90f-4714fc9c15d1"), // RES-AHLY-1007 (Confirmed)
                 RecordedAtUtc = utcNow.AddDays(-4),
                 RecordedByActorId = DevSeedConstants.AhlySuperAdminId,
                 IdempotencyKey = "seed-pay-ahly-002",

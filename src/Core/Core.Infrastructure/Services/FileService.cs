@@ -186,6 +186,14 @@ public sealed class FileService : IFileService
             );
         }
 
+        // Preferred names are supplied by callers and some are derived from
+        // usernames or tenant codes. Keep them to one path component before
+        // either local storage or a blob provider receives the object key.
+        if (!string.IsNullOrEmpty(preferredFileName) && !IsSafePreferredFileName(preferredFileName))
+        {
+            throw new InvalidOperationException("Preferred file name must be a single file name.");
+        }
+
         // Validate size
         if (stream.Length > settings.MaxFileSizeBytes)
         {
@@ -254,6 +262,14 @@ public sealed class FileService : IFileService
         // Return URL path
         return $"{settings.RequestPath}/{uniqueFileName}";
     }
+
+    private static bool IsSafePreferredFileName(string fileName) =>
+        fileName is not "." and not ".."
+        && !Path.IsPathRooted(fileName)
+        && !fileName.Contains('/')
+        && !fileName.Contains('\\')
+        && !fileName.Contains(':')
+        && !fileName.Any(char.IsControl);
 
     public async Task DeleteFileAsync(string filePath, CancellationToken cancellationToken = default)
     {
@@ -460,7 +476,12 @@ public sealed class FileService : IFileService
         var result = fileName.Replace(' ', '-');
 
         // Remove characters that are invalid for file systems
-        var invalidChars = Path.GetInvalidFileNameChars();
+        // Keep generated basenames portable across Windows/Linux. Path's
+        // invalid-character list is platform-specific and may omit the other
+        // platform's path separators when locks/artifacts move between hosts.
+        var invalidChars = Path.GetInvalidFileNameChars()
+            .Concat(new[] { '/', '\\', ':' })
+            .Distinct();
         foreach (var c in invalidChars)
         {
             result = result.Replace(c, '-');

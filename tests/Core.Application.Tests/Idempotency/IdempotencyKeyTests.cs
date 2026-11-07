@@ -43,12 +43,23 @@ public sealed class IdempotencyKeyTests
     [Fact]
     public void Create_RejectsKeyLongerThanMax()
     {
-        var tooLong = new string('a', 129);
+        var tooLong = new string('a', IdempotencyKey.MaxKeyLength + 1);
 
         var result = IdempotencyKey.Create(Guid.NewGuid(), "Booking.CreateHold", tooLong);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.MaxLength);
+    }
+
+    [Fact]
+    public void Create_AcceptsKeyOfExactMaxLength()
+    {
+        var exactMax = new string('a', IdempotencyKey.MaxKeyLength);
+
+        var result = IdempotencyKey.Create(Guid.NewGuid(), "Booking.CreateHold", exactMax);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Key.Should().Be(exactMax);
     }
 
     [Fact]
@@ -80,5 +91,17 @@ public sealed class IdempotencyKeyTests
         baseline.ToStorageKey().Should().NotBe(differentTenant.ToStorageKey());
         baseline.ToStorageKey().Should().NotBe(differentOperation.ToStorageKey());
         baseline.ToStorageKey().Should().NotBe(differentKey.ToStorageKey());
+    }
+
+    [Fact]
+    public void Fingerprint_ComputeFromFields_ProducesDeterministicLowercaseHex()
+    {
+        var h1 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "party-1", 100.50m, true);
+        var h2 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "  party-1  ", 100.5000m, true);
+        var h3 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "party-2", 100.50m, true);
+
+        h1.Should().HaveLength(64);
+        IdempotencyFingerprint.HashesMatch(h1, h2).Should().BeTrue();
+        IdempotencyFingerprint.HashesMatch(h1, h3).Should().BeFalse();
     }
 }

@@ -217,7 +217,7 @@ public class MessageTemplatesController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { error = $"Template rendering error: {ex.Message}" });
+            return this.BadRequestError($"Template rendering error: {ex.Message}");
         }
     }
 }

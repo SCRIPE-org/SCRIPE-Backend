@@ -109,7 +109,7 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
                 Status = AvailabilityCalendarStatus.Active,
             };
 
-            foreach (var window in request.Windows)
+            foreach (var window in validation.Value.NormalizedWindows)
             {
                 calendar.Windows.Add(new AvailabilityWindow
                 {

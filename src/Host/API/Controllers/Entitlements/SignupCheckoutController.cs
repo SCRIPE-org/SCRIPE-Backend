@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -40,7 +40,7 @@ public class SignupCheckoutController : ControllerBase
     [HttpPost("checkout")]
     public async Task<IActionResult> CreateCheckoutSession(
         [FromBody] CreateSignupCheckoutRequest request,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
         var cmd = new CreateSignupCheckoutSessionCommand(
             request.EditionId,
@@ -51,9 +51,7 @@ public class SignupCheckoutController : ControllerBase
 
         var result = await _sender.Send(cmd, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>

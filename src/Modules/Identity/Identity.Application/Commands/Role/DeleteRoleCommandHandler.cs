@@ -23,6 +23,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -33,7 +34,8 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
         ITenantQuotaService quotaService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _roleRepository = roleRepository;
@@ -45,6 +47,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         _permissionCache = permissionCache;
         _quotaService = quotaService;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeleteRoleCommand request, CancellationToken ct)
@@ -64,6 +67,9 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
+
+        if (!_currentUser.HasPermissionForTenant("roles.delete", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         if (role.IsSystem)
         {

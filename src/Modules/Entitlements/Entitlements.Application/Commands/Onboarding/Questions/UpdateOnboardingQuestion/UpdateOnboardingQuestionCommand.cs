@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Entitlements.Application.DTOs.Onboarding;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQuestion;
 
@@ -50,8 +51,9 @@ public sealed record UpdateOnboardingQuestionCommand(
     string? HintAr,
     string? IconKey,
     IReadOnlyList<AdminAnswerOptionRequest> Options
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["OnboardingQuestions:"];

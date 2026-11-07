@@ -1,6 +1,7 @@
 ﻿using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Workspace;
 
@@ -16,8 +17,9 @@ public sealed record CreateWorkspaceCommand(
     int SortOrder,
     int? ColorHue,
     double? ColorChroma
-) : ICommand<Guid>, IInvalidatesCache
+) : ICommand<Guid>, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
 }
 
@@ -34,8 +36,9 @@ public sealed record UpdateWorkspaceCommand(
     bool IsEnabled,
     int? ColorHue,
     double? ColorChroma
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
@@ -45,8 +48,9 @@ public sealed record UpdateWorkspaceCommand(
 /// <summary>
 /// Represents the DeleteWorkspaceCommand type.
 /// </summary>
-public sealed record DeleteWorkspaceCommand(Guid Id) : ICommand, IInvalidatesCache
+public sealed record DeleteWorkspaceCommand(Guid Id) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:", "MenuItems:"];
 }
 
@@ -56,7 +60,9 @@ public sealed record DeleteWorkspaceCommand(Guid Id) : ICommand, IInvalidatesCac
 /// </summary>
 public sealed record ReorderWorkspacesCommand(
     IReadOnlyList<(Guid Id, int SortOrder)> Items
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
 }

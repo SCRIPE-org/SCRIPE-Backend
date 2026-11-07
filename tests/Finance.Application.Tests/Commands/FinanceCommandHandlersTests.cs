@@ -153,6 +153,47 @@ public sealed class FinanceCommandHandlersTests
     }
 
     [Fact]
+    public async Task IssueInvoice_IdempotencyKeyReplay_ReturnsExistingInvoiceIdAndRejectsPayloadMismatch()
+    {
+        var existingInvoice = new CustomerInvoice
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            InvoiceNumber = "INV-100",
+            Status = InvoiceStatus.Issued,
+            CustomerPartyId = _customerId,
+            PayerPartyId = _payerId,
+            CurrencyCode = "USD",
+            SubtotalAmount = 90m,
+            DiscountAmount = 0m,
+            TaxAmount = 0m,
+            TotalAmount = 90m,
+            SourceReference = "idem-inv-key-001",
+        };
+        _invoices.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<CustomerInvoice, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns([existingInvoice]);
+
+        // Replay with identical facts even when SourceReference is also provided
+        var replayResult = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
+            "customer", "payer", null, null, null, null, "USD", null, "operator", "BATCH-2026",
+            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, 1m, 90m, 0m, 0m)],
+            IdempotencyKey: "idem-inv-key-001"), CancellationToken.None);
+
+        replayResult.IsSuccess.Should().BeTrue();
+        replayResult.Value.Should().Be($"encrypted-{existingInvoice.Id}");
+        await _invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+
+        // Replay with mismatched total amount returns OperationConflict
+        var mismatchResult = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
+            "customer", "payer", null, null, null, null, "USD", null, "operator", "BATCH-2026",
+            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, 1m, 120m, 0m, 0m)],
+            IdempotencyKey: "idem-inv-key-001"), CancellationToken.None);
+
+        mismatchResult.IsFailure.Should().BeTrue();
+        mismatchResult.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+    }
+
+    [Fact]
     public async Task RecordPayment_ReplayReturnsExistingFactWithoutSecondWrite()
     {
         var existing = new RecordedPayment

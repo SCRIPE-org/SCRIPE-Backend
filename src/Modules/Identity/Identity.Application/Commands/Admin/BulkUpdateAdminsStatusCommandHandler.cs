@@ -17,16 +17,19 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
     private readonly IAdminRepository _adminRepository;
     private readonly IAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IDataScopeService _dataScopeService;
 
     public BulkUpdateAdminsStatusCommandHandler(
         IAdminRepository adminRepository,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        IDataScopeService dataScopeService
     )
     {
         _adminRepository = adminRepository;
         _auditService = auditService;
         _permissionCache = permissionCache;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<int>> Handle(
@@ -34,12 +37,18 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
         CancellationToken ct
     )
     {
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.update",
+            ct
+        );
         var count = await _adminRepository.BulkUpdateStatusAsync(
-            request.Ids,
-            request.IsActive,
-            request.Search,
-            request.CurrentStatus,
+            ids: request.Ids,
+            isActive: request.IsActive,
+            protectTenantGuardians: true,
+            search: request.Search,
+            currentStatus: request.CurrentStatus,
             deactivationReason: request.IsActive ? null : "Manual", // H1: manual deactivation
+            accessibleTenantIds: accessibleTenantIds,
             ct: ct
         );
 

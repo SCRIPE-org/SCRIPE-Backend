@@ -213,19 +213,15 @@ public class EmailsController : ControllerBase
     public async Task<IActionResult> UploadImage(IFormFile file)
     {
         if (file == null || file.Length == 0)
-            return BadRequest(new { error = "No file provided." });
+            return this.BadRequestError("No file provided.");
 
         if (file.Length > MaxImageSize)
-            return BadRequest(new { error = "File exceeds 5 MB limit." });
+            return this.BadRequestError("File exceeds 5 MB limit.");
 
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedImageExtensions.Contains(ext))
-            return BadRequest(
-                new
-                {
-                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}",
-                }
-            );
+            return this.BadRequestError(
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}");
 
         using var stream = file.OpenReadStream();
         var result = await _mediator.Send(new UploadEmailImageCommand(file.FileName, stream));
@@ -248,19 +244,15 @@ public class EmailsController : ControllerBase
     public async Task<IActionResult> UploadAttachment(IFormFile file)
     {
         if (file == null || file.Length == 0)
-            return BadRequest(new { error = "No file provided." });
+            return this.BadRequestError("No file provided.");
 
         if (file.Length > MaxAttachmentSize)
-            return BadRequest(new { error = "File exceeds 10 MB limit." });
+            return this.BadRequestError("File exceeds 10 MB limit.");
 
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedAttachmentExtensions.Contains(ext))
-            return BadRequest(
-                new
-                {
-                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedAttachmentExtensions)}",
-                }
-            );
+            return this.BadRequestError(
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedAttachmentExtensions)}");
 
         using var stream = file.OpenReadStream();
         var result = await _mediator.Send(new UploadEmailAttachmentCommand(file.FileName, file.Length, file.ContentType ?? "application/octet-stream", stream));

@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 
@@ -13,8 +14,9 @@ namespace Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 public sealed record RemoveFeatureOverrideCommand(string TenantId, string FeatureId)
     : ICommand,
         IInvalidatesCache,
-        IWebhookEmitter
+        IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Features:"];
     public string WebhookEventType => "tenant_feature.override_removed";
 }

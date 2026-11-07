@@ -19,6 +19,7 @@ namespace API.Controllers.Marketplace;
 [Route("api/v{version:apiVersion}/marketplace/reviews")]
 [Authorize]
 [BelongsToModule("Marketplace")]
+[EnableRateLimiting("per-user")]
 public class AppReviewController(
     ISender mediator,
     IIdEncryptionService idEncryption
@@ -35,7 +36,7 @@ public class AppReviewController(
     {
         var decryptedAppListingId = idEncryption.TryDecrypt(appListingId);
         if (decryptedAppListingId is null || decryptedAppListingId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing ID." });
+            return this.BadRequestError("Invalid app listing ID.");
         var result = await mediator.Send(
             new GetAppReviewsQuery(decryptedAppListingId.Value, page, Math.Min(pageSize, 100)), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -57,7 +58,7 @@ public class AppReviewController(
         if (decryptedAppListingId is null || decryptedAppListingId == Guid.Empty ||
             decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
             decryptedUserId is null || decryptedUserId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing, tenant, or user ID." });
+            return this.BadRequestError("Invalid app listing, tenant, or user ID.");
 
         var command = new CreateAppReviewCommand(
             decryptedAppListingId.Value, decryptedTenantId.Value,
@@ -79,7 +80,7 @@ public class AppReviewController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid review ID." });
+            return this.BadRequestError("Invalid review ID.");
         var result = await mediator.Send(new DeleteAppReviewCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();

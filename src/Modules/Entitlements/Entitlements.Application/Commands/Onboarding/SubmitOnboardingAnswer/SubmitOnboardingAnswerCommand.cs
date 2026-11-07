@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 
@@ -16,4 +17,7 @@ public sealed record SubmitOnboardingAnswerCommand(
 
     /// <summary>JSON array of selected option Values, e.g. ["51-200"] or ["compliance","erp"].</summary>
     string ValueJson
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

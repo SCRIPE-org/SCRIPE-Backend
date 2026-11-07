@@ -46,6 +46,9 @@ public static class DependencyInjection
         // Register Integrations context in the outbox processing registry
         services.AddOutboxProcessing<IntegrationsDbContext>();
 
+        // Register Integrations context for durable idempotency receipts
+        services.AddModuleReceiptContext<IntegrationsDbContext>("Integrations");
+
         // Register UnitOfWork for Integrations context
         services.AddScoped<IIntegrationsUnitOfWork, IntegrationsUnitOfWork>();
 

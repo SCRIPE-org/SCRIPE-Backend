@@ -1,6 +1,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using API.Filters;
 using Core.Application.Abstractions;
 
 namespace API.Middleware;
@@ -241,6 +242,10 @@ public class FieldProjectionMiddleware
     /// </summary>
     private static string? GetResourceFromRoute(HttpContext context)
     {
+        var endpointResource = context.GetEndpoint()?.Metadata.GetMetadata<ResourceAttribute>()?.ResourceName;
+        if (!string.IsNullOrWhiteSpace(endpointResource))
+            return endpointResource.ToLowerInvariant();
+
         var path = context.Request.Path.Value;
         if (string.IsNullOrEmpty(path))
             return null;

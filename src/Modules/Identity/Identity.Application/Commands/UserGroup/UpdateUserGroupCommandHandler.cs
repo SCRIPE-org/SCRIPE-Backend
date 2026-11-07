@@ -70,6 +70,14 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
+        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
         group.NameEn = request.NameEn;
         group.NameAr = request.NameAr;
         group.DescriptionEn = request.DescriptionEn;

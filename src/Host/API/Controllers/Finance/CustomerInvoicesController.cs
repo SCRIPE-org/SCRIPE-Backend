@@ -60,6 +60,7 @@ public sealed class CustomerInvoicesController : ControllerBase
     [PermissionRequired("finance.receivables.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> IssueCustomerInvoice(
         [FromBody] IssueCustomerInvoiceRequest request,
@@ -78,8 +79,9 @@ public sealed class CustomerInvoicesController : ControllerBase
             request.SourceReference,
             request.Lines), ct);
 
-        return result.IsSuccess
-            ? Created($"/api/v1/finance/customer-invoices/{result.Value}", new { id = result.Value })
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/finance/customer-invoices/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null);
     }
 }

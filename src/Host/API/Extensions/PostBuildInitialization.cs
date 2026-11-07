@@ -183,22 +183,19 @@ public static class PostBuildInitialization
             return;
         }
 
-        Console.Error.WriteLine($"[TRACE-SCHEMA-1] Found {registry.ContextTypes.Count} context types in OutboxContextRegistry.");
+        startupLogger.LogDebug("Found {Count} context types in OutboxContextRegistry.", registry.ContextTypes.Count);
         foreach (var contextType in registry.ContextTypes)
         {
             try
             {
-                Console.Error.WriteLine($"[TRACE-SCHEMA-2] Ensuring schema for {contextType.Name}...");
                 if (sp.GetService(contextType) is Core.Infrastructure.Database.BaseDbContext dbContext)
                 {
                     await dbContext.EnsureSchemaCreatedAsync();
-                    Console.Error.WriteLine($"[TRACE-SCHEMA-3] Ensured schema for {contextType.Name}.");
                     startupLogger.LogInformation("Ensured schema exists for {ContextType}", contextType.Name);
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[STARTUP-DIAG] Failed schema for {contextType.Name}: {ex.Message}");
                 startupLogger.LogWarning(ex, "Failed to ensure schema for {ContextType}. Startup will continue.", contextType.Name);
             }
         }
@@ -208,18 +205,15 @@ public static class PostBuildInitialization
         {
             try
             {
-                Console.Error.WriteLine("[TRACE-SCHEMA-4] Running outboxInitializer.EnsureAllTablesAsync()...");
                 await outboxInitializer.EnsureAllTablesAsync();
-                Console.Error.WriteLine("[TRACE-SCHEMA-5] Completed outboxInitializer.EnsureAllTablesAsync().");
                 startupLogger.LogInformation("Ensured outbox and inbox tables exist across all module schemas.");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[STARTUP-DIAG] Failed outbox tables: {ex.Message}");
                 startupLogger.LogWarning(ex, "Failed to ensure outbox tables during startup database initialization.");
             }
         }
-        Console.Error.WriteLine("[TRACE-SCHEMA-6] Completed InitializeDatabaseSchemasAsync.");
+        startupLogger.LogDebug("Completed InitializeDatabaseSchemasAsync.");
         return;
     }
 }

@@ -5,6 +5,7 @@ using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 
@@ -27,8 +28,9 @@ public sealed record SuspendSubscriptionCommand(
     bool UseFallback = false,
     RefundType RefundType = RefundType.None,
     decimal? CustomRefundAmount = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "tenant.suspended";
 

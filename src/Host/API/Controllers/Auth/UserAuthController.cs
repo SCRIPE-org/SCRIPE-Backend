@@ -9,6 +9,7 @@ using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.Commands.User;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.DTOs.User;
+using global::Identity.Application.Queries.Auth;
 using global::Identity.Application.Queries.User;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
@@ -269,6 +270,7 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("reset-password")]
     [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
@@ -337,13 +339,7 @@ public class UserAuthController : ControllerBase
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized(
-                new ErrorResponse(
-                    StatusCodes.Status401Unauthorized,
-                    ErrorCodes.NotAuthenticated,
-                    "Unauthorized"
-                )
-            );
+            return this.UnauthorizedError("Unauthorized", ErrorCodes.NotAuthenticated);
 
         var command = new EnableUser2FACommand(id);
         var result = await _mediator.Send(command);
@@ -365,13 +361,7 @@ public class UserAuthController : ControllerBase
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized(
-                new ErrorResponse(
-                    StatusCodes.Status401Unauthorized,
-                    ErrorCodes.NotAuthenticated,
-                    "Unauthorized"
-                )
-            );
+            return this.UnauthorizedError("Unauthorized", ErrorCodes.NotAuthenticated);
 
         var command = new ConfirmUser2FACommand(id, request.Code);
         var result = await _mediator.Send(command);
@@ -413,13 +403,7 @@ public class UserAuthController : ControllerBase
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized(
-                new ErrorResponse(
-                    StatusCodes.Status401Unauthorized,
-                    ErrorCodes.NotAuthenticated,
-                    "Unauthorized"
-                )
-            );
+            return this.UnauthorizedError("Unauthorized", ErrorCodes.NotAuthenticated);
 
         var command = new DisableUser2FACommand(id, request.Password);
         var result = await _mediator.Send(command);
@@ -438,29 +422,15 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpGet("external-logins")]
     [Authorize]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetExternalLogins(
-        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo
-    )
+    [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
-        var logins = await externalLoginRepo.GetByUserIdAsync(id);
-
-        return Ok(
-            logins.Select(el => new
-            {
-                el.Id,
-                el.ProviderName,
-                providerKey = el.ProviderKey,
-                email = el.Email,
-                displayName = el.DisplayName,
-                el.LinkedAt,
-                lastUsedAt = el.LastUsedAt,
-            })
-        );
+        var result = await _mediator.Send(new GetUserExternalLoginsQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -468,67 +438,34 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("external-logins/link")]
     [Authorize]
-    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(LinkedExternalLoginDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> LinkExternalAccount(
         [FromBody] LinkExternalAccountRequest request,
-        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
-        [FromServices] global::Identity.Domain.Interfaces.IIdentityProviderRepository idpRepo,
-        [FromServices] global::Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+        CancellationToken ct = default
     )
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
-        var idp = await idpRepo.GetByIdAsync(request.IdentityProviderId);
-        if (idp == null)
-            return BadRequest(new { error = "Identity provider not found" });
-
-        if (!idp.EnabledForUsers)
-            return BadRequest(
-                new { error = "This identity provider is not enabled for user accounts" }
-            );
-
-        var existing = await externalLoginRepo.GetByProviderAsync(
-            request.ProviderName,
-            request.ProviderKey
+        var result = await _mediator.Send(
+            new LinkUserExternalAccountCommand(
+                id,
+                request.IdentityProviderId,
+                request.ProviderName,
+                request.ProviderKey,
+                request.Email,
+                request.DisplayName
+            ),
+            ct
         );
-        if (existing != null)
-        {
-            if (existing.UserId == id)
-                return Conflict(
-                    new { error = "This external identity is already linked to your account" }
-                );
-            return Conflict(
-                new { error = "This external identity is already linked to another account" }
-            );
-        }
 
-        var externalLogin = new global::Identity.Domain.Entities.ExternalLogin
-        {
-            ProviderName = request.ProviderName,
-            ProviderKey = request.ProviderKey,
-            Email = request.Email,
-            DisplayName = request.DisplayName,
-            UserId = id,
-            IdentityProviderId = request.IdentityProviderId,
-            LinkedAt = DateTime.UtcNow,
-        };
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
 
-        await externalLoginRepo.AddAsync(externalLogin);
-        await unitOfWork.SaveChangesAsync();
-
-        return StatusCode(
-            StatusCodes.Status201Created,
-            new
-            {
-                externalLogin.Id,
-                externalLogin.ProviderName,
-                externalLogin.Email,
-            }
-        );
+        return this.ToIdempotentCreatedResult(result, string.Empty, result.Value);
     }
 
     /// <summary>
@@ -540,22 +477,15 @@ public class UserAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UnlinkExternalAccount(
         Guid externalLoginId,
-        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
-        [FromServices] global::Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+        CancellationToken ct = default
     )
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
-        var login = await externalLoginRepo.GetByIdAsync(externalLoginId);
-        if (login == null || login.UserId != id)
-            return NotFound(new { error = "External login not found or does not belong to you" });
-
-        externalLoginRepo.Delete(login);
-        await unitOfWork.SaveChangesAsync();
-
-        return NoContent();
+        var result = await _mediator.Send(new UnlinkUserExternalAccountCommand(id, externalLoginId), ct);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     #endregion

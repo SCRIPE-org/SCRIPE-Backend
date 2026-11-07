@@ -2,6 +2,7 @@ using System.IO;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Communication.Application.Commands;
 
@@ -13,9 +14,11 @@ public record UploadEmailAttachmentResult(string FileName, long Size, string Url
 /// <summary>
 /// Command to upload a file attachment for an email.
 /// </summary>
-public record UploadEmailAttachmentCommand(string FileName, long Size, string ContentType, Stream ContentStream) : ICommand<UploadEmailAttachmentResult>, IRequireFeature
+public record UploadEmailAttachmentCommand(string FileName, long Size, string ContentType, Stream ContentStream) : ICommand<UploadEmailAttachmentResult>, IRequireFeature, IIdempotentCommand
 {
     public string RequiredFeatureName => "Communication.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public bool IsResponseCacheable => false;
 }
 
 /// <summary>

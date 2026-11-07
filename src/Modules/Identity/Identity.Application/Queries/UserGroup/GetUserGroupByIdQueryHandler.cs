@@ -21,16 +21,19 @@ public sealed class GetUserGroupByIdQueryHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetUserGroupByIdQueryHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -53,6 +56,14 @@ public sealed class GetUserGroupByIdQueryHandler
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+
+        if (!_currentUser.HasPermissionForTenant("user_groups.view", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
 
         var members =
             group

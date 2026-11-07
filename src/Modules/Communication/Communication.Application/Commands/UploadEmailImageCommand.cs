@@ -2,15 +2,18 @@ using System.IO;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Communication.Application.Commands;
 
 /// <summary>
 /// Command to upload an image for email embedding.
 /// </summary>
-public record UploadEmailImageCommand(string FileName, Stream ContentStream) : ICommand<string>, IRequireFeature
+public record UploadEmailImageCommand(string FileName, Stream ContentStream) : ICommand<string>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.Enabled";
+    public bool IsResponseCacheable => false;
 }
 
 /// <summary>

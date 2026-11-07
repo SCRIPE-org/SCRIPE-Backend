@@ -48,6 +48,9 @@ public static class DependencyInjection
         // Register Media context in the outbox processing registry
         services.AddOutboxProcessing<MediaDbContext>();
 
+        // Register Media context for durable idempotency receipts
+        services.AddModuleReceiptContext<MediaDbContext>("Media");
+
         // Register UnitOfWork for Media context
         services.AddScoped<IMediaUnitOfWork, MediaUnitOfWork>();
         services.AddScoped<IMediaStorageUsageReader, MediaStorageUsageReader>();

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using CustomFields.Application.DTOs;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -9,7 +10,10 @@ namespace CustomFields.Application.Commands;
 /// </summary>
 public sealed record InitializeTenantEncryptionKeyCommand(
     string? TenantCode = null
-) : ICommand<TenantEncryptionStatusDto>;
+) : ICommand<TenantEncryptionStatusDto>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Rotates the tenant encryption key to the next version and initiates rewrap session.
@@ -17,7 +21,10 @@ public sealed record InitializeTenantEncryptionKeyCommand(
 public sealed record RotateTenantEncryptionKeyCommand(
     string? TenantCode = null,
     bool AutoStartRewrap = true
-) : ICommand<MigrationSessionDto>;
+) : ICommand<MigrationSessionDto>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Revokes the tenant encryption key, disabling further decryption of data locked to this tenant.
@@ -25,7 +32,10 @@ public sealed record RotateTenantEncryptionKeyCommand(
 public sealed record RevokeTenantEncryptionKeyCommand(
     string? TenantCode = null,
     string? Reason = null
-) : ICommand<bool>;
+) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Manually launches or resumes an asynchronous rewrap migration for a tenant.
@@ -34,14 +44,20 @@ public sealed record StartTenantRewrapMigrationCommand(
     string? TenantCode = null,
     int BatchSize = 250,
     int ThrottleDelayMs = 20
-) : ICommand<MigrationSessionDto>;
+) : ICommand<MigrationSessionDto>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Cancels an active or pending background rewrap migration session.
 /// </summary>
 public sealed record CancelTenantRewrapMigrationCommand(
     string SessionId
-) : ICommand<bool>;
+) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// SuperAdmin command to initiate or resume a cluster-wide rewrap migration across all tenant keys and confidential custom field values.
@@ -50,5 +66,8 @@ public sealed record StartClusterRewrapMigrationCommand(
     int? TargetPlatformKeyId = null,
     int BatchSize = 250,
     int ThrottleDelayMs = 20
-) : ICommand<MigrationSessionDto>;
+) : ICommand<MigrationSessionDto>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 

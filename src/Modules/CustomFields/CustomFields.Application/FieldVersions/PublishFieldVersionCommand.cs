@@ -7,6 +7,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.FieldVersions;
 
@@ -20,8 +21,9 @@ namespace CustomFields.Application.FieldVersions;
 /// Represents the PublishFieldVersionCommand type.
 /// </summary>
 public sealed record PublishFieldVersionCommand(string FieldId)
-    : ICommand<PublishFieldVersionResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<PublishFieldVersionResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
 
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];

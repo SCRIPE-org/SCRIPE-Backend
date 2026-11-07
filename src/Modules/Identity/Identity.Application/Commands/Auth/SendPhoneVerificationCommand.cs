@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Auth;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -8,4 +9,7 @@ namespace Identity.Application.Commands.Auth;
 /// Command payload record used to execute state changes for send phone verification command.
 /// Contains fields such as PhoneNumber.
 /// </summary>
-public sealed record SendPhoneVerificationCommand(string PhoneNumber) : ICommand<OtpSendResponse>;
+public sealed record SendPhoneVerificationCommand(string PhoneNumber) : ICommand<OtpSendResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

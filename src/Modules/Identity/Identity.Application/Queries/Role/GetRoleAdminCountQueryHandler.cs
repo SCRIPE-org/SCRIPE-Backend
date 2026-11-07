@@ -15,16 +15,19 @@ public sealed class GetRoleAdminCountQueryHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public GetRoleAdminCountQueryHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<int>> Handle(
@@ -41,6 +44,10 @@ public sealed class GetRoleAdminCountQueryHandler
             );
         }
         var decryptedId = decryptedIdDecrypted.Value;
+
+        var role = await _roleRepository.GetByIdIgnoringFiltersAsync(decryptedId, ct);
+        if (role == null || !_currentUser.HasPermissionForTenant("roles.view", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         var count = await _roleRepository.CountAdminsWithRoleAsync(
             decryptedId,

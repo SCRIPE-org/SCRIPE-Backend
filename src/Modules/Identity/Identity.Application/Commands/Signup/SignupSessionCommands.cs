@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -22,14 +23,20 @@ public sealed record ConsumeSignupSessionCommand(
     string SignupRef,
     string? DeviceInfo,
     string? IpAddress
-) : ICommand<SignupCompleteResult>;
+) : ICommand<SignupCompleteResult>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Abandon a pending/awaiting-payment signup session.
 /// Soft-deletes the newly created tenant and marks the session as Abandoned.
 /// Also expiries the associated Stripe Checkout Session (best-effort).
 /// </summary>
-public sealed record AbandonSignupSessionCommand(string SignupRef) : ICommand;
+public sealed record AbandonSignupSessionCommand(string SignupRef) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Validate and return the plan snapshot for a pending/awaiting-payment session.
@@ -45,7 +52,10 @@ public sealed record ResumeSignupSessionQuery(string SignupRef) : IQuery<ResumeS
 ///   3. Returns the old IDs so the Host can cancel them in Entitlements.
 /// The signupRef itself does NOT change — the finalize page continues polling the same ref.
 /// </summary>
-public sealed record PrepareChangePlanCommand(string SignupRef) : ICommand<PrepareChangePlanResult>;
+public sealed record PrepareChangePlanCommand(string SignupRef) : ICommand<PrepareChangePlanResult>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Host-dispatched after Entitlements creates the Stripe Checkout Session:
@@ -63,4 +73,7 @@ public sealed record AttachCheckoutToSignupSessionCommand(
     string? BillingCycle,
     /// <summary>"USD" | "EUR" | "SAR".</summary>
     string? Currency
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

@@ -17,6 +17,7 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [Authorize]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 public sealed class AvailabilityController : ControllerBase
 {
     private readonly ISender _mediator;

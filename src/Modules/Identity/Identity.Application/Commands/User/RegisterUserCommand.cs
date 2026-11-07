@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Auth;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.User;
 
@@ -14,7 +15,8 @@ public sealed record RegisterUserCommand(
     string? Email,
     string? PhoneNumber,
     string TenantCode
-) : ICommand<TokenResponse>, IWebhookEmitter
+) : ICommand<TokenResponse>, IWebhookEmitter, IIdempotentCommand, IContainsSecretsInResponse
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "user.created";
 }

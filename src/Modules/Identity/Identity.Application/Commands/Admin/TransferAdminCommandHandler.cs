@@ -7,6 +7,7 @@ using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Application.Commands;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -22,6 +23,7 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
@@ -34,6 +36,7 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer
@@ -46,6 +49,7 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
         _l = localizer;
@@ -70,18 +74,17 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.transfer",
+            ct);
+
         // Security: Prevent accessing admins from other tenants
         // Note: Since we ignored filters, we MUST manually verify tenant access if not super admin
         // But the Controller/Policy already ensures only authorized users reach here.
         // For extra safety:
-        if (_currentUser.TenantId.HasValue)
-        {
-            if (admin.TenantId != _currentUser.TenantId)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-        }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.HasPermissionForTenant("admins.transfer", admin.TenantId)
+            || (accessibleTenantIds != null
+                && (!admin.TenantId.HasValue || !accessibleTenantIds.Contains(admin.TenantId.Value))))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
@@ -100,6 +103,13 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
                 return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
             }
             var decryptedTenantId = decryptedTenantIdOrNull.Value;
+
+            if (!_currentUser.HasPermissionForTenant("admins.transfer", decryptedTenantId)
+                || (accessibleTenantIds != null && !accessibleTenantIds.Contains(decryptedTenantId)))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+
             targetTenant = await _tenantRepository.GetByIdAsync(decryptedTenantId, ct);
 
             if (targetTenant == null)
@@ -161,6 +171,22 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
                 );
             }
         }
+
+        if (targetRole.Code == "SYSTEM_SUPER_ADMIN"
+            && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["role.protectedRoleExclusive"]);
+        }
+
+        var rolePrivilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+            _roleRepository,
+            _adminRepository,
+            _currentUser,
+            [targetRole],
+            _l,
+            ct);
+        if (rolePrivilegeCheck.IsFailure)
+            return rolePrivilegeCheck;
 
         // Guardian validation: block transfer of protected or last super admin
         var targetTenantId = targetTenant?.Id ?? Guid.Empty;

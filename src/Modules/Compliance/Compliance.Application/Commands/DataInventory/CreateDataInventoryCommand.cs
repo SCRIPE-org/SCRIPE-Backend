@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.DataInventory;
 
@@ -18,7 +19,8 @@ public sealed record CreateDataInventoryCommand(
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Compliance.Enabled";
 }

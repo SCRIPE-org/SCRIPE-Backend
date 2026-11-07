@@ -1,4 +1,5 @@
 ﻿using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -13,4 +14,7 @@ public sealed record GrantScopedAccessCommand(
     string Scope,
     string? Reason,
     DateTime? ExpiresAt
-) : ICommand<string>;
+) : ICommand<string>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

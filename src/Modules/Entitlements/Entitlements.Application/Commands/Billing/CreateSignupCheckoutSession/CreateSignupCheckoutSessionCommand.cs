@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 
@@ -12,8 +13,11 @@ public sealed record CreateSignupCheckoutSessionCommand(
     string BillingCycle,
     string Currency,
     string ContactEmail,
-    string? CompanyName
-) : ICommand<CreateSignupCheckoutSessionResponse>;
+    string? CompanyName,
+    string? IdempotencyKey = null
+) : ICommand<CreateSignupCheckoutSessionResponse>, IIdempotentCommand, IContainsSecretsInResponse{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+}
 
 /// <summary>
 /// Public-safe checkout creation response.

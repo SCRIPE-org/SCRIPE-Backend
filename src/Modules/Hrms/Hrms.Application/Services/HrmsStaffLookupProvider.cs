@@ -41,7 +41,7 @@ public sealed class HrmsStaffLookupProvider(
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
-        var restricted = await restrictedFields.GetRestrictedFieldsAsync("staffmembers", ct);
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("staff-members", ct);
         if (restricted.Overlaps(StaffSearchFields) || restricted.Contains(nameof(StaffMember.IsActive)))
         {
             // First/last name and Email participate in the repository search predicate. IsActive is
@@ -106,7 +106,7 @@ public sealed class HrmsStaffLookupProvider(
     public async Task<EntityLookupRow?> ResolveAsync(
         string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
-        var restricted = await restrictedFields.GetRestrictedFieldsAsync("staffmembers", ct);
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("staff-members", ct);
         if (restricted.Overlaps(StaffProjectionFields))
         {
             return null;

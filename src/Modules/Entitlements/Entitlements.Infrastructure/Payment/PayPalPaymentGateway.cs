@@ -230,9 +230,26 @@ public class PayPalPaymentGateway : IPaymentGateway
             var metadata = new Dictionary<string, string>();
             if (root.TryGetProperty("resource", out var resource))
             {
-                // PayPal subscription ID
-                if (resource.TryGetProperty("id", out var resourceId))
-                    metadata["paypal_subscription_id"] = resourceId.GetString() ?? string.Empty;
+                // PayPal's legacy sale webhook uses the root id for the notification,
+                // resource.id for the sale/refund, and billing_agreement_id for the
+                // subscription. Keep those identifiers distinct so payments and refunds
+                // can be joined to the same tenant transaction.
+                var resourceId = GetStringProperty(resource, "id");
+                var billingAgreementId = GetStringProperty(resource, "billing_agreement_id");
+                var saleId = GetStringProperty(resource, "sale_id");
+
+                if (!string.IsNullOrWhiteSpace(billingAgreementId))
+                    metadata["paypal_subscription_id"] = billingAgreementId;
+                else if (eventType.StartsWith("BILLING.SUBSCRIPTION.", StringComparison.Ordinal))
+                    metadata["paypal_subscription_id"] = resourceId;
+
+                if (eventType == "PAYMENT.SALE.COMPLETED")
+                    metadata["paypal_sale_id"] = resourceId;
+                else if (eventType == "PAYMENT.SALE.REFUNDED")
+                {
+                    metadata["paypal_refund_id"] = resourceId;
+                    metadata["paypal_sale_id"] = saleId;
+                }
 
                 // Subscriber info
                 if (resource.TryGetProperty("subscriber", out var subscriber))
@@ -265,6 +282,15 @@ public class PayPalPaymentGateway : IPaymentGateway
                     if (amount.TryGetProperty("currency_code", out var currCode))
                         metadata["currency"] = currCode.GetString() ?? string.Empty;
                 }
+
+                // Legacy PAYMENT.SALE events use amount.total/currency.
+                if (resource.TryGetProperty("amount", out var legacyAmount))
+                {
+                    if (legacyAmount.TryGetProperty("total", out var total))
+                        metadata["amount"] = total.GetString() ?? string.Empty;
+                    if (legacyAmount.TryGetProperty("currency", out var currency))
+                        metadata["currency"] = currency.GetString() ?? string.Empty;
+                }
             }
 
             _logger.LogInformation(
@@ -292,6 +318,11 @@ public class PayPalPaymentGateway : IPaymentGateway
             };
         }
     }
+
+    private static string GetStringProperty(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
 
     /// <inheritdoc />
     public Task<CreateCustomerResult> CreateCustomerAsync(

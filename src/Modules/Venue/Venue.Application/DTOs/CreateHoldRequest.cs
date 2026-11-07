@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
@@ -7,6 +7,5 @@ namespace Venue.Application.DTOs;
 /// Represents the CreateHoldRequest type.
 /// </summary>
 public sealed record CreateHoldRequest(
-    [Required] string ReservationId,
-    [Required] string IdempotencyKey
+    [Required] string ReservationId
 );

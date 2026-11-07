@@ -18,7 +18,7 @@ namespace Venue.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("venue")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1563,6 +1563,11 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("FacilityResourceProfileId");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("ImageUrl");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -1602,6 +1607,10 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("ParentSchedulableResourceId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ParentSchedulableResourceId");
+
+                    b.Property<string>("PhotoMetadata")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("PhotoMetadata");
 
                     b.Property<int>("PublicationStatus")
                         .HasColumnType("int")
@@ -1917,13 +1926,6 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                             b1.Property<TimeOnly>("OpensAt")
                                 .HasColumnType("time")
                                 .HasColumnName("OperatingPolicyOpensAt");
-
-                            b1.Property<byte[]>("RowVersion")
-                                .IsConcurrencyToken()
-                                .IsRequired()
-                                .ValueGeneratedOnAddOrUpdate()
-                                .HasColumnType("rowversion")
-                                .HasColumnName("RowVersion");
 
                             b1.Property<int>("SetupBufferMinutes")
                                 .HasColumnType("int")

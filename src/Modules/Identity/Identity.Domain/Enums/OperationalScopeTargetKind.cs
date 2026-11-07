@@ -9,4 +9,5 @@ public enum OperationalScopeTargetKind
     Site = 0,
     Facility = 1,
     Resource = 2,
+    TenantContext = 3,
 }

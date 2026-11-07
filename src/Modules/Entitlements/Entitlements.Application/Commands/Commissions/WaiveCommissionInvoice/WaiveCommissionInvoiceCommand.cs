@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 
@@ -15,4 +16,7 @@ namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 /// <summary>
 /// Represents the WaiveCommissionInvoiceCommand type.
 /// </summary>
-public sealed record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand;
+public sealed record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

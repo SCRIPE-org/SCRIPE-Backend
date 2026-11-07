@@ -1,4 +1,7 @@
 // FILE-EXCEPTION: file length
+// EF1002: only schema identifiers are interpolated; they are validated by SqlIdentifier.Require (DDL identifiers cannot be parameterized).
+#pragma warning disable EF1002
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -53,7 +56,7 @@ public static class GuardianTriggerSeeder
 
     private static async Task EnsurePostgreSqlAsync(IdentityDbContext context, CancellationToken ct)
     {
-        var schema = context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema() ?? "identity";
+        var schema = SqlIdentifier.Require(context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema() ?? "identity");
         var tablePrefix = string.IsNullOrWhiteSpace(schema) ? "" : $"\"{schema}\".";
         var funcPrefix = string.IsNullOrWhiteSpace(schema) ? "" : $"\"{schema}\".";
 
@@ -375,7 +378,7 @@ END;",
 
     private static async Task EnsureSqlServerAsync(IdentityDbContext context, CancellationToken ct)
     {
-        var schema = context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema();
+        var schema = SqlIdentifier.RequireOptional(context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema());
         var prefix = string.IsNullOrWhiteSpace(schema) ? "" : $"[{schema}].";
 
         // SQL Server triggers

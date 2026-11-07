@@ -1,12 +1,16 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Revoke a single session by token ID.
 /// </summary>
-public sealed record RevokeSessionCommand(Guid AdminId, string TokenId) : ICommand;
+public sealed record RevokeSessionCommand(Guid AdminId, string TokenId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Revoke all sessions for an admin except the current one.
@@ -15,4 +19,7 @@ public sealed record RevokeSessionCommand(Guid AdminId, string TokenId) : IComma
 public sealed record RevokeAllSessionsCommand(
     Guid AdminId,
     string? CurrentRefreshToken
-) : ICommand<int>;
+) : ICommand<int>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

@@ -210,7 +210,7 @@ public sealed partial class CreateHoldCommandHandler
                 }
             }
 
-            return replay;
+            return replay.IsSuccess ? replay.WithIdempotentReplay() : replay;
         }
 
         // T03 (from Requested) and T04 (walk-in fast path, from Draft) are the only valid sources —

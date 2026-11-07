@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Marketplace.Application.Commands;
 
@@ -18,8 +19,9 @@ public sealed record ProcessPayoutCommand(
     Guid PayoutId,
     /// <summary>Optional external payment reference (bank transfer ID, etc.).</summary>
     string? ExternalReference
-) : ICommand<bool>, IRequireFeature, IHasRestrictableFields
+) : ICommand<bool>, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Marketplace.Enabled";
 
     /// <summary>

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 
 using Core.Application.Common;
+using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
@@ -12,7 +13,10 @@ public sealed record Verify2FACommand(
     string Password,
     string TwoFactorCode,
     string? TenantId = null
-) : ICommand<Verify2FAResult>;
+) : ICommand<Verify2FAResult>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Result of 2FA verification during login.

@@ -26,5 +26,7 @@ public sealed record SchedulableResourceResponse(
     DateTime CreatedAt,
     DateTime? ModifiedAt,
     BookingSlotPolicyResponse? SlotPolicy = null,
-    byte[]? RowVersion = null
+    byte[]? RowVersion = null,
+    string? ImageUrl = null,
+    string? PhotoMetadata = null
 );

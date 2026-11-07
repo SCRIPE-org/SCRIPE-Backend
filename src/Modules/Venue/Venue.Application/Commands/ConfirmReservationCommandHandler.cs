@@ -407,7 +407,7 @@ public sealed class ConfirmReservationCommandHandler
                 return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
             }
 
-            return Result.Success(receipt.Result);
+            return Result.Replay(receipt.Result);
         }
 
         // Backward compatibility for durable receipts written before fingerprint version 1.
@@ -422,7 +422,7 @@ public sealed class ConfirmReservationCommandHandler
             }
         }
 
-        return replay;
+        return replay.IsSuccess ? replay.WithIdempotentReplay() : replay;
     }
 
     private sealed record ConfirmReservationIdempotencyReceipt(

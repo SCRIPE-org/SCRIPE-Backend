@@ -87,6 +87,17 @@ public interface IWebhookOrchestrator
         PaymentGatewayType gateway,
         CancellationToken ct);
 
+    /// <summary>
+    /// Record a gateway refund using its own identifier and the original payment identifier.
+    /// </summary>
+    Task<Result> RecordTenantRefundAsync(
+        string originalGatewayTransactionId,
+        string refundGatewayTransactionId,
+        decimal refundAmount,
+        Currency? refundCurrency,
+        PaymentGatewayType gateway,
+        CancellationToken ct);
+
     // ── Flow B: User ↔ Tenant (via Platform commission) ───────────────────────
 
     /// <summary>

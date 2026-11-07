@@ -1,6 +1,7 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -10,7 +11,9 @@ namespace Identity.Application.Commands.Menu;
 /// </summary>
 public sealed record SetRoleMenuVisibilityCommand(Guid RoleId, Guid MenuItemId, bool IsVisible)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
 }

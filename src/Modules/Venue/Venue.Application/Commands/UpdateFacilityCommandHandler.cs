@@ -55,9 +55,9 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        if (request.RowVersion is not null && request.RowVersion.Length > 0)
+        if (entity.RowVersion is not null && entity.RowVersion.Length > 0)
         {
-            if (entity.RowVersion is not null && entity.RowVersion.Length > 0 && !entity.RowVersion.SequenceEqual(request.RowVersion))
+            if (request.RowVersion is null || request.RowVersion.Length == 0 || !entity.RowVersion.SequenceEqual(request.RowVersion))
             {
                 return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
             }

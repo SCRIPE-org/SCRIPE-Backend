@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -17,7 +18,10 @@ public sealed record CompleteOidcWorkspaceSelectionCommand(
     string Token,
     string TenantId, // Encrypted
     string? IpAddress
-) : ICommand<OidcAuthResult>;
+) : ICommand<OidcAuthResult>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="CompleteOidcWorkspaceSelection"/> command.

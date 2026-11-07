@@ -22,6 +22,7 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
     public TransferProtectionCommandHandler(
@@ -31,6 +32,7 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
+        IAdminPermissionCache permissionCache,
         ILocalizer localizer
     )
     {
@@ -40,6 +42,7 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _permissionCache = permissionCache;
         _l = localizer;
     }
 
@@ -132,6 +135,9 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
 
         if (txResult.IsFailure)
             return txResult;
+
+        _permissionCache.InvalidateAdmin(fromAdmin.Id);
+        _permissionCache.InvalidateAdmin(toAdmin.Id);
 
         // 3. Recalculate Guardian Flags (must be done after commit)
         await _guardianService.RecalculateLastSuperAdminFlags(toAdmin.TenantId, ct);

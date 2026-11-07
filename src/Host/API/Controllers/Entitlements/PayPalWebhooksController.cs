@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 using API.Extensions;
 using Core.Infrastructure.Architecture;
@@ -26,6 +27,7 @@ namespace API.Controllers;
 /// - CHECKOUT.ORDER.APPROVED → one-time order approved
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/paypal-webhooks")]
 [BelongsToModule("Entitlements")]
 [EnableRateLimiting("webhook")]
@@ -42,6 +44,7 @@ public class PayPalWebhooksController : ControllerBase
     /// Receives and processes PayPal webhook events.
     /// </summary>
     [HttpPost]
+    [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> HandleWebhook()
     {
         // Read raw body
@@ -70,7 +73,7 @@ public class PayPalWebhooksController : ControllerBase
 
         if (isMissingSignature)
         {
-            return BadRequest(new { error = "Missing PayPal webhook signature headers" });
+            return this.BadRequestError("Missing PayPal webhook signature headers");
         }
 
         var signatureJson = System.Text.Json.JsonSerializer.Serialize(headers);

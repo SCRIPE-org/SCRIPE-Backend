@@ -1,6 +1,7 @@
 using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 
@@ -11,4 +12,7 @@ namespace Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 public sealed record ProcessPaymobWebhookCommand(
     string Payload,
     string HmacSignature
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

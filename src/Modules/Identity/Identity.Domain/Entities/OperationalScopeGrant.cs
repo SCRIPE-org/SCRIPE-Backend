@@ -4,9 +4,9 @@ using Identity.Domain.Enums;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Auditable, revocable, time-bound operational data-scope grant for an administrator.
-/// The target is deliberately a generic scalar reference so Identity does not own, navigate to,
-/// or depend on a Facility or Scheduling aggregate.
+/// Auditable, revocable, time-bound scoped grant for an administrator.
+/// Operational resource and tenant-context targets are scalar references so Identity does not
+/// own or navigate to feature-module aggregates.
 /// </summary>
 public class OperationalScopeGrant : AuditableEntity<Guid>
 {

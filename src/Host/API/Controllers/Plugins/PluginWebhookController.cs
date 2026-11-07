@@ -35,13 +35,13 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
     public async Task<IActionResult> Subscribe([FromBody] SubscribeWebhookRequest request, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError("A tenant context is required. Please select a tenant first.");
         if (currentUser.Id is null)
-            return Unauthorized(new { error = "Caller identity is required." });
+            return this.UnauthorizedError("Caller identity is required.");
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(request.InstallationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid installation ID." });
+            return this.BadRequestError("Invalid installation ID.");
         var command = new SubscribePluginWebhookCommand(
             decryptedInstallationId.Value, tenantId, request.EventType, request.CallbackUrl, currentUser.Id.Value);
         var result = await mediator.Send(command, ct);
@@ -58,13 +58,13 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
     public async Task<IActionResult> Unsubscribe(string subscriptionId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError("A tenant context is required. Please select a tenant first.");
         if (currentUser.Id is null)
-            return Unauthorized(new { error = "Caller identity is required." });
+            return this.UnauthorizedError("Caller identity is required.");
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedSubscriptionId = idEncryption.TryDecrypt(subscriptionId);
         if (decryptedSubscriptionId is null || decryptedSubscriptionId == Guid.Empty)
-            return BadRequest(new { error = "Invalid subscription ID." });
+            return this.BadRequestError("Invalid subscription ID.");
         var command = new UnsubscribePluginWebhookCommand(decryptedSubscriptionId.Value, tenantId, currentUser.Id.Value);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);

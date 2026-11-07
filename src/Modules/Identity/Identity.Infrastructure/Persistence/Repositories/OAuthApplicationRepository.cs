@@ -21,12 +21,27 @@ public class OAuthApplicationRepository
         _context = context;
     }
 
-    public async Task<OAuthApplication?> GetByClientIdAsync(
+    public async Task<OAuthApplication?> GetByClientIdForAuthorizationAsync(
         string clientId,
+        Guid? userTenantId,
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking().FirstOrDefaultAsync(oa => oa.ClientId == clientId, ct);
+        // The OIDC login uses the named OidcSession cookie, not the API's default JWT
+        // scheme. Resolve the tenant from that authenticated principal in the caller and
+        // apply the scope explicitly here. Ignore the ambient EF filters only for this
+        // exact client lookup; never let a tenant-specific client be used by another
+        // tenant, and preserve soft-delete filtering explicitly.
+        return await _context.OAuthApplications
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                application =>
+                    application.ClientId == clientId
+                    && !application.IsDeleted
+                    && (!application.TenantId.HasValue || application.TenantId == userTenantId),
+                ct
+            );
     }
 
     public async Task<OAuthApplication?> GetBySamlSpEntityIdAsync(

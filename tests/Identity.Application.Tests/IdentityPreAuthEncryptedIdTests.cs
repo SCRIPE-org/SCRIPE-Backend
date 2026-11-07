@@ -152,6 +152,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             _realIdEncryption,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<IAuditHubSubscriptionRegistry>(),
             Substitute.For<IEmailSender>(),
             Substitute.For<ILogger<AdminResetPasswordWithOtpCommandHandler>>(),
             Localizer());
@@ -190,6 +191,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             .Returns(new List<Admin> { adminA, adminB });
 
         var revocationCache = Substitute.For<IAccountRevocationCache>();
+        var auditHubSubscriptions = Substitute.For<IAuditHubSubscriptionRegistry>();
 
         var handler = new AdminResetPasswordWithOtpCommandHandler(
             otpService,
@@ -199,6 +201,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             _realIdEncryption,
             Substitute.For<IRefreshTokenRepository>(),
             revocationCache,
+            auditHubSubscriptions,
             Substitute.For<IEmailSender>(),
             Substitute.For<ILogger<AdminResetPasswordWithOtpCommandHandler>>(),
             Localizer());
@@ -209,8 +212,10 @@ public sealed class IdentityPreAuthEncryptedIdTests
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        revocationCache.Received(1).MarkRevoked(adminA.Id);
-        revocationCache.Received(1).MarkRevoked(adminB.Id);
+        revocationCache.Received(1).MarkRevokedAsync(adminA.Id);
+        revocationCache.Received(1).MarkRevokedAsync(adminB.Id);
+        auditHubSubscriptions.Received(1).RequestAdminRevocation(adminA.Id);
+        auditHubSubscriptions.Received(1).RequestAdminRevocation(adminB.Id);
     }
 
     // ── RequestMagicLinkLoginCommandHandler ──────────────────────────────────

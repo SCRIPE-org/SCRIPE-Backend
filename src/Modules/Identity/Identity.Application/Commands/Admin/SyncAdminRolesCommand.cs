@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -20,4 +21,7 @@ public sealed record SyncAdminRolesCommand(
     string AdminId,
     IReadOnlyList<RoleAssignmentDto> Assignments,
     string? ScopeTenantId = null
-) : ICommand<bool>;
+) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

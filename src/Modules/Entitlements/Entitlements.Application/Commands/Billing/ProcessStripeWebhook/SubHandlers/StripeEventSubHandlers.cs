@@ -9,6 +9,7 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Events;
+using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using AstraFlow.Mediator;
@@ -29,6 +30,7 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// Command payload record used to execute state changes for process checkout async payment failed command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessCheckoutAsyncPaymentFailedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -87,6 +89,7 @@ public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
 /// Command payload record used to execute state changes for process checkout expired command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessCheckoutExpiredCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -177,6 +180,7 @@ public sealed class ProcessCheckoutExpiredCommandHandler
 /// Command payload record used to execute state changes for process invoice paid command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessInvoicePaidCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -299,6 +303,7 @@ public sealed class ProcessInvoicePaidCommandHandler
 /// Command payload record used to execute state changes for process payment failed command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessPaymentFailedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -399,6 +404,7 @@ public sealed class ProcessPaymentFailedCommandHandler
 /// Command payload record used to execute state changes for process subscription deleted command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessSubscriptionDeletedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -463,6 +469,7 @@ public sealed class ProcessSubscriptionDeletedCommandHandler
 /// Command payload record used to execute state changes for process subscription updated command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessSubscriptionUpdatedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -614,6 +621,7 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
 /// Command payload record used to execute state changes for process trial will end command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessTrialWillEndCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -752,6 +760,7 @@ public sealed class ProcessTrialWillEndCommandHandler
 /// Command payload record used to execute state changes for process charge refunded command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessChargeRefundedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -849,6 +858,7 @@ public sealed class ProcessChargeRefundedCommandHandler
 /// Command payload record used to execute state changes for process payment intent succeeded command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent("Natural idempotency: Stripe webhook event handler with deduplication and state verification")]
 public sealed record ProcessPaymentIntentSucceededCommand(
     WebhookVerificationResult Verification
 ) : ICommand;

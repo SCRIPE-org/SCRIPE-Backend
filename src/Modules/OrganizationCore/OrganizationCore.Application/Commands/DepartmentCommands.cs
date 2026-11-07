@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace OrganizationCore.Application.Commands;
 
@@ -11,8 +12,9 @@ public sealed record CreateDepartmentCommand(
 string Name,
 string BranchId,
 string? ParentDepartmentId
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Departments:"];
 }
@@ -25,8 +27,9 @@ public sealed record UpdateDepartmentCommand(
     string Name,
     string BranchId,
     string? ParentDepartmentId
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -46,8 +49,9 @@ public sealed record UpdateDepartmentCommand(
 /// <summary>
 /// Delete a department (soft delete)
 /// </summary>
-public sealed record DeleteDepartmentCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteDepartmentCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Departments:"];
 }

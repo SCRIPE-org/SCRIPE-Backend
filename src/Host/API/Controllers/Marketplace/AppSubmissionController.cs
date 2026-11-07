@@ -53,7 +53,7 @@ public class AppSubmissionController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid submission ID." });
+            return this.NotFoundError("Invalid submission ID.");
         var result = await mediator.Send(new GetAppSubmissionByIdQuery(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
@@ -73,7 +73,7 @@ public class AppSubmissionController(
         var decryptedVersionId = idEncryption.TryDecrypt(request.PluginVersionId);
         if (decryptedListingId is null || decryptedListingId == Guid.Empty ||
             decryptedVersionId is null || decryptedVersionId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing or plugin version ID." });
+            return this.BadRequestError("Invalid app listing or plugin version ID.");
 
         var command = new SubmitAppForReviewCommand(decryptedListingId.Value, decryptedVersionId.Value, request.ManifestJson);
         var result = await mediator.Send(command, ct);
@@ -93,7 +93,7 @@ public class AppSubmissionController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid submission ID." });
+            return this.BadRequestError("Invalid submission ID.");
         var result = await mediator.Send(new ApproveSubmissionCommand(decryptedId.Value, request.Feedback), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
@@ -110,7 +110,7 @@ public class AppSubmissionController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid submission ID." });
+            return this.BadRequestError("Invalid submission ID.");
         var result = await mediator.Send(new RejectSubmissionCommand(decryptedId.Value, request.Feedback), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
@@ -127,7 +127,7 @@ public class AppSubmissionController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid submission ID." });
+            return this.BadRequestError("Invalid submission ID.");
         var result = await mediator.Send(new RequestRevisionsCommand(decryptedId.Value, request.Feedback), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();

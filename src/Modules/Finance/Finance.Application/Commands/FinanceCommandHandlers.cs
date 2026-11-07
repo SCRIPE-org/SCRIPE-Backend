@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -99,7 +99,8 @@ public sealed class IssueCustomerInvoiceCommandHandler
             return calculatedLines.Error;
 
         if (FinanceHandlerSupport.Exceeds(request.Source, 100) ||
-            FinanceHandlerSupport.Exceeds(request.SourceReference, 200))
+            FinanceHandlerSupport.Exceeds(request.SourceReference, 200) ||
+            FinanceHandlerSupport.Exceeds(request.IdempotencyKey, 120))
         {
             return Error.Validation(ErrorCodes.Range, _l["finance.sourceReferenceInvalid"]);
         }
@@ -128,6 +129,30 @@ public sealed class IssueCustomerInvoiceCommandHandler
             }
         }
 
+        var normalizedIdempotencyKey = FinanceHandlerSupport.NormalizeOptional(request.IdempotencyKey, 120);
+        var effectiveSourceReference = normalizedIdempotencyKey
+            ?? FinanceHandlerSupport.NormalizeOptional(request.SourceReference, 200);
+
+        if (normalizedIdempotencyKey is not null)
+        {
+            var existingList = await _invoices.FindAsync(
+                i => i.TenantId == tenant.Value && i.SourceReference == normalizedIdempotencyKey, ct);
+            var existing = existingList.Count > 0 ? existingList[0] : null;
+            if (existing is not null)
+            {
+                if (existing.CustomerPartyId != customer.Value ||
+                    existing.PayerPartyId != payer.Value ||
+                    !string.Equals(existing.CurrencyCode, currency.Value, StringComparison.OrdinalIgnoreCase) ||
+                    existing.TotalAmount != totals.Total ||
+                    existing.ReservationId != references.Value.ReservationId)
+                {
+                    return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.paymentIdempotencyConflict"]);
+                }
+
+                return Result.Replay(_ids.Encrypt(existing.Id));
+            }
+        }
+
         var invoice = new CustomerInvoice
         {
             Id = Guid.NewGuid(),
@@ -149,7 +174,7 @@ public sealed class IssueCustomerInvoiceCommandHandler
             IssuedAtUtc = DateTime.UtcNow,
             DueAtUtc = request.DueAtUtc,
             Source = FinanceHandlerSupport.NormalizeOptional(request.Source, 100),
-            SourceReference = FinanceHandlerSupport.NormalizeOptional(request.SourceReference, 200),
+            SourceReference = effectiveSourceReference,
         };
 
         await _invoices.AddAsync(invoice, ct);
@@ -183,6 +208,23 @@ public sealed class IssueCustomerInvoiceCommandHandler
         }
         catch (DbUpdateException exception) when (_unitOfWork.IsUniqueConstraintViolation(exception, FinanceUniqueConstraint.CustomerInvoiceReservation))
         {
+            if (normalizedIdempotencyKey is not null)
+            {
+                var racedList = await _invoices.FindAsync(
+                    i => i.TenantId == tenant.Value && i.SourceReference == normalizedIdempotencyKey,
+                    ct);
+                var raced = racedList.Count > 0 ? racedList[0] : null;
+                if (raced is not null &&
+                    raced.CustomerPartyId == customer.Value &&
+                    raced.PayerPartyId == payer.Value &&
+                    string.Equals(raced.CurrencyCode, currency.Value, StringComparison.OrdinalIgnoreCase) &&
+                    raced.TotalAmount == totals.Total &&
+                    raced.ReservationId == references.Value.ReservationId)
+                {
+                    return Result.Replay(_ids.Encrypt(raced.Id));
+                }
+            }
+
             return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.reservationInvoiceConflict"]);
         }
 

@@ -18,7 +18,7 @@ namespace Identity.Application.Tests;
 /// system-super-admin permissions (see AdminRepository's GroupRoles projection). The endpoint
 /// also accepted an explicit client-supplied TenantId with no data-scope check at all.
 /// These tests cover the new UserGroupRoleAssignmentValidation guard and the new
-/// IDataScopeService check, both added to close this gap.
+/// IDataScopeService and target-tenant permission checks, added to close this gap.
 /// </summary>
 public sealed class CreateUserGroupCommandHandlerTests
 {
@@ -42,6 +42,7 @@ public sealed class CreateUserGroupCommandHandlerTests
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
         _l.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
         _l.Entity(Arg.Any<string>()).Returns(ci => ci.Arg<string>());
+        _l["auth.forbidden"].Returns("Forbidden");
 
         _idEncryption.TryDecrypt("role-id").Returns(RoleId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => "encrypted-" + ci.Arg<Guid>());
@@ -58,6 +59,7 @@ public sealed class CreateUserGroupCommandHandlerTests
         // check so pre-existing tests below (which predate that check) keep testing only what
         // they were written to test. Tests that target the new escalation checks override this.
         _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
 
         _handler = new CreateUserGroupCommandHandler(
             _repo, _roleRepository, _adminRepository, _unitOfWork, _quotaService, _dataScopeService,
@@ -128,6 +130,45 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse("a scope-restricted caller must not create a global (TenantId=null) group");
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_TenantlessCallerWithUnrestrictedScope_CannotCreateForArbitraryTenant()
+    {
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.HasPermissionForTenant("user_groups.create", TenantId).Returns(false);
+
+        var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
+        await _repo.DidNotReceive().CodeExistsInTenantAsync(
+            Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_NonProtectedCaller_CannotCreateSystemGroup()
+    {
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.HasPermissionForTenant("user_groups.create", (Guid?)null).Returns(false);
+
+        var result = await _handler.Handle(BuildCommand(null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ProtectedPlatformAdmin_CanCreateSystemGroup()
+    {
+        var command = new CreateUserGroupCommand(
+            "System Group EN", "System Group AR", "SYSTEM_GROUP", null, null, [], null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _repo.Received(1).AddAsync(
+            Arg.Is<UserGroup>(group => group.TenantId == null), Arg.Any<CancellationToken>());
     }
 
     /// <summary>

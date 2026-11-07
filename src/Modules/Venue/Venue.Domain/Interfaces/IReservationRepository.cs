@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -150,9 +150,9 @@ public interface IReservationRepository : IRepository<Entity, Guid>
         Guid targetPriceSnapshotId,
         CancellationToken ct = default);
 
-    /// <summary>Paged reservations, optionally scoped to one resource (the natural filter — a reservation always books exactly one resource).</summary>
+    /// <summary>Paged reservations, optionally scoped to one resource or customer.</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
+        int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, Guid? customerPartyId = null, CancellationToken ct = default);
 }
 
 

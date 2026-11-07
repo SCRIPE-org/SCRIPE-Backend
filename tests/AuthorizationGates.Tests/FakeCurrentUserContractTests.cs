@@ -97,6 +97,7 @@ public sealed class FakeCurrentUserContractTests
         user.CanAccessTenant(null).Should().BeFalse();
         FakeCurrentUser.SuperAdmin().ForTenant(TenantA).CanAccessTenant(null).Should().BeFalse();
         FakeCurrentUser.SystemProtectedAdmin().CanAccessTenant(null).Should().BeTrue();
+        FakeCurrentUser.SystemProtectedAdmin().CanAccessTenant(TenantA).Should().BeTrue();
     }
 
     [Fact]

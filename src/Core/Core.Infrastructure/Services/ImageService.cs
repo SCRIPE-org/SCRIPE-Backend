@@ -123,8 +123,10 @@ public sealed class ImageService : IImageService
         using var image = SKImage.FromBitmap(cropped);
         using var data = image.Encode(SKEncodedImageFormat.Webp, 85);
 
-        // Output filename: {preferredName}.webp
-        var outputFileName = $"{preferredName}.webp";
+        // preferredName can originate from an admin username. Use the file
+        // service's basename sanitizer and unique prefix before it reaches the
+        // local filesystem/blob key sink.
+        var outputFileName = _fileService.GenerateUniqueFileName($"{preferredName}.webp");
 
         // Route storage through FileService
         using var stream = data.AsStream();

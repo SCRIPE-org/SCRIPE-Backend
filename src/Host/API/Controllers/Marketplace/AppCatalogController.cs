@@ -48,7 +48,7 @@ public class AppCatalogController(
         {
             decryptedCategoryId = idEncryption.TryDecrypt(categoryId);
             if (decryptedCategoryId is null || decryptedCategoryId == Guid.Empty)
-                return BadRequest(new { error = "Invalid category ID." });
+                return this.BadRequestError("Invalid category ID.");
         }
 
         var result = await mediator.Send(
@@ -75,7 +75,7 @@ public class AppCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid app listing ID." });
+            return this.NotFoundError("Invalid app listing ID.");
         var result = await mediator.Send(new GetAppListingByIdQuery(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
@@ -94,7 +94,7 @@ public class AppCatalogController(
         var decryptedDeveloperProfileId = idEncryption.TryDecrypt(request.DeveloperProfileId);
         if (decryptedPluginId is null || decryptedPluginId == Guid.Empty ||
             decryptedDeveloperProfileId is null || decryptedDeveloperProfileId == Guid.Empty)
-            return BadRequest(new { error = "Invalid plugin or developer profile ID." });
+            return this.BadRequestError("Invalid plugin or developer profile ID.");
 
         List<Guid>? decryptedCategoryIds = null;
         if (request.CategoryIds != null)
@@ -104,7 +104,7 @@ public class AppCatalogController(
             {
                 var decryptedCatId = idEncryption.TryDecrypt(catId);
                 if (decryptedCatId is null || decryptedCatId == Guid.Empty)
-                    return BadRequest(new { error = "Invalid category ID." });
+                    return this.BadRequestError("Invalid category ID.");
                 decryptedCategoryIds.Add(decryptedCatId.Value);
             }
         }
@@ -132,7 +132,7 @@ public class AppCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing ID." });
+            return this.BadRequestError("Invalid app listing ID.");
         var command = new UpdateAppListingCommand(
             decryptedId.Value, request.Name, request.Tagline,
             request.Description, request.IconUrl, request.Version);
@@ -154,7 +154,7 @@ public class AppCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing ID." });
+            return this.BadRequestError("Invalid app listing ID.");
         var result = await mediator.Send(new PublishAppListingCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
@@ -171,7 +171,7 @@ public class AppCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing ID." });
+            return this.BadRequestError("Invalid app listing ID.");
         var result = await mediator.Send(new UnpublishAppListingCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
@@ -188,7 +188,7 @@ public class AppCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing ID." });
+            return this.BadRequestError("Invalid app listing ID.");
         var result = await mediator.Send(new FeatureAppListingCommand(decryptedId.Value, isFeatured), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
@@ -205,7 +205,7 @@ public class AppCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing ID." });
+            return this.BadRequestError("Invalid app listing ID.");
         var result = await mediator.Send(new DeleteAppListingCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
@@ -225,10 +225,10 @@ public class AppCatalogController(
         var decryptedAppListingId = idEncryption.TryDecrypt(request.AppListingId);
         if (decryptedId is null || decryptedId == Guid.Empty ||
             decryptedAppListingId is null || decryptedAppListingId == Guid.Empty)
-            return BadRequest(new { error = "Invalid app listing ID." });
+            return this.BadRequestError("Invalid app listing ID.");
 
         if (decryptedId != decryptedAppListingId)
-            return BadRequest(new { error = "Route ID does not match body AppListingId." });
+            return this.BadRequestError("Route ID does not match body AppListingId.");
 
         var command = new SetAppPricingCommand(
             decryptedAppListingId.Value, request.Model,

@@ -1,5 +1,6 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.SignupContent.CreateSignupTrustMark;
 
@@ -15,4 +16,7 @@ public sealed record CreateSignupTrustMarkCommand(
     string? IconKey,
     string? AssetUrl,
     bool IsRealData
-) : ICommand<string>;
+) : ICommand<string>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

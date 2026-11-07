@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Venue.Application.DTOs;
 using Venue.Domain.Entities;
+using Core.Application.Idempotency;
 
 namespace Venue.Application.Commands;
 
@@ -25,8 +26,9 @@ public sealed record CreateFacilityResourceProfileCommand(
     int SetupBufferMinutes,
     int CleanupBufferMinutes,
     IReadOnlyList<UsageTypeInput> UsageTypes
-) : ICommand<string>, IRequireFeature, IInvalidatesCache
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["FacilityResourceProfiles:"];
 }
@@ -48,8 +50,9 @@ public sealed record UpdateFacilityResourceProfileCommand(
     int SetupBufferMinutes,
     int CleanupBufferMinutes,
     IReadOnlyList<UsageTypeInput> UsageTypes
-) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
+) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -75,8 +78,9 @@ public sealed record UpdateFacilityResourceProfileCommand(
 /// <summary>
 /// Represents the DeleteFacilityResourceProfileCommand type.
 /// </summary>
-public sealed record DeleteFacilityResourceProfileCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache
+public sealed record DeleteFacilityResourceProfileCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["FacilityResourceProfiles:"];
 }

@@ -1,40 +1,46 @@
 using Core.Application.Abstractions;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// In-memory implementation of <see cref="IAccountRevocationCache"/>, matching
-/// <see cref="AdminPermissionCache"/>'s existing convention for per-request, cache-backed checks
-/// in this codebase. The entry TTL is generous relative to any realistic access-token lifetime —
-/// once a marked entry expires, every token that predated the mark has also naturally expired via
-/// ordinary JWT lifetime validation, so the cache entry is redundant by then, not unsafe to drop.
+/// Stores revocation cutoffs through the configured cache provider. Production Redis makes the
+/// cutoff visible to every API replica; atomic max updates preserve the newest cutoff.
 /// </summary>
 public sealed class AccountRevocationCache : IAccountRevocationCache
 {
-    private static readonly TimeSpan EntryLifetime = TimeSpan.FromHours(24);
+    private readonly ICacheService _cache;
+    private readonly TimeSpan _entryLifetime;
 
-    private readonly IMemoryCache _cache;
-
-    public AccountRevocationCache(IMemoryCache cache)
+    public AccountRevocationCache(ICacheService cache)
     {
         _cache = cache;
+        // Refresh tokens can live for seven days and can mint a new access token. Retain the
+        // account cutoff beyond that window so a child token missed by a concurrent DB revoke
+        // cannot become usable when a short JWT-only cache entry expires.
+        _entryLifetime = TimeSpan.FromDays(8);
     }
 
     private static string Key(Guid accountId) => $"account-revocation:{accountId}";
 
-    public void MarkRevoked(Guid accountId)
+    public async Task MarkRevokedAsync(Guid accountId, CancellationToken ct = default)
     {
-        _cache.Set(Key(accountId), DateTime.UtcNow, EntryLifetime);
+        await MarkRevokedAtAsync(accountId, DateTime.UtcNow, ct);
     }
 
-    public bool IsTokenRevoked(Guid accountId, DateTime tokenIssuedAtUtc)
+    public async Task MarkRevokedAtAsync(Guid accountId, DateTime revokedAtUtc, CancellationToken ct = default)
     {
-        if (!_cache.TryGetValue(Key(accountId), out DateTime revokedAtUtc))
-        {
-            return false;
-        }
+        var utcCutoff = DateTime.SpecifyKind(revokedAtUtc, DateTimeKind.Utc);
+        await _cache.SetMaxAsync(
+            Key(accountId),
+            new DateTimeOffset(utcCutoff).ToUnixTimeMilliseconds(),
+            _entryLifetime,
+            ct);
+    }
 
-        return revokedAtUtc >= tokenIssuedAtUtc;
+    public async Task<bool> IsTokenRevokedAsync(Guid accountId, DateTime tokenIssuedAtUtc, CancellationToken ct = default)
+    {
+        var revokedAt = await _cache.GetLongAsync(Key(accountId), ct);
+        return revokedAt.HasValue
+            && revokedAt.Value >= new DateTimeOffset(tokenIssuedAtUtc).ToUnixTimeMilliseconds();
     }
 }

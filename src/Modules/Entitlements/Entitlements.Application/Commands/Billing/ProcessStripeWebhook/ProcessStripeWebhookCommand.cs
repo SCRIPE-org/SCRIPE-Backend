@@ -1,6 +1,7 @@
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 
@@ -11,4 +12,7 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 public sealed record ProcessStripeWebhookCommand(
     string Payload,
     string SignatureHeader
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

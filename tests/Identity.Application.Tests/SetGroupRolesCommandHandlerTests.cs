@@ -43,6 +43,7 @@ public sealed class SetGroupRolesCommandHandlerTests
         // check so pre-existing tests below (which predate that check) keep testing only what
         // they were written to test. Tests that target the new escalation checks override this.
         _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
 
         _handler = new SetGroupRolesCommandHandler(_repo, _roleRepository, _adminRepository, _currentUser, _idEncryption, _l);
     }
@@ -59,6 +60,21 @@ public sealed class SetGroupRolesCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         await _repo.Received(1).SetRolesAsync(GroupId, Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(RoleId)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_NonProtectedCallerCannotChangeRolesOnSystemGroup()
+    {
+        _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>())
+            .Returns(new UserGroup { Id = GroupId, TenantId = null, NameEn = "System", NameAr = "System" });
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.HasPermissionForTenant("user_groups.update", (Guid?)null).Returns(false);
+
+        var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _repo.DidNotReceive().SetRolesAsync(
+            Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

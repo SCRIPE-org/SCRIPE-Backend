@@ -10,6 +10,12 @@ public sealed class VerificationSettings
     public const string SectionName = "Verification";
 
     /// <summary>
+    /// Dedicated key used to protect short OTPs before persistence. Configure this through
+    /// Verification__VerifierKey in every production environment; do not reuse Jwt:Secret.
+    /// </summary>
+    public string VerifierKey { get; set; } = string.Empty;
+
+    /// <summary>
     /// OTP code length (default 6 digits).
     /// </summary>
     [Range(4, 10)]

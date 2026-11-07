@@ -932,7 +932,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                     Code = rc.ResourceCode,
                     Name = rc.ResourceName,
                     ResourceKindCode = rc.KindCode,
-                    Description = $"{rc.ResourceName} | [Image: {rc.ImageUrl}]",
+                    Description = $"{rc.ResourceName} facility resource profile under {facility.Name}",
                     CreatedAt = DateTime.UtcNow.AddMonths(-9)
                 };
                 await context.FacilityResourceProfiles.AddAsync(resProfile, ct);
@@ -941,7 +941,7 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             else
             {
                 resProfile.ResourceKindCode = rc.KindCode;
-                resProfile.Description = $"{rc.ResourceName} | [Image: {rc.ImageUrl}]";
+                resProfile.Description = $"{rc.ResourceName} facility resource profile under {facility.Name}";
                 await context.SaveChangesAsync(ct);
             }
 
@@ -956,10 +956,17 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
                     TenantId = rc.TenantId,
                     FacilityResourceProfileId = resProfile.Id,
                     Name = rc.ResourceName,
-                    Description = $"{rc.ResourceName} | [Image: {rc.ImageUrl}]",
+                    Description = $"{rc.ResourceName} operational facility for training, matches, and member bookings.",
+                    ImageUrl = rc.ImageUrl,
                     UnitCount = 1,
                     PublicationStatus = PublicationStatus.Published,
                     PublishedAtUtc = DateTime.UtcNow.AddMonths(-6),
+                    Capacity = new CapacityPolicy
+                    {
+                        AllocationMode = ResourceAllocationMode.SingleUnit,
+                        MaxConcurrentUsage = 1,
+                        OverbookingAllowed = false
+                    },
                     CreatedAt = DateTime.UtcNow.AddMonths(-9)
                 };
                 await context.SchedulableResources.AddAsync(schedResource, ct);
@@ -967,7 +974,9 @@ public class VenueDevDataSeeder : IModuleDevDataSeeder
             }
             else
             {
-                schedResource.Description = $"{rc.ResourceName} | [Image: {rc.ImageUrl}]";
+                schedResource.Name = rc.ResourceName;
+                schedResource.Description = $"{rc.ResourceName} operational facility for training, matches, and member bookings.";
+                schedResource.ImageUrl = rc.ImageUrl;
                 await context.SaveChangesAsync(ct);
             }
 

@@ -1,9 +1,11 @@
+using Asp.Versioning;
 using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 using API.Extensions;
 using Core.Infrastructure.Architecture;
 
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 using Core.Application.Common;
 namespace API.Controllers;
@@ -30,8 +32,10 @@ namespace API.Controllers;
 /// IMPORTANT: Must return 200 quickly — Stripe retries on non-2xx.
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/stripe-connect-webhooks")]
 [BelongsToModule("Entitlements")]
+[EnableRateLimiting("webhook")]
 [RequestSizeLimit(1_048_576)] // 1MB max — DoS protection
 public class StripeConnectWebhooksController : ControllerBase
 {
@@ -64,7 +68,7 @@ public class StripeConnectWebhooksController : ControllerBase
                 "Connect webhook rejected: missing Stripe-Signature header from {SourceIp}",
                 sourceIp
             );
-            return BadRequest(new { error = "Missing Stripe-Signature header" });
+            return this.BadRequestError("Missing Stripe-Signature header");
         }
 
         var result = await _mediator.Send(

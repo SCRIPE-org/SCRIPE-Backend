@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.QrLogin;
 
@@ -12,7 +13,10 @@ public sealed record CreateQrSessionCommand(
     string? TenantId,
     string? IpAddress,
     string? UserAgent
-) : ICommand<QrSessionCreatedResponse>;
+) : ICommand<QrSessionCreatedResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Poll the status of a QR login session.
@@ -20,7 +24,10 @@ public sealed record CreateQrSessionCommand(
 /// When status = "approved", returns the JWT tokens (single-use delivery).
 /// </summary>
 public sealed record CheckQrSessionStatusQuery(string SessionId)
-    : ICommand<QrSessionStatusResponse>;
+    : ICommand<QrSessionStatusResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Approve a QR login session from an authenticated device (e.g., mobile phone).
@@ -32,10 +39,16 @@ public sealed record ApproveQrSessionCommand(
     string SessionToken,
     string? DeviceInfo,
     string? IpAddress
-) : ICommand<QrApprovalConfirmation>;
+) : ICommand<QrApprovalConfirmation>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Reject a QR login session. Sets status to Rejected.
 /// The polling device will see the rejection and display an error.
 /// </summary>
-public sealed record RejectQrSessionCommand(string SessionToken) : ICommand;
+public sealed record RejectQrSessionCommand(string SessionToken) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -15,8 +16,9 @@ public sealed record SaveEntityCustomFieldValuesCommand(
     string EntityTypeKey,
     string OwnerId,
     IReadOnlyDictionary<string, object?> Values
-) : ICommand, IRequireFeature, IInvalidatesCache
+) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

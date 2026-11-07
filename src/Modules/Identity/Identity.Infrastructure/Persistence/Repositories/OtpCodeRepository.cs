@@ -14,19 +14,6 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     public OtpCodeRepository(IdentityDbContext context)
         : base(context) { }
 
-    public async Task<OtpCode?> GetValidCodeAsync(
-        Guid? userId,
-        Guid? adminId,
-        string code,
-        CancellationToken ct = default
-    )
-    {
-        return await AsQueryable()
-            .Where(o => o.UserId == userId || o.AdminId == adminId)
-            .Where(o => o.Code == code && !o.IsUsed && o.ExpiresAt > DateTime.UtcNow)
-            .FirstOrDefaultAsync(ct);
-    }
-
     public async Task<OtpCode?> GetLatestValidAsync(
         string email,
         int purpose,
@@ -34,9 +21,94 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     )
     {
         return await AsQueryable()
+            .AsNoTracking()
             .Where(new OtpValidByEmailSpec(email, purpose))
             .OrderByDescending(o => o.ExpiresAt)
             .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<int?> TryIncrementAttemptsAsync(
+        Guid otpId,
+        string expectedCode,
+        string expectedEmail,
+        int purpose,
+        DateTime at,
+        CancellationToken ct = default)
+    {
+        var changed = await Context.Set<OtpCode>()
+            .Where(otp => otp.Id == otpId
+                && otp.Code == expectedCode
+                && otp.Email == expectedEmail
+                && otp.Purpose == purpose
+                && !otp.IsDeleted
+                && !otp.IsUsed
+                && otp.ExpiresAt > at
+                && otp.Attempts < otp.MaxAttempts)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(otp => otp.Attempts, otp => otp.Attempts + 1), ct);
+
+        if (changed != 1)
+            return null;
+
+        var otp = await LoadForAuditAsync(otpId, ct);
+        if (otp is null)
+            return null;
+
+        var attempts = otp.Attempts;
+        var entry = Context.Entry(otp);
+        entry.Property(entity => entity.Attempts).OriginalValue = attempts - 1;
+        entry.Property(entity => entity.Attempts).IsModified = true;
+        otp.ModifiedAt = at;
+        return attempts;
+    }
+
+    public async Task<bool> TryConsumeAsync(
+        Guid otpId,
+        string expectedCode,
+        string expectedEmail,
+        int purpose,
+        DateTime at,
+        CancellationToken ct = default)
+    {
+        var changed = await Context.Set<OtpCode>()
+            .Where(otp => otp.Id == otpId
+                && otp.Code == expectedCode
+                && otp.Email == expectedEmail
+                && otp.Purpose == purpose
+                && !otp.IsDeleted
+                && !otp.IsUsed
+                && otp.ExpiresAt > at
+                && otp.Attempts < otp.MaxAttempts)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(otp => otp.IsUsed, true), ct);
+
+        if (changed != 1)
+            return false;
+
+        var otp = await LoadForAuditAsync(otpId, ct);
+        if (otp is null)
+            return false;
+
+        var entry = Context.Entry(otp);
+        entry.Property(entity => entity.IsUsed).OriginalValue = false;
+        entry.Property(entity => entity.IsUsed).IsModified = true;
+        otp.ModifiedAt = at;
+        return true;
+    }
+
+    private async Task<OtpCode?> LoadForAuditAsync(Guid otpId, CancellationToken ct)
+    {
+        var tracked = Context.ChangeTracker.Entries<OtpCode>()
+            .FirstOrDefault(entry => entry.Entity.Id == otpId);
+        if (tracked is not null)
+        {
+            await tracked.ReloadAsync(ct);
+            return tracked.State == EntityState.Detached ? null : tracked.Entity;
+        }
+
+        return await Context.Set<OtpCode>()
+            .Where(otp => otp.Id == otpId && !otp.IsDeleted)
+            .SingleOrDefaultAsync(ct);
     }
 
     public async Task<int> CountRecentAsync(

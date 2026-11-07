@@ -18,18 +18,21 @@ public sealed class GetRolePermissionsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public GetRolePermissionsQueryHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<List<RolePermissionResponse>>> Handle(
@@ -60,6 +63,9 @@ public sealed class GetRolePermissionsQueryHandler
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
+
+        if (!_currentUser.HasPermissionForTenant("roles.view", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         return _mapper.Map<List<RolePermissionResponse>>(role.RolePermissions.ToList());
     }

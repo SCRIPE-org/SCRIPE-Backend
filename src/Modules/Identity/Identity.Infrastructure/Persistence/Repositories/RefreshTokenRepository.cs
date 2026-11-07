@@ -30,6 +30,26 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<bool> TryRevokeAsync(
+        Guid tokenId,
+        string reason,
+        string? replacedByToken = null,
+        CancellationToken ct = default
+    )
+    {
+        var now = DateTime.UtcNow;
+        var hashedReplacement = replacedByToken is null ? null : HashToken(replacedByToken);
+        var changed = await _context.RefreshTokens
+            .Where(token => token.Id == tokenId && token.RevokedAt == null && token.ExpiresAt > now)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(token => token.RevokedAt, now)
+                .SetProperty(token => token.RevokedReason, reason)
+                .SetProperty(token => token.ReplacedByToken, hashedReplacement)
+                .SetProperty(token => token.ModifiedAt, now), ct);
+
+        return changed == 1;
+    }
+
     public async Task RevokeAllForUserAsync(
         Guid userId,
         string? reason = null,

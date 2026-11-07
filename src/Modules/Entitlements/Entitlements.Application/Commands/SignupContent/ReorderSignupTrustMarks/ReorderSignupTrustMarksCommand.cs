@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.SignupContent.ReorderSignupTrustMarks;
 
@@ -8,4 +9,8 @@ namespace Entitlements.Application.Commands.SignupContent.ReorderSignupTrustMark
 /// </summary>
 public sealed record ReorderSignupTrustMarksCommand(
     IReadOnlyList<string> OrderedIds
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

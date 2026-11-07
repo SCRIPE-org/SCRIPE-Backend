@@ -23,6 +23,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [Authorize]
 [BelongsToModule("Identity")]
+[EnableRateLimiting("per-user")]
 public class UsersController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -211,7 +212,7 @@ public class UsersController : ControllerBase
     private List<Guid> DecryptIds(IEnumerable<string> ids)
     {
         return ids
-            .Select(id => _idEncryption.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty))
+            .Select(id => _idEncryption.TryDecrypt(id) ?? Guid.Empty)
             .Where(g => g != Guid.Empty)
             .Distinct()
             .ToList();

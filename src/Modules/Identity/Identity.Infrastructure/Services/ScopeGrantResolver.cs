@@ -21,7 +21,7 @@ public class ScopeGrantResolver : IScopeGrantResolver
         _permissions = permissions;
     }
 
-    public async Task<string?> GetActiveGrantScopeAsync(
+    public async Task<ActiveScopeGrant?> GetActiveGrantAsync(
         Guid adminId, string permissionCode, CancellationToken ct = default)
     {
         var parts = permissionCode.Split('.', 2);
@@ -37,6 +37,6 @@ public class ScopeGrantResolver : IScopeGrantResolver
         }
 
         var grant = await _scopeGrants.GetActiveGrantAsync(adminId, permission.Id, ct);
-        return grant?.Scope;
+        return grant is null ? null : new ActiveScopeGrant(grant.Scope, grant.ExpiresAt);
     }
 }

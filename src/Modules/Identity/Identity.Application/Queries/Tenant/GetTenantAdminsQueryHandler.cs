@@ -58,6 +58,14 @@ public sealed class GetTenantAdminsQueryHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
+        // Match the endpoint permission and tenant boundary. A null data scope can mean
+        // unrestricted for tenantless principals, so it is not proof of tenant access.
+        if (!_currentUser.HasPermission("tenants.view_admins")
+            || !_currentUser.CanAccessTenant(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)

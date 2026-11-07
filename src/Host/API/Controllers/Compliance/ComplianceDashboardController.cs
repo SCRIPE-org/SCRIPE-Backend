@@ -44,7 +44,11 @@ public class ComplianceDashboardController(ISender mediator, ICurrentUser curren
     public Task<IActionResult> ExportDashboard(CancellationToken ct)
     {
         // Dashboard export is a future feature — background PDF generation
-        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status501NotImplemented,
-            new { message = "Dashboard export is not yet available. This feature is planned for a future release." }));
+        return Task.FromResult<IActionResult>(StatusCode(
+            StatusCodes.Status501NotImplemented,
+            new ErrorResponse(
+                StatusCodes.Status501NotImplemented,
+                "NOT_IMPLEMENTED",
+                "Dashboard export is not yet available. This feature is planned for a future release.")));
     }
 }

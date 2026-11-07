@@ -57,5 +57,7 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity, IH
     public DateTime? PublishedAtUtc { get; set; }
 
     public DateTime? ArchivedAtUtc { get; set; }
+    public string? ImageUrl { get; set; }
+    public string? PhotoMetadata { get; set; }
 
 }

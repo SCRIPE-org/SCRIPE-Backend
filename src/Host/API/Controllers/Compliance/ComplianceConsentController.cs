@@ -43,7 +43,7 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
         // Decrypt encrypted PurposeId from frontend before passing to domain
         var decryptedPurposeId = idEnc.TryDecrypt(request.PurposeId) ?? Guid.Empty;
         if (decryptedPurposeId == Guid.Empty)
-            return BadRequest(new { error = "Invalid Purpose ID format." });
+            return this.BadRequestError("Invalid Purpose ID format.");
 
         var command = new RecordConsentCommand(
             TenantId: tenantId,
@@ -82,7 +82,7 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var decryptedSubjectId = idEnc.TryDecrypt(subjectId) ?? Guid.Empty;
         if (decryptedSubjectId == Guid.Empty)
-            return BadRequest(new { error = "Invalid subject ID format." });
+            return this.BadRequestError("Invalid subject ID format.");
         var query = new GetMyConsentQuery(decryptedSubjectId, SubjectType.Admin, tenantId);
         var result = await mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

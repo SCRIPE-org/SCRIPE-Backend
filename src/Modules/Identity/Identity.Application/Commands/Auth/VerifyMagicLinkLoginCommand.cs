@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -12,4 +13,7 @@ public sealed record VerifyMagicLinkLoginCommand(
     string? TenantId = null,
     string? DeviceInfo = null,
     string? IpAddress = null
-) : ICommand<TokenResponse>;
+) : ICommand<TokenResponse>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

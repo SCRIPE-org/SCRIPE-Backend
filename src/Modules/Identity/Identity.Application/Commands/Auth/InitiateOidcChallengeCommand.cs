@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
@@ -22,7 +23,10 @@ public sealed record OidcChallengeResultDto(
 public sealed record InitiateOidcChallengeCommand(
     string ProviderId, // Encrypted
     string CallbackUrl
-) : ICommand<OidcChallengeResultDto>;
+) : ICommand<OidcChallengeResultDto>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="InitiateOidcChallenge"/> command.

@@ -1,4 +1,4 @@
-﻿using Core.Domain.Specifications;
+using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
@@ -277,6 +277,7 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
         int pageSize,
         Guid? resourceId = null,
         IReadOnlyCollection<Guid>? allowedResourceIds = null,
+        Guid? customerPartyId = null,
         CancellationToken ct = default
     )
     {
@@ -292,6 +293,11 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
         if (resourceId.HasValue)
         {
             query = query.Where(e => e.ResourceId == resourceId.Value);
+        }
+
+        if (customerPartyId.HasValue)
+        {
+            query = query.Where(e => e.CustomerPartyId == customerPartyId.Value);
         }
 
         var totalCount = await query.CountAsync(ct);

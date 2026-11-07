@@ -1,6 +1,7 @@
 ﻿using Core.Application.Caching;
 using Core.Application.Abstractions;
 using Marketplace.Application.DTOs;
+using Core.Application.Idempotency;
 
 namespace Marketplace.Application.Commands;
 
@@ -27,8 +28,9 @@ public sealed record RegisterDeveloperProfileCommand(
     string Website,
     string SupportEmail,
     string Bio
-) : ICommand<Guid>, IRequireFeature, IInvalidatesCache
+) : ICommand<Guid>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["RegisterDeveloperProfile:"];
 
     public string RequiredFeatureName => "Marketplace.SubmitApps";
@@ -44,8 +46,9 @@ public sealed record UpdateDeveloperProfileCommand(
     string Website,
     string SupportEmail,
     string Bio
-) : ICommand<bool>, IHasRestrictableFields
+) : ICommand<bool>, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     /// <summary>
@@ -63,7 +66,10 @@ public sealed record UpdateDeveloperProfileCommand(
 /// <summary>
 /// Represents the VerifyDeveloperCommand type.
 /// </summary>
-public sealed record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
+public sealed record VerifyDeveloperCommand(Guid Id) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP LISTING COMMANDS
@@ -88,7 +94,10 @@ public sealed record CreateAppListingCommand(
     string IconUrl,
     string Version,
     List<Guid>? CategoryIds
-) : ICommand<Guid>;
+) : ICommand<Guid>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>Updates the metadata of an existing app listing (name, description, version, etc.).</summary>
 /// <summary>
@@ -101,8 +110,9 @@ public sealed record UpdateAppListingCommand(
     string Description,
     string IconUrl,
     string Version
-) : ICommand<bool>, IHasRestrictableFields
+) : ICommand<bool>, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     /// <summary>
@@ -121,25 +131,37 @@ public sealed record UpdateAppListingCommand(
 /// <summary>
 /// Represents the PublishAppListingCommand type.
 /// </summary>
-public sealed record PublishAppListingCommand(Guid Id) : ICommand<bool>;
+public sealed record PublishAppListingCommand(Guid Id) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>Removes an app listing from the public storefront (does not delete).</summary>
 /// <summary>
 /// Represents the UnpublishAppListingCommand type.
 /// </summary>
-public sealed record UnpublishAppListingCommand(Guid Id) : ICommand<bool>;
+public sealed record UnpublishAppListingCommand(Guid Id) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>Toggles the featured/promoted status of an app listing in the hero section.</summary>
 /// <summary>
 /// Represents the FeatureAppListingCommand type.
 /// </summary>
-public sealed record FeatureAppListingCommand(Guid Id, bool IsFeatured) : ICommand<bool>;
+public sealed record FeatureAppListingCommand(Guid Id, bool IsFeatured) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>Soft-deletes an app listing and all associated data.</summary>
 /// <summary>
 /// Represents the DeleteAppListingCommand type.
 /// </summary>
-public sealed record DeleteAppListingCommand(Guid Id) : ICommand<bool>;
+public sealed record DeleteAppListingCommand(Guid Id) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP PRICING COMMANDS
@@ -166,8 +188,10 @@ public sealed record SetAppPricingCommand(
     decimal Price,
     string Currency,
     int TrialDays
-) : ICommand<Guid>, IBlanketRestrictedWrite
+) : ICommand<Guid>, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RestrictableResource => "appcatalog";
 }
 
@@ -186,7 +210,10 @@ public sealed record CreateAppCategoryCommand(
     string Icon,
     string Description,
     int SortOrder
-) : ICommand<Guid>;
+) : ICommand<Guid>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>Updates an existing marketplace category's metadata.</summary>
 /// <summary>
@@ -200,8 +227,9 @@ public sealed record UpdateAppCategoryCommand(
     string Icon,
     string Description,
     int SortOrder
-) : ICommand<bool>, IHasRestrictableFields
+) : ICommand<bool>, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     /// <summary>
@@ -218,7 +246,10 @@ public sealed record UpdateAppCategoryCommand(
 /// <summary>
 /// Represents the DeleteAppCategoryCommand type.
 /// </summary>
-public sealed record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>;
+public sealed record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP SUBMISSION COMMANDS
@@ -231,8 +262,9 @@ public sealed record SubmitAppForReviewCommand(
     Guid AppListingId,
     Guid PluginVersionId,
     string? ManifestJson = null
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Marketplace.SubmitApps";
 }
 
@@ -240,19 +272,28 @@ public sealed record SubmitAppForReviewCommand(
 /// <summary>
 /// Represents the ApproveSubmissionCommand type.
 /// </summary>
-public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
+public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>Admin rejects a submission with feedback — developer must fix and resubmit.</summary>
 /// <summary>
 /// Represents the RejectSubmissionCommand type.
 /// </summary>
-public sealed record RejectSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
+public sealed record RejectSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>Admin requests specific revisions before re-evaluation of the submission.</summary>
 /// <summary>
 /// Represents the RequestRevisionsCommand type.
 /// </summary>
-public sealed record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
+public sealed record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP REVIEW COMMANDS
@@ -279,8 +320,9 @@ public sealed record CreateAppReviewCommand(
     int Rating,
     string Title,
     string Content
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Marketplace.Reviews";
 }
 
@@ -288,7 +330,10 @@ public sealed record CreateAppReviewCommand(
 /// <summary>
 /// Represents the DeleteAppReviewCommand type.
 /// </summary>
-public sealed record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
+public sealed record DeleteAppReviewCommand(Guid Id) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP PURCHASE COMMANDS
@@ -311,7 +356,8 @@ public sealed record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
 public sealed record PurchaseAppCommand(
     Guid AppListingId,
     Guid TenantId
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Marketplace.Enabled";
 }

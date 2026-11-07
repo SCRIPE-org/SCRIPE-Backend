@@ -140,10 +140,20 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
             return Result.Success();
 
         var subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(gatewaySubscriptionId, ct);
+        if (subscription is null)
+        {
+            _logger.LogWarning(
+                "Recurring payment could not be linked to a tenant subscription. Gateway={Gateway}, TransactionId={TransactionId}",
+                gateway,
+                gatewayTransactionId);
+            return Result.Failure(Error.NotFound(
+                "Payment.SubscriptionNotFound",
+                "The payment could not be linked to a tenant subscription."));
+        }
 
         await _transactionRepo.AddAsync(new PaymentTransaction
         {
-            TenantId = subscription?.TenantId ?? Guid.Empty,
+            TenantId = subscription.TenantId,
             Gateway = gateway,
             GatewayTransactionId = gatewayTransactionId,
             Amount = amount,
@@ -250,19 +260,61 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
     public async Task<Result> RecordTenantRefundAsync(
         string gatewayTransactionId, decimal refundAmount, PaymentGatewayType gateway, CancellationToken ct)
     {
-        var refundTransactionId = gatewayTransactionId + "_refund";
+        return await RecordTenantRefundAsync(
+            gatewayTransactionId,
+            gatewayTransactionId,
+            refundAmount,
+            null,
+            gateway,
+            ct);
+    }
+
+    public async Task<Result> RecordTenantRefundAsync(
+        string originalGatewayTransactionId,
+        string refundGatewayTransactionId,
+        decimal refundAmount,
+        Currency? refundCurrency,
+        PaymentGatewayType gateway,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(originalGatewayTransactionId) ||
+            string.IsNullOrWhiteSpace(refundGatewayTransactionId))
+        {
+            return Result.Failure(Error.Validation(
+                "Payment.InvalidRefundIdentifiers",
+                "The refund and original payment identifiers are required."));
+        }
+
+        var refundTransactionId = refundGatewayTransactionId + "_refund";
         if (await _transactionRepo.GetByGatewayTransactionIdAsync(refundTransactionId, ct) is not null)
             return Result.Success();
 
-        var original = await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct);
+        var original = await _transactionRepo.GetByGatewayTransactionIdAsync(originalGatewayTransactionId, ct);
+        if (original is null || original.Gateway != gateway || original.TenantId == Guid.Empty)
+        {
+            _logger.LogWarning(
+                "Refund could not be linked to its original payment. Gateway={Gateway}, OriginalTransactionId={TransactionId}",
+                gateway,
+                originalGatewayTransactionId);
+            return Result.Failure(Error.NotFound(
+                "Payment.OriginalTransactionNotFound",
+                "The refund could not be linked to its original payment."));
+        }
+
+        if (refundCurrency.HasValue && refundCurrency.Value != original.Currency)
+        {
+            return Result.Failure(Error.Validation(
+                "Payment.RefundCurrencyMismatch",
+                "The refund currency does not match the original payment currency."));
+        }
 
         await _transactionRepo.AddAsync(new PaymentTransaction
         {
-            TenantId = original?.TenantId ?? Guid.Empty,
+            TenantId = original.TenantId,
             Gateway = gateway,
             GatewayTransactionId = refundTransactionId,
             Amount = -Math.Abs(refundAmount),
-            Currency = original?.Currency ?? Currency.USD,
+            Currency = original.Currency,
             Status = TransactionStatus.Refunded,
             RefundedAt = DateTime.UtcNow,
             ProcessedAt = DateTime.UtcNow,

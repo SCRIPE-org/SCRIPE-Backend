@@ -1,8 +1,9 @@
-﻿using Core.Application.Caching;
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 
 using Core.Application.Common;
+using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
@@ -48,9 +49,13 @@ public sealed record CreateTenantCommand(
     string? AdminPhoneNumber = null,
 
     // Step 8: Administrator Custom Field Values
-    Dictionary<string, object?>? AdminCustomFieldValues = null
-) : ICommand<CreateTenantResult>, IWebhookEmitter
+    Dictionary<string, object?>? AdminCustomFieldValues = null,
+
+    // Step 9: Orchestrate edition assignment + compensating rollback inside handler when requested
+    bool AssignEditionOnCreate = false
+) : ICommand<CreateTenantResult>, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "tenant.created";
 }
 
@@ -80,8 +85,9 @@ public sealed record UpdateTenantCommand(
     bool IsActive,
     string? CountryCode = null,
     string? TimeZone = null
-) : ICommand, IWebhookEmitter, IInvalidatesCache
+) : ICommand, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Tenant:"];
@@ -96,8 +102,9 @@ public sealed record UpdateTenantCommand(
 /// <summary>
 /// Represents the DeleteTenantCommand type.
 /// </summary>
-public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand, IWebhookEmitter, IInvalidatesCache
+public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Tenant:"];
     public string WebhookEventType => "tenant.deleted";
 }
@@ -115,8 +122,9 @@ public sealed record UpdateTenantPermissionsCommand(string TenantId, List<string
     : ICommand,
         IRequireFeature,
         IWebhookEmitter,
-        IInvalidatesCache
+        IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Tenant:"];

@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -54,7 +54,7 @@ public class CommissionInvoicesController : ControllerBase
         page = Math.Max(page, 1);
 
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
-            return BadRequest(new { error = "Date range must not exceed 1 year." });
+            return this.BadRequestError("Date range must not exceed 1 year.");
 
         var result = await _mediator.Send(
             new GetCommissionInvoicesQuery(tenantId, page, pageSize, status, fromDate, toDate),
@@ -102,7 +102,7 @@ public class CommissionInvoicesController : ControllerBase
     )
     {
         if (request == null || string.IsNullOrWhiteSpace(request.Reason))
-            return BadRequest(new { error = "Reason is required to waive an invoice." });
+            return this.BadRequestError("Reason is required to waive an invoice.");
 
         var result = await _mediator.Send(
             new WaiveCommissionInvoiceCommand(id, request.Reason),

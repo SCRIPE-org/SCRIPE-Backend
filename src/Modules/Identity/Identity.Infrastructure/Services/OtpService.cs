@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -17,6 +18,7 @@ public sealed class OtpService : IOtpService
     private readonly IOtpCodeRepository _otpRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly VerificationSettings _settings;
+    private readonly byte[] _codeVerifierKey;
 
     public OtpService(
         IOtpCodeRepository otpRepository,
@@ -27,6 +29,11 @@ public sealed class OtpService : IOtpService
         _otpRepository = otpRepository;
         _unitOfWork = unitOfWork;
         _settings = settings.Value;
+        if (string.IsNullOrWhiteSpace(_settings.VerifierKey) || _settings.VerifierKey.Length < 32)
+            throw new InvalidOperationException(
+                "Verification:VerifierKey must be configured with at least 32 characters before OTP verification can be used.");
+
+        _codeVerifierKey = Encoding.UTF8.GetBytes(_settings.VerifierKey);
     }
 
     public async Task<string> GenerateOtpAsync(
@@ -46,14 +53,15 @@ public sealed class OtpService : IOtpService
         // Generate random code
         var code = GenerateCode(_settings.CodeLength);
 
-        // Create OTP entity
+        // Store a keyed, truncated verifier instead of the short numeric code. The version
+        // marker and 54-bit tag fit the existing 10-character database column.
         var otp = new OtpCode
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             AdminId = adminId,
             Email = email,
-            Code = code,
+            Code = string.Empty,
             Purpose = (int)purpose,
             ExpiresAt = DateTime.UtcNow.AddMinutes(GetExpirationMinutes(purpose)),
             MaxAttempts = _settings.MaxVerificationAttempts,
@@ -61,20 +69,21 @@ public sealed class OtpService : IOtpService
             IsUsed = false,
         };
 
+        otp.Code = CreateCodeVerifier(otp, code);
         await _otpRepository.AddAsync(otp, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return code;
     }
 
-    public async Task<OtpVerificationResult> VerifyOtpAsync(
+    public Task<OtpVerificationResult> VerifyOtpAsync(
         string email,
         string code,
         OtpPurpose purpose,
         CancellationToken ct = default
-    )
+    ) => _unitOfWork.ExecuteInTransactionAsync(async transactionCt =>
     {
-        var otp = await _otpRepository.GetLatestValidAsync(email, (int)purpose, ct);
+        var otp = await _otpRepository.GetLatestValidAsync(email, (int)purpose, transactionCt);
 
         if (otp is null)
         {
@@ -86,7 +95,8 @@ public sealed class OtpService : IOtpService
             return new OtpVerificationResult(false, "Verification code has already been used");
         }
 
-        if (otp.ExpiresAt < DateTime.UtcNow)
+        var now = DateTime.UtcNow;
+        if (otp.ExpiresAt <= now)
         {
             return new OtpVerificationResult(false, "Verification code has expired");
         }
@@ -96,37 +106,38 @@ public sealed class OtpService : IOtpService
             return new OtpVerificationResult(false, "Maximum verification attempts exceeded", 0);
         }
 
-        // Increment attempts
-        otp.Attempts++;
+        var matches = await MatchesCodeAsync(otp, code, transactionCt);
 
-        var storedBytes = System.Text.Encoding.UTF8.GetBytes(otp.Code.PadRight(code.Length, '\0'));
-        var inputBytes = System.Text.Encoding.UTF8.GetBytes(code.PadRight(otp.Code.Length, '\0'));
-        if (!CryptographicOperations.FixedTimeEquals(storedBytes, inputBytes))
+        if (!matches)
         {
-            await _unitOfWork.SaveChangesAsync(ct);
-            var remaining = otp.MaxAttempts - otp.Attempts;
+            var attempts = await _otpRepository.TryIncrementAttemptsAsync(
+                otp.Id, otp.Code, email, (int)purpose, now, transactionCt);
+            var remaining = attempts.HasValue ? Math.Max(0, otp.MaxAttempts - attempts.Value) : 0;
             return new OtpVerificationResult(false, "Invalid verification code", remaining);
         }
 
-        // Mark as used
-        otp.Invalidate();
-        await _unitOfWork.SaveChangesAsync(ct);
+        // Consume through one conditional database update so concurrent valid requests
+        // cannot both accept the same one-time code.
+        if (!await _otpRepository.TryConsumeAsync(otp.Id, otp.Code, email, (int)purpose, now, transactionCt))
+        {
+            return new OtpVerificationResult(false, "Verification code is no longer valid", 0);
+        }
 
         return new OtpVerificationResult(true);
-    }
+    }, ct);
 
     /// <summary>
     /// Checks OTP validity WITHOUT consuming/invalidating it.
     /// Used for intermediate multi-step flows (e.g., verify → workspace picker → reset).
     /// </summary>
-    public async Task<OtpVerificationResult> PeekOtpAsync(
+    public Task<OtpVerificationResult> PeekOtpAsync(
         string email,
         string code,
         OtpPurpose purpose,
         CancellationToken ct = default
-    )
+    ) => _unitOfWork.ExecuteInTransactionAsync(async transactionCt =>
     {
-        var otp = await _otpRepository.GetLatestValidAsync(email, (int)purpose, ct);
+        var otp = await _otpRepository.GetLatestValidAsync(email, (int)purpose, transactionCt);
 
         if (otp is null)
             return new OtpVerificationResult(false, "No valid verification code found");
@@ -134,27 +145,26 @@ public sealed class OtpService : IOtpService
         if (otp.IsUsed)
             return new OtpVerificationResult(false, "Verification code has already been used");
 
-        if (otp.ExpiresAt < DateTime.UtcNow)
+        var now = DateTime.UtcNow;
+        if (otp.ExpiresAt <= now)
             return new OtpVerificationResult(false, "Verification code has expired");
 
         if (otp.Attempts >= otp.MaxAttempts)
             return new OtpVerificationResult(false, "Maximum verification attempts exceeded", 0);
 
-        var storedBytes = System.Text.Encoding.UTF8.GetBytes(otp.Code.PadRight(code.Length, '\0'));
-        var inputBytes = System.Text.Encoding.UTF8.GetBytes(code.PadRight(otp.Code.Length, '\0'));
-        if (!CryptographicOperations.FixedTimeEquals(storedBytes, inputBytes))
+        if (!await MatchesCodeAsync(otp, code, transactionCt))
         {
             // PeekOtpAsync counts wrong guesses but does NOT invalidate — only VerifyOtpAsync does.
-            otp.Attempts++;
-            await _unitOfWork.SaveChangesAsync(ct);
-            var remaining = otp.MaxAttempts - otp.Attempts;
+            var attempts = await _otpRepository.TryIncrementAttemptsAsync(
+                otp.Id, otp.Code, email, (int)purpose, now, transactionCt);
+            var remaining = attempts.HasValue ? Math.Max(0, otp.MaxAttempts - attempts.Value) : 0;
             return new OtpVerificationResult(false, "Invalid verification code", remaining);
         }
 
         // Valid peek — do NOT call otp.Invalidate() and do NOT increment Attempts.
         // Consumption happens in the final VerifyOtpAsync call.
         return new OtpVerificationResult(true);
-    }
+    }, ct);
 
     public async Task<OtpSendCheckResult> CanSendOtpAsync(
         string email,
@@ -204,6 +214,53 @@ public sealed class OtpService : IOtpService
         purpose == OtpPurpose.PasswordReset
             ? _settings.PasswordResetExpirationMinutes
             : _settings.ExpirationMinutes;
+
+    private async Task<bool> MatchesCodeAsync(OtpCode otp, string code, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(code) || code.Length > 10)
+            return false;
+
+        if (otp.Code.StartsWith('A'))
+        {
+            if (otp.Code.Length != 10)
+                return false;
+
+            var expectedBytes = Encoding.UTF8.GetBytes(otp.Code);
+            var providedBytes = Encoding.UTF8.GetBytes(CreateCodeVerifier(otp, code));
+            return CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
+        }
+
+        if (otp.Code.StartsWith('v'))
+            return false;
+
+        // Accept pre-upgrade rows only until their existing expiry. Newly generated rows always
+        // use the keyed verifier above. Hashing both sides also keeps the comparison length fixed
+        // for legacy codes of the configured 4–10 digit lengths.
+        if (otp.Code.Length is < 4 or > 10 || otp.Code.Any(character => character is < '0' or > '9'))
+            return false;
+
+        var storedDigest = SHA256.HashData(Encoding.UTF8.GetBytes(otp.Code));
+        var inputDigest = SHA256.HashData(Encoding.UTF8.GetBytes(code));
+        return otp.Code.Length == code.Length
+            && CryptographicOperations.FixedTimeEquals(storedDigest, inputDigest);
+    }
+
+    private string CreateCodeVerifier(OtpCode otp, string code)
+    {
+        var digest = HMACSHA256.HashData(
+            _codeVerifierKey,
+            Encoding.UTF8.GetBytes(CreateVerifierPayload(otp, code)));
+        var encoded = Convert.ToBase64String(digest.AsSpan(0, 7))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+        // Seven bytes encode to ten Base64URL characters; retain nine (54 bits) plus the
+        // one-character algorithm marker, matching the existing nvarchar(10) column.
+        return $"A{encoded[..9]}";
+    }
+
+    private static string CreateVerifierPayload(OtpCode otp, string code) =>
+        $"{otp.Id:N}|{otp.Purpose}|{otp.Email.Length}:{otp.Email}|{code}";
 
     private static string GenerateCode(int length)
     {

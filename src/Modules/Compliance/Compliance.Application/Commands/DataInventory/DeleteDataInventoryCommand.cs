@@ -2,6 +2,7 @@ using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.DataInventory;
 
@@ -9,8 +10,9 @@ namespace Compliance.Application.Commands.DataInventory;
 /// Command payload record used to execute state changes for delete data inventory command.
 /// Contains fields such as Id.
 /// </summary>
-public sealed record DeleteDataInventoryCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteDataInventoryCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["DataInventory:"];
     public string RequiredFeatureName => "Compliance.Enabled";
 }

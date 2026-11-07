@@ -1,5 +1,6 @@
 ﻿using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Passkey;
 
@@ -13,7 +14,10 @@ namespace Identity.Application.Commands.Passkey;
 /// Requires authenticated admin (existing JWT).
 /// </summary>
 public sealed record BeginPasskeyRegistrationCommand(string? DeviceName = null)
-    : ICommand<PasskeyRegistrationOptions>;
+    : ICommand<PasskeyRegistrationOptions>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Complete passkey registration — verifies the attestation response
@@ -24,7 +28,10 @@ public sealed record CompletePasskeyRegistrationCommand(
     string ClientDataJsonBase64,
     string DeviceName,
     string? Transports
-) : ICommand<PasskeyRegistrationResult>;
+) : ICommand<PasskeyRegistrationResult>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Authentication Ceremony
@@ -40,7 +47,10 @@ public sealed record BeginPasskeyAuthenticationCommand(
     string? Identifier,
     /// <summary>Optional: tenant-scoped login</summary>
     string? TenantId
-) : ICommand<PasskeyAuthenticationOptions>;
+) : ICommand<PasskeyAuthenticationOptions>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>
 /// Verify passkey authentication — validates the assertion response,
@@ -58,7 +68,10 @@ public sealed record VerifyPasskeyAuthenticationCommand(
     string? TenantId,
     string? DeviceInfo,
     string? IpAddress
-) : ICommand<TokenResponse>;
+) : ICommand<TokenResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Passkey Management
@@ -74,10 +87,17 @@ public sealed record ListPasskeysQuery()
 /// <summary>
 /// Remove a passkey. Requires step-up authentication (recent JWT or 2FA).
 /// </summary>
-public sealed record RemovePasskeyCommand(Guid PasskeyId) : ICommand;
+public sealed record RemovePasskeyCommand(Guid PasskeyId) : ICommand, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 /// <summary>Rename a passkey (update the friendly device name)</summary>
 /// <summary>
 /// Represents the RenamePasskeyCommand type.
 /// </summary>
-public sealed record RenamePasskeyCommand(Guid PasskeyId, string NewName) : ICommand;
+public sealed record RenamePasskeyCommand(Guid PasskeyId, string NewName) : ICommand, IIdempotentCommand
+{
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

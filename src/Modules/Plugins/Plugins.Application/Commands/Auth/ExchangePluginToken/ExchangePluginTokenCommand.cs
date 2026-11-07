@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using System;
+using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.Auth.ExchangePluginToken;
 
@@ -11,8 +12,9 @@ namespace Plugins.Application.Commands.Auth.ExchangePluginToken;
 public sealed record ExchangePluginTokenCommand(
     string ApiKey,
     Guid InstallationId
-) : ICommand<TokenExchangeResult>, IRequireFeature
+) : ICommand<TokenExchangeResult>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Plugins.Enabled";
 }
 

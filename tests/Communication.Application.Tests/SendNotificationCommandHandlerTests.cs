@@ -13,12 +13,9 @@ using Xunit;
 namespace Communication.Application.Tests;
 
 /// <summary>
-/// SendNotificationCommand.TenantId used to be trusted verbatim from the client with zero
-/// ownership check — any caller holding notifications.create could target or stamp an
-/// arbitrary tenant's id. The handler now clamps TenantId to the caller's own tenant for
-/// ordinary tenant-scoped callers, and only lets a platform-level caller (no TenantId of
-/// their own) pass an explicit target through — needed for "platform admin broadcasts to
-/// tenant X".
+/// SendNotificationCommand tenant scope must be authorized through ICurrentUser's existing
+/// PBAC policy. Tenantless non-protected callers cannot select an arbitrary tenant or issue a
+/// platform-wide broadcast.
 /// </summary>
 public sealed class SendNotificationCommandHandlerTests
 {
@@ -36,6 +33,8 @@ public sealed class SendNotificationCommandHandlerTests
         var ownTenantId = Guid.NewGuid();
         var someoneElsesTenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(ownTenantId);
+        _currentUser.EffectiveTenantId.Returns(ownTenantId);
+        _currentUser.HasPermissionForTenant("notifications.create", ownTenantId).Returns(true);
 
         var command = new SendNotificationCommand(
             "Title",
@@ -61,9 +60,10 @@ public sealed class SendNotificationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_PassesThroughExplicitTenantId_ForPlatformLevelCaller()
+    public async Task Handle_PassesThroughExplicitTenantId_ForProtectedSystemAdmin()
     {
-        _currentUser.TenantId.Returns((Guid?)null); // platform-level admin
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
         var targetTenantId = Guid.NewGuid();
 
         var command = new SendNotificationCommand(
@@ -82,10 +82,77 @@ public sealed class SendNotificationCommandHandlerTests
             NotificationType.Info,
             NotificationTarget.Tenant,
             null,
-            targetTenantId, // platform-level callers may explicitly target any tenant
+            targetTenantId, // protected system admin may target any tenant
             NotificationCategory.General,
             null,
             null,
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsExplicitTenant_ForTenantlessNonProtectedCallerWithoutTenantAccess()
+    {
+        var targetTenantId = Guid.NewGuid();
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.EffectiveTenantId.Returns((Guid?)null);
+        _currentUser.HasPermissionForTenant("notifications.create", targetTenantId).Returns(false);
+
+        var command = new SendNotificationCommand(
+            "Title",
+            "Body",
+            NotificationTarget.Tenant,
+            UserId: null,
+            TenantId: targetTenantId);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        await _notificationService.DidNotReceive().SendAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
+            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsGlobalBroadcast_ForTenantlessNonProtectedCaller()
+    {
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.EffectiveTenantId.Returns((Guid?)null);
+
+        var command = new SendNotificationCommand(
+            "Title",
+            "Body",
+            NotificationTarget.Broadcast,
+            UserId: null,
+            TenantId: null);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        await _notificationService.DidNotReceive().SendAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
+            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_AllowsGlobalBroadcast_ForProtectedSystemAdmin()
+    {
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.EffectiveTenantId.Returns((Guid?)null);
+
+        var command = new SendNotificationCommand(
+            "Title",
+            "Body",
+            NotificationTarget.Broadcast,
+            UserId: null,
+            TenantId: null);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _notificationService.Received(1).SendAsync(
+            "Title", "Body", NotificationType.Info, NotificationTarget.Broadcast, null, null,
+            NotificationCategory.General, null, null, Arg.Any<CancellationToken>());
     }
 }

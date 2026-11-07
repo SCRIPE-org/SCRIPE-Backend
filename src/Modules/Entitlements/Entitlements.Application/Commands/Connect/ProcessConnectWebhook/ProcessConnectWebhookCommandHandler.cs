@@ -294,7 +294,8 @@ public sealed class ProcessConnectWebhookCommandHandler
             if (userSubId != Guid.Empty)
             {
                 var userSub = await _userSubRepo.GetByIdAsync(userSubId, ct);
-                if (userSub != null && userSub.Status == UserSubscriptionStatus.PendingPayment)
+                if (userSub != null && userSub.TenantId == account.TenantId &&
+                    userSub.Status == UserSubscriptionStatus.PendingPayment)
                 {
                     commission.UserSubscriptionId = userSub.Id;
 
@@ -337,7 +338,7 @@ public sealed class ProcessConnectWebhookCommandHandler
                 else
                 {
                     _logger.LogWarning(
-                        "UserSubscription {Id} not found or not in PendingPayment status — skipping activation",
+                        "UserSubscription {Id} not found, belongs to a different tenant, or is not in PendingPayment status — skipping activation",
                         userSubId);
                 }
             }

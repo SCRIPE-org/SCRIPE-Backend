@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -13,7 +14,8 @@ public sealed record BulkUpdateAdminsStatusCommand(
     bool IsActive,
     string? Search = null,
     bool? CurrentStatus = null
-) : ICommand<int>, IRequireFeature
+) : ICommand<int>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.BulkOperations.Enabled";
 }

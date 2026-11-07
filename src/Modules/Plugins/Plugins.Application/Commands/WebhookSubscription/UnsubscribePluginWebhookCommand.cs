@@ -1,4 +1,5 @@
 ﻿using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -17,7 +18,8 @@ public sealed record UnsubscribePluginWebhookCommand(
     Guid SubscriptionId,
     Guid TenantId,
     Guid CallerInstallationId
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Plugins.Enabled";
 }

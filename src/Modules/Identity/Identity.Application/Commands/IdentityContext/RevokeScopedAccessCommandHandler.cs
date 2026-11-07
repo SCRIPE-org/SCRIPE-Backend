@@ -18,6 +18,7 @@ public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeSco
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IAdminPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
@@ -26,6 +27,7 @@ public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeSco
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
+        IAdminPermissionCache permissionCache,
         IPublisher publisher,
         ILocalizer l)
     {
@@ -33,6 +35,7 @@ public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeSco
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _permissionCache = permissionCache;
         _publisher = publisher;
         _l = l;
     }
@@ -67,6 +70,7 @@ public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeSco
         grant.RevokedByAdminId = _currentUser.Id.Value;
         _scopeGrants.Update(grant);
         await _unitOfWork.SaveChangesAsync(ct);
+        _permissionCache.InvalidateAdmin(grant.AdminId);
 
         await _publisher.Publish(
             new DomainEventNotification<ScopedAccessRevokedEvent>(

@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 ﻿using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mediator;
@@ -12,8 +13,9 @@ namespace Integrations.Application.Commands;
 /// <summary>
 /// Represents the RotateApiKeyCommand type.
 /// </summary>
-public record RotateApiKeyCommand(string KeyId, Guid TenantId) : ICommand<CreateApiKeyResult>, IRequireFeature
+public record RotateApiKeyCommand(string KeyId, Guid TenantId) : ICommand<CreateApiKeyResult>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
 }
 

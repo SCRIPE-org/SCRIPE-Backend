@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
+using Core.Application.Idempotency;
 
 namespace Integrations.Application.Commands;
 
@@ -25,8 +26,9 @@ public record UpdateApiKeyCommand(
     string? IpWhitelist,
     string ChangedByUserId,
     string ChangedByUserName
-) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache
+) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>

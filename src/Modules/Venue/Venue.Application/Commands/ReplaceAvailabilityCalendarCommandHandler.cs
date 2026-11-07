@@ -127,7 +127,7 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
                 calendar.EffectiveFrom = validation.Value.EffectiveFromUtc;
                 calendar.EffectiveTo = validation.Value.EffectiveToUtc;
                 calendar.Windows.Clear();
-                foreach (var input in request.Windows)
+                foreach (var input in validation.Value.NormalizedWindows)
                 {
                     calendar.Windows.Add(new AvailabilityWindow
                     {

@@ -1,8 +1,9 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Venue.Application.DTOs;
 using Venue.Domain.Entities;
+using Core.Application.Idempotency;
 
 namespace Venue.Application.Commands;
 
@@ -23,9 +24,12 @@ public sealed record CreateSchedulableResourceCommand(
     int UnitCount,
     ResourceAllocationMode AllocationMode,
     int MaxConcurrentUsage,
-    BookingSlotPolicyInput? SlotPolicy = null
-) : ICommand<string>, IRequireFeature, IInvalidatesCache
+    BookingSlotPolicyInput? SlotPolicy = null,
+    string? ImageUrl = null,
+    string? PhotoMetadata = null
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["SchedulableResources:"];
 }
@@ -44,9 +48,12 @@ public sealed record UpdateSchedulableResourceCommand(
     int UnitCount,
     ResourceAllocationMode AllocationMode,
     int MaxConcurrentUsage,
-    BookingSlotPolicyInput? SlotPolicy = null
-) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
+    BookingSlotPolicyInput? SlotPolicy = null,
+    string? ImageUrl = null,
+    string? PhotoMetadata = null
+) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -72,8 +79,9 @@ public sealed record UpdateSchedulableResourceCommand(
 /// <summary>
 /// Represents the DeleteSchedulableResourceCommand type.
 /// </summary>
-public sealed record DeleteSchedulableResourceCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache
+public sealed record DeleteSchedulableResourceCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["SchedulableResources:"];
 }
@@ -84,8 +92,9 @@ public sealed record DeleteSchedulableResourceCommand(string Id) : ICommand, IRe
 /// <see cref="Queries.PublicationChecklistReport"/>. This is operational publication only;
 /// commercial-booking readiness depends on CatalogPricing (Slice C), not modeled here.
 /// </summary>
-public sealed record PublishSchedulableResourceCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache
+public sealed record PublishSchedulableResourceCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["SchedulableResources:"];
 }

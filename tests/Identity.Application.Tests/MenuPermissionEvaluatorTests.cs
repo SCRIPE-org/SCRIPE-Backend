@@ -143,4 +143,30 @@ public sealed class MenuPermissionEvaluatorTests
 
         result.Should().BeTrue();
     }
+
+    [Fact]
+    public void HasResourceViewPermission_ShouldSupportDottedResource_WithViewSuffixFallback()
+    {
+        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "crm.leads.view"
+        };
+
+        var result = MenuPermissionEvaluator.HasResourceViewPermission("crm.leads", permissions);
+
+        result.Should().BeTrue();
+    }
+
+    [Fact]
+    public void HasResourceViewPermission_ShouldSupportDottedResource_WithReadSuffixFallback()
+    {
+        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "crm.activities.read"
+        };
+
+        var result = MenuPermissionEvaluator.HasResourceViewPermission("crm.activities", permissions);
+
+        result.Should().BeTrue();
+    }
 }

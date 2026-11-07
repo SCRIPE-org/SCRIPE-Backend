@@ -76,6 +76,29 @@ public sealed class MemoryCacheService : ICacheService
         }
     }
 
+    public Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var stripe = AtomicAddLockStripes[(StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length];
+        lock (stripe)
+        {
+            ct.ThrowIfCancellationRequested();
+            var current = _cache.Get<NumericValue>(key)?.Value;
+            var maximum = current.HasValue ? Math.Max(current.Value, value) : value;
+            if (!current.HasValue || maximum != current.Value)
+                SetValue(key, new NumericValue(maximum), expiration);
+            return Task.FromResult(maximum);
+        }
+    }
+
+    public Task<long?> GetLongAsync(string key, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(_cache.Get<NumericValue>(key)?.Value);
+    }
+
+    private sealed record NumericValue(long Value);
+
     private void SetValue<T>(string key, T value, TimeSpan? expiration)
         where T : class
     {

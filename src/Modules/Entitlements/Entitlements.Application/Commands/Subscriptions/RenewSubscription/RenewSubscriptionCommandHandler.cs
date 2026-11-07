@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -54,6 +54,26 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        Guid renewedId = Guid.NewGuid();
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var keyBytes = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes($"{tenantId:N}:subscriptions.renew:{request.IdempotencyKey.Trim()}"));
+            renewedId = new Guid(keyBytes.AsSpan(0, 16));
+            var existingRenewal = await _subscriptionRepo.GetByIdAsync(renewedId, ct);
+            if (existingRenewal is not null && !existingRenewal.IsDeleted && existingRenewal.TenantId == tenantId)
+            {
+                if (existingRenewal.Type != request.NewType)
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected.");
+                }
+
+                return Result.Replay();
+            }
+        }
 
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
@@ -153,7 +173,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         // Create the new renewal subscription row
         var renewed = new TenantSubscription
         {
-            Id = Guid.NewGuid(),
+            Id = renewedId,
             TenantId = tenantId,
             EditionId = subscription.EditionId,
             Type = request.NewType,
@@ -186,7 +206,28 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         };
 
         await _subscriptionRepo.AddAsync(renewed, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception) when (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var raced = await _subscriptionRepo.GetByIdAsync(renewedId, ct);
+            if (raced is not null && !raced.IsDeleted && raced.TenantId == tenantId)
+            {
+                if (raced.Type != request.NewType)
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected.");
+                }
+
+                return Result.Replay();
+            }
+
+            throw;
+        }
+
         _featureCache.InvalidateTenant(tenantId);
 
         return Result.Success();

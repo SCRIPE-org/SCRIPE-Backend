@@ -1,4 +1,4 @@
-
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -21,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [Authorize]
 [BelongsToModule("System")]
+[EnableRateLimiting("per-user")]
 public class AuditController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -82,6 +83,7 @@ public class AuditController : ControllerBase
     /// Returns today's action count, yesterday's count (for trend %), and 4 recent items.
     /// </summary>
     [HttpGet("hub-summary")]
+    [PermissionRequired("audit.view")]
     [ProducesResponseType(typeof(HubActivitySummaryResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetHubSummary(CancellationToken ct)
     {
@@ -101,7 +103,7 @@ public class AuditController : ControllerBase
     {
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid audit log ID." });
+            return this.BadRequestError("Invalid audit log ID.", ErrorCodes.InvalidId);
         var result = await _mediator.Send(new GetAuditLogDetailQuery(decryptedId.Value), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

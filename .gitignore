@@ -1,6 +1,7 @@
 # Ignore build outputs
 bin/
 obj/
+artifacts/
 
 # Ignore user-specific files
 .vs/

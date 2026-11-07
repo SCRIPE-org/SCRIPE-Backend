@@ -1,5 +1,6 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.Reports;
 
@@ -21,7 +22,8 @@ public sealed record GenerateComplianceReportCommand(
     string? RegulationCode,
     DateTime? PeriodStart,
     DateTime? PeriodEnd
-) : ICommand<string>, IRequireFeature
+) : ICommand<string>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Compliance.Enabled";
 }

@@ -1,4 +1,4 @@
-﻿
+
 using System.Text;
 using System.Text.Json;
 
@@ -30,9 +30,9 @@ public class InputSanitizationOptions
     ///
     /// THIS LIST IS A CONTRACT. Adding an entry removes this middleware's protection from that
     /// field, so an entry is only correct when the owning handler calls
-    /// <c>HtmlAllowlistSanitizer</c> (or an equally closed allowlist) on it. The two email and lead
-    /// entries below map to the six call sites in SendBulkEmailCommand, SendManualEmailCommand,
-    /// SendLeadEmailCommandHandler and UpdateLeadStatusCommandHandler.
+    /// <c>HtmlAllowlistSanitizer</c> (or an equally closed allowlist) on it. The email and custom
+    /// field entries below map to the allowlist sanitizer call sites in SendBulkEmailCommand,
+    /// SendManualEmailCommand, and RichTextValueTypeHandler.
     ///
     /// Scoped by route as well as by name because the field names are too generic to trust globally:
     /// "body" appears on notifications, notes and posts, none of which sanitize.
@@ -52,11 +52,6 @@ public class InputSanitizationOptions
         // POST /api/v1/emails/send and /send-bulk -- SendManualEmailCommand.Body/SignatureHtml and
         // SendBulkEmailCommand.Body/SignatureHtml, both sanitized in their handlers.
         new("/api/emails/", ["body", "signatureHtml"]),
-
-        // POST /api/v1/leads/{id}/send-email  -> SendLeadEmailRequest.BodyHtml
-        // PUT  /api/v1/leads/{id}/status      -> UpdateLeadStatusCommand.EmailBodyOverride
-        // Every other lead field (name, company, notes) is still stripped.
-        new("/api/leads/", ["bodyHtml", "emailBodyOverride"]),
 
         // PUT /api/v1/custom-fields/values/{entityTypeKey}/{ownerId} -- the "html" member of a
         // RichText field's value object, sanitized by the RichText value-type handler through

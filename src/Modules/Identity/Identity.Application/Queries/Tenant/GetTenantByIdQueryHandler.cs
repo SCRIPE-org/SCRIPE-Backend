@@ -17,6 +17,7 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ISubscriptionPricingSummary _pricingSummary;
 
@@ -25,6 +26,7 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
         IIdEncryptionService idEncryption,
         IMapper mapper,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         ILocalizer localizer,
         ISubscriptionPricingSummary pricingSummary
     )
@@ -33,6 +35,7 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
         _idEncryption = idEncryption;
         _mapper = mapper;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _l = localizer;
         _pricingSummary = pricingSummary;
     }
@@ -52,6 +55,21 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
         }
         var id = idDecrypted.Value;
 
+        // Match the detailed/self permission that authorizes the API route. Using the
+        // general tenants.view scope here can incorrectly reject a caller whose
+        // tenants.view_details scope grants access to this tenant.
+        var hasDetailsAccess = _currentUser.HasPermission("tenants.view_details")
+            && _currentUser.CanAccessTenant(id)
+            && await IsWithinPermissionScopeAsync("tenants.view_details", id, ct);
+        var hasSelfAccess = !hasDetailsAccess
+            && _currentUser.TenantId == id
+            && _currentUser.HasPermission("tenants.view_self")
+            && await IsWithinPermissionScopeAsync("tenants.view_self", id, ct);
+        if (!hasDetailsAccess && !hasSelfAccess)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         var tenant = await _tenantRepository.GetByIdAsync(
             id,
             ["ParentTenant", "ChildTenants", "AdminRoles.Admin"],
@@ -60,19 +78,6 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
-
-        // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.view",
-            ct
-        );
-        if (accessibleTenantIds != null)
-        {
-            if (!accessibleTenantIds.Contains(tenant.Id))
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
         }
 
         var response = _mapper.Map<TenantResponse>(tenant);
@@ -103,5 +108,15 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
         }
 
         return response;
+    }
+
+    private async Task<bool> IsWithinPermissionScopeAsync(
+        string permissionCode,
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(permissionCode, ct);
+        return accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId);
     }
 }
