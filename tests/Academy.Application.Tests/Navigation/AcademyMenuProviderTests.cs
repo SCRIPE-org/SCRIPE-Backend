@@ -44,9 +44,11 @@ public class AcademyMenuProviderTests
         childSlugs.Should().Contain("academy-enrollments");
         childSlugs.Should().Contain("academy-programs");
         childSlugs.Should().Contain("academy-groups");
-        childSlugs.Should().Contain("academy-sessions");
-        childSlugs.Should().Contain("academy-attendance");
         childSlugs.Should().Contain("academy-locations");
-        childSlugs.Should().Contain("academy-assessments");
+
+        // Unreleased S5/S6 features must NOT be present in navigation
+        childSlugs.Should().NotContain("academy-sessions");
+        childSlugs.Should().NotContain("academy-attendance");
+        childSlugs.Should().NotContain("academy-assessments");
     }
 }

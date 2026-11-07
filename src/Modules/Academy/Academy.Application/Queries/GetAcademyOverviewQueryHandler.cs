@@ -19,6 +19,8 @@ public sealed class GetAcademyOverviewQueryHandler
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyRepository<AcademyEnrollment>? _enrollmentRepository;
+    private readonly IAcademyRepository<AcademyTrial>? _trialRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
@@ -26,12 +28,16 @@ public sealed class GetAcademyOverviewQueryHandler
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IAcademyRepository<AcademyEnrollment>? enrollmentRepository = null,
+        IAcademyRepository<AcademyTrial>? trialRepository = null)
     {
         _programRepository = programRepository;
         _offeringRepository = offeringRepository;
         _currentUser = currentUser;
         _l = localizer;
+        _enrollmentRepository = enrollmentRepository;
+        _trialRepository = trialRepository;
     }
 
     public async Task<Result<AcademyOverviewResponse>> Handle(GetAcademyOverviewQuery request, CancellationToken ct)
@@ -46,6 +52,14 @@ public sealed class GetAcademyOverviewQueryHandler
         var totalProgramsCount = await _programRepository.CountAsync(ct: ct);
         var activeOfferingsCount = await _offeringRepository.CountAsync(
             o => o.Status == OfferingStatus.OpenForEnrollment || o.Status == OfferingStatus.InProgress || o.Status == OfferingStatus.Draft, ct);
+
+        var activeEnrollmentsCount = _enrollmentRepository != null
+            ? await _enrollmentRepository.CountAsync(e => e.Status == EnrollmentStatus.Active, ct)
+            : 0;
+
+        var pendingTrialsCount = _trialRepository != null
+            ? await _trialRepository.CountAsync(t => t.Status == TrialStatus.Requested || t.Status == TrialStatus.Scheduled, ct)
+            : 0;
 
         var isConfigured = activeOfferingsCount > 0;
         var setupStatus = isConfigured
@@ -67,8 +81,8 @@ public sealed class GetAcademyOverviewQueryHandler
             MaxTrainingGroups: null,
             ActiveProgramsCount: activeProgramsCount,
             ActiveOfferingsCount: activeOfferingsCount,
-            ActiveEnrollmentsCount: 0,
-            PendingTrialsCount: 0,
+            ActiveEnrollmentsCount: activeEnrollmentsCount,
+            PendingTrialsCount: pendingTrialsCount,
             ConfiguredFeatures: new[]
             {
                 "Programs",
@@ -76,10 +90,7 @@ public sealed class GetAcademyOverviewQueryHandler
                 "Trials",
                 "Enrollments",
                 "Groups",
-                "Sessions",
-                "Attendance",
-                "Locations",
-                "Assessments"
+                "Locations"
             },
             StatusMessage: statusMessage,
             SetupStatus: setupStatus,

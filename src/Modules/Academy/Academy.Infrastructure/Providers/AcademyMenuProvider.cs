@@ -67,7 +67,7 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         Route: "/academy/athletes",
                         Icon: "Users",
                         SortOrder: 1,
-                        Resource: "academy-enrollments"
+                        Resource: "academy-athletes"
                     ),
                     new(
                         Slug: "academy-trials",
@@ -118,24 +118,6 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         SortOrder: 2,
                         Resource: "academy-groups"
                     ),
-                    new(
-                        Slug: "academy-sessions",
-                        NameEn: "Schedule & Sessions",
-                        NameAr: "الجدول والحصص",
-                        Route: "/academy/sessions",
-                        Icon: "CalendarDays",
-                        SortOrder: 3,
-                        Resource: "academy-sessions"
-                    ),
-                    new(
-                        Slug: "academy-attendance",
-                        NameEn: "Attendance Register",
-                        NameAr: "سجل الحضور",
-                        Route: "/academy/attendance",
-                        Icon: "CheckSquare",
-                        SortOrder: 4,
-                        Resource: "academy-attendance"
-                    ),
                 }.AsReadOnly()
             ),
 
@@ -157,15 +139,6 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         Icon: "MapPin",
                         SortOrder: 1,
                         Resource: "academy-locations"
-                    ),
-                    new(
-                        Slug: "academy-assessments",
-                        NameEn: "Skill Benchmarks",
-                        NameAr: "معايير المهارات",
-                        Route: "/academy/assessments",
-                        Icon: "Award",
-                        SortOrder: 2,
-                        Resource: "academy-assessments"
                     ),
                 }.AsReadOnly()
             ),

@@ -54,7 +54,7 @@ public class AcademyOverviewTests
         result.Value.SetupStatus.Should().Be("NotConfigured");
         result.Value.IsConfigured.Should().BeFalse();
         result.Value.ConfiguredFeatures.Should().Contain("Programs");
-        result.Value.ConfiguredFeatures.Should().Contain("Attendance");
+        result.Value.ConfiguredFeatures.Should().Contain("Groups");
     }
 
     [Fact]

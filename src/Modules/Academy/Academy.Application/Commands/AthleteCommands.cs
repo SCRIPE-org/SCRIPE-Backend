@@ -87,6 +87,14 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
             return Result.Failure<AthleteDto>(Error.Validation("Consent", "Guardian consent is required for child enrollment."));
         }
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var age = today.Year - request.DateOfBirth.Year;
+        if (request.DateOfBirth > today.AddYears(-age)) age--;
+        if (age >= 18)
+        {
+            return Result.Failure<AthleteDto>(Error.Validation("DateOfBirth", "Child athlete must be under 18 years of age. For athletes 18 and older, register as an adult athlete."));
+        }
+
         // 1. Resolve or create genuine canonical child Party in PartyKernel
         var childPartyResult = await _partyContract.GetOrCreatePersonPartyAsync(
             tenantId,
@@ -285,6 +293,14 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
         if (string.IsNullOrWhiteSpace(request.FirstNameAr) || string.IsNullOrWhiteSpace(request.LastNameAr))
         {
             return Result.Failure<AthleteDto>(Error.Validation("NameAr", "Arabic full name is required."));
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var age = today.Year - request.DateOfBirth.Year;
+        if (request.DateOfBirth > today.AddYears(-age)) age--;
+        if (age < 18)
+        {
+            return Result.Failure<AthleteDto>(Error.Validation("DateOfBirth", "Adult athlete must be at least 18 years of age. For athletes under 18, use child registration with a legal guardian."));
         }
 
         // 1. Resolve or create genuine canonical adult Party in PartyKernel
@@ -502,6 +518,14 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
         if (!request.GuardianConsentSigned)
         {
             return Result.Failure<AthleteDto>(Error.Validation("Consent", "Guardian consent is required for sibling registration."));
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var age = today.Year - request.DateOfBirth.Year;
+        if (request.DateOfBirth > today.AddYears(-age)) age--;
+        if (age >= 18)
+        {
+            return Result.Failure<AthleteDto>(Error.Validation("DateOfBirth", "Child athlete must be under 18 years of age. For athletes 18 and older, register as an adult athlete."));
         }
 
         // 1. Verify existing guardian Party in PartyKernel

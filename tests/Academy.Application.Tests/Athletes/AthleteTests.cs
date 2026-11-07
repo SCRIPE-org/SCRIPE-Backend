@@ -494,4 +494,86 @@ public class AthleteTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Error.Forbidden");
     }
+
+    [Fact]
+    public async Task RegisterChildAthlete_WhenAgeIs18OrOver_FailsValidation()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.CanAccessTenant(tenantId).Returns(true);
+        _currentUser.HasPermission("academy-overview.view").Returns(true);
+        _currentUser.HasPermission("academy-programs.manage").Returns(true);
+
+        var dob = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-25));
+
+        var command = new RegisterChildAthleteCommand(
+            PrimaryBranchId: Guid.NewGuid(),
+            FirstNameEn: "Adult",
+            LastNameEn: "Person",
+            FirstNameAr: "شخص",
+            LastNameAr: "بالغ",
+            DateOfBirth: dob,
+            Gender: "Male",
+            NationalId: "NAT-99999999",
+            GuardianName: "Guardian Name",
+            GuardianPhone: "+966500000001",
+            GuardianRelationship: "Father",
+            EmergencyContactName: "Emergency Name",
+            EmergencyContactPhone: "+966500000002",
+            MedicalClearanceSigned: true,
+            MedicalNotes: null,
+            GuardianConsentSigned: true,
+            InitialSportId: Guid.NewGuid(),
+            InitialDisciplineId: null,
+            InitialSkillLevel: "Beginner"
+        );
+
+        // Act
+        var result = await _registerChildHandler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("DateOfBirth");
+        result.Error.Message.Should().Contain("under 18 years");
+    }
+
+    [Fact]
+    public async Task RegisterAdultAthlete_WhenAgeIsUnder18_FailsValidation()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.CanAccessTenant(tenantId).Returns(true);
+        _currentUser.HasPermission("academy-overview.view").Returns(true);
+        _currentUser.HasPermission("academy-programs.manage").Returns(true);
+
+        var dob = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-12));
+
+        var command = new RegisterAdultAthleteCommand(
+            PrimaryBranchId: Guid.NewGuid(),
+            FirstNameEn: "Child",
+            LastNameEn: "Person",
+            FirstNameAr: "طفل",
+            LastNameAr: "صغير",
+            DateOfBirth: dob,
+            Gender: "Male",
+            NationalId: "NAT-88888888",
+            EmergencyContactName: "Emergency Name",
+            EmergencyContactPhone: "+966500000002",
+            MedicalClearanceSigned: true,
+            MedicalNotes: null,
+            InitialSportId: Guid.NewGuid(),
+            InitialDisciplineId: null,
+            InitialSkillLevel: "Beginner"
+        );
+
+        // Act
+        var result = await _registerAdultHandler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("DateOfBirth");
+        result.Error.Message.Should().Contain("at least 18 years");
+    }
 }

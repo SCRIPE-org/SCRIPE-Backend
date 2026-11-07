@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,8 @@ namespace API.Controllers.SportsCore;
 /// Accessible to authenticated tenant operators across all modules.
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/sports")]
 [Route("api/sports")]
 [BelongsToModule("SportsCore")]
 [Authorize]
