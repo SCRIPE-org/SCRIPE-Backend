@@ -386,7 +386,7 @@ END;",
         // Trigger 1: Prevent deletion of protected admins or last super admin
         await context.Database.ExecuteSqlRawAsync(
             $@"
-CREATE OR ALTER TRIGGER TR_GUARDIAN_ADMIN_DELETE
+CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ADMIN_DELETE
 ON {prefix}Admins
 AFTER DELETE
 AS
@@ -412,7 +412,7 @@ END;",
         // Trigger 2: Prevent deletion of protected roles (super admin, default)
         await context.Database.ExecuteSqlRawAsync(
             $@"
-CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLE_DELETE
+CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ROLE_DELETE
 ON {prefix}Roles
 AFTER DELETE
 AS
@@ -445,7 +445,7 @@ END;",
         // Trigger 3: Prevent permission changes on locked roles (INSERT)
         await context.Database.ExecuteSqlRawAsync(
             $@"
-CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLEPERM_INSERT
+CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ROLEPERM_INSERT
 ON {prefix}RolePermissions
 AFTER INSERT
 AS
@@ -469,7 +469,7 @@ END;",
         // Trigger 4: Prevent permission changes on locked roles (DELETE)
         await context.Database.ExecuteSqlRawAsync(
             $@"
-CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLEPERM_DELETE
+CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ROLEPERM_DELETE
 ON {prefix}RolePermissions
 AFTER DELETE
 AS
