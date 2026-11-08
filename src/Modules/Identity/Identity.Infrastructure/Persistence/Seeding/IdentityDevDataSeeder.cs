@@ -2218,6 +2218,113 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     }
                 }, ct);
             }
+
+            if (!await context.AdminDelegations.IgnoreQueryFilters().AnyAsync(d => d.PrincipalAdminId == target.AdminId, ct))
+            {
+                await context.AdminDelegations.AddAsync(new AdminDelegation
+                {
+                    Id = Guid.NewGuid(),
+                    PrincipalAdminId = target.AdminId,
+                    TenantId = target.TenantId,
+                    DelegateAdminId = DevSeedConstants.PlatformOpsAdminId,
+                    DelegateDisplayName = "Platform Operations (@opsadmin)",
+                    DelegationType = "VacationActingAs",
+                    GrantedScopesJson = "[\"football.tactics.view\",\"academy.rosters.manage\"]",
+                    Justification = "CAF Inter-Club Pre-Season Tactical Camp Coverage",
+                    StartsAtUtc = DateTime.UtcNow.AddDays(-2),
+                    ExpiresAtUtc = DateTime.UtcNow.AddDays(5),
+                    CreatedAt = DateTime.UtcNow.AddDays(-2),
+                }, ct);
+            }
+
+            if (!await context.AdminSshKeys.IgnoreQueryFilters().AnyAsync(k => k.AdminId == target.AdminId, ct))
+            {
+                await context.AdminSshKeys.AddAsync(new AdminSshKey
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = target.AdminId,
+                    TenantId = target.TenantId,
+                    Title = "MacBook Pro M4 Max — Tactical Data-Science Notebook Key",
+                    KeyType = "ssh-ed25519",
+                    PublicKeyMaterial = $"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISovereignTacticalKey{target.AdminId.ToString("N")[..12]} scripe-analytics",
+                    FingerprintSha256 = $"SHA256:9f8a{target.AdminId.ToString("N")[..16]}e41c",
+                    LastUsedAtUtc = DateTime.UtcNow.AddHours(-4),
+                    CreatedAt = DateTime.UtcNow.AddMonths(-1),
+                }, ct);
+            }
+
+            if (!await context.AdminWebhooks.IgnoreQueryFilters().AnyAsync(w => w.AdminId == target.AdminId, ct))
+            {
+                await context.AdminWebhooks.AddAsync(new AdminWebhook
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = target.AdminId,
+                    TenantId = target.TenantId,
+                    Name = "Tactical Analyst Room — Live Matchday Alert Bridge",
+                    TargetUrl = "https://hooks.scripe.org/tactical/matchday-bridge",
+                    SecretHash = $"whsec_sha256_{target.AdminId.ToString("N")}",
+                    SubscribedEventsJson = "[\"tactics.formation.updated\",\"medical.clearance.alert\",\"security.sudo.elevated\"]",
+                    LastDeliveryAtUtc = DateTime.UtcNow.AddMinutes(-18),
+                    LastDeliveryStatusCode = 200,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-1),
+                }, ct);
+            }
+
+            if (!await context.AdminPasskeys.IgnoreQueryFilters().AnyAsync(p => p.AdminId == target.AdminId, ct))
+            {
+                await context.AdminPasskeys.AddRangeAsync(new[]
+                {
+                    new AdminPasskey
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = target.AdminId,
+                        CredentialId = $"cred_apple_{target.AdminId.ToString("N")[..12]}",
+                        PublicKey = "pQECAyYgASFYIJV8SovereignPasskeyAppleTouchIdPublicKeyMaterial2026==",
+                        SignatureCounter = 142,
+                        Aaguid = "adce0002-35ac-4a43-a094-012444265000",
+                        DeviceName = "Executive MacBook Pro M4 (Touch ID)",
+                        AttestationType = "direct",
+                        Transports = "internal,hybrid",
+                        LastUsedAt = DateTime.UtcNow.AddMinutes(-25),
+                        IsDiscoverable = true,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-3),
+                    },
+                    new AdminPasskey
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = target.AdminId,
+                        CredentialId = $"cred_yubi_{target.AdminId.ToString("N")[..12]}",
+                        PublicKey = "pQECAyYgASFYIJV8SovereignPasskeyYubiKey5NfcPublicKeyMaterial2026==",
+                        SignatureCounter = 64,
+                        Aaguid = "2fc0579f-8113-47ea-b116-bb5a8db9202a",
+                        DeviceName = "YubiKey 5C NFC FIPS (Hardware Vault Key)",
+                        AttestationType = "enterprise",
+                        Transports = "usb,nfc",
+                        LastUsedAt = DateTime.UtcNow.AddDays(-2),
+                        IsDiscoverable = true,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-5),
+                    }
+                }, ct);
+            }
+
+            if (!await context.PersonalAccessTokens.IgnoreQueryFilters().AnyAsync(t => t.AdminId == target.AdminId, ct))
+            {
+                var prefix = $"scr_pat_{target.AdminId.ToString("N")[..8]}";
+                await context.PersonalAccessTokens.AddAsync(new PersonalAccessToken
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = target.AdminId,
+                    TenantId = target.TenantId,
+                    Name = "Catapult GPS & Wyscout Tactical Sync CLI",
+                    TokenPrefix = prefix,
+                    TokenHash = $"sha256_pat_hash_{target.AdminId.ToString("N")}",
+                    ScopesJson = "[\"tactics:read\",\"pitch:write\",\"evaluations:read\"]",
+                    ExpiresAtUtc = DateTime.UtcNow.AddMonths(6),
+                    LastUsedAtUtc = DateTime.UtcNow.AddHours(-1),
+                    LastUsedIp = "197.38.14.88",
+                    CreatedAt = DateTime.UtcNow.AddMonths(-1),
+                }, ct);
+            }
         }
 
         await context.SaveChangesAsync(ct);
