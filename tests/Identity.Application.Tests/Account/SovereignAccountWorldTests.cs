@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Seeding;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
@@ -83,23 +84,69 @@ public sealed class SovereignAccountWorldTests
     }
 
     [Fact]
-    public async Task GetAccountPlanQueryHandler_ShouldReturnUnlimitedQuotasAndThreeStateFeatureMatrix()
+    public async Task GetAccountPlanQueryHandler_ShouldComputeUnlimitedQuotasAndThreeStateFeatureMatrixFromProviders()
     {
         var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.Permissions.Returns(new[] { "football.tactics.approve" });
 
         var admin = new Admin
         {
             Id = adminId,
+            TenantId = tenantId,
             Username = "director",
             Email = "director@scripe.org",
             PasswordHash = "hash",
+            IsActive = true,
         };
         _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, null, Arg.Any<CancellationToken>())
+        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, tenantId, Arg.Any<CancellationToken>())
             .Returns(new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId, SupportVerificationPin = "774411" });
+        _sovereignRepo.GetResourceUsageCountsAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(new SovereignResourceUsageCounts(2, 3, 1, 5, 4));
 
-        var handler = new GetAccountPlanQueryHandler(_adminRepo, _sovereignRepo, _currentUser);
+        var subStatusProvider = Substitute.For<ISubscriptionStatusProvider>();
+        subStatusProvider.GetTenantSubscriptionInfoAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new TenantSubscriptionInfo("Active", "Sports Ultra", null, DateTime.UtcNow.AddMonths(8), 14));
+
+        var subPricingSummary = Substitute.For<ISubscriptionPricingSummary>();
+        subPricingSummary.GetForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new TenantPricingSummaryDto("USD", 2400m, 2400m, "Annual", "Active", DateTime.UtcNow.AddMonths(8), false));
+
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker.IsEnabledAsync(tenantId, "Football.TacticalBoard", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker.IsEnabledAsync(tenantId, "Finance.TreasuryEscrow", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker.IsEnabledAsync(tenantId, "AI.QuantumDroneScouting", Arg.Any<CancellationToken>()).Returns(false);
+        featureChecker.GetLimitAsync(tenantId, "Identity.MaxAdminsPerTenant", Arg.Any<CancellationToken>()).Returns(-1);
+
+        var featureProvider = Substitute.For<IModuleFeatureProvider>();
+        featureProvider.GetFeatures().Returns(new[]
+        {
+            new FeatureDefinition("Football.TacticalBoard", "Tactical Board", "لوحة التكتيك", ValueType: "Boolean"),
+            new FeatureDefinition("Finance.TreasuryEscrow", "Treasury Escrow", "حساب الضمان", ValueType: "Boolean"),
+            new FeatureDefinition("AI.QuantumDroneScouting", "Quantum Scouting", "كشاف الذكاء", ValueType: "Boolean"),
+            new FeatureDefinition("Identity.MaxAdminsPerTenant", "Max Admins", "الحد الأقصى للمديرين", ValueType: "Numeric", DefaultValue: "-1"),
+        });
+
+        var permProvider = Substitute.For<IModulePermissionProvider>();
+        permProvider.GetPermissions().Returns(new[]
+        {
+            new PermissionDefinition("football.tactics", "approve", "Approve Tactics", "اعتماد", "Approve", "اعتماد", RequiredFeature: "Football.TacticalBoard"),
+            new PermissionDefinition("finance.treasury", "sign", "Sign Treasury", "توقيع", "Sign", "توقيع", RequiredFeature: "Finance.TreasuryEscrow"),
+        });
+
+        var handler = new GetAccountPlanQueryHandler(
+            _adminRepo,
+            _sovereignRepo,
+            subStatusProvider,
+            subPricingSummary,
+            featureChecker,
+            new[] { featureProvider },
+            new[] { permProvider },
+            _currentUser
+        );
+
         var result = await handler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();

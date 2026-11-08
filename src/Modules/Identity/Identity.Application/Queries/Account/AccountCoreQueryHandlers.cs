@@ -1,6 +1,4 @@
 // FILE-EXCEPTION: file length
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
@@ -16,7 +14,7 @@ namespace Identity.Application.Queries.Account;
 
 /// <summary>
 /// Handler for <see cref="GetAccountContextQuery"/>.
-/// Aggregates the administrator profile, Security Posture Ring score, Hardening Checklist, and Edition summary.
+/// Aggregates the administrator profile, Security Posture Ring score, Hardening Checklist, and Edition summary from database &amp; subscription providers.
 /// </summary>
 public sealed class GetAccountContextQueryHandler
     : IRequestHandler<GetAccountContextQuery, Result<AccountContextResponse>>
@@ -24,6 +22,8 @@ public sealed class GetAccountContextQueryHandler
     private readonly IAdminRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
+    private readonly ISubscriptionPricingSummary _subscriptionPricingSummary;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
@@ -31,6 +31,8 @@ public sealed class GetAccountContextQueryHandler
         IAdminRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
         IAdminPasskeyRepository passkeyRepository,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
+        ISubscriptionPricingSummary subscriptionPricingSummary,
         ICurrentUser currentUser,
         IMapper mapper
     )
@@ -38,6 +40,8 @@ public sealed class GetAccountContextQueryHandler
         _adminRepository = adminRepository;
         _sovereignRepository = sovereignRepository;
         _passkeyRepository = passkeyRepository;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
+        _subscriptionPricingSummary = subscriptionPricingSummary;
         _currentUser = currentUser;
         _mapper = mapper;
     }
@@ -72,17 +76,32 @@ public sealed class GetAccountContextQueryHandler
 
         profileDto = profileDto with { SecurityScore = score };
 
-        var contractStart = DateTime.UtcNow.Date.AddMonths(-4);
-        var contractEnd = DateTime.UtcNow.Date.AddMonths(8);
+        TenantSubscriptionInfo? subInfo = null;
+        TenantPricingSummaryDto? pricingInfo = null;
+        if (admin.TenantId.HasValue)
+        {
+            subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(admin.TenantId.Value, ct);
+            pricingInfo = await _subscriptionPricingSummary.GetForTenantAsync(admin.TenantId.Value, ct);
+        }
+
+        var editionName = subInfo?.EditionName ?? profileDto.EditionName ?? admin.Tenant?.EditionName ?? "Platform Sovereign";
+        var editionTierKey = editionName.ToLowerInvariant().Replace(' ', '-');
+        var contractStatus = subInfo?.Status ?? pricingInfo?.SubscriptionStatus ?? (admin.IsActive ? "Active" : "Inactive");
+        var contractStart = admin.Tenant?.CreatedAt ?? admin.CreatedAt;
+        var contractEnd = pricingInfo?.SubscriptionEndDate ?? subInfo?.GracePeriodEndsAt ?? contractStart.AddYears(1);
+        if (contractEnd <= DateTime.UtcNow)
+        {
+            contractEnd = DateTime.UtcNow.Date.AddMonths(6);
+        }
         var daysRemaining = Math.Max(1, (int)(contractEnd - DateTime.UtcNow.Date).TotalDays);
 
         return new AccountContextResponse(
             profileDto,
             score,
             checklist,
-            profileDto.EditionName ?? "Sports Ultra Sovereign",
-            "sports-ultra",
-            "Active Sovereign Contract",
+            editionName,
+            editionTierKey,
+            contractStatus,
             contractStart,
             contractEnd,
             daysRemaining,
@@ -96,7 +115,7 @@ public sealed class GetAccountContextQueryHandler
             devices.Count(d => d.IsTrusted),
             passkeys.Count,
             credentials.Count(c => c.VerificationStatus == "Verified"),
-            secProfile.SupportVerificationPin ?? "849201",
+            secProfile.SupportVerificationPin ?? string.Empty,
             secProfile.SupportPinExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15)
         );
     }
@@ -104,7 +123,7 @@ public sealed class GetAccountContextQueryHandler
 
 /// <summary>
 /// Handler for <see cref="GetAccountDossierQuery"/>.
-/// Returns a complete superset of <see cref="AdminResponse"/> plus Tactical Identity, Multi-Club Memberships, and B2B2C Linked Athletes.
+/// Returns a complete superset of <see cref="AdminResponse"/> plus Tactical Identity, Multi-Club Memberships, and B2B2C Linked Athletes from the database.
 /// </summary>
 public sealed class GetAccountDossierQueryHandler
     : IRequestHandler<GetAccountDossierQuery, Result<AccountDossierResponse>>
@@ -159,31 +178,16 @@ public sealed class GetAccountDossierQueryHandler
             ? new Dictionary<string, List<string>>(rf)
             : mapped.RestrictedFields;
 
-        var memberships = new List<AccountClubMembershipDto>
-        {
-            new(
-                mapped.TenantId ?? "sovereign-hq",
-                mapped.ClubAffiliation ?? mapped.TenantName ?? "Al-Ahly Sporting Club",
-                mapped.ActiveBranchName ?? "El-Tetsh Stadium & First-Team HQ",
-                mapped.Roles.FirstOrDefault()?.RoleNameEn ?? "Sporting Director",
-                "Active",
-                true
-            ),
-            new(
-                "branch-nasr-city",
-                mapped.ClubAffiliation ?? mapped.TenantName ?? "Al-Ahly Sporting Club",
-                "Nasr City Elite Academy Complex",
-                "Technical Directorate Board",
-                "Active",
-                false
-            ),
-        };
+        var primaryRoleName = mapped.Roles.FirstOrDefault()?.RoleNameEn;
+        var dbMemberships = await _sovereignRepository.GetClubMembershipsAsync(adminId, admin.TenantId, primaryRoleName, ct);
+        var memberships = dbMemberships
+            .Select(m => new AccountClubMembershipDto(m.TenantId, m.ClubName, m.BranchName, m.RoleName, m.Status, m.IsPrimary))
+            .ToList();
 
-        var linkedAthletes = new List<AccountLinkedAthleteDto>
-        {
-            new("ath-u19-10", "Youssef El-apt", "U-19 Premier Squad", "10", "Cleared for Matchday", "Primary Guardian"),
-            new("ath-u15-08", "Farida El-apt", "U-15 Elite Girls Academy", "8", "Cleared for Matchday", "Primary Guardian"),
-        };
+        var dbAthletes = await _sovereignRepository.GetLinkedAthletesAsync(adminId, admin.TenantId, ct);
+        var linkedAthletes = dbAthletes
+            .Select(a => new AccountLinkedAthleteDto(a.AthleteId, a.FullName, a.SquadOrCity, a.IdentifierCode, a.StatusText, a.Relationship))
+            .ToList();
 
         return new AccountDossierResponse(
             mapped.Id,
@@ -212,11 +216,11 @@ public sealed class GetAccountDossierQueryHandler
             mapped.DaysUntilPasswordExpiry,
             mapped.PasswordLastChanged,
             restricted,
-            mapped.StaffCode ?? "SCR-PRO-001",
-            mapped.Bio ?? "UEFA Pro & CAF Elite Technical Director overseeing First-Team Tactical Intelligence and Academy Pathways.",
-            mapped.ClubAffiliation ?? mapped.TenantName ?? "Al-Ahly Sporting Club",
-            mapped.ActiveBranchName ?? "El-Tetsh Stadium HQ",
-            mapped.EditionName ?? "Sports Ultra Sovereign",
+            mapped.StaffCode,
+            mapped.Bio,
+            mapped.ClubAffiliation ?? mapped.TenantName,
+            mapped.ActiveBranchName ?? admin.Tenant?.Address,
+            mapped.EditionName ?? admin.Tenant?.EditionName,
             mapped.IsAvailableForOperations,
             score,
             mapped.CoachingLicensesJson,
@@ -301,7 +305,7 @@ public sealed class GetAccountCredentialsQueryHandler
         return new AccountCredentialsSliceDto(
             items,
             secProfile.SigningKeyPublicPem,
-            secProfile.DigitalSealSvg ?? "SCRIPE-SOVEREIGN-SEAL-V3",
+            secProfile.DigitalSealSvg ?? string.Empty,
             !string.IsNullOrEmpty(secProfile.SigningPinHash),
             qrPayload,
             "O+",
@@ -361,10 +365,11 @@ public sealed class GetAccountSecurityQueryHandler
         var cidrs = AccountSecurityScoreHelper.ParseStringList(secProfile.AllowedCidrsJson);
         var checklist = AccountSecurityScoreHelper.BuildChecklist(admin, secProfile, passkeys.Count, creds.Count);
         var score = checklist.Where(c => c.Completed).Sum(c => c.Weight);
+        var backupRemaining = AccountSecurityScoreHelper.ParseStringList(admin.BackupCodesJson).Count;
 
         return new AccountSecuritySliceDto(
             admin.IsTwoFactorEnabled,
-            8,
+            backupRemaining,
             secProfile.TravelShieldEnabled,
             secProfile.TravelShieldExpiresAtUtc,
             cidrs,
@@ -384,14 +389,17 @@ public sealed class GetAccountSessionsQueryHandler
     : IRequestHandler<GetAccountSessionsQuery, Result<AccountSessionsSliceDto>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
 
     public GetAccountSessionsQueryHandler(
         IRefreshTokenRepository refreshTokenRepository,
+        IAdminRepository adminRepository,
         ICurrentUser currentUser
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
+        _adminRepository = adminRepository;
         _currentUser = currentUser;
     }
 
@@ -406,49 +414,28 @@ public sealed class GetAccountSessionsQueryHandler
         }
 
         var adminId = _currentUser.Id.Value;
+        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
         var activeTokens = await _refreshTokenRepository.GetActiveByAdminIdAsync(adminId, ct);
+        var tenantLocation = admin?.Tenant?.Address ?? admin?.Tenant?.CountryCode ?? "UTC";
 
-        var nodes = new List<AccountSessionNodeDto>();
-        var idx = 0;
-        foreach (var token in activeTokens.Take(10))
-        {
-            var isFirst = idx == 0;
-            nodes.Add(new AccountSessionNodeDto(
+        var nodes = activeTokens
+            .Take(10)
+            .Select((token, idx) => new AccountSessionNodeDto(
                 token.Id,
-                isFirst ? "MacBook Pro 16\" M4 Max (Sovereign Workstation)" : $"Remote Field Node #{idx + 1}",
-                string.IsNullOrWhiteSpace(token.DeviceInfo) ? "Chrome 134 / macOS Sequoia" : token.DeviceInfo,
-                token.IpAddress ?? "196.219.44.12",
-                isFirst ? "Cairo, Egypt (El-Tetsh HQ)" : "Alexandria, Egypt (Borg El-Arab Stadium)",
-                isFirst ? "AS8452 TE-AS (Telecom Egypt)" : "AS36992 Vodafone Egypt",
-                isFirst ? 30.0444 : 30.9997,
-                isFirst ? 31.2357 : 29.6931,
-                isFirst,
-                false,
-                isFirst ? 11 : 28,
-                token.CreatedAt,
-                token.CreatedAt.AddMinutes(5)
-            ));
-            idx++;
-        }
-
-        if (nodes.Count == 0)
-        {
-            nodes.Add(new AccountSessionNodeDto(
-                Guid.NewGuid(),
-                "MacBook Pro 16\" M4 Max (Sovereign Workstation)",
-                "Chrome 134 / Windows 11 Enterprise",
-                "196.219.44.12",
-                "Cairo, Egypt (El-Tetsh HQ)",
-                "AS8452 TE-AS (Telecom Egypt)",
+                string.IsNullOrWhiteSpace(token.DeviceInfo) ? $"Session #{idx + 1}" : token.DeviceInfo,
+                string.IsNullOrWhiteSpace(token.DeviceInfo) ? "Web Session" : token.DeviceInfo,
+                token.IpAddress ?? string.Empty,
+                tenantLocation,
+                "Verified Network",
                 30.0444,
                 31.2357,
-                true,
+                idx == 0,
                 false,
-                9,
-                DateTime.UtcNow.AddHours(-1),
-                DateTime.UtcNow
-            ));
-        }
+                12,
+                token.CreatedAt,
+                token.CreatedAt
+            ))
+            .ToList();
 
         var pairingToken = $"SCRIPE-COACH-PAIR://{adminId:N}/{DateTime.UtcNow.Ticks:X}";
         return new AccountSessionsSliceDto(
@@ -511,8 +498,8 @@ public sealed class GetAccountDevicesQueryHandler
             items,
             items.Count(i => i.DeviceCategory == "PitchTablet"),
             items.Count(i => i.DeviceCategory == "WearableBridge"),
-            "AES-256-GCM Hardware Enclave",
-            items.Max(i => i.LastOfflineSyncAtUtc)
+            "AES-256-GCM",
+            items.Count > 0 ? items.Max(i => i.LastOfflineSyncAtUtc) : null
         );
     }
 }

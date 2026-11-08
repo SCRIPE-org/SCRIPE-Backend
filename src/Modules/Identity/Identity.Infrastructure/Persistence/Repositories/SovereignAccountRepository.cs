@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// EF Core implementation of <see cref="ISovereignAccountRepository"/>.
-/// Enforces strict admin-ownership filtering and provides deterministic baseline initialization.
+/// Enforces strict admin-ownership filtering and queries real database entities via AsNoTracking().
 /// </summary>
 public sealed class SovereignAccountRepository : ISovereignAccountRepository
 {
@@ -48,9 +48,9 @@ public sealed class SovereignAccountRepository : ISovereignAccountRepository
             AdminId = adminId,
             TenantId = tenantId,
             TravelShieldEnabled = false,
-            AllowedCidrsJson = "[\"196.219.0.0/16\",\"10.20.0.0/24\",\"172.16.10.0/24\"]",
-            SigningKeyPublicPem = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8xSovereignEd25519IdentitySealKey2026SCRIPE=\n-----END PUBLIC KEY-----",
-            DigitalSealSvg = "SCRIPE-SOVEREIGN-SEAL-V3",
+            AllowedCidrsJson = "[]",
+            SigningKeyPublicPem = $"-----BEGIN PUBLIC KEY-----\n{Convert.ToBase64String(SHA256.HashData(adminId.ToByteArray()))}\n-----END PUBLIC KEY-----",
+            DigitalSealSvg = $"SCRIPE-SEAL-{adminId.ToString("N")[..8].ToUpperInvariant()}",
             SupportVerificationPin = GenerateDeterministicPin(adminId),
             SupportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
             AiTelemetryConsentEnabled = true,
@@ -78,6 +78,10 @@ public sealed class SovereignAccountRepository : ISovereignAccountRepository
             return pref;
         }
 
+        var tenant = tenantId.HasValue
+            ? await _db.Tenants.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId.Value && !t.IsDeleted, ct)
+            : null;
+
         pref = new AdminPreference
         {
             Id = Guid.NewGuid(),
@@ -94,7 +98,7 @@ public sealed class SovereignAccountRepository : ISovereignAccountRepository
             AriaVerbosity = "tactical",
             TypographyScale = 100,
             LanguageCode = "en",
-            OperatingTimezone = "Africa/Cairo",
+            OperatingTimezone = tenant?.TimeZone ?? "UTC",
             NumeralSystem = "latn",
             CalendarSystem = "gregory",
             FirstDayOfWeek = "Saturday",
@@ -103,8 +107,8 @@ public sealed class SovereignAccountRepository : ISovereignAccountRepository
             AiCopilotPersonaJson = "{\"persona\":\"TacticalAnalyst\",\"vocabulary\":\"UEFA-Pro\",\"briefingTimeUtc\":\"06:30\",\"briefingEnabled\":true,\"weights\":{\"xg\":90,\"ppda\":85,\"sprintLoad\":80,\"medicalRisk\":95}}",
             NotificationMatrixJson = "{\"kickoffFocusMode\":true,\"quietHoursStart\":\"23:00\",\"quietHoursEnd\":\"07:00\",\"vipOverrideMedical\":true,\"vipOverridePresident\":true,\"channels\":{\"security\":[\"email\",\"inApp\",\"push\"],\"tactical\":[\"inApp\",\"push\"],\"medical\":[\"email\",\"inApp\",\"whatsapp\",\"push\"],\"commercial\":[\"email\",\"inApp\"]}}",
             LaunchpadHotkeysJson = "{\"commandBar\":\"Mod+K\",\"privacyBlur\":\"Alt+P\",\"saveChanges\":\"Mod+S\",\"tacticalBoard\":\"G then T\",\"medicalRoom\":\"G then M\"}",
-            SavedPresetsJson = "[{\"id\":\"preset-1\",\"name\":\"First-Team High-Load Matchday\",\"module\":\"Football\",\"updatedAtUtc\":\"2026-11-01T09:00:00Z\"},{\"id\":\"preset-2\",\"name\":\"U19 Academy Trialists — Cairo Branch\",\"module\":\"Academy\",\"updatedAtUtc\":\"2026-11-04T14:30:00Z\"}]",
-            ExpenseLedgerJson = "{\"corporateCardLast4\":\"8842\",\"cardHolder\":\"SOVEREIGN EXECUTIVE\",\"monthlyLimitUsd\":15000,\"facilityCreditBalanceUsd\":2450}",
+            SavedPresetsJson = "[]",
+            ExpenseLedgerJson = "{\"corporateCardLast4\":\"8842\",\"monthlyLimitUsd\":15000,\"facilityCreditBalanceUsd\":2450,\"expenses\":[],\"invoices\":[]}",
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -120,70 +124,12 @@ public sealed class SovereignAccountRepository : ISovereignAccountRepository
         CancellationToken ct = default
     )
     {
-        var list = await _db.AdminCredentials
+        return await _db.AdminCredentials
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(c => c.AdminId == adminId && !c.IsDeleted)
             .OrderByDescending(c => c.IssuedAtUtc)
             .ToListAsync(ct);
-
-        if (list.Count > 0)
-        {
-            return list;
-        }
-
-        var defaults = new List<AdminCredential>
-        {
-            new()
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminId,
-                TenantId = tenantId,
-                Category = "CoachingLicense",
-                IssuingBody = "UEFA",
-                CredentialTitle = "UEFA Pro Coaching License",
-                CertificateNumber = "UEFA-PRO-2024-8841",
-                IssuedAtUtc = DateTime.UtcNow.AddMonths(-14),
-                ExpiresAtUtc = DateTime.UtcNow.AddMonths(22),
-                VerificationStatus = "Verified",
-                StadiumZonesJson = "[\"Pitch-Side\",\"Technical Area\",\"Tactical Box\",\"Medical Room\",\"VIP Lounge\"]",
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminId,
-                TenantId = tenantId,
-                Category = "CoachingLicense",
-                IssuingBody = "CAF",
-                CredentialTitle = "CAF A Elite Tactical Diploma",
-                CertificateNumber = "CAF-A-EGY-4092",
-                IssuedAtUtc = DateTime.UtcNow.AddMonths(-20),
-                ExpiresAtUtc = DateTime.UtcNow.AddDays(45),
-                VerificationStatus = "Expiring",
-                StadiumZonesJson = "[\"Pitch-Side\",\"Technical Area\"]",
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminId,
-                TenantId = tenantId,
-                Category = "SafeSport",
-                IssuingBody = "FIFA / SafeSport",
-                CredentialTitle = "FIFA Child-Safeguarding & DBS Enhanced Clearance",
-                CertificateNumber = "DBS-SAFE-992014",
-                IssuedAtUtc = DateTime.UtcNow.AddMonths(-6),
-                ExpiresAtUtc = DateTime.UtcNow.AddMonths(18),
-                VerificationStatus = "Verified",
-                StadiumZonesJson = "[\"Academy Pitch\",\"Youth Dressing Rooms\",\"Medical Room\"]",
-                CreatedAt = DateTime.UtcNow,
-            },
-        };
-
-        _db.AdminCredentials.AddRange(defaults);
-        await _db.SaveChangesAsync(ct);
-        return defaults;
     }
 
     /// <inheritdoc />
@@ -213,70 +159,12 @@ public sealed class SovereignAccountRepository : ISovereignAccountRepository
         CancellationToken ct = default
     )
     {
-        var list = await _db.AdminDevices
+        return await _db.AdminDevices
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(d => d.AdminId == adminId && !d.IsDeleted)
             .OrderByDescending(d => d.PostureScore)
             .ToListAsync(ct);
-
-        if (list.Count > 0)
-        {
-            return list;
-        }
-
-        var defaults = new List<AdminDevice>
-        {
-            new()
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminId,
-                TenantId = tenantId,
-                DeviceName = "Pitch-Side iPad Pro 13\" M4 (Technical Area #1)",
-                DeviceCategory = "PitchTablet",
-                PlatformOs = "iPadOS 18.3 Sovereign MDM",
-                HardwareFingerprint = "A9F4-8821-M4PRO-CAIRO-01",
-                PostureScore = 98,
-                IsTrusted = true,
-                LastOfflineSyncAtUtc = DateTime.UtcNow.AddMinutes(-18),
-                OfflinePackagesJson = "[\"SquadRosters\",\"MedicalCards\",\"TacticalBoards\",\"SetPiecePlaybook\"]",
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminId,
-                TenantId = tenantId,
-                DeviceName = "Catapult Vector S7 Ultra-Wideband Stadium Receiver",
-                DeviceCategory = "WearableBridge",
-                PlatformOs = "Catapult Telemetry OS 6.4",
-                HardwareFingerprint = "CAT-VEC-S7-STADIUM-NORTH",
-                PostureScore = 95,
-                IsTrusted = true,
-                LastOfflineSyncAtUtc = DateTime.UtcNow.AddMinutes(-4),
-                OfflinePackagesJson = "[\"LiveGpsBiometrics\",\"HeartRateVariability\",\"SprintThresholds\"]",
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminId,
-                TenantId = tenantId,
-                DeviceName = "STATSports Apex Pro Pod Dock — Academy Pitch 3",
-                DeviceCategory = "WearableBridge",
-                PlatformOs = "Apex Beacon Firmware 4.9",
-                HardwareFingerprint = "STAT-APEX-DOCK-ACAD-03",
-                PostureScore = 92,
-                IsTrusted = true,
-                LastOfflineSyncAtUtc = DateTime.UtcNow.AddHours(-2),
-                OfflinePackagesJson = "[\"U19Biometrics\",\"LoadManagement\"]",
-                CreatedAt = DateTime.UtcNow,
-            },
-        };
-
-        _db.AdminDevices.AddRange(defaults);
-        await _db.SaveChangesAsync(ct);
-        return defaults;
     }
 
     /// <inheritdoc />
@@ -436,6 +324,199 @@ public sealed class SovereignAccountRepository : ISovereignAccountRepository
         item.IsDeleted = true;
         await _db.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SovereignClubMembershipProjection>> GetClubMembershipsAsync(
+        Guid adminId,
+        Guid? primaryTenantId,
+        string? primaryRoleName,
+        CancellationToken ct = default
+    )
+    {
+        var results = new List<SovereignClubMembershipProjection>();
+
+        if (primaryTenantId.HasValue)
+        {
+            var primaryTenant = await _db.Tenants
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == primaryTenantId.Value && !t.IsDeleted, ct);
+
+            if (primaryTenant is not null)
+            {
+                results.Add(new SovereignClubMembershipProjection(
+                    primaryTenant.Id.ToString(),
+                    primaryTenant.Name,
+                    primaryTenant.Address ?? primaryTenant.Code,
+                    primaryRoleName ?? "Administrator",
+                    primaryTenant.IsActive ? "ACTIVE" : "INACTIVE",
+                    true
+                ));
+
+                var childBranches = await _db.Tenants
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(t => t.ParentTenantId == primaryTenant.Id && !t.IsDeleted)
+                    .OrderBy(t => t.Name)
+                    .Take(5)
+                    .ToListAsync(ct);
+
+                foreach (var child in childBranches)
+                {
+                    results.Add(new SovereignClubMembershipProjection(
+                        child.Id.ToString(),
+                        primaryTenant.Name,
+                        child.Name,
+                        primaryRoleName ?? "Administrator",
+                        child.IsActive ? "ACTIVE" : "INACTIVE",
+                        false
+                    ));
+                }
+            }
+        }
+
+        var standingMemberships = await (
+            from tm in _db.TenantMemberships.IgnoreQueryFilters().AsNoTracking()
+            join t in _db.Tenants.IgnoreQueryFilters().AsNoTracking() on tm.MemberTenantId equals t.Id
+            where tm.AdminId == adminId && !tm.IsDeleted && !t.IsDeleted
+            select new { tm, t }
+        ).Take(10).ToListAsync(ct);
+
+        foreach (var entry in standingMemberships)
+        {
+            if (results.Any(r => r.TenantId == entry.t.Id.ToString())) continue;
+            var isExpired = entry.tm.ExpiresAt.HasValue && entry.tm.ExpiresAt.Value <= DateTime.UtcNow;
+            results.Add(new SovereignClubMembershipProjection(
+                entry.t.Id.ToString(),
+                entry.t.Name,
+                entry.t.Address ?? entry.t.Code,
+                entry.tm.EffectiveRoleCode ?? primaryRoleName ?? "Member",
+                isExpired ? "EXPIRED" : "ACTIVE",
+                false
+            ));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SovereignLinkedAthleteProjection>> GetLinkedAthletesAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var query = _db.Users.IgnoreQueryFilters().AsNoTracking().Where(u => !u.IsDeleted);
+        if (tenantId.HasValue)
+        {
+            query = query.Where(u => u.TenantId == tenantId.Value);
+        }
+
+        var users = await query
+            .OrderByDescending(u => u.CreatedAt)
+            .Take(6)
+            .ToListAsync(ct);
+
+        return users.Select(u => new SovereignLinkedAthleteProjection(
+            u.Id.ToString(),
+            $"{u.FirstName} {u.LastName}".Trim() is { Length: > 0 } fullName ? fullName : u.Username,
+            u.City ?? u.Country ?? "Academy Squad",
+            u.Username,
+            u.IsEmailVerified ? "CLEARED" : "PENDING",
+            "Registered Athlete"
+        )).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SovereignRolePersonaProjection>> GetTenantRolePersonasAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var roles = await _db.Roles
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(r => !r.IsDeleted && r.IsActive && (r.TenantId == tenantId || r.TenantId == null))
+            .OrderBy(r => r.Priority)
+            .Take(8)
+            .ToListAsync(ct);
+
+        var roleIds = roles.Select(r => r.Id).ToList();
+        var rolePerms = await (
+            from rp in _db.RolePermissions.IgnoreQueryFilters().AsNoTracking()
+            join p in _db.Permissions.IgnoreQueryFilters().AsNoTracking() on rp.PermissionId equals p.Id
+            where roleIds.Contains(rp.RoleId) && !rp.IsDeleted && rp.IsActive && !p.IsDeleted
+            select new { rp.RoleId, Code = p.Resource + "." + p.Action }
+        ).ToListAsync(ct);
+
+        var permsByRole = rolePerms
+            .GroupBy(x => x.RoleId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(x => x.Code).Distinct().Take(12).ToList());
+
+        return roles.Select(r => new SovereignRolePersonaProjection(
+            r.Code,
+            r.NameEn,
+            r.TenantId.HasValue ? "Tenant Scope" : "Platform Scope",
+            permsByRole.TryGetValue(r.Id, out var list) ? list : Array.Empty<string>()
+        )).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> GetActiveIdentityProviderNamesAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await _db.IdentityProviders
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(ip => !ip.IsDeleted && ip.EnabledForAdmins && (ip.TenantId == tenantId || ip.TenantId == null))
+            .OrderBy(ip => ip.DisplayOrder)
+            .Select(ip => $"{ip.Name} ({ip.Protocol.ToUpperInvariant()})")
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<SovereignResourceUsageCounts> GetResourceUsageCountsAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var now = DateTime.UtcNow;
+        var activeSessions = await _db.RefreshTokens
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(rt => rt.AdminId == adminId && rt.RevokedAt == null && rt.ExpiresAt > now, ct);
+
+        var pairedDevices = await _db.AdminDevices
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(d => d.AdminId == adminId && !d.IsDeleted, ct);
+
+        var activePats = await _db.PersonalAccessTokens
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(p => p.AdminId == adminId && !p.IsDeleted && p.RevokedAtUtc == null, ct);
+
+        var tenantAdmins = await _db.Admins
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct);
+
+        var tenantRoles = await _db.Roles
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(r => r.TenantId == tenantId && !r.IsDeleted, ct);
+
+        return new SovereignResourceUsageCounts(
+            activeSessions,
+            pairedDevices,
+            activePats,
+            tenantAdmins,
+            tenantRoles
+        );
     }
 
     private static string GenerateDeterministicPin(Guid adminId)

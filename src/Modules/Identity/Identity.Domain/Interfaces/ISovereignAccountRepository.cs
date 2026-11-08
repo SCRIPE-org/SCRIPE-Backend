@@ -3,10 +3,55 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
+/// Read-only projection for an administrator's tenant or branch membership row.
+/// </summary>
+public sealed record SovereignClubMembershipProjection(
+    string TenantId,
+    string ClubName,
+    string BranchName,
+    string RoleName,
+    string Status,
+    bool IsPrimary
+);
+
+/// <summary>
+/// Read-only projection for a linked portal athlete/user in the tenant scope.
+/// </summary>
+public sealed record SovereignLinkedAthleteProjection(
+    string AthleteId,
+    string FullName,
+    string SquadOrCity,
+    string IdentifierCode,
+    string StatusText,
+    string Relationship
+);
+
+/// <summary>
+/// Read-only projection for a tenant role persona option in Governance.
+/// </summary>
+public sealed record SovereignRolePersonaProjection(
+    string PersonaId,
+    string RoleTitle,
+    string ScopeSummary,
+    IReadOnlyList<string> GrantedPermissions
+);
+
+/// <summary>
+/// Read-only projection of live database resource counts for quota gauges.
+/// </summary>
+public sealed record SovereignResourceUsageCounts(
+    int ActiveSessionsCount,
+    int PairedDevicesCount,
+    int ActivePatsCount,
+    int TenantAdminsCount,
+    int TenantRolesCount
+);
+
+/// <summary>
 /// Repository abstraction for Sovereign Account World v3.0 bounded entities
 /// (<see cref="AdminSecurityProfile"/>, <see cref="AdminPreference"/>, <see cref="AdminCredential"/>,
 /// <see cref="AdminDelegation"/>, <see cref="AdminDevice"/>, <see cref="AdminSshKey"/>,
-/// <see cref="AdminWebhook"/>, and <see cref="PersonalAccessToken"/>).
+/// <see cref="AdminWebhook"/>, and <see cref="PersonalAccessToken"/>) and related database projections.
 /// </summary>
 public interface ISovereignAccountRepository
 {
@@ -69,4 +114,38 @@ public interface ISovereignAccountRepository
 
     /// <summary>Deletes a personal webhook owned by the administrator.</summary>
     Task<bool> DeleteWebhookAsync(Guid adminId, Guid webhookId, CancellationToken ct = default);
+
+    /// <summary>Queries real multi-club/tenant memberships and child branches for the administrator.</summary>
+    Task<IReadOnlyList<SovereignClubMembershipProjection>> GetClubMembershipsAsync(
+        Guid adminId,
+        Guid? primaryTenantId,
+        string? primaryRoleName,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Queries real portal athlete/user profiles in the administrator's tenant scope.</summary>
+    Task<IReadOnlyList<SovereignLinkedAthleteProjection>> GetLinkedAthletesAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Queries real database roles and role-permissions for the Governance Persona Simulator.</summary>
+    Task<IReadOnlyList<SovereignRolePersonaProjection>> GetTenantRolePersonasAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Queries real enabled OIDC/OAuth2/SAML identity providers for the administrator's tenant.</summary>
+    Task<IReadOnlyList<string>> GetActiveIdentityProviderNamesAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Queries real database resource usage counts for quota gauges.</summary>
+    Task<SovereignResourceUsageCounts> GetResourceUsageCountsAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 }

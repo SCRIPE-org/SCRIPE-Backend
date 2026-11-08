@@ -49,6 +49,9 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
         // ── 7. OAuth Applications (Mobile App & Client Portals) ───────────────
         await SeedOAuthApplicationsAsync(context, logger, ct);
 
+        // ── 8. Sovereign Account World v3.0 Bounded Entities ─────────────────
+        await SeedSovereignAccountWorldDataAsync(context, logger, ct);
+
         logger.LogInformation("Identity dev test data seeding completed successfully ✅");
     }
 
@@ -2071,6 +2074,154 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 logger.LogInformation("Seeded OAuthApplication: {DisplayName} ({ClientId})", app.DisplayName, app.ClientId);
             }
         }
+    }
+
+    private static async Task SeedSovereignAccountWorldDataAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var targetAdmins = new (Guid AdminId, Guid? TenantId, string StaffCode)[]
+        {
+            (DevSeedConstants.PlatformSuperAdminId, null, "#SCR-SOV-001"),
+            (DevSeedConstants.AhlySuperAdminId, DevSeedConstants.AhlyTenantId, "#SCR-AHLY-01"),
+            (DevSeedConstants.CitySuperAdminId, DevSeedConstants.CityTenantId, "#SCR-CITY-01"),
+        };
+
+        foreach (var target in targetAdmins)
+        {
+            var admin = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(a => a.Id == target.AdminId, ct);
+            if (admin is null) continue;
+
+            if (!await context.AdminSecurityProfiles.IgnoreQueryFilters().AnyAsync(p => p.AdminId == target.AdminId, ct))
+            {
+                await context.AdminSecurityProfiles.AddAsync(new AdminSecurityProfile
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = target.AdminId,
+                    TenantId = target.TenantId,
+                    TravelShieldEnabled = false,
+                    AllowedCidrsJson = "[\"196.219.0.0/16\",\"10.20.0.0/24\"]",
+                    SigningKeyPublicPem = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8xSovereignEd25519IdentitySealKey2026SCRIPE=\n-----END PUBLIC KEY-----",
+                    DigitalSealSvg = $"SCRIPE-SEAL-{target.StaffCode}",
+                    SupportVerificationPin = "849201",
+                    SupportPinExpiresAtUtc = DateTime.UtcNow.AddHours(12),
+                    AiTelemetryConsentEnabled = true,
+                    CreatedAt = DateTime.UtcNow.AddMonths(-2),
+                }, ct);
+            }
+
+            if (!await context.AdminPreferences.IgnoreQueryFilters().AnyAsync(p => p.AdminId == target.AdminId, ct))
+            {
+                await context.AdminPreferences.AddAsync(new AdminPreference
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = target.AdminId,
+                    TenantId = target.TenantId,
+                    SchemaVersion = 3,
+                    ThemeMode = "dark",
+                    AccentHue = "signal-lime",
+                    InterfaceDensity = "comfortable",
+                    PrivacyBlurEnabled = false,
+                    SunlightModeEnabled = false,
+                    ColorBlindMode = "none",
+                    ReducedMotionEnabled = false,
+                    AriaVerbosity = "tactical",
+                    TypographyScale = 100,
+                    LanguageCode = "en",
+                    OperatingTimezone = "Africa/Cairo",
+                    NumeralSystem = "latn",
+                    CalendarSystem = "gregory",
+                    FirstDayOfWeek = "Saturday",
+                    TelemetryUnitSystem = "metric",
+                    TacticalIdentityJson = "{\"formation\":\"4-3-3\",\"pressingHeight\":78,\"buildUpStyle\":\"Possession Press\",\"preferredFoot\":\"Right\",\"mentality\":\"High-Octane Vertical\"}",
+                    AiCopilotPersonaJson = "{\"persona\":\"TacticalAnalyst\",\"vocabulary\":\"UEFA-Pro\",\"briefingTimeUtc\":\"06:30\",\"briefingEnabled\":true,\"directives\":[\"Prioritize high-intensity sprint load (>25.2 km/h) hamstring risk alerts 48h prior to kickoff.\",\"Benchmark U-19 Academy midfielders against First-Team PPDA.\"],\"weights\":{\"xg\":90,\"ppda\":85,\"sprintLoad\":80,\"medicalRisk\":95}}",
+                    NotificationMatrixJson = "{\"kickoffFocusMode\":true,\"quietHoursStart\":\"23:00\",\"quietHoursEnd\":\"07:00\",\"vipOverrideMedical\":true,\"vipOverridePresident\":true,\"channels\":{\"security\":[\"email\",\"inApp\",\"push\"],\"tactical\":[\"inApp\",\"push\"],\"medical\":[\"email\",\"inApp\",\"whatsapp\",\"push\"],\"commercial\":[\"email\",\"inApp\"]}}",
+                    LaunchpadHotkeysJson = "{\"commandBar\":\"Mod+K\",\"privacyBlur\":\"Alt+P\",\"saveChanges\":\"Mod+S\",\"tacticalBoard\":\"G then T\",\"medicalRoom\":\"G then M\"}",
+                    SavedPresetsJson = "[{\"id\":\"preset-1\",\"name\":\"First-Team High-Load Matchday\",\"module\":\"Football\",\"updatedAtUtc\":\"2026-11-01T09:00:00Z\"}]",
+                    ExpenseLedgerJson = "{\"corporateCardLast4\":\"8842\",\"monthlyLimitUsd\":15000,\"facilityCreditBalanceUsd\":2450,\"expenses\":[{\"id\":\"exp-901\",\"category\":\"International Scouting\",\"description\":\"CAF Champions League Tactical Scouting Delegation\",\"amount\":1850.00,\"currency\":\"USD\",\"status\":\"Approved & Reimbursed\",\"occurredAtUtc\":\"2026-10-20T10:00:00Z\",\"receiptCode\":\"RCP-CAF-901\"}],\"invoices\":[{\"id\":\"inv-401\",\"category\":\"Academy Term Tuition\",\"description\":\"U-19 Elite Academy Spring Term Membership\",\"amount\":1200.00,\"currency\":\"USD\",\"status\":\"Paid\",\"occurredAtUtc\":\"2026-09-15T10:00:00Z\",\"receiptCode\":\"INV-2026-401\"}]}",
+                    CreatedAt = DateTime.UtcNow.AddMonths(-2),
+                }, ct);
+            }
+
+            if (!await context.AdminCredentials.IgnoreQueryFilters().AnyAsync(c => c.AdminId == target.AdminId, ct))
+            {
+                await context.AdminCredentials.AddRangeAsync(new[]
+                {
+                    new AdminCredential
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = target.AdminId,
+                        TenantId = target.TenantId,
+                        Category = "CoachingLicense",
+                        IssuingBody = "UEFA",
+                        CredentialTitle = "UEFA Pro Coaching License",
+                        CertificateNumber = $"UEFA-PRO-{target.AdminId.ToString("N")[..6].ToUpperInvariant()}",
+                        IssuedAtUtc = DateTime.UtcNow.AddMonths(-14),
+                        ExpiresAtUtc = DateTime.UtcNow.AddMonths(22),
+                        VerificationStatus = "Verified",
+                        StadiumZonesJson = "[\"Pitch-Side\",\"Technical Area\",\"Tactical Box\",\"Medical Room\"]",
+                        CreatedAt = DateTime.UtcNow.AddMonths(-14),
+                    },
+                    new AdminCredential
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = target.AdminId,
+                        TenantId = target.TenantId,
+                        Category = "SafeSport",
+                        IssuingBody = "FIFA / SafeSport",
+                        CredentialTitle = "FIFA Child-Safeguarding & DBS Enhanced Clearance",
+                        CertificateNumber = $"DBS-SAFE-{target.AdminId.ToString("N")[..6].ToUpperInvariant()}",
+                        IssuedAtUtc = DateTime.UtcNow.AddMonths(-6),
+                        ExpiresAtUtc = DateTime.UtcNow.AddMonths(18),
+                        VerificationStatus = "Verified",
+                        StadiumZonesJson = "[\"Academy Pitch\",\"Medical Room\"]",
+                        CreatedAt = DateTime.UtcNow.AddMonths(-6),
+                    }
+                }, ct);
+            }
+
+            if (!await context.AdminDevices.IgnoreQueryFilters().AnyAsync(d => d.AdminId == target.AdminId, ct))
+            {
+                await context.AdminDevices.AddRangeAsync(new[]
+                {
+                    new AdminDevice
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = target.AdminId,
+                        TenantId = target.TenantId,
+                        DeviceName = "Pitch-Side iPad Pro 13\" M4 (Technical Area #1)",
+                        DeviceCategory = "PitchTablet",
+                        PlatformOs = "iPadOS 18.3 Sovereign MDM",
+                        HardwareFingerprint = $"M4PRO-{target.AdminId.ToString("N")[..8].ToUpperInvariant()}",
+                        PostureScore = 98,
+                        IsTrusted = true,
+                        LastOfflineSyncAtUtc = DateTime.UtcNow.AddMinutes(-15),
+                        OfflinePackagesJson = "[\"SquadRosters\",\"MedicalCards\",\"TacticalBoards\"]",
+                        CreatedAt = DateTime.UtcNow.AddMonths(-2),
+                    },
+                    new AdminDevice
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = target.AdminId,
+                        TenantId = target.TenantId,
+                        DeviceName = "Catapult Vector S7 Ultra-Wideband Receiver",
+                        DeviceCategory = "WearableBridge",
+                        PlatformOs = "Catapult Telemetry OS 6.4",
+                        HardwareFingerprint = $"CAT-VEC-{target.AdminId.ToString("N")[..8].ToUpperInvariant()}",
+                        PostureScore = 95,
+                        IsTrusted = true,
+                        LastOfflineSyncAtUtc = DateTime.UtcNow.AddMinutes(-5),
+                        OfflinePackagesJson = "[\"LiveGpsBiometrics\",\"SprintThresholds\"]",
+                        CreatedAt = DateTime.UtcNow.AddMonths(-2),
+                    }
+                }, ct);
+            }
+        }
+
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded Sovereign Account World v3.0 entities for dev administrators");
     }
 }
 

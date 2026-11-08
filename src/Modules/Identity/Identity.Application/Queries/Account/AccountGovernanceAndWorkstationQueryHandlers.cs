@@ -1,4 +1,5 @@
 // FILE-EXCEPTION: file length
+using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -11,23 +12,26 @@ namespace Identity.Application.Queries.Account;
 
 /// <summary>
 /// Handler for <see cref="GetAccountGovernanceQuery"/>.
-/// Computes PBAC Effective Permission Matrix, Provenance Lineage (Edition -> Branch -> Role -> Delegation), and Delegations.
+/// Computes PBAC Effective Permission Matrix, Provenance Lineage (Edition -> Branch -> Role -> Delegation), and Delegations from database entities.
 /// </summary>
 public sealed class GetAccountGovernanceQueryHandler
     : IRequestHandler<GetAccountGovernanceQuery, Result<AccountGovernanceSliceDto>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ICurrentUser _currentUser;
 
     public GetAccountGovernanceQueryHandler(
         IAdminRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         ICurrentUser currentUser
     )
     {
         _adminRepository = adminRepository;
         _sovereignRepository = sovereignRepository;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _currentUser = currentUser;
     }
 
@@ -50,35 +54,37 @@ public sealed class GetAccountGovernanceQueryHandler
 
         var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(adminId, admin.TenantId, ct);
         var delegations = await _sovereignRepository.GetDelegationsAsync(adminId, admin.TenantId, ct);
+        var rolePersonas = await _sovereignRepository.GetTenantRolePersonasAsync(admin.TenantId, ct);
 
         var perms = _currentUser.Permissions.Any()
             ? _currentUser.Permissions.ToList()
-            : new List<string>
-            {
-                "admins.view",
-                "roles.view",
-                "venue.bookings.manage",
-                "academy.rosters.manage",
-                "football.tactics.approve",
-                "medical.clearances.view",
-                "analytics.telemetry.export",
-            };
+            : rolePersonas.SelectMany(rp => rp.GrantedPermissions).Distinct().ToList();
 
-        var primaryRole = admin.AdminRoles?.FirstOrDefault()?.Role?.NameEn ?? "Sporting Director";
-        var branchName = "El-Tetsh Stadium HQ";
+        TenantSubscriptionInfo? subInfo = null;
+        if (admin.TenantId.HasValue)
+        {
+            subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(admin.TenantId.Value, ct);
+        }
+
+        var editionName = subInfo?.EditionName ?? admin.Tenant?.EditionName ?? "Platform Sovereign";
+        var primaryRole = admin.AdminRoles?.FirstOrDefault()?.Role?.NameEn ?? rolePersonas.FirstOrDefault()?.RoleTitle ?? "Administrator";
+        var branchName = admin.Tenant?.Name ?? admin.Tenant?.Code ?? "Global Platform";
         var restrictedMap = _currentUser.RestrictedFields;
+        var activeDelegationSource = delegations
+            .FirstOrDefault(d => d.DelegateAdminId == adminId && d.RevokedAtUtc == null && d.ExpiresAtUtc > DateTime.UtcNow)
+            ?.DelegateDisplayName;
 
-        var lineage = perms.Take(24).Select(code =>
+        var lineage = perms.Take(32).Select(code =>
         {
             var domain = code.Contains('.') ? code.Split('.')[0].ToUpperInvariant() : "IDENTITY";
             var isRestricted = restrictedMap != null && restrictedMap.ContainsKey(domain.ToLowerInvariant());
             return new PermissionProvenanceNodeDto(
                 code,
                 domain,
-                "Sports Ultra Sovereign",
+                editionName,
                 branchName,
                 primaryRole,
-                null,
+                activeDelegationSource,
                 isRestricted
             );
         }).ToList();
@@ -106,20 +112,21 @@ public sealed class GetAccountGovernanceQueryHandler
             );
         }).ToList();
 
-        var personas = new List<GovernancePersonaOptionDto>
-        {
-            new("first-team-coach", "First-Team Head Coach", "El-Tetsh Pitch-Side", new[] { "football.tactics.approve", "academy.rosters.view", "medical.clearances.view" }),
-            new("academy-registrar", "Academy Registrar", "Nasr City Complex", new[] { "academy.rosters.manage", "venue.bookings.view" }),
-            new("medical-officer", "Chief Club Physician", "Medical & Rehab Wing", new[] { "medical.clearances.manage", "analytics.telemetry.view" }),
-            new("fifa-auditor", "External FIFA Compliance Inspector (Read-Only)", "Global Audit Scope", new[] { "audit.ledger.read", "credentials.verify" }),
-        };
+        var personas = rolePersonas
+            .Select(rp => new GovernancePersonaOptionDto(
+                rp.PersonaId,
+                rp.RoleTitle,
+                rp.ScopeSummary,
+                rp.GrantedPermissions
+            ))
+            .ToList();
 
         return new AccountGovernanceSliceDto(
             perms,
             lineage,
             delegationItems,
             secProfile.SuccessionCustodianAdminId,
-            secProfile.SuccessionCustodianAdminId.HasValue ? "Deputy Technical Director" : null,
+            secProfile.SuccessionCustodianAdminId?.ToString(),
             personas
         );
     }
@@ -127,7 +134,7 @@ public sealed class GetAccountGovernanceQueryHandler
 
 /// <summary>
 /// Handler for <see cref="GetAccountActivityQuery"/>.
-/// Builds a tamper-evident SHA-256 hash-chained personal audit ledger.
+/// Builds a tamper-evident SHA-256 hash-chained personal audit ledger from database AuditLogs.
 /// </summary>
 public sealed class GetAccountActivityQueryHandler
     : IRequestHandler<GetAccountActivityQuery, Result<AccountActivitySliceDto>>
@@ -171,7 +178,7 @@ public sealed class GetAccountActivityQueryHandler
                 log.EventType,
                 log.IsSuccess ? "Information" : "Warning",
                 log.Timestamp,
-                log.IpAddress ?? "196.219.44.12",
+                log.IpAddress ?? string.Empty,
                 log.CorrelationId ?? $"corr-{log.Id.ToString("N")[..8]}",
                 prevHash[..16],
                 chainHash[..32],
@@ -179,23 +186,6 @@ public sealed class GetAccountActivityQueryHandler
             ));
 
             prevHash = chainHash;
-        }
-
-        if (entries.Count == 0)
-        {
-            var seedHash = SovereignAccountSecurityEvaluator.HashSha256($"GENESIS|{_currentUser.Id}");
-            entries.Add(new SovereignAuditEntryDto(
-                Guid.NewGuid(),
-                "SOVEREIGN_DOSSIER_INITIALIZED",
-                "Information",
-                DateTime.UtcNow.AddMinutes(-15),
-                "196.219.44.12",
-                "corr-sovereign-genesis",
-                "0000000000000000",
-                seedHash[..32],
-                "{\"module\":\"Identity\",\"action\":\"SovereignLedgerInitialized\",\"status\":\"Verified\"}"
-            ));
-            prevHash = seedHash;
         }
 
         entries.Reverse();
@@ -248,9 +238,9 @@ public sealed class GetAccountPrivacyQueryHandler
         return new AccountPrivacySliceDto(
             secProfile.EncryptedVaultCiphertext,
             secProfile.AiTelemetryConsentEnabled,
-            DateTime.UtcNow.AddDays(-7),
+            secProfile.ModifiedAt ?? secProfile.CreatedAt,
             fingerprint,
-            "AES-256-GCM (PBKDF2-SHA256 310,000 Iterations)"
+            "AES-256-GCM"
         );
     }
 }
@@ -389,12 +379,25 @@ public sealed class GetAccountAiCopilotQueryHandler
         var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(adminId, admin?.TenantId, ct);
         var sec = await _sovereignRepository.GetOrCreateSecurityProfileAsync(adminId, admin?.TenantId, ct);
 
-        var directives = new List<string>
+        var directives = new List<string>();
+        try
         {
-            "Prioritize high-intensity sprint load (>25.2 km/h) hamstring risk alerts 48h prior to kickoff.",
-            "Benchmark U-19 Academy midfielders against First-Team PPDA and progressive pass completion.",
-            "Deliver automated 06:30 UTC Matchday-1 Tactical & Medical Executive Briefing.",
-        };
+            using var doc = JsonDocument.Parse(pref.AiCopilotPersonaJson);
+            if (doc.RootElement.TryGetProperty("directives", out var dirArr) && dirArr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in dirArr.EnumerateArray())
+                {
+                    if (item.GetString() is { Length: > 0 } s)
+                    {
+                        directives.Add(s);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignore malformed JSON
+        }
 
         return new AccountAiCopilotSliceDto(
             pref.AiCopilotPersonaJson,
