@@ -92,12 +92,31 @@ public static class FeatureGatePolicyRegistry
         "RejectQrSessionCommand",
         "RemovePasskeyCommand",
         "RenamePasskeyCommand",
+        "BiometricSudoVerifyCommand",
         "ResendAccountSetupEmailCommand",
         "GetSetupAccountCustomFieldsQuery",
         "LinkAdminExternalAccountCommand",
         "UnlinkAdminExternalAccountCommand",
         "LinkUserExternalAccountCommand",
-        "UnlinkUserExternalAccountCommand"
+        "UnlinkUserExternalAccountCommand",
+        "UpsertAccountCredentialCommand",
+        "DeleteAccountCredentialCommand",
+        "UpdateAccountSecurityCommand",
+        "UpsertAccountDeviceCommand",
+        "DeleteAccountDeviceCommand",
+        "CreateAccountGovernanceActionCommand",
+        "RevokeAccountDelegationCommand",
+        "CreateInspectorPassCommand",
+        "UpdateAccountPrivacyCommand",
+        "ExportAccountPortabilityArchiveCommand",
+        "UpdateAccountPreferencesCommand",
+        "UpdateAccountAccessibilityCommand",
+        "UpdateAccountAiCopilotCommand",
+        "UpdateAccountNotificationsCommand",
+        "CreateAccountPlanActionCommand",
+        "CreateAccountBillingItemCommand",
+        "CreateAccountIntegrationItemCommand",
+        "DeleteAccountIntegrationItemCommand"
     };
 
     // Category D: Provider Webhook / Internal / Subcommands / Queries (Safe & Non-billable)

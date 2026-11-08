@@ -118,6 +118,7 @@ public static class DependencyInjection
         services.AddScoped<IScopeGrantRepository, ScopeGrantRepository>();
         services.AddScoped<IOperationalScopeGrantRepository, OperationalScopeGrantRepository>();
         services.AddScoped<IDeviceRegistrationRepository, DeviceRegistrationRepository>();
+        services.AddScoped<ISovereignAccountRepository, SovereignAccountRepository>();
 
 
         // Webhook System (persistent retry architecture)

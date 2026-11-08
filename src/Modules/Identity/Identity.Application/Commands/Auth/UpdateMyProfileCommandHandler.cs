@@ -22,13 +22,15 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly IMemoryCache? _cache;
+    private readonly ISovereignAccountRepository? _sovereignRepository;
 
     public UpdateMyProfileCommandHandler(
         IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
-        IMemoryCache? cache = null
+        IMemoryCache? cache = null,
+        ISovereignAccountRepository? sovereignRepository = null
     )
     {
         _adminRepository = adminRepository;
@@ -36,6 +38,7 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         _auditService = auditService;
         _l = localizer;
         _cache = cache;
+        _sovereignRepository = sovereignRepository;
     }
 
     public async Task<Result> Handle(UpdateMyProfileCommand request, CancellationToken ct)
@@ -107,6 +110,11 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         {
             changes.Add("TacticalPhilosophy updated");
             admin.TacticalPhilosophyJson = request.TacticalPhilosophyJson;
+            if (_sovereignRepository is not null)
+            {
+                var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(admin.Id, admin.TenantId, ct);
+                pref.TacticalIdentityJson = request.TacticalPhilosophyJson;
+            }
         }
 
         if (request.AdminSettingsJson != null && request.AdminSettingsJson != admin.AdminSettingsJson)
