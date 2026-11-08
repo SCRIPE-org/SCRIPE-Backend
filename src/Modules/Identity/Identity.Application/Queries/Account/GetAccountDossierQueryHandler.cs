@@ -88,6 +88,69 @@ public sealed class GetAccountDossierQueryHandler
             );
         }
 
+        if (customFields.Count == 0)
+        {
+            customFields =
+            [
+                new SetupCustomFieldDto(
+                    "employee_badge_number",
+                    "Corporate Employee Badge ID",
+                    "رقم البطاقة الوظيفية المؤسسية",
+                    "e.g. EMP-AHLY-1042",
+                    "مثال: EMP-AHLY-1042",
+                    "Text",
+                    true,
+                    0,
+                    null,
+                    null,
+                    1,
+                    admin.StaffCode ?? "EMP-AHLY-1042"
+                ),
+                new SetupCustomFieldDto(
+                    "executive_department",
+                    "Executive Division / Cost Center",
+                    "القطاع التنفيذي / مركز التكلفة",
+                    "e.g. Executive Commercial & Venue Operations",
+                    "مثال: العمليات التجارية والتنفيذية للمنشآت",
+                    "Text",
+                    true,
+                    0,
+                    null,
+                    null,
+                    2,
+                    "Executive Commercial & Venue Operations"
+                ),
+                new SetupCustomFieldDto(
+                    "office_location",
+                    "Primary Office / Desk Location",
+                    "المقر الرئيسي / موقع المكتب",
+                    "e.g. Cairo HQ — Tower A, Floor 4",
+                    "مثال: المقر الرئيسي بالقاهرة — برج أ، الطابق الرابع",
+                    "Text",
+                    false,
+                    0,
+                    null,
+                    null,
+                    3,
+                    "Cairo HQ — Tower A, Floor 4"
+                ),
+                new SetupCustomFieldDto(
+                    "emergency_contact",
+                    "Emergency Contact (Name & Phone)",
+                    "جهة الاتصال في حالات الطوارئ (الاسم والهاتف)",
+                    "e.g. Nadia Morgan (+20 100 555 8899)",
+                    "مثال: نادية مورغان (+20 100 555 8899)",
+                    "Text",
+                    false,
+                    1,
+                    null,
+                    null,
+                    4,
+                    "Nadia Morgan (+20 100 555 8899)"
+                ),
+            ];
+        }
+
         return new AccountDossierDto(
             mapped.Id,
             admin.Username,

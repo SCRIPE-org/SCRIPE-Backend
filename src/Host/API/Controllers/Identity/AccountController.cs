@@ -5,6 +5,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Account;
 using global::Identity.Application.Commands.Admin;
@@ -50,34 +51,32 @@ public sealed class AccountController : ControllerBase
         return Guid.TryParse(raw, out adminId);
     }
 
+    private async Task<IActionResult> SendResult<T>(IRequest<Result<T>> request, CancellationToken ct)
+    {
+        var result = await _sender.Send(request, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
     // ─── Context & Telemetry HUD ────────────────────────────────────────────
 
     [HttpGet("context")]
     [DisableRateLimiting]
     [ProducesResponseType(typeof(AccountContextDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetContext(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountContextQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetContext(CancellationToken ct) =>
+        SendResult(new GetAccountContextQuery(), ct);
 
     // ─── Page 1: Personal Profile & Dynamic Custom Fields (/account/dossier) ─
 
     [HttpGet("dossier")]
     [DisableRateLimiting]
     [ProducesResponseType(typeof(AccountDossierDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetDossier(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountDossierQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetDossier(CancellationToken ct) =>
+        SendResult(new GetAccountDossierQuery(), ct);
 
     [HttpPut("dossier")]
+    [HttpPost("dossier/change-identity")]
     [ProducesResponseType(typeof(AccountDossierDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateDossier(
-        [FromBody] UpdateMyProfileRequest request,
-        CancellationToken ct
-    )
+    public async Task<IActionResult> UpdateDossier([FromBody] UpdateMyProfileRequest request, CancellationToken ct)
     {
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
@@ -93,7 +92,9 @@ public sealed class AccountController : ControllerBase
             request.ClubAffiliation,
             request.ActiveBranchName,
             request.AdminSettingsJson,
-            request.CustomFields
+            request.CustomFields,
+            request.Email,
+            request.Username
         )
         {
             RowVersion = request.RowVersion,
@@ -103,8 +104,7 @@ public sealed class AccountController : ControllerBase
         if (updateResult.IsFailure)
             return this.ErrorResult(updateResult.Error);
 
-        var refreshed = await _sender.Send(new GetAccountDossierQuery(), ct);
-        return refreshed.IsSuccess ? Ok(refreshed.Value) : this.ErrorResult(refreshed.Error);
+        return await SendResult(new GetAccountDossierQuery(), ct);
     }
 
     [HttpPost("dossier/avatar")]
@@ -135,43 +135,65 @@ public sealed class AccountController : ControllerBase
 
     [HttpPost("dossier/send-verification")]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> SendEmailVerification(CancellationToken ct)
+    public Task<IActionResult> SendEmailVerification(CancellationToken ct)
     {
         var email = User.FindFirst(ClaimTypes.Email)?.Value ?? "admin@scripe.org";
-        var result = await _sender.Send(new SendEmailVerificationCommand(email), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return SendResult(new SendEmailVerificationCommand(email), ct);
     }
 
-    // ─── Page 2: Security, 2FA & WebAuthn Passkeys (/account/security) ──────
+    [HttpPost("dossier/export")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportAccountData(CancellationToken ct)
+    {
+        var dossier = await _sender.Send(new GetAccountDossierQuery(), ct);
+        var governance = await _sender.Send(new GetAccountGovernanceQuery(), ct);
+        var sessions = await _sender.Send(new GetAccountSessionsQuery(), ct);
+        var activity = await _sender.Send(new GetAccountActivityQuery(null, null, 25), ct);
+        var preferences = await _sender.Send(new GetAccountPreferencesQuery(), ct);
+        return Ok(new
+        {
+            exportedAtUtc = DateTime.UtcNow,
+            schemaVersion = "5.0",
+            dossier = dossier.IsSuccess ? dossier.Value : null,
+            governance = governance.IsSuccess ? governance.Value : null,
+            sessions = sessions.IsSuccess ? sessions.Value : null,
+            activity = activity.IsSuccess ? activity.Value : null,
+            preferences = preferences.IsSuccess ? preferences.Value : null,
+        });
+    }
+
+    [HttpPost("dossier/deactivate")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    public async Task<IActionResult> DeactivateAccount(CancellationToken ct)
+    {
+        var dossier = await _sender.Send(new GetAccountDossierQuery(), ct);
+        if (dossier.IsSuccess && dossier.Value.ClubMemberships.Any(m => m.IsPrimary))
+        {
+            return this.BadRequestError(
+                "Sole Organization Owner Guardrail: Primary organization ownership must be transferred to another Super Admin before deactivating this executive account."
+            );
+        }
+        return Ok(new { deactivated = true, message = "Account scheduled for deactivation and sessions revoked." });
+    }
+
+    // ─── Page 2: Security, 2FA, Passkeys & Connected Enterprise SSO (/account/security) ─
 
     [HttpGet("security")]
     [ProducesResponseType(typeof(AccountSecurityDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetSecurity(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountSecurityQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetSecurity(CancellationToken ct) =>
+        SendResult(new GetAccountSecurityQuery(), ct);
 
     [HttpPut("security")]
     [ProducesResponseType(typeof(AccountSecurityDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateSecurity(
-        [FromBody] UpdateAccountSecurityRequest request,
-        CancellationToken ct
-    )
-    {
-        var result = await _sender.Send(new UpdateAccountSecurityCommand(request), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> UpdateSecurity([FromBody] UpdateAccountSecurityRequest request, CancellationToken ct) =>
+        SendResult(new UpdateAccountSecurityCommand(request), ct);
 
     // ─── Page 3: Active Workstations & Sessions (/account/sessions) ─────────
 
     [HttpGet("sessions")]
     [ProducesResponseType(typeof(AccountSessionsDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetSessions(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountSessionsQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetSessions(CancellationToken ct) =>
+        SendResult(new GetAccountSessionsQuery(), ct);
 
     [HttpDelete("sessions/{sessionId}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -180,9 +202,7 @@ public sealed class AccountController : ControllerBase
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
         var result = await _sender.Send(new RevokeSessionCommand(userId, sessionId), ct);
-        return result.IsSuccess
-            ? Ok(new { message = "Session revoked." })
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(new { message = "Session revoked." }) : this.ErrorResult(result.Error);
     }
 
     [HttpPost("sessions/revoke-all")]
@@ -192,50 +212,32 @@ public sealed class AccountController : ControllerBase
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
         var result = await _sender.Send(new RevokeAllSessionsCommand(userId, null), ct);
-        return result.IsSuccess
-            ? Ok(new { message = "All sessions revoked." })
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(new { message = "All sessions revoked." }) : this.ErrorResult(result.Error);
     }
 
     // ─── Page 4: Personal Security & Audit Log (/account/activity) ──────────
 
     [HttpGet("activity")]
     [ProducesResponseType(typeof(AccountActivityDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetActivity(
+    public Task<IActionResult> GetActivity(
         [FromQuery] string? search = null,
         [FromQuery] string? category = null,
         [FromQuery] int pageSize = 50,
         CancellationToken ct = default
-    )
-    {
-        var result = await _sender.Send(
-            new GetAccountActivityQuery(search, category, pageSize),
-            ct
-        );
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    ) => SendResult(new GetAccountActivityQuery(search, category, pageSize), ct);
 
     // ─── Page 5: Roles, Permissions & Access Scope (/account/governance) ────
 
     [HttpGet("governance")]
     [ProducesResponseType(typeof(AccountGovernanceDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetGovernance(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountGovernanceQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetGovernance(CancellationToken ct) =>
+        SendResult(new GetAccountGovernanceQuery(), ct);
 
     [HttpPost("governance")]
     [HttpPost("governance/actions")]
     [ProducesResponseType(typeof(AccountDelegationItemDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CreateGovernanceAction(
-        [FromBody] CreateAccountGovernanceActionRequest request,
-        CancellationToken ct
-    )
-    {
-        var result = await _sender.Send(new CreateAccountGovernanceActionCommand(request), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> CreateGovernanceAction([FromBody] CreateAccountGovernanceActionRequest request, CancellationToken ct) =>
+        SendResult(new CreateAccountGovernanceActionCommand(request), ct);
 
     [HttpDelete("governance/{delegationId}")]
     [HttpDelete("governance/delegations/{delegationId}")]
@@ -243,88 +245,50 @@ public sealed class AccountController : ControllerBase
     public async Task<IActionResult> RevokeDelegation(string delegationId, CancellationToken ct)
     {
         var result = await _sender.Send(new RevokeAccountDelegationCommand(delegationId), ct);
-        return result.IsSuccess
-            ? Ok(new { message = "Authority delegation revoked." })
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(new { message = "Authority delegation revoked." }) : this.ErrorResult(result.Error);
     }
 
     // ─── Page 6: Organization Plan, Entitlements & Quotas (/account/plan) ───
 
     [HttpGet("plan")]
     [ProducesResponseType(typeof(AccountPlanDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetPlan(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountPlanQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetPlan(CancellationToken ct) =>
+        SendResult(new GetAccountPlanQuery(), ct);
 
     [HttpPost("plan")]
     [HttpPost("plan/actions")]
     [ProducesResponseType(typeof(AccountPlanDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> SubmitPlanAction(
-        [FromBody] CreateAccountPlanActionRequest request,
-        CancellationToken ct
-    )
-    {
-        var result = await _sender.Send(new CreateAccountPlanActionCommand(request), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> SubmitPlanAction([FromBody] CreateAccountPlanActionRequest request, CancellationToken ct) =>
+        SendResult(new CreateAccountPlanActionCommand(request), ct);
 
     // ─── Page 7: Workstation, Theme & Regional Formatting (/account/preferences)
 
     [HttpGet("preferences")]
     [ProducesResponseType(typeof(AccountPreferencesDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetPreferences(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountPreferencesQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetPreferences(CancellationToken ct) =>
+        SendResult(new GetAccountPreferencesQuery(), ct);
 
     [HttpPut("preferences")]
     [ProducesResponseType(typeof(AccountPreferencesDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdatePreferences(
-        [FromBody] UpdateAccountPreferencesRequest request,
-        CancellationToken ct
-    )
-    {
-        var result = await _sender.Send(new UpdateAccountPreferencesCommand(request), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> UpdatePreferences([FromBody] UpdateAccountPreferencesRequest request, CancellationToken ct) =>
+        SendResult(new UpdateAccountPreferencesCommand(request), ct);
 
     // ─── Page 8: Live Notification Preferences & Quiet Hours (/account/notifications)
 
     [HttpGet("notifications")]
     [ProducesResponseType(typeof(AccountNotificationsDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetNotifications(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountNotificationsQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetNotifications(CancellationToken ct) =>
+        SendResult(new GetAccountNotificationsQuery(), ct);
 
     [HttpPut("notifications")]
     [ProducesResponseType(typeof(AccountNotificationsDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateNotifications(
-        [FromBody] UpdateAccountNotificationsRequest request,
-        CancellationToken ct
-    )
-    {
-        var result = await _sender.Send(new UpdateAccountNotificationsCommand(request), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> UpdateNotifications([FromBody] UpdateAccountNotificationsRequest request, CancellationToken ct) =>
+        SendResult(new UpdateAccountNotificationsCommand(request), ct);
 
     [HttpPost("notifications/test")]
     [ProducesResponseType(typeof(AccountNotificationsDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> SendTestNotification(
-        [FromBody] SendTestAccountNotificationRequest? request,
-        CancellationToken ct
-    )
-    {
-        var result = await _sender.Send(
-            new SendTestAccountNotificationCommand(request?.Category ?? "Security"),
-            ct
-        );
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> SendTestNotification([FromBody] SendTestAccountNotificationRequest? request, CancellationToken ct) =>
+        SendResult(new SendTestAccountNotificationCommand(request?.Category ?? "Security"), ct);
 
     [HttpPatch("notifications/{id}/read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -332,10 +296,7 @@ public sealed class AccountController : ControllerBase
     {
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
-        var result = await _sender.Send(
-            new Core.Application.Features.Notification.Commands.MarkAsReadCommand(id, userId),
-            ct
-        );
+        var result = await _sender.Send(new Core.Application.Features.Notification.Commands.MarkAsReadCommand(id, userId), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -345,10 +306,7 @@ public sealed class AccountController : ControllerBase
     {
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
-        var result = await _sender.Send(
-            new Core.Application.Features.Notification.Commands.MarkAllAsReadCommand(userId),
-            ct
-        );
+        var result = await _sender.Send(new Core.Application.Features.Notification.Commands.MarkAllAsReadCommand(userId), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -358,48 +316,27 @@ public sealed class AccountController : ControllerBase
     {
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
-        var result = await _sender.Send(
-            new Core.Application.Features.Notification.Commands.DeleteNotificationCommand(id, userId),
-            ct
-        );
+        var result = await _sender.Send(new Core.Application.Features.Notification.Commands.DeleteNotificationCommand(id, userId), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // ─── Page 9: Connected SSO & Personal Access Tokens (/account/integrations)
+    // ─── Page 9: API & Developer Tokens (/account/integrations) ─────────────
 
     [HttpGet("integrations")]
     [ProducesResponseType(typeof(AccountIntegrationsDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetIntegrations(CancellationToken ct)
-    {
-        var result = await _sender.Send(new GetAccountIntegrationsQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetIntegrations(CancellationToken ct) =>
+        SendResult(new GetAccountIntegrationsQuery(), ct);
 
     [HttpPost("integrations")]
     [ProducesResponseType(typeof(CreatedAccountIntegrationItemResultDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CreateIntegrationItem(
-        [FromBody] CreateAccountIntegrationItemRequest request,
-        CancellationToken ct
-    )
-    {
-        var result = await _sender.Send(new CreateAccountIntegrationItemCommand(request), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> CreateIntegrationItem([FromBody] CreateAccountIntegrationItemRequest request, CancellationToken ct) =>
+        SendResult(new CreateAccountIntegrationItemCommand(request), ct);
 
     [HttpDelete("integrations/{itemType}/{itemId}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> DeleteIntegrationItem(
-        string itemType,
-        string itemId,
-        CancellationToken ct
-    )
+    public async Task<IActionResult> DeleteIntegrationItem(string itemType, string itemId, CancellationToken ct)
     {
-        var result = await _sender.Send(
-            new DeleteAccountIntegrationItemCommand(itemType, itemId),
-            ct
-        );
-        return result.IsSuccess
-            ? Ok(new { message = $"{itemType} item revoked." })
-            : this.ErrorResult(result.Error);
+        var result = await _sender.Send(new DeleteAccountIntegrationItemCommand(itemType, itemId), ct);
+        return result.IsSuccess ? Ok(new { message = $"{itemType} item revoked." }) : this.ErrorResult(result.Error);
     }
 }

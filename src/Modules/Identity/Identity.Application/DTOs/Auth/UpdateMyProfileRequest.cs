@@ -15,7 +15,10 @@ public sealed record UpdateMyProfileRequest(
     [MaxLength(150)] string? ClubAffiliation = null,
     [MaxLength(150)] string? ActiveBranchName = null,
     [MaxLength(10000)] string? AdminSettingsJson = null,
-    IReadOnlyDictionary<string, object?>? CustomFields = null
+    IReadOnlyDictionary<string, object?>? CustomFields = null,
+    [EmailAddress][MaxLength(200)] string? Email = null,
+    [MaxLength(100)] string? Username = null,
+    [MaxLength(16)] string? VerificationOtpCode = null
 )
 {
     public byte[]? RowVersion { get; set; }

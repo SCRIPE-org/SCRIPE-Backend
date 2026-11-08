@@ -328,45 +328,59 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         var fieldSpecs = new DevFieldSpec[]
         {
             new(
-                Key: "executive_department",
+                Key: "employee_badge_number",
                 EntityTypeKey: "identity.admin",
-                LabelEn: "Executive Department",
-                LabelAr: "الإدارة التنفيذية",
+                LabelEn: "Corporate Employee Badge ID",
+                LabelAr: "رقم البطاقة المؤسسية للموظف",
                 Type: CustomFieldValueType.Text,
-                Required: false,
-                PlaceholderEn: "e.g. Commercial & Venue Operations",
-                PlaceholderAr: "مثال: العمليات التجارية والمنشآت",
+                Required: true,
+                PlaceholderEn: "e.g. EMP-HQ-2026-001",
+                PlaceholderAr: "مثال: EMP-HQ-2026-001",
                 Options: null,
                 OptionsAr: null,
                 SortOrder: 1,
                 GroupId: adminDossierGroup?.Id
             ),
             new(
-                Key: "cost_center_code",
+                Key: "executive_department",
                 EntityTypeKey: "identity.admin",
-                LabelEn: "ERP Cost Center Code",
-                LabelAr: "رمز مركز التكلفة",
+                LabelEn: "Executive Division / Cost Center",
+                LabelAr: "القسم التنفيذي / مركز التكلفة",
                 Type: CustomFieldValueType.Text,
-                Required: false,
-                PlaceholderEn: "e.g. CC-HQ-4100",
-                PlaceholderAr: "مثال: CC-HQ-4100",
+                Required: true,
+                PlaceholderEn: "e.g. Enterprise Operations & Governance (CC-HQ-4100)",
+                PlaceholderAr: "مثال: العمليات التنفيذية والحوكمة (CC-HQ-4100)",
                 Options: null,
                 OptionsAr: null,
                 SortOrder: 2,
                 GroupId: adminDossierGroup?.Id
             ),
             new(
-                Key: "branch_escalation_tier",
+                Key: "office_location",
                 EntityTypeKey: "identity.admin",
-                LabelEn: "Branch Escalation Tier",
-                LabelAr: "مستوى التصعيد التشغيلي",
-                Type: CustomFieldValueType.Select,
+                LabelEn: "Office Location / Primary Desk",
+                LabelAr: "موقع المكتب / المقر الرئيسي",
+                Type: CustomFieldValueType.Text,
                 Required: false,
-                PlaceholderEn: "Select escalation tier",
-                PlaceholderAr: "اختر مستوى التصعيد",
-                Options: "Tier 1 - Branch Lead\nTier 2 - Regional Director\nTier 3 - Executive Board",
-                OptionsAr: "المستوى 1 - مدير الفرع\nالمستوى 2 - المدير الإقليمي\nالمستوى 3 - المجلس التنفيذي",
+                PlaceholderEn: "e.g. Tower A, Floor 14 — Executive Suite",
+                PlaceholderAr: "مثال: البرج أ، الطابق 14 — الجناح التنفيذي",
+                Options: null,
+                OptionsAr: null,
                 SortOrder: 3,
+                GroupId: adminDossierGroup?.Id
+            ),
+            new(
+                Key: "emergency_contact",
+                EntityTypeKey: "identity.admin",
+                LabelEn: "Emergency Contact Name & Phone",
+                LabelAr: "جهة اتصال الطوارئ ورقم الهاتف",
+                Type: CustomFieldValueType.Text,
+                Required: false,
+                PlaceholderEn: "e.g. Nadia Morgan • +20 100 987 6543",
+                PlaceholderAr: "مثال: نادية مورغان • +20 100 987 6543",
+                Options: null,
+                OptionsAr: null,
+                SortOrder: 4,
                 GroupId: adminDossierGroup?.Id
             ),
             new(
@@ -625,13 +639,15 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         }
 
         // B2B Admins ("identity.admin")
+        EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "employee_badge_number", v => v.ValueText = "EMP-AHLY-1042");
         EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "executive_department", v => v.ValueText = "Executive Commercial & Venue Operations");
-        EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "cost_center_code", v => v.ValueText = "CC-AHLY-400");
-        EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "branch_escalation_tier", v => v.ValueText = "Tier 3 - Executive Board");
+        EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "office_location", v => v.ValueText = "Cairo HQ — Tower A, Floor 4");
+        EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "emergency_contact", v => v.ValueText = "Nadia Morgan (+20 100 555 8899)");
 
+        EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "employee_badge_number", v => v.ValueText = "EMP-CITY-2010");
         EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "executive_department", v => v.ValueText = "Multi-Branch Facility Administration");
-        EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "cost_center_code", v => v.ValueText = "CC-CITY-200");
-        EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "branch_escalation_tier", v => v.ValueText = "Tier 2 - Regional Director");
+        EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "office_location", v => v.ValueText = "New Cairo Campus — Admin Wing");
+        EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "emergency_contact", v => v.ValueText = "Karim Hassan (+20 100 777 3322)");
 
         // Omar Farouk (Athlete at Ahly)
         EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AthleteOmarPartyId, "party.person", "jersey_number", v => v.ValueNumber = 10);

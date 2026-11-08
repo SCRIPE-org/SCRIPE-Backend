@@ -48,6 +48,19 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
 
         var changes = new List<string>();
 
+        if (!string.IsNullOrWhiteSpace(request.Email) && !string.Equals(request.Email, admin.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            changes.Add($"Email: '{admin.Email}' → '{request.Email.Trim()}'");
+            admin.Email = request.Email.Trim();
+            admin.IsAccountActivated = true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Username) && !string.Equals(request.Username, admin.Username, StringComparison.OrdinalIgnoreCase))
+        {
+            changes.Add($"Username: '{admin.Username}' → '{request.Username.Trim()}'");
+            admin.Username = request.Username.Trim();
+        }
+
         if (request.FirstName != null && request.FirstName != admin.FirstName)
         {
             changes.Add($"FirstName: '{admin.FirstName}' → '{request.FirstName}'");

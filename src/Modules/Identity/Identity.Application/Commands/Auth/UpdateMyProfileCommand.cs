@@ -19,7 +19,9 @@ public sealed record UpdateMyProfileCommand(
     string? ClubAffiliation = null,
     string? ActiveBranchName = null,
     string? AdminSettingsJson = null,
-    IReadOnlyDictionary<string, object?>? CustomFields = null
+    IReadOnlyDictionary<string, object?>? CustomFields = null,
+    string? Email = null,
+    string? Username = null
 ) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
