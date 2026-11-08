@@ -2,8 +2,13 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.DTOs;
+using Core.Application.Emails;
 using Core.Application.Localization;
+using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Infrastructure.Hubs;
+using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
@@ -13,7 +18,10 @@ using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Account;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -540,6 +548,218 @@ public sealed class SovereignAccountWorldTests
             result.Value.EditionDisplayName
         );
         Assert.Contains(result.Value.Quotas, q => q.QuotaCode == "Identity.MaxAdmins" && q.IsUnlimited);
+    }
+
+    [Fact]
+    public async Task UpdateMyProfile_ShouldFail_WhenRequiredCustomFieldValidationFails()
+    {
+        // Arrange
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var admin = new Admin
+        {
+            Id = adminId,
+            TenantId = tenantId,
+            Username = "admin.ahly",
+            Email = "admin@ahly.com",
+            FirstName = "Mahmoud",
+            LastName = "El-Khatib",
+            PasswordHash = "hash",
+        };
+        _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var customFieldService = Substitute.For<ISetupAccountCustomFieldService>();
+        customFieldService
+            .SaveFieldsFromSetupAsync(
+                "identity.admin",
+                adminId,
+                tenantId,
+                Arg.Any<IReadOnlyDictionary<string, object?>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Failure(
+                    new Error(
+                        "CustomFields.Required",
+                        "Required custom field 'executive_department' cannot be empty.",
+                        ErrorType.Validation
+                    )
+                )
+            );
+
+        var updateHandler = new UpdateMyProfileCommandHandler(
+            _adminRepo,
+            _unitOfWork,
+            _auditService,
+            _localizer,
+            _cache,
+            customFieldService
+        );
+
+        // Act
+        var result = await updateHandler.Handle(
+            new UpdateMyProfileCommand(
+                adminId,
+                FirstName: "Mahmoud",
+                LastName: "El-Khatib",
+                PhoneNumber: "+201000000001",
+                CustomFields: new Dictionary<string, object?> { ["executive_department"] = "" }
+            ),
+            CancellationToken.None
+        );
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal("CustomFields.Required", result.Error.Code);
+    }
+
+    [Theory]
+    [InlineData(22, 0, 7, 0, 23, 30, true)]
+    [InlineData(22, 0, 7, 0, 3, 15, true)]
+    [InlineData(22, 0, 7, 0, 12, 0, false)]
+    [InlineData(13, 0, 15, 0, 14, 0, true)]
+    [InlineData(13, 0, 15, 0, 16, 0, false)]
+    public void NotificationService_IsWithinQuietHours_ShouldEvaluateOvernightAndDaytimeWindowsCorrectly(
+        int startHour,
+        int startMin,
+        int endHour,
+        int endMin,
+        int nowHour,
+        int nowMin,
+        bool expectedQuiet
+    )
+    {
+        var prefs = new List<NotificationPreference>
+        {
+            new()
+            {
+                UserId = Guid.NewGuid(),
+                Channel = NotificationChannel.InApp,
+                Category = NotificationCategory.General,
+                Enabled = true,
+                QuietHoursStart = new TimeSpan(startHour, startMin, 0),
+                QuietHoursEnd = new TimeSpan(endHour, endMin, 0),
+            },
+        };
+
+        var actual = NotificationService.IsWithinQuietHours(prefs, new TimeSpan(nowHour, nowMin, 0));
+        Assert.Equal(expectedQuiet, actual);
+    }
+
+    [Fact]
+    public async Task UpdateAccountNotifications_ShouldClearQuietHoursWhenDisabled_AndSendTestNotificationShouldDispatchSecurityAlert()
+    {
+        // Arrange
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+        _currentUser.TenantId.Returns(tenantId);
+
+        var prefRepo = Substitute.For<INotificationPreferenceRepository>();
+        var notifRepo = Substitute.For<INotificationRepository>();
+
+        var existingPref = new NotificationPreference
+        {
+            Id = Guid.NewGuid(),
+            UserId = adminId,
+            Channel = NotificationChannel.InApp,
+            Category = NotificationCategory.Security,
+            Enabled = true,
+            QuietHoursStart = new TimeSpan(22, 0, 0),
+            QuietHoursEnd = new TimeSpan(7, 0, 0),
+        };
+        prefRepo
+            .GetByUserIdAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(new List<NotificationPreference> { existingPref });
+        notifRepo
+            .GetByUserIdAsync(
+                adminId,
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<bool?>(),
+                Arg.Any<NotificationCategory?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((new List<UserNotification>(), 0));
+        notifRepo.GetUnreadCountAsync(adminId, Arg.Any<CancellationToken>()).Returns(0);
+
+        var queryHandler = new GetAccountNotificationsQueryHandler(
+            _currentUser,
+            prefRepo,
+            notifRepo,
+            _idEncryption,
+            _localizer
+        );
+        _sender
+            .Send(Arg.Any<GetAccountNotificationsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci => queryHandler.Handle(ci.Arg<GetAccountNotificationsQuery>(), CancellationToken.None));
+
+        var updateHandler = new UpdateAccountNotificationsCommandHandler(
+            _currentUser,
+            prefRepo,
+            _sender,
+            _localizer
+        );
+
+        // Act 1 — Disable Quiet Hours (`QuietHoursEnabled: false`)
+        var updateResult = await updateHandler.Handle(
+            new UpdateAccountNotificationsCommand(
+                new UpdateAccountNotificationsRequest(
+                    CategoryRules:
+                    [
+                        new AccountNotificationCategoryRuleDto(
+                            "Security",
+                            "Security & Zero-Trust Alerts",
+                            "Alerts",
+                            InAppEnabled: true,
+                            EmailEnabled: true,
+                            SmsEnabled: false,
+                            PushEnabled: true,
+                            IsCriticalLocked: true
+                        ),
+                    ],
+                    QuietHoursStart: "22:00",
+                    QuietHoursEnd: "07:00",
+                    QuietHoursEnabled: false
+                )
+            ),
+            CancellationToken.None
+        );
+
+        // Assert 1 — QuietHoursStart and QuietHoursEnd cleared to null and QuietHoursEnabled returned as false
+        Assert.True(updateResult.IsSuccess);
+        Assert.Null(existingPref.QuietHoursStart);
+        Assert.Null(existingPref.QuietHoursEnd);
+        Assert.False(updateResult.Value.QuietHoursEnabled);
+
+        // Act 2 — 1-Click Live Test Notification
+        var testHandler = new SendTestAccountNotificationCommandHandler(
+            _currentUser,
+            _notificationService,
+            _sender,
+            _localizer
+        );
+        var testResult = await testHandler.Handle(
+            new SendTestAccountNotificationCommand("Security"),
+            CancellationToken.None
+        );
+
+        // Assert 2
+        Assert.True(testResult.IsSuccess);
+        await _notificationService
+            .Received(1)
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                NotificationType.Info,
+                NotificationTarget.User,
+                adminId,
+                tenantId,
+                NotificationCategory.Security,
+                "/account/notifications",
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     public sealed record StrictSudoTestCommand(string? StepUpToken)

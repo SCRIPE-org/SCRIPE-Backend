@@ -28,7 +28,7 @@ public class PersonalAccessToken : AuditableEntity<Guid>
     public Guid? TenantId { get; set; }
 
     /// <summary>
-    /// User-assigned friendly label (e.g., "Catapult Telemetry Exporter", "Tactical Pitch CLI").
+    /// User-assigned friendly label (e.g., "Enterprise BI Sync CLI", "ERP Payroll Connector").
     /// </summary>
     [Required]
     [MaxLength(100)]
@@ -50,7 +50,7 @@ public class PersonalAccessToken : AuditableEntity<Guid>
     public string TokenPrefix { get; set; } = null!;
 
     /// <summary>
-    /// JSON serialized list of authorized permission scopes (e.g., ["tactics:read", "evaluations:write"]).
+    /// JSON serialized list of authorized permission scopes (e.g., ["identity:read", "crm:read"]).
     /// </summary>
     [MaxLength(2000)]
     public string ScopesJson { get; set; } = "[]";

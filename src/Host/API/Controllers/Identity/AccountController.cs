@@ -326,6 +326,45 @@ public sealed class AccountController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    [HttpPatch("notifications/{id}/read")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> MarkNotificationAsRead(string id, CancellationToken ct)
+    {
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
+        var result = await _sender.Send(
+            new Core.Application.Features.Notification.Commands.MarkAsReadCommand(id, userId),
+            ct
+        );
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    [HttpPatch("notifications/read-all")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> MarkAllNotificationsAsRead(CancellationToken ct)
+    {
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
+        var result = await _sender.Send(
+            new Core.Application.Features.Notification.Commands.MarkAllAsReadCommand(userId),
+            ct
+        );
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    [HttpDelete("notifications/{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteNotificationItem(string id, CancellationToken ct)
+    {
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
+        var result = await _sender.Send(
+            new Core.Application.Features.Notification.Commands.DeleteNotificationCommand(id, userId),
+            ct
+        );
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
     // ─── Page 9: Connected SSO & Personal Access Tokens (/account/integrations)
 
     [HttpGet("integrations")]

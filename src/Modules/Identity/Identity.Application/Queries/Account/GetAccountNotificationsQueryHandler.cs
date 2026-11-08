@@ -108,6 +108,7 @@ public sealed class GetAccountNotificationsQueryHandler
         var prefWithWindow = prefs.FirstOrDefault(p =>
             p.QuietHoursStart.HasValue && p.QuietHoursEnd.HasValue
         );
+        var quietHoursEnabled = prefs.Count == 0 || prefWithWindow is not null;
         var quietStart = prefWithWindow?.QuietHoursStart is { } qs
             ? $"{qs.Hours:D2}:{qs.Minutes:D2}"
             : "23:00";
@@ -136,7 +137,8 @@ public sealed class GetAccountNotificationsQueryHandler
             quietEnd,
             SecurityAlertsBypassQuietHours: true,
             unreadCount,
-            feedDtos
+            feedDtos,
+            QuietHoursEnabled: quietHoursEnabled
         );
     }
 }

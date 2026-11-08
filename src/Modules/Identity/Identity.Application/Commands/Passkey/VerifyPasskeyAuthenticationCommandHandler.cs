@@ -18,61 +18,25 @@ namespace Identity.Application.Commands.Passkey;
 /// Verify passkey authentication — validates the assertion response,
 /// performs all standard login checks, and issues JWT tokens.
 /// </summary>
-public sealed class VerifyPasskeyAuthenticationHandler
+public sealed class VerifyPasskeyAuthenticationHandler(
+    IAdminRepository _adminRepository,
+    IRefreshTokenRepository _refreshTokenRepository,
+    IAdminPasskeyRepository _passkeyRepository,
+    IWebAuthnChallengeRepository _challengeRepository,
+    IIdentityUnitOfWork _unitOfWork,
+    IWebAuthnService _webAuthnService,
+    IJwtService _jwtService,
+    IAdminSecurityService _adminSecurityService,
+    IAdminPermissionCache _permissionCache,
+    ISubscriptionStatusProvider _subscriptionStatusProvider,
+    IAuditService _auditService,
+    IMapper _mapper,
+    ILocalizer _l,
+    ILogger<VerifyPasskeyAuthenticationHandler> _logger,
+    IOptions<SecurityOptions> _securityOptions,
+    IMemoryCache? _cache = null)
     : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
-    private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
-    private readonly IWebAuthnChallengeRepository _challengeRepository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IWebAuthnService _webAuthnService;
-    private readonly IJwtService _jwtService;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
-    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
-    private readonly IAuditService _auditService;
-    private readonly IMapper _mapper;
-    private readonly ILocalizer _l;
-    private readonly ILogger<VerifyPasskeyAuthenticationHandler> _logger;
-    private readonly IOptions<SecurityOptions> _securityOptions;
-    private readonly IMemoryCache? _cache;
-
-    public VerifyPasskeyAuthenticationHandler(
-        IAdminRepository adminRepository,
-        IRefreshTokenRepository refreshTokenRepository,
-        IAdminPasskeyRepository passkeyRepository,
-        IWebAuthnChallengeRepository challengeRepository,
-        IIdentityUnitOfWork unitOfWork,
-        IWebAuthnService webAuthnService,
-        IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
-        ISubscriptionStatusProvider subscriptionStatusProvider,
-        IAuditService auditService,
-        IMapper mapper,
-        ILocalizer localizer,
-        ILogger<VerifyPasskeyAuthenticationHandler> logger,
-        IOptions<SecurityOptions> securityOptions,
-        IMemoryCache? cache = null)
-    {
-        _adminRepository = adminRepository;
-        _refreshTokenRepository = refreshTokenRepository;
-        _passkeyRepository = passkeyRepository;
-        _challengeRepository = challengeRepository;
-        _unitOfWork = unitOfWork;
-        _webAuthnService = webAuthnService;
-        _jwtService = jwtService;
-        _adminSecurityService = adminSecurityService;
-        _permissionCache = permissionCache;
-        _subscriptionStatusProvider = subscriptionStatusProvider;
-        _auditService = auditService;
-        _mapper = mapper;
-        _l = localizer;
-        _logger = logger;
-        _securityOptions = securityOptions;
-        _cache = cache;
-    }
 
     public async Task<Result<TokenResponse>> Handle(
         VerifyPasskeyAuthenticationCommand request,

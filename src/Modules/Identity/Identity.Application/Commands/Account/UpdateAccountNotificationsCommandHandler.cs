@@ -48,15 +48,18 @@ public sealed class UpdateAccountNotificationsCommandHandler
         TimeSpan? quietStart = null;
         TimeSpan? quietEnd = null;
 
-        if (!string.IsNullOrWhiteSpace(p.QuietHoursStart) && TimeSpan.TryParse(p.QuietHoursStart, out var qs))
-            quietStart = qs;
-        else
-            quietStart = existingPrefs.FirstOrDefault(x => x.QuietHoursStart.HasValue)?.QuietHoursStart ?? new TimeSpan(23, 0, 0);
+        if (p.QuietHoursEnabled != false)
+        {
+            if (!string.IsNullOrWhiteSpace(p.QuietHoursStart) && TimeSpan.TryParse(p.QuietHoursStart, out var qs))
+                quietStart = qs;
+            else
+                quietStart = existingPrefs.FirstOrDefault(x => x.QuietHoursStart.HasValue)?.QuietHoursStart ?? new TimeSpan(23, 0, 0);
 
-        if (!string.IsNullOrWhiteSpace(p.QuietHoursEnd) && TimeSpan.TryParse(p.QuietHoursEnd, out var qe))
-            quietEnd = qe;
-        else
-            quietEnd = existingPrefs.FirstOrDefault(x => x.QuietHoursEnd.HasValue)?.QuietHoursEnd ?? new TimeSpan(7, 0, 0);
+            if (!string.IsNullOrWhiteSpace(p.QuietHoursEnd) && TimeSpan.TryParse(p.QuietHoursEnd, out var qe))
+                quietEnd = qe;
+            else
+                quietEnd = existingPrefs.FirstOrDefault(x => x.QuietHoursEnd.HasValue)?.QuietHoursEnd ?? new TimeSpan(7, 0, 0);
+        }
 
         if (p.CategoryRules is { Count: > 0 })
         {
@@ -82,7 +85,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
                     adminId,
                     cat,
                     NotificationChannel.Email,
-                    rule.EmailEnabled,
+                    isSecurity || rule.EmailEnabled,
                     quietStart,
                     quietEnd,
                     ct
@@ -109,18 +112,29 @@ public sealed class UpdateAccountNotificationsCommandHandler
                 );
             }
         }
-        else if (quietStart.HasValue && quietEnd.HasValue)
+        else
         {
-            await UpsertChannelPrefAsync(
-                existingPrefs,
-                adminId,
-                NotificationCategory.Security,
-                NotificationChannel.InApp,
-                true,
-                quietStart,
-                quietEnd,
-                ct
-            );
+            if (existingPrefs.Count > 0)
+            {
+                foreach (var pref in existingPrefs)
+                {
+                    pref.QuietHoursStart = quietStart;
+                    pref.QuietHoursEnd = quietEnd;
+                }
+            }
+            else
+            {
+                await UpsertChannelPrefAsync(
+                    existingPrefs,
+                    adminId,
+                    NotificationCategory.Security,
+                    NotificationChannel.InApp,
+                    true,
+                    quietStart,
+                    quietEnd,
+                    ct
+                );
+            }
         }
 
         await _prefRepository.SaveChangesAsync(ct);

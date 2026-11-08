@@ -307,7 +307,7 @@ public sealed class NotificationService : INotificationService
         }
     }
 
-    private static bool IsWithinQuietHours(List<NotificationPreference> prefs, TimeSpan nowUtc)
+    public static bool IsWithinQuietHours(IReadOnlyList<NotificationPreference> prefs, TimeSpan nowUtc)
     {
         var prefWithWindow = prefs.FirstOrDefault(p => p.QuietHoursStart.HasValue && p.QuietHoursEnd.HasValue);
         if (prefWithWindow?.QuietHoursStart is not { } start || prefWithWindow.QuietHoursEnd is not { } end)

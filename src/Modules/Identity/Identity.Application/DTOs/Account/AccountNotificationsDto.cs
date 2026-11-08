@@ -26,7 +26,8 @@ public sealed record AccountNotificationsDto(
     string QuietHoursEnd,
     bool SecurityAlertsBypassQuietHours,
     int UnreadNotificationsCount,
-    IReadOnlyList<NotificationResponse> RecentNotifications
+    IReadOnlyList<NotificationResponse> RecentNotifications,
+    bool QuietHoursEnabled = true
 );
 
 /// <summary>
@@ -35,7 +36,8 @@ public sealed record AccountNotificationsDto(
 public sealed record UpdateAccountNotificationsRequest(
     IReadOnlyList<AccountNotificationCategoryRuleDto>? CategoryRules = null,
     [MaxLength(16)] string? QuietHoursStart = null,
-    [MaxLength(16)] string? QuietHoursEnd = null
+    [MaxLength(16)] string? QuietHoursEnd = null,
+    bool? QuietHoursEnabled = null
 );
 
 /// <summary>
