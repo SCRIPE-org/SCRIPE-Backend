@@ -1,0 +1,198 @@
+using System.Text;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Academy.Application.Abstractions;
+using Academy.Application.Queries;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
+using System.Linq.Expressions;
+using AwesomeAssertions;
+using NSubstitute;
+using Xunit;
+
+namespace Academy.Application.Tests.Analytics;
+
+public class AcademyExportSecurityTests
+{
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
+    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<IAcademyRepository<AcademyProgram>>();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
+    private readonly IAcademyRepository<TrainingGroup> _groupRepo = Substitute.For<IAcademyRepository<TrainingGroup>>();
+    private readonly IAcademyRepository<GroupMembership> _membershipRepo = Substitute.For<IAcademyRepository<GroupMembership>>();
+    private readonly IAcademyRepository<AcademyTrial> _trialRepo = Substitute.For<IAcademyRepository<AcademyTrial>>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+
+    private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly Guid _branchId = Guid.NewGuid();
+    private readonly Guid _programId = Guid.NewGuid();
+    private readonly Guid _offeringId = Guid.NewGuid();
+
+    public AcademyExportSecurityTests()
+    {
+        _currentUser.TenantId.Returns(_tenantId);
+        _currentUser.CanAccessTenant(_tenantId).Returns(true);
+        _currentUser.IsAdmin.Returns(true);
+
+        var offering = new ProgramOffering
+        {
+            Id = _offeringId,
+            TenantId = _tenantId,
+            ProgramId = _programId,
+            BranchId = _branchId,
+            NameEn = "Test Offering",
+            Status = OfferingStatus.OpenForEnrollment
+        };
+
+        var program = new AcademyProgram
+        {
+            Id = _programId,
+            TenantId = _tenantId,
+            NameEn = "Test Program",
+            Status = ProgramStatus.Published
+        };
+
+        _offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ProgramOffering> { offering });
+
+        _programRepo.FindAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyProgram> { program });
+    }
+
+    [Fact]
+    public async Task A8_04_ShouldSanitizeCsvFormulaInjectionCharacters()
+    {
+        // Arrange: Athlete name containing formula injection payloads
+        var maliciousAthlete = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FirstNameEn = "=cmd|'/c calc'!A0",
+            LastNameEn = "+2+5",
+            FirstNameAr = "@SUM(1,2)",
+            LastNameAr = "-10-20",
+            DateOfBirth = new DateOnly(2012, 1, 1),
+            Gender = "Mixed",
+            MedicalClearanceSigned = true,
+            Status = "Active"
+        };
+
+        var enrollment = new AcademyEnrollment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            AthleteId = maliciousAthlete.Id,
+            OfferingId = _offeringId,
+            Status = EnrollmentStatus.Active
+        };
+
+        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyEnrollment> { enrollment });
+
+        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyAthlete> { maliciousAthlete });
+
+        var handler = new ExportAcademyOperationalDataQueryHandler(
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
+            _groupRepo, _membershipRepo, _trialRepo, _currentUser);
+
+        // Act
+        var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var csvText = Encoding.UTF8.GetString(result.Value.CsvBytes);
+
+        // Raw malicious formula characters MUST be neutralized with single quote prefix
+        csvText.Should().Contain("\"'=cmd|'/c calc'!A0\"");
+        csvText.Should().Contain("\"'+2+5\"");
+        csvText.Should().Contain("\"'@SUM(1,2)\"");
+        csvText.Should().Contain("\"'-10-20\"");
+    }
+
+    [Fact]
+    public async Task A8_04_ShouldMaskSensitiveMinorPiiInAthleteExport()
+    {
+        // Arrange: Minor athlete with guardian phone and medical notes
+        var minorAthlete = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FirstNameEn = "Yousef",
+            LastNameEn = "Al-Nasser",
+            FirstNameAr = "يوسف",
+            LastNameAr = "الناصر",
+            DateOfBirth = new DateOnly(2014, 5, 12),
+            IsMinor = true,
+            GuardianName = "Fahad Al-Nasser",
+            GuardianPhone = "+966501234567",
+            MedicalNotes = "Severe asthma requires inhaler on bench",
+            MedicalClearanceSigned = true,
+            Status = "Active"
+        };
+
+        var enrollment = new AcademyEnrollment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            AthleteId = minorAthlete.Id,
+            OfferingId = _offeringId,
+            Status = EnrollmentStatus.Active
+        };
+
+        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyEnrollment> { enrollment });
+
+        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyAthlete> { minorAthlete });
+
+        var handler = new ExportAcademyOperationalDataQueryHandler(
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
+            _groupRepo, _membershipRepo, _trialRepo, _currentUser);
+
+        // Act
+        var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var csvText = Encoding.UTF8.GetString(result.Value.CsvBytes);
+
+        // Invariant: Minor guardian phone and sensitive medical notes MUST NOT leak in export
+        csvText.Should().NotContain("+966501234567");
+        csvText.Should().NotContain("Severe asthma");
+        csvText.Should().NotContain("Fahad Al-Nasser");
+
+        // Allowed aggregate metadata only
+        csvText.Should().Contain("\"Yousef\"");
+        csvText.Should().Contain("\"Al-Nasser\"");
+        csvText.Should().Contain("2014");
+        csvText.Should().Contain("\"Signed\"");
+    }
+
+    [Fact]
+    public async Task A8_04_ShouldIncludeUtf8BomForExcelCompatibility()
+    {
+        // Arrange
+        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyEnrollment>());
+        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyAthlete>());
+
+        var handler = new ExportAcademyOperationalDataQueryHandler(
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
+            _groupRepo, _membershipRepo, _trialRepo, _currentUser);
+
+        // Act
+        var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var bytes = result.Value.CsvBytes;
+
+        // UTF-8 BOM is 0xEF, 0xBB, 0xBF
+        bytes.Length.Should().BeGreaterThanOrEqualTo(3);
+        bytes[0].Should().Be(0xEF);
+        bytes[1].Should().Be(0xBB);
+        bytes[2].Should().Be(0xBF);
+    }
+}
