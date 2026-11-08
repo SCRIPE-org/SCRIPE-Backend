@@ -77,13 +77,16 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
                 continue;
             }
 
+            // Authoritative minor calculation: safeguarding cannot be bypassed if IsMinor is false or corrupted in DB
+            var isMinor = athlete.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(athlete.DateOfBirth);
+
             // Sanitize minor data if minor
             string? nationalId = athlete.NationalId;
             string? guardianName = athlete.GuardianName;
             string? guardianPhone = athlete.GuardianPhone;
             string? medicalNotes = athlete.MedicalNotes;
 
-            if (athlete.IsMinor)
+            if (isMinor)
             {
                 var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
                     new YouthAthleteRecord(
@@ -119,7 +122,7 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
                 athlete.LastNameAr,
                 athlete.DateOfBirth,
                 athlete.Gender,
-                athlete.IsMinor,
+                isMinor,
                 nationalId,
                 guardianName,
                 guardianPhone,
@@ -180,12 +183,15 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
 
         var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, ct);
 
+        // Authoritative minor calculation: safeguarding cannot be bypassed if IsMinor is false or corrupted in DB
+        var isMinor = athlete.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(athlete.DateOfBirth);
+
         string? nationalId = athlete.NationalId;
         string? guardianName = athlete.GuardianName;
         string? guardianPhone = athlete.GuardianPhone;
         string? medicalNotes = athlete.MedicalNotes;
 
-        if (athlete.IsMinor)
+        if (isMinor)
         {
             var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
                 new YouthAthleteRecord(
@@ -221,7 +227,7 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
             athlete.LastNameAr,
             athlete.DateOfBirth,
             athlete.Gender,
-            athlete.IsMinor,
+            isMinor,
             nationalId,
             guardianName,
             guardianPhone,

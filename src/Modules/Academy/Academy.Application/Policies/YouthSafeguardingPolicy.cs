@@ -43,6 +43,21 @@ public static class YouthSafeguardingPolicy
     };
 
     /// <summary>
+    /// Authoritative server-side evaluation of whether a person is a minor (< 18 years old)
+    /// based on DateOfBirth relative to today (or optional reference date).
+    /// </summary>
+    public static bool IsMinorByDateOfBirth(DateOnly dateOfBirth, DateOnly? referenceDate = null)
+    {
+        var today = referenceDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var age = today.Year - dateOfBirth.Year;
+        if (dateOfBirth > today.AddYears(-age))
+        {
+            age--;
+        }
+        return age < 18;
+    }
+
+    /// <summary>
     /// Sanitizes an athlete record according to the calling user's contextual server-side grants.
     /// </summary>
     public static SanitizedYouthAthleteView SanitizeForUser(

@@ -44,7 +44,18 @@ public static class MultiBranchScopeEvaluator
         }
 
         // 2. System Protected Admin / Super Admin / Tenant Admin authority
-        if (user.IsSystemProtectedAdmin || user.IsSuperAdmin || user.HasRole("TenantAdmin") || user.HasRole("PlatformSuperAdmin") || user.HasRole("TENANT_ADMIN") || user.HasRole("TENANT_OWNER"))
+        if (user.IsSystemProtectedAdmin ||
+            user.IsSuperAdmin ||
+            (user.IsAdmin && user.CanAccessTenant(targetTenantId)) ||
+            user.HasRole("TENANT_SUPER_ADMIN") ||
+            user.HasRole("TenantAdmin") ||
+            user.HasRole("PlatformSuperAdmin") ||
+            user.HasRole("TENANT_ADMIN") ||
+            user.HasRole("TENANT_OWNER") ||
+            user.HasRole(AcademyRoleTemplateCatalog.TenantOwner) ||
+            user.HasRole("AcademyDirector") ||
+            user.HasRole(AcademyRoleTemplateCatalog.AcademyDirector) ||
+            user.HasRole("ACADEMY_DIRECTOR"))
         {
             return true;
         }

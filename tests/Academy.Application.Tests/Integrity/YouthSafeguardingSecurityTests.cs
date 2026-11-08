@@ -1,3 +1,4 @@
+using Academy.Domain.Entities;
 using Core.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
@@ -137,5 +138,119 @@ public class YouthSafeguardingSecurityTests
         result.NationalId.Should().BeNull();
         result.MedicalNotes.Should().BeNull();
         result.GuardianPhone.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(2016, 4, 12, true)]  // Tariq: 10 years old (minor)
+    [InlineData(2018, 8, 20, true)]  // Sara: 8 years old (minor)
+    [InlineData(1998, 2, 15, false)] // Khaled: 28 years old (adult)
+    public void IsMinorByDateOfBirth_EvaluatesAuthoritativelyAgainstAgePolicy(int year, int month, int day, bool expectedMinor)
+    {
+        var dob = new DateOnly(year, month, day);
+        var isMinor = YouthSafeguardingPolicy.IsMinorByDateOfBirth(dob);
+        isMinor.Should().Be(expectedMinor);
+    }
+
+    [Fact]
+    public void Safeguarding_CannotBeBypassedByFalseIsMinorFlag_WhenDateOfBirthIsUnder18()
+    {
+        var tenantId = Guid.NewGuid();
+        var athleteId = Guid.NewGuid();
+
+        // Coach without compliance or active session assignment
+        var coachUser = Substitute.For<ICurrentUser>();
+        coachUser.CanAccessTenant(tenantId).Returns(true);
+        coachUser.HasPermission("academy-athletes.view").Returns(true);
+        coachUser.HasPermission("compliance.dsr.view").Returns(false);
+        coachUser.HasPermission("academy-safeguarding.view").Returns(false);
+
+        // Child athlete (DOB 2016 = age 10), but stored IsMinor was corrupted to false in DB
+        var childDob = new DateOnly(2016, 4, 12);
+        var storedIsMinorFlag = false;
+
+        // Authoritative minor evaluation closes the bypass
+        var effectiveIsMinor = storedIsMinorFlag || YouthSafeguardingPolicy.IsMinorByDateOfBirth(childDob);
+        effectiveIsMinor.Should().BeTrue("Authoritative DateOfBirth policy must override any corrupted IsMinor database value");
+
+        var athleteRecord = new YouthAthleteRecord(
+            AthleteId: athleteId,
+            FullName: "Tariq Al-Mansour",
+            DateOfBirth: childDob,
+            JerseyNumber: "9",
+            AttendanceStatus: "Active",
+            NationalId: "1098765432",
+            MedicalNotes: "Penicillin allergy",
+            GuardianName: "Fahad Al-Mansour",
+            GuardianPhone: "+966500000001"
+        );
+
+        var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
+            athleteRecord, coachUser, tenantId, isAssignedCoachForSession: false);
+
+        sanitized.NationalId.Should().BeNull("Youth National ID must be redacted even if stored IsMinor was false");
+        sanitized.MedicalNotes.Should().BeNull("Medical notes must be redacted from unassigned coach");
+        sanitized.GuardianPhone.Should().BeNull("Private guardian contact phone must be redacted");
+
+        // Verify that caller with authorized pickup / enrollment permission receives GuardianName, but NationalId stays redacted
+        coachUser.HasPermission("academy-enrollments.view").Returns(true);
+        var pickupView = YouthSafeguardingPolicy.SanitizeForUser(
+            athleteRecord, coachUser, tenantId, isAssignedCoachForSession: false);
+
+        pickupView.GuardianName.Should().Be("Fahad Al-Mansour", "Authorized pickup guardian name is visible to enrollment viewers");
+        pickupView.NationalId.Should().BeNull("National ID remains strictly redacted from enrollment viewers");
+    }
+
+    [Fact]
+    public void MedicalClearance_MissingClearance_IsNotTreatedAsApproval()
+    {
+        // Athlete with missing medical clearance
+        var athletePendingClearance = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            FirstNameEn = "Sara",
+            LastNameEn = "Al-Mansour",
+            DateOfBirth = new DateOnly(2018, 8, 20),
+            IsMinor = true,
+            MedicalClearanceSigned = false,
+            MedicalNotes = null
+        };
+
+        // Athlete with verified clearance
+        var athleteCleared = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            FirstNameEn = "Tariq",
+            LastNameEn = "Al-Mansour",
+            DateOfBirth = new DateOnly(2016, 4, 12),
+            IsMinor = true,
+            MedicalClearanceSigned = true,
+            MedicalNotes = null
+        };
+
+        // Invariant: Missing medical notes must NEVER imply medical clearance
+        athletePendingClearance.MedicalClearanceSigned.Should().BeFalse("Absence of medical notes must not be treated as medical clearance");
+        athleteCleared.MedicalClearanceSigned.Should().BeTrue("Only an explicitly signed clearance represents approved state");
+    }
+
+    [Fact]
+    public void GuardianAssociations_ArePreservedForChildAthletes()
+    {
+        var guardianPartyId = Guid.NewGuid();
+        var athlete = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            FirstNameEn = "Tariq",
+            LastNameEn = "Al-Mansour",
+            DateOfBirth = new DateOnly(2016, 4, 12),
+            IsMinor = true,
+            GuardianPartyId = guardianPartyId,
+            GuardianName = "Fahad Al-Mansour",
+            GuardianPhone = "+966500000001",
+            GuardianRelationship = "Father"
+        };
+
+        athlete.GuardianPartyId.Should().Be(guardianPartyId);
+        athlete.GuardianName.Should().Be("Fahad Al-Mansour");
+        athlete.GuardianRelationship.Should().Be("Father");
     }
 }

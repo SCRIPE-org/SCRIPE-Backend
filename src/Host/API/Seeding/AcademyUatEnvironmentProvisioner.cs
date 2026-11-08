@@ -295,14 +295,17 @@ public static class AcademyUatEnvironmentProvisioner
             await context.SaveChangesAsync(ct);
         }
 
-        // 1d. Sync Academy permissions into global Permissions pool and TenantPermission pool
+        // 1d. Sync Academy and OrganizationCore permissions into global Permissions pool and TenantPermission pool
         var academyProvider = new Academy.Infrastructure.Providers.AcademyPermissionProvider();
-        var academyPermDefs = academyProvider.GetPermissions();
+        var orgCoreProvider = new OrganizationCore.Infrastructure.Providers.OrganizationCorePermissionProvider();
+        var combinedPermDefs = academyProvider.GetPermissions()
+            .Concat(orgCoreProvider.GetPermissions())
+            .ToList();
         var existingPerms = await context.Permissions.ToListAsync(ct);
         var existingKeys = existingPerms.ToDictionary(p => $"{p.Resource}.{p.Action}".ToLowerInvariant(), StringComparer.OrdinalIgnoreCase);
 
         var newPerms = new List<Permission>();
-        foreach (var def in academyPermDefs)
+        foreach (var def in combinedPermDefs)
         {
             var key = $"{def.Resource}.{def.Action}".ToLowerInvariant();
             if (!existingKeys.ContainsKey(key))
@@ -316,9 +319,9 @@ public static class AcademyUatEnvironmentProvisioner
                     NameAr = def.NameAr,
                     DescriptionEn = def.DescriptionEn,
                     DescriptionAr = def.DescriptionAr,
-                    Category = def.Category ?? "Academy Management",
-                    RequiredModule = "Academy",
-                    RequiredFeature = "Academy.Enabled",
+                    Category = def.Category ?? "Management",
+                    RequiredModule = def.RequiredModule ?? "Core",
+                    RequiredFeature = def.RequiredModule == "Academy" ? "Academy.Enabled" : null,
                     PlatformOnly = def.PlatformOnly,
                     CreatedAt = DateTime.UtcNow
                 };
@@ -331,7 +334,7 @@ public static class AcademyUatEnvironmentProvisioner
         {
             await context.Permissions.AddRangeAsync(newPerms, ct);
             await context.SaveChangesAsync(ct);
-            logger.LogInformation("  [Identity] Seeded {Count} missing Academy permissions into Permissions table", newPerms.Count);
+            logger.LogInformation("  [Identity] Seeded {Count} missing module permissions into Permissions table", newPerms.Count);
         }
 
         var allPerms = existingPerms;
@@ -1256,9 +1259,69 @@ public static class AcademyUatEnvironmentProvisioner
         // 7e. Athletes in Academy
         var athletes = new[]
         {
-            new { PartyId = AthleteTariqPartyId, ProfileId = AthleteProfileTariqId, GuardianId = (Guid?)GuardianFahadPartyId, FirstEn = "Tariq", LastEn = "Al-Mansour", FirstAr = "طارق", LastAr = "المنصور", Dob = new DateOnly(2016, 4, 12), BranchId = (Guid?)BranchRiyadhId },
-            new { PartyId = AthleteSaraPartyId, ProfileId = AthleteProfileSaraId, GuardianId = (Guid?)GuardianFahadPartyId, FirstEn = "Sara", LastEn = "Al-Mansour", FirstAr = "سارة", LastAr = "المنصور", Dob = new DateOnly(2018, 8, 20), BranchId = (Guid?)BranchJeddahId },
-            new { PartyId = AthleteKhaledPartyId, ProfileId = AthleteProfileKhaledId, GuardianId = (Guid?)null, FirstEn = "Khaled", LastEn = "Omar", FirstAr = "خالد", LastAr = "عمر", Dob = new DateOnly(1998, 2, 15), BranchId = (Guid?)BranchRiyadhId }
+            new
+            {
+                PartyId = AthleteTariqPartyId,
+                ProfileId = AthleteProfileTariqId,
+                GuardianId = (Guid?)GuardianFahadPartyId,
+                FirstEn = "Tariq",
+                LastEn = "Al-Mansour",
+                FirstAr = "طارق",
+                LastAr = "المنصور",
+                Dob = new DateOnly(2016, 4, 12),
+                Gender = "Male",
+                IsMinor = true,
+                MedicalClearanceSigned = true,
+                GuardianConsentSigned = true,
+                GuardianName = "Fahad Al-Mansour",
+                GuardianPhone = "+966500000001",
+                GuardianRelationship = "Father",
+                EmergencyName = "Fahad Al-Mansour",
+                EmergencyPhone = "+966500000001",
+                BranchId = (Guid?)BranchRiyadhId
+            },
+            new
+            {
+                PartyId = AthleteSaraPartyId,
+                ProfileId = AthleteProfileSaraId,
+                GuardianId = (Guid?)GuardianFahadPartyId,
+                FirstEn = "Sara",
+                LastEn = "Al-Mansour",
+                FirstAr = "سارة",
+                LastAr = "المنصور",
+                Dob = new DateOnly(2018, 8, 20),
+                Gender = "Female",
+                IsMinor = true,
+                MedicalClearanceSigned = false,
+                GuardianConsentSigned = true,
+                GuardianName = "Fahad Al-Mansour",
+                GuardianPhone = "+966500000001",
+                GuardianRelationship = "Father",
+                EmergencyName = "Fahad Al-Mansour",
+                EmergencyPhone = "+966500000001",
+                BranchId = (Guid?)BranchJeddahId
+            },
+            new
+            {
+                PartyId = AthleteKhaledPartyId,
+                ProfileId = AthleteProfileKhaledId,
+                GuardianId = (Guid?)null,
+                FirstEn = "Khaled",
+                LastEn = "Omar",
+                FirstAr = "خالد",
+                LastAr = "عمر",
+                Dob = new DateOnly(1998, 2, 15),
+                Gender = "Male",
+                IsMinor = false,
+                MedicalClearanceSigned = true,
+                GuardianConsentSigned = false,
+                GuardianName = (string?)null,
+                GuardianPhone = (string?)null,
+                GuardianRelationship = (string?)null,
+                EmergencyName = "Omar Al-Ghamdi",
+                EmergencyPhone = "+966500000003",
+                BranchId = (Guid?)BranchRiyadhId
+            }
         };
 
         var academyAthletes = new Dictionary<Guid, AcademyAthlete>();
@@ -1280,9 +1343,35 @@ public static class AcademyUatEnvironmentProvisioner
                     FirstNameAr = a.FirstAr,
                     LastNameAr = a.LastAr,
                     DateOfBirth = a.Dob,
+                    Gender = a.Gender,
+                    IsMinor = a.IsMinor,
+                    MedicalClearanceSigned = a.MedicalClearanceSigned,
+                    GuardianConsentSigned = a.GuardianConsentSigned,
+                    GuardianName = a.GuardianName,
+                    GuardianPhone = a.GuardianPhone,
+                    GuardianRelationship = a.GuardianRelationship,
+                    EmergencyContactName = a.EmergencyName,
+                    EmergencyContactPhone = a.EmergencyPhone,
+                    Status = "Active",
                     CreatedAt = DateTime.UtcNow
                 };
                 await context.Athletes.AddAsync(existing, ct);
+                await context.SaveChangesAsync(ct);
+            }
+            else
+            {
+                // Safely reconcile existing athlete records in UAT without data reset
+                existing.Gender = a.Gender;
+                existing.IsMinor = a.IsMinor;
+                existing.MedicalClearanceSigned = a.MedicalClearanceSigned;
+                existing.GuardianConsentSigned = a.GuardianConsentSigned;
+                existing.GuardianName = a.GuardianName;
+                existing.GuardianPhone = a.GuardianPhone;
+                existing.GuardianRelationship = a.GuardianRelationship;
+                existing.EmergencyContactName = a.EmergencyName;
+                existing.EmergencyContactPhone = a.EmergencyPhone;
+                existing.PrimaryBranchId = a.BranchId;
+                existing.Status = "Active";
                 await context.SaveChangesAsync(ct);
             }
             academyAthletes[a.PartyId] = existing;
@@ -1325,10 +1414,18 @@ public static class AcademyUatEnvironmentProvisioner
                 Status = EnrollmentStatus.Active,
                 PriceAmount = 600m,
                 PriceCurrency = "SAR",
-                BillingStatus = BillingStatus.Unbilled,
+                BillingStatus = BillingStatus.Waived,
+                Notes = "[COMMERCIAL-WAIVER]: Sibling multi-sport scholarship approved by Academy Director",
                 CreatedAt = DateTime.UtcNow
             };
             await context.Enrollments.AddAsync(enrSara, ct);
+        }
+        else
+        {
+            // Reconcile existing Sara enrollment: BillingStatus = Waived satisfies domain invariant for Active status
+            enrSara.Status = EnrollmentStatus.Active;
+            enrSara.BillingStatus = BillingStatus.Waived;
+            enrSara.Notes = "[COMMERCIAL-WAIVER]: Sibling multi-sport scholarship approved by Academy Director";
         }
         await context.SaveChangesAsync(ct);
 
