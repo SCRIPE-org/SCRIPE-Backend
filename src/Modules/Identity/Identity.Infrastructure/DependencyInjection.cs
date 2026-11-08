@@ -86,6 +86,7 @@ public static class DependencyInjection
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IAdminReader, AdminReader>();
         services.AddScoped<IUserReader, UserReader>();
+        services.AddScoped<IAdminSovereignContextContract, AdminSovereignContextContractService>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();

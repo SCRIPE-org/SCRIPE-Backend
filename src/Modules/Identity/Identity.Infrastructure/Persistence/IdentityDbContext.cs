@@ -107,6 +107,16 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<OperationalScopeGrant> OperationalScopeGrants => Set<OperationalScopeGrant>();
     public DbSet<DeviceRegistration> DeviceRegistrations => Set<DeviceRegistration>();
 
+    // Sovereign Account World v3.0 Bounded Entities
+    public DbSet<PersonalAccessToken> PersonalAccessTokens => Set<PersonalAccessToken>();
+    public DbSet<AdminSecurityProfile> AdminSecurityProfiles => Set<AdminSecurityProfile>();
+    public DbSet<AdminPreference> AdminPreferences => Set<AdminPreference>();
+    public DbSet<AdminCredential> AdminCredentials => Set<AdminCredential>();
+    public DbSet<AdminDelegation> AdminDelegations => Set<AdminDelegation>();
+    public DbSet<AdminDevice> AdminDevices => Set<AdminDevice>();
+    public DbSet<AdminSshKey> AdminSshKeys => Set<AdminSshKey>();
+    public DbSet<AdminWebhook> AdminWebhooks => Set<AdminWebhook>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
