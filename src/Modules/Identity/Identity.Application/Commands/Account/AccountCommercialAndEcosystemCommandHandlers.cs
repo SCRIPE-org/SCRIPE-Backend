@@ -1,6 +1,6 @@
-// FILE-EXCEPTION: file length
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -70,18 +70,25 @@ public sealed class CreateAccountPlanActionCommandHandler
 
 /// <summary>
 /// Handler for <see cref="CreateAccountBillingItemCommand"/>.
+/// Persists a submitted B2B scouting/travel expense item into <see cref="AdminPreference.ExpenseLedgerJson"/>.
 /// </summary>
 public sealed class CreateAccountBillingItemCommandHandler
     : IRequestHandler<CreateAccountBillingItemCommand, Result<string>>
 {
+    private readonly ISovereignAccountRepository _sovereignRepository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
 
     public CreateAccountBillingItemCommandHandler(
+        ISovereignAccountRepository sovereignRepository,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ICurrentUser currentUser
     )
     {
+        _sovereignRepository = sovereignRepository;
+        _unitOfWork = unitOfWork;
         _auditService = auditService;
         _currentUser = currentUser;
     }
@@ -93,7 +100,43 @@ public sealed class CreateAccountBillingItemCommandHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication required.");
         }
 
+        var adminId = _currentUser.Id.Value;
+        var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(adminId, _currentUser.TenantId, ct);
         var receipt = $"RCP-{DateTime.UtcNow:yyyyMMdd}-{RandomNumberGenerator.GetInt32(1000, 9999)}";
+
+        JsonObject rootObj;
+        try
+        {
+            rootObj = JsonNode.Parse(pref.ExpenseLedgerJson) as JsonObject ?? new JsonObject();
+        }
+        catch
+        {
+            rootObj = new JsonObject();
+        }
+
+        if (rootObj["expenses"] is not JsonArray expensesArray)
+        {
+            expensesArray = new JsonArray();
+            rootObj["expenses"] = expensesArray;
+        }
+
+        var newExpense = new JsonObject
+        {
+            ["id"] = Guid.NewGuid().ToString("N"),
+            ["category"] = string.IsNullOrWhiteSpace(request.Payload.Category) ? "Scouting & Travel" : request.Payload.Category.Trim(),
+            ["description"] = request.Payload.Description?.Trim() ?? string.Empty,
+            ["amount"] = request.Payload.AmountUsd,
+            ["currency"] = string.IsNullOrWhiteSpace(request.Payload.Currency) ? "USD" : request.Payload.Currency.Trim(),
+            ["status"] = "Submitted",
+            ["occurredAtUtc"] = DateTime.UtcNow.ToString("O"),
+            ["receiptCode"] = receipt,
+        };
+        expensesArray.Insert(0, newExpense);
+
+        pref.ExpenseLedgerJson = rootObj.ToJsonString();
+        pref.ModifiedAt = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(ct);
+
         await _auditService.LogSecurityEventAsync(
             "SOVEREIGN_BILLING_EXPENSE_RECORDED",
             $"{{\"receipt\":\"{receipt}\",\"amount\":{request.Payload.AmountUsd}}}",
@@ -141,9 +184,9 @@ public sealed class CreateAccountIntegrationItemCommandHandler
 
         var adminId = _currentUser.Id.Value;
         var p = request.Payload;
-        var kind = (p.IntegrationType ?? "pat").ToLowerInvariant();
+        var kind = (p.IntegrationType ?? "pat").Trim().ToLowerInvariant();
 
-        if (kind == "caldav")
+        if (kind is "caldav" or "ical")
         {
             var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(adminId, _currentUser.TenantId, ct);
             var rawCalToken = $"caldav_{Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant()}";
@@ -152,7 +195,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             return new CreateAccountIntegrationItemResponse(secProfile.Id, "caldav", rawCalToken);
         }
 
-        if (kind == "ssh")
+        if (kind is "ssh" or "ssh_key")
         {
             var keyMat = string.IsNullOrWhiteSpace(p.PublicKeyMaterial)
                 ? "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISovereignTacticalKey2026"
@@ -239,10 +282,10 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
         }
 
         var adminId = _currentUser.Id.Value;
-        var kind = request.Kind.ToLowerInvariant();
+        var kind = request.Kind.Trim().ToLowerInvariant();
         var ok = kind switch
         {
-            "ssh" => await _sovereignRepository.DeleteSshKeyAsync(adminId, request.ItemId, ct),
+            "ssh" or "ssh_key" => await _sovereignRepository.DeleteSshKeyAsync(adminId, request.ItemId, ct),
             "webhook" => await _sovereignRepository.DeleteWebhookAsync(adminId, request.ItemId, ct),
             _ => await _sovereignRepository.RevokePersonalAccessTokenAsync(adminId, request.ItemId, ct),
         };

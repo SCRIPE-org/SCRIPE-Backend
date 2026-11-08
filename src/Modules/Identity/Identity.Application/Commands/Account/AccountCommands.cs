@@ -1,4 +1,3 @@
-// FILE-EXCEPTION: file length
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;

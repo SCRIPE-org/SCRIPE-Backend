@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
@@ -17,7 +18,8 @@ namespace Identity.Application.Tests.Account;
 
 /// <summary>
 /// Unit tests for Sovereign Account World v3.0 handlers, Zero-Trust security evaluator,
-/// Silent Duress Canary, Travel Shield, Plan/Quotas (-1 Unlimited), and SHA-256 PAT creation.
+/// Silent Duress Canary, Travel Shield, Plan/Quotas (-1 Unlimited), B2B Expense Persistence,
+/// SSH Key / PAT creation, Signing PIN hashing, and AstraFlow security pipeline behavior.
 /// </summary>
 public sealed class SovereignAccountWorldTests
 {
@@ -186,5 +188,125 @@ public sealed class SovereignAccountWorldTests
         capturedPat.Should().NotBeNull();
         capturedPat!.TokenHash.Should().Be(SovereignAccountSecurityEvaluator.HashSha256(result.Value.OneTimePlaintextSecret!));
         capturedPat.TokenHash.Should().NotBe(result.Value.OneTimePlaintextSecret);
+    }
+
+    [Fact]
+    public async Task CreateAccountIntegrationItemCommandHandler_ShouldCreateSshKey_ForSshKeyDiscriminator()
+    {
+        var adminId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+
+        AdminSshKey? capturedKey = null;
+        _sovereignRepo.AddSshKeyAsync(Arg.Do<AdminSshKey>(k => capturedKey = k), Arg.Any<CancellationToken>())
+            .Returns(ci => ci.Arg<AdminSshKey>());
+
+        var handler = new CreateAccountIntegrationItemCommandHandler(_sovereignRepo, _unitOfWork, _auditService, _currentUser);
+        var cmd = new CreateAccountIntegrationItemCommand(new CreateAccountIntegrationItemRequest(
+            "SSH_KEY",
+            "MacBook Pro M4 Tactical Key",
+            PublicKeyMaterial: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITacticalKey2026"
+        ));
+
+        var result = await handler.Handle(cmd, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.IntegrationType.Should().Be("ssh");
+        capturedKey.Should().NotBeNull();
+        capturedKey!.Title.Should().Be("MacBook Pro M4 Tactical Key");
+        capturedKey.FingerprintSha256.Should().StartWith("SHA256:");
+    }
+
+    [Fact]
+    public async Task CreateAccountBillingItemCommandHandler_ShouldPersistExpenseIntoAdminPreferenceLedger()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+        _currentUser.TenantId.Returns(tenantId);
+
+        var pref = new AdminPreference
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TenantId = tenantId,
+            ExpenseLedgerJson = "{\"corporateCardLast4\":\"8842\",\"monthlyLimitUsd\":15000,\"facilityCreditBalanceUsd\":2450,\"expenses\":[],\"invoices\":[]}",
+        };
+        _sovereignRepo.GetOrCreatePreferenceAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(pref);
+
+        var createHandler = new CreateAccountBillingItemCommandHandler(_sovereignRepo, _unitOfWork, _auditService, _currentUser);
+        var createResult = await createHandler.Handle(
+            new CreateAccountBillingItemCommand(new CreateAccountBillingItemRequest("Scouting & Travel", "CAF Champions League Final Scouting", 620.00m, "USD")),
+            CancellationToken.None
+        );
+
+        createResult.IsSuccess.Should().BeTrue();
+        createResult.Value.Should().StartWith("RCP-");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        var queryHandler = new GetAccountBillingQueryHandler(_adminRepo, _sovereignRepo, _currentUser);
+        var billingResult = await queryHandler.Handle(new GetAccountBillingQuery(), CancellationToken.None);
+
+        billingResult.IsSuccess.Should().BeTrue();
+        billingResult.Value.Expenses.Should().ContainSingle(e => e.Description == "CAF Champions League Final Scouting" && e.AmountUsd == 620.00m);
+        billingResult.Value.MonthlySpentUsd.Should().Be(620.00m);
+    }
+
+    [Fact]
+    public async Task UpsertAccountCredentialCommandHandler_ShouldPersistHashedSigningPin_WhenActionIsSetSigningPin()
+    {
+        var adminId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+
+        var secProfile = new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId };
+        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, null, Arg.Any<CancellationToken>()).Returns(secProfile);
+
+        var handler = new UpsertAccountCredentialCommandHandler(_sovereignRepo, _unitOfWork, _auditService, _currentUser);
+        var cmd = new UpsertAccountCredentialCommand(new UpsertAccountCredentialRequest(
+            "SET_SIGNING_PIN",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "SCRIPE-SEAL-UEFA-PRO",
+            "884422"
+        ));
+
+        var result = await handler.Handle(cmd, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        secProfile.SigningPinHash.Should().Be(SovereignAccountSecurityEvaluator.HashSha256("884422"));
+        secProfile.DigitalSealSvg.Should().Be("SCRIPE-SEAL-UEFA-PRO");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SovereignAccountSecurityBehavior_ShouldBlockRespectTravelShieldCommand_UntilSudoElevated()
+    {
+        var adminId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+
+        var profile = new AdminSecurityProfile
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TravelShieldEnabled = true,
+            TravelShieldExpiresAtUtc = DateTime.UtcNow.AddHours(12),
+        };
+        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, null, Arg.Any<CancellationToken>()).Returns(profile);
+
+        var evaluator = new SovereignAccountSecurityEvaluator(_sovereignRepo, _publisher, _auditService, _cache);
+        var behavior = new SovereignAccountSecurityBehavior<DeleteAccountCredentialCommand, Result>(evaluator, _currentUser);
+        var cmd = new DeleteAccountCredentialCommand(Guid.NewGuid());
+
+        var blocked = await behavior.Handle(cmd, () => Task.FromResult(Result.Success()), CancellationToken.None);
+        blocked.IsFailure.Should().BeTrue();
+        blocked.Error.Code.Should().Be("ACCOUNT_TRAVEL_SHIELD_ACTIVE");
+
+        evaluator.GrantSudoSession(adminId);
+        var allowed = await behavior.Handle(cmd, () => Task.FromResult(Result.Success()), CancellationToken.None);
+        allowed.IsSuccess.Should().BeTrue();
     }
 }
