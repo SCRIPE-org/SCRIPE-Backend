@@ -20,6 +20,7 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
     private readonly ILocalizer _l;
     private readonly IMemoryCache? _cache;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
+    private readonly INotificationService? _notificationService;
 
     public UpdateMyProfileCommandHandler(
         IAdminRepository adminRepository,
@@ -27,7 +28,8 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         IAuditService auditService,
         ILocalizer localizer,
         IMemoryCache? cache = null,
-        ISetupAccountCustomFieldService? customFieldService = null
+        ISetupAccountCustomFieldService? customFieldService = null,
+        INotificationService? notificationService = null
     )
     {
         _adminRepository = adminRepository;
@@ -36,6 +38,7 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         _l = localizer;
         _cache = cache;
         _customFieldService = customFieldService;
+        _notificationService = notificationService;
     }
 
     public async Task<Result> Handle(UpdateMyProfileCommand request, CancellationToken ct)
@@ -47,18 +50,21 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         }
 
         var changes = new List<string>();
+        var identityChanged = false;
 
         if (!string.IsNullOrWhiteSpace(request.Email) && !string.Equals(request.Email, admin.Email, StringComparison.OrdinalIgnoreCase))
         {
             changes.Add($"Email: '{admin.Email}' → '{request.Email.Trim()}'");
             admin.Email = request.Email.Trim();
             admin.IsAccountActivated = true;
+            identityChanged = true;
         }
 
         if (!string.IsNullOrWhiteSpace(request.Username) && !string.Equals(request.Username, admin.Username, StringComparison.OrdinalIgnoreCase))
         {
             changes.Add($"Username: '{admin.Username}' → '{request.Username.Trim()}'");
             admin.Username = request.Username.Trim();
+            identityChanged = true;
         }
 
         if (request.FirstName != null && request.FirstName != admin.FirstName)
@@ -151,6 +157,21 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
             ),
             ct
         );
+
+        if (identityChanged && _notificationService is not null)
+        {
+            await _notificationService.SendAsync(
+                "Verified Account Identifier Updated",
+                $"Your primary account identifier was updated ({string.Join(", ", changes)}).",
+                Core.Domain.Enums.NotificationType.Warning,
+                Core.Domain.Enums.NotificationTarget.User,
+                userId: admin.Id,
+                tenantId: admin.TenantId,
+                category: Core.Domain.Enums.NotificationCategory.Security,
+                actionUrl: "/account/dossier",
+                ct: ct
+            );
+        }
 
         return Result.Success();
     }

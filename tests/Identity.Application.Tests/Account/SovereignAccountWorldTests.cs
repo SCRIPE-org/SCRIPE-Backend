@@ -762,6 +762,159 @@ public sealed class SovereignAccountWorldTests
             );
     }
 
+    [Fact]
+    public async Task UpdateMyProfile_ShouldUpdateEmailAndUsername_AndDispatchSecurityNotification()
+    {
+        // Arrange
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var admin = new Admin
+        {
+            Id = adminId,
+            TenantId = tenantId,
+            Username = "alex.morgan",
+            Email = "alex.morgan@al-ahly.org",
+            FirstName = "Alex",
+            LastName = "Morgan",
+            PasswordHash = "hash",
+        };
+        _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var updateHandler = new UpdateMyProfileCommandHandler(
+            _adminRepo,
+            _unitOfWork,
+            _auditService,
+            _localizer,
+            _cache,
+            customFieldService: null,
+            notificationService: _notificationService
+        );
+
+        // Act
+        var result = await updateHandler.Handle(
+            new UpdateMyProfileCommand(
+                adminId,
+                FirstName: "Alex",
+                LastName: "Morgan",
+                PhoneNumber: "+20 100 555 0199",
+                Email: "alex.executive@al-ahly.org",
+                Username: "alex.executive"
+            ),
+            CancellationToken.None
+        );
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal("alex.executive@al-ahly.org", admin.Email);
+        Assert.Equal("alex.executive", admin.Username);
+        await _notificationService
+            .Received(1)
+            .SendAsync(
+                Arg.Is<string>(s => s.Contains("Verified Account Identifier Updated")),
+                Arg.Is<string>(s => s.Contains("alex.executive@al-ahly.org") && s.Contains("alex.executive")),
+                NotificationType.Warning,
+                NotificationTarget.User,
+                adminId,
+                tenantId,
+                NotificationCategory.Security,
+                "/account/dossier",
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task UpdateAccountPreferences_ShouldPersistToastPosition_AndReturnUpdatedDto()
+    {
+        // Arrange
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+        _currentUser.TenantId.Returns(tenantId);
+
+        var pref = new AdminPreference
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TenantId = tenantId,
+            ToastPosition = "top-right",
+            ThemeMode = "dark",
+        };
+
+        _sovereignRepo
+            .GetOrCreatePreferenceAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(pref);
+
+        var getHandler = new GetAccountPreferencesQueryHandler(
+            _currentUser,
+            _sovereignRepo,
+            _unitOfWork,
+            _localizer
+        );
+
+        _sender
+            .Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo => getHandler.Handle(callInfo.Arg<GetAccountPreferencesQuery>(), CancellationToken.None));
+
+        var updateHandler = new UpdateAccountPreferencesCommandHandler(
+            _currentUser,
+            _sovereignRepo,
+            _unitOfWork,
+            _sender,
+            _localizer
+        );
+
+        // Act - Update to bottom-center
+        var result = await updateHandler.Handle(
+            new UpdateAccountPreferencesCommand(
+                new UpdateAccountPreferencesRequest(
+                    ThemeMode: "light",
+                    ToastPosition: "bottom-center"
+                )
+            ),
+            CancellationToken.None
+        );
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal("bottom-center", result.Value.ToastPosition);
+        Assert.Equal("light", result.Value.ThemeMode);
+        Assert.Equal("bottom-center", pref.ToastPosition);
+        await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("top-right", true)]
+    [InlineData("top-left", true)]
+    [InlineData("top-center", true)]
+    [InlineData("bottom-right", true)]
+    [InlineData("bottom-left", true)]
+    [InlineData("bottom-center", true)]
+    [InlineData("top-end", true)]
+    [InlineData("top-start", true)]
+    [InlineData("bottom-end", true)]
+    [InlineData("bottom-start", true)]
+    [InlineData("middle-screen", false)]
+    [InlineData("invalid-corner", false)]
+    public void UpdateAccountPreferencesCommandValidator_ShouldValidateToastPosition(
+        string position,
+        bool shouldBeValid
+    )
+    {
+        var validator = new UpdateAccountPreferencesCommandValidator();
+        var cmd = new UpdateAccountPreferencesCommand(
+            new UpdateAccountPreferencesRequest(ToastPosition: position)
+        );
+
+        var result = validator.Validate(cmd);
+
+        Assert.Equal(shouldBeValid, result.IsValid);
+        if (!shouldBeValid)
+        {
+            Assert.Contains(result.Errors, e => e.PropertyName.Contains("ToastPosition"));
+        }
+    }
+
     public sealed record StrictSudoTestCommand(string? StepUpToken)
         : ICommand,
             ISovereignSudoProtectedCommand
