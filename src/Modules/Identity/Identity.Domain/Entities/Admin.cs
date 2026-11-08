@@ -156,32 +156,24 @@ public partial class Admin : AggregateRoot<Guid>
     [MaxLength(10000)]
     public string? AdminSettingsJson { get; set; }
 
-    /// <summary>Unique staff / coach badge code (e.g. #SCR-ADM-001).</summary>
+    /// <summary>Unique enterprise staff / employee code (e.g. #SCR-ADM-001).</summary>
     [MaxLength(50)]
     public string? StaffCode { get; set; }
 
-    /// <summary>Professional sports biography and background.</summary>
+    /// <summary>Enterprise administrative biography and role summary.</summary>
     [MaxLength(1000)]
     public string? Bio { get; set; }
 
-    /// <summary>Club or academy affiliation display name.</summary>
+    /// <summary>Organization or department affiliation display name.</summary>
     [MaxLength(150)]
     public string? ClubAffiliation { get; set; }
 
-    /// <summary>Active operational campus or facility branch name.</summary>
+    /// <summary>Active operational campus or organizational branch name.</summary>
     [MaxLength(150)]
     public string? ActiveBranchName { get; set; }
 
-    /// <summary>Operational availability status (on-pitch / active vs off-duty).</summary>
+    /// <summary>Operational availability status for B2B escalation and routing.</summary>
     public bool IsAvailableForOperations { get; set; } = true;
-
-    /// <summary>JSON-serialized list of sports coaching licenses and accreditation records.</summary>
-    [MaxLength(4000)]
-    public string? CoachingLicensesJson { get; set; }
-
-    /// <summary>JSON-serialized tactical philosophy and squad portfolio configuration.</summary>
-    [MaxLength(4000)]
-    public string? TacticalPhilosophyJson { get; set; }
 
     /// <summary>
     /// Indicates whether a Data Subject Request (DSR) restriction is active for this user.

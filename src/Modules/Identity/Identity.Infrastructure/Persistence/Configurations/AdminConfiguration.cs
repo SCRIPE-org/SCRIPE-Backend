@@ -39,14 +39,12 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.BackupCodesJson).HasMaxLength(2000);
         builder.Property(a => a.LastTwoFactorCodeUsed).HasMaxLength(100);
 
-        // Sports Credentials & Operational Persona
+        // Enterprise B2B Dossier Fields
         builder.Property(a => a.StaffCode).HasMaxLength(50);
         builder.Property(a => a.Bio).HasMaxLength(1000);
         builder.Property(a => a.ClubAffiliation).HasMaxLength(150);
         builder.Property(a => a.ActiveBranchName).HasMaxLength(150);
         builder.Property(a => a.IsAvailableForOperations).HasDefaultValue(true);
-        builder.Property(a => a.CoachingLicensesJson).HasMaxLength(4000);
-        builder.Property(a => a.TacticalPhilosophyJson).HasMaxLength(4000);
 
         builder.HasIndex(a => a.Username).IsUnique();
         // Email unique per tenant (composite index) — allows same email across tenants

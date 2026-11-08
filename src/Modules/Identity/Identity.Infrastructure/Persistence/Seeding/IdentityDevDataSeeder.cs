@@ -2091,24 +2091,32 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var target in targetAdmins)
         {
-            var admin = await context.Admins.IgnoreQueryFilters().FirstOrDefaultAsync(a => a.Id == target.AdminId, ct);
-            if (admin is null) continue;
+            var admin = await context.Admins
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(a => a.Id == target.AdminId, ct);
 
-            if (!await context.AdminSecurityProfiles.IgnoreQueryFilters().AnyAsync(p => p.AdminId == target.AdminId, ct))
+            if (admin is null)
+                continue;
+
+            if (string.IsNullOrWhiteSpace(admin.StaffCode))
+            {
+                admin.StaffCode = target.StaffCode;
+                admin.Bio = "Enterprise B2B Operations & Multi-Branch Governance Administrator.";
+                admin.ClubAffiliation = target.TenantId == null ? "SCRIPE Platform Root" : "Al-Ahly Sporting Club";
+                admin.ActiveBranchName = target.TenantId == null ? "Global Control Plane" : "Gezira Headquarters";
+                admin.IsAvailableForOperations = true;
+            }
+
+            if (!await context.AdminSecurityProfiles.IgnoreQueryFilters().AnyAsync(s => s.AdminId == target.AdminId, ct))
             {
                 await context.AdminSecurityProfiles.AddAsync(new AdminSecurityProfile
                 {
                     Id = Guid.NewGuid(),
                     AdminId = target.AdminId,
                     TenantId = target.TenantId,
-                    TravelShieldEnabled = false,
-                    AllowedCidrsJson = "[\"196.219.0.0/16\",\"10.20.0.0/24\"]",
-                    SigningKeyPublicPem = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8xSovereignEd25519IdentitySealKey2026SCRIPE=\n-----END PUBLIC KEY-----",
-                    DigitalSealSvg = $"SCRIPE-SEAL-{target.StaffCode}",
-                    SupportVerificationPin = "849201",
+                    AllowedCidrsJson = "[\"0.0.0.0/0\"]",
+                    SupportVerificationPin = "842-910",
                     SupportPinExpiresAtUtc = DateTime.UtcNow.AddHours(12),
-                    AiTelemetryConsentEnabled = true,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-2),
                 }, ct);
             }
 
@@ -2119,103 +2127,19 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                     Id = Guid.NewGuid(),
                     AdminId = target.AdminId,
                     TenantId = target.TenantId,
-                    SchemaVersion = 3,
+                    SchemaVersion = 4,
                     ThemeMode = "dark",
-                    AccentHue = "signal-lime",
+                    AccentHue = "lime",
                     InterfaceDensity = "comfortable",
                     PrivacyBlurEnabled = false,
-                    SunlightModeEnabled = false,
-                    ColorBlindMode = "none",
                     ReducedMotionEnabled = false,
-                    AriaVerbosity = "tactical",
+                    AriaVerbosity = "standard",
                     TypographyScale = 100,
                     LanguageCode = "en",
                     OperatingTimezone = "Africa/Cairo",
                     NumeralSystem = "latn",
                     CalendarSystem = "gregory",
-                    FirstDayOfWeek = "Saturday",
-                    TelemetryUnitSystem = "metric",
-                    TacticalIdentityJson = "{\"formation\":\"4-3-3\",\"pressingHeight\":78,\"buildUpStyle\":\"Possession Press\",\"preferredFoot\":\"Right\",\"mentality\":\"High-Octane Vertical\"}",
-                    AiCopilotPersonaJson = "{\"persona\":\"TacticalAnalyst\",\"vocabulary\":\"UEFA-Pro\",\"briefingTimeUtc\":\"06:30\",\"briefingEnabled\":true,\"directives\":[\"Prioritize high-intensity sprint load (>25.2 km/h) hamstring risk alerts 48h prior to kickoff.\",\"Benchmark U-19 Academy midfielders against First-Team PPDA.\"],\"weights\":{\"xg\":90,\"ppda\":85,\"sprintLoad\":80,\"medicalRisk\":95}}",
-                    NotificationMatrixJson = "{\"kickoffFocusMode\":true,\"quietHoursStart\":\"23:00\",\"quietHoursEnd\":\"07:00\",\"vipOverrideMedical\":true,\"vipOverridePresident\":true,\"channels\":{\"security\":[\"email\",\"inApp\",\"push\"],\"tactical\":[\"inApp\",\"push\"],\"medical\":[\"email\",\"inApp\",\"whatsapp\",\"push\"],\"commercial\":[\"email\",\"inApp\"]}}",
-                    LaunchpadHotkeysJson = "{\"commandBar\":\"Mod+K\",\"privacyBlur\":\"Alt+P\",\"saveChanges\":\"Mod+S\",\"tacticalBoard\":\"G then T\",\"medicalRoom\":\"G then M\"}",
-                    SavedPresetsJson = "[{\"id\":\"preset-1\",\"name\":\"First-Team High-Load Matchday\",\"module\":\"Football\",\"updatedAtUtc\":\"2026-11-01T09:00:00Z\"}]",
-                    ExpenseLedgerJson = "{\"corporateCardLast4\":\"8842\",\"monthlyLimitUsd\":15000,\"facilityCreditBalanceUsd\":2450,\"expenses\":[{\"id\":\"exp-901\",\"category\":\"International Scouting\",\"description\":\"CAF Champions League Tactical Scouting Delegation\",\"amount\":1850.00,\"currency\":\"USD\",\"status\":\"Approved & Reimbursed\",\"occurredAtUtc\":\"2026-10-20T10:00:00Z\",\"receiptCode\":\"RCP-CAF-901\"}],\"invoices\":[{\"id\":\"inv-401\",\"category\":\"Academy Term Tuition\",\"description\":\"U-19 Elite Academy Spring Term Membership\",\"amount\":1200.00,\"currency\":\"USD\",\"status\":\"Paid\",\"occurredAtUtc\":\"2026-09-15T10:00:00Z\",\"receiptCode\":\"INV-2026-401\"}]}",
-                    CreatedAt = DateTime.UtcNow.AddMonths(-2),
-                }, ct);
-            }
-
-            if (!await context.AdminCredentials.IgnoreQueryFilters().AnyAsync(c => c.AdminId == target.AdminId, ct))
-            {
-                await context.AdminCredentials.AddRangeAsync(new[]
-                {
-                    new AdminCredential
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = target.AdminId,
-                        TenantId = target.TenantId,
-                        Category = "CoachingLicense",
-                        IssuingBody = "UEFA",
-                        CredentialTitle = "UEFA Pro Coaching License",
-                        CertificateNumber = $"UEFA-PRO-{target.AdminId.ToString("N")[..6].ToUpperInvariant()}",
-                        IssuedAtUtc = DateTime.UtcNow.AddMonths(-14),
-                        ExpiresAtUtc = DateTime.UtcNow.AddMonths(22),
-                        VerificationStatus = "Verified",
-                        StadiumZonesJson = "[\"Pitch-Side\",\"Technical Area\",\"Tactical Box\",\"Medical Room\"]",
-                        CreatedAt = DateTime.UtcNow.AddMonths(-14),
-                    },
-                    new AdminCredential
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = target.AdminId,
-                        TenantId = target.TenantId,
-                        Category = "SafeSport",
-                        IssuingBody = "FIFA / SafeSport",
-                        CredentialTitle = "FIFA Child-Safeguarding & DBS Enhanced Clearance",
-                        CertificateNumber = $"DBS-SAFE-{target.AdminId.ToString("N")[..6].ToUpperInvariant()}",
-                        IssuedAtUtc = DateTime.UtcNow.AddMonths(-6),
-                        ExpiresAtUtc = DateTime.UtcNow.AddMonths(18),
-                        VerificationStatus = "Verified",
-                        StadiumZonesJson = "[\"Academy Pitch\",\"Medical Room\"]",
-                        CreatedAt = DateTime.UtcNow.AddMonths(-6),
-                    }
-                }, ct);
-            }
-
-            if (!await context.AdminDevices.IgnoreQueryFilters().AnyAsync(d => d.AdminId == target.AdminId, ct))
-            {
-                await context.AdminDevices.AddRangeAsync(new[]
-                {
-                    new AdminDevice
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = target.AdminId,
-                        TenantId = target.TenantId,
-                        DeviceName = "Pitch-Side iPad Pro 13\" M4 (Technical Area #1)",
-                        DeviceCategory = "PitchTablet",
-                        PlatformOs = "iPadOS 18.3 Sovereign MDM",
-                        HardwareFingerprint = $"M4PRO-{target.AdminId.ToString("N")[..8].ToUpperInvariant()}",
-                        PostureScore = 98,
-                        IsTrusted = true,
-                        LastOfflineSyncAtUtc = DateTime.UtcNow.AddMinutes(-15),
-                        OfflinePackagesJson = "[\"SquadRosters\",\"MedicalCards\",\"TacticalBoards\"]",
-                        CreatedAt = DateTime.UtcNow.AddMonths(-2),
-                    },
-                    new AdminDevice
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = target.AdminId,
-                        TenantId = target.TenantId,
-                        DeviceName = "Catapult Vector S7 Ultra-Wideband Receiver",
-                        DeviceCategory = "WearableBridge",
-                        PlatformOs = "Catapult Telemetry OS 6.4",
-                        HardwareFingerprint = $"CAT-VEC-{target.AdminId.ToString("N")[..8].ToUpperInvariant()}",
-                        PostureScore = 95,
-                        IsTrusted = true,
-                        LastOfflineSyncAtUtc = DateTime.UtcNow.AddMinutes(-5),
-                        OfflinePackagesJson = "[\"LiveGpsBiometrics\",\"SprintThresholds\"]",
-                        CreatedAt = DateTime.UtcNow.AddMonths(-2),
-                    }
+                    FirstDayOfWeek = "saturday",
                 }, ct);
             }
 
@@ -2225,48 +2149,14 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                 {
                     Id = Guid.NewGuid(),
                     PrincipalAdminId = target.AdminId,
+                    DelegateAdminId = target.AdminId,
+                    DelegateDisplayName = "Designated Operations Deputy",
                     TenantId = target.TenantId,
-                    DelegateAdminId = DevSeedConstants.PlatformOpsAdminId,
-                    DelegateDisplayName = "Platform Operations (@opsadmin)",
                     DelegationType = "VacationActingAs",
-                    GrantedScopesJson = "[\"football.tactics.view\",\"academy.rosters.manage\"]",
-                    Justification = "CAF Inter-Club Pre-Season Tactical Camp Coverage",
-                    StartsAtUtc = DateTime.UtcNow.AddDays(-2),
+                    GrantedScopesJson = "[\"venue.bookings.read\",\"crm.leads.read\"]",
+                    StartsAtUtc = DateTime.UtcNow.AddDays(-1),
                     ExpiresAtUtc = DateTime.UtcNow.AddDays(5),
-                    CreatedAt = DateTime.UtcNow.AddDays(-2),
-                }, ct);
-            }
-
-            if (!await context.AdminSshKeys.IgnoreQueryFilters().AnyAsync(k => k.AdminId == target.AdminId, ct))
-            {
-                await context.AdminSshKeys.AddAsync(new AdminSshKey
-                {
-                    Id = Guid.NewGuid(),
-                    AdminId = target.AdminId,
-                    TenantId = target.TenantId,
-                    Title = "MacBook Pro M4 Max — Tactical Data-Science Notebook Key",
-                    KeyType = "ssh-ed25519",
-                    PublicKeyMaterial = $"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISovereignTacticalKey{target.AdminId.ToString("N")[..12]} scripe-analytics",
-                    FingerprintSha256 = $"SHA256:9f8a{target.AdminId.ToString("N")[..16]}e41c",
-                    LastUsedAtUtc = DateTime.UtcNow.AddHours(-4),
-                    CreatedAt = DateTime.UtcNow.AddMonths(-1),
-                }, ct);
-            }
-
-            if (!await context.AdminWebhooks.IgnoreQueryFilters().AnyAsync(w => w.AdminId == target.AdminId, ct))
-            {
-                await context.AdminWebhooks.AddAsync(new AdminWebhook
-                {
-                    Id = Guid.NewGuid(),
-                    AdminId = target.AdminId,
-                    TenantId = target.TenantId,
-                    Name = "Tactical Analyst Room — Live Matchday Alert Bridge",
-                    TargetUrl = "https://hooks.scripe.org/tactical/matchday-bridge",
-                    SecretHash = $"whsec_sha256_{target.AdminId.ToString("N")}",
-                    SubscribedEventsJson = "[\"tactics.formation.updated\",\"medical.clearance.alert\",\"security.sudo.elevated\"]",
-                    LastDeliveryAtUtc = DateTime.UtcNow.AddMinutes(-18),
-                    LastDeliveryStatusCode = 200,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-1),
+                    Justification = "Executive Summit Out-of-Office Delegation",
                 }, ct);
             }
 
@@ -2297,7 +2187,7 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
                         PublicKey = "pQECAyYgASFYIJV8SovereignPasskeyYubiKey5NfcPublicKeyMaterial2026==",
                         SignatureCounter = 64,
                         Aaguid = "2fc0579f-8113-47ea-b116-bb5a8db9202a",
-                        DeviceName = "YubiKey 5C NFC FIPS (Hardware Vault Key)",
+                        DeviceName = "YubiKey 5C NFC FIPS (Hardware Security Key)",
                         AttestationType = "enterprise",
                         Transports = "usb,nfc",
                         LastUsedAt = DateTime.UtcNow.AddDays(-2),
@@ -2309,26 +2199,118 @@ public class IdentityDevDataSeeder : IModuleDevDataSeeder
 
             if (!await context.PersonalAccessTokens.IgnoreQueryFilters().AnyAsync(t => t.AdminId == target.AdminId, ct))
             {
-                var prefix = $"scr_pat_{target.AdminId.ToString("N")[..8]}";
+                var prefix = $"scr_pat_{target.AdminId.ToString("N")[..6]}...";
                 await context.PersonalAccessTokens.AddAsync(new PersonalAccessToken
                 {
                     Id = Guid.NewGuid(),
                     AdminId = target.AdminId,
                     TenantId = target.TenantId,
-                    Name = "Catapult GPS & Wyscout Tactical Sync CLI",
+                    Name = "Enterprise ERP & BI Analytics Sync CLI",
                     TokenPrefix = prefix,
                     TokenHash = $"sha256_pat_hash_{target.AdminId.ToString("N")}",
-                    ScopesJson = "[\"tactics:read\",\"pitch:write\",\"evaluations:read\"]",
+                    ScopesJson = "[\"identity:read\",\"crm:read\",\"venue:read\"]",
                     ExpiresAtUtc = DateTime.UtcNow.AddMonths(6),
                     LastUsedAtUtc = DateTime.UtcNow.AddHours(-1),
                     LastUsedIp = "197.38.14.88",
                     CreatedAt = DateTime.UtcNow.AddMonths(-1),
                 }, ct);
             }
+
+            if (!await context.NotificationPreferences.IgnoreQueryFilters().AnyAsync(p => p.UserId == target.AdminId, ct))
+            {
+                var quietStart = new TimeSpan(23, 0, 0);
+                var quietEnd = new TimeSpan(7, 0, 0);
+                var categories = new[]
+                {
+                    NotificationCategory.Security,
+                    NotificationCategory.System,
+                    NotificationCategory.Activity,
+                    NotificationCategory.General,
+                };
+                foreach (var cat in categories)
+                {
+                    await context.NotificationPreferences.AddRangeAsync(new[]
+                    {
+                        new NotificationPreference
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = target.AdminId,
+                            Category = cat,
+                            Channel = NotificationChannel.InApp,
+                            Enabled = true,
+                            QuietHoursStart = quietStart,
+                            QuietHoursEnd = quietEnd,
+                        },
+                        new NotificationPreference
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = target.AdminId,
+                            Category = cat,
+                            Channel = NotificationChannel.Email,
+                            Enabled = cat is NotificationCategory.Security or NotificationCategory.System,
+                            QuietHoursStart = quietStart,
+                            QuietHoursEnd = quietEnd,
+                        },
+                        new NotificationPreference
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = target.AdminId,
+                            Category = cat,
+                            Channel = NotificationChannel.SMS,
+                            Enabled = cat == NotificationCategory.Security,
+                            QuietHoursStart = quietStart,
+                            QuietHoursEnd = quietEnd,
+                        },
+                        new NotificationPreference
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = target.AdminId,
+                            Category = cat,
+                            Channel = NotificationChannel.Push,
+                            Enabled = cat != NotificationCategory.General,
+                            QuietHoursStart = quietStart,
+                            QuietHoursEnd = quietEnd,
+                        },
+                    }, ct);
+                }
+            }
+
+            if (!await context.UserNotifications.IgnoreQueryFilters().AnyAsync(n => n.UserId == target.AdminId, ct))
+            {
+                await context.UserNotifications.AddRangeAsync(new[]
+                {
+                    new UserNotification
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = target.AdminId,
+                        TenantId = target.TenantId,
+                        Title = "WebAuthn Hardware Passkey Verified",
+                        Body = "Executive MacBook Pro M4 (Touch ID) authenticated your enterprise session.",
+                        Type = NotificationType.Success,
+                        Category = NotificationCategory.Security,
+                        ActionUrl = "/account/security",
+                        IsRead = false,
+                        CreatedAt = DateTime.UtcNow.AddMinutes(-18),
+                    },
+                    new UserNotification
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = target.AdminId,
+                        TenantId = target.TenantId,
+                        Title = "Enterprise Edition Entitlements Active",
+                        Body = "Multi-branch B2B entitlements and quota monitors are synchronized for the current billing cycle.",
+                        Type = NotificationType.Info,
+                        Category = NotificationCategory.System,
+                        ActionUrl = "/account/plan",
+                        IsRead = true,
+                        ReadAt = DateTime.UtcNow.AddHours(-2),
+                        CreatedAt = DateTime.UtcNow.AddHours(-4),
+                    },
+                }, ct);
+            }
         }
 
         await context.SaveChangesAsync(ct);
-        logger.LogInformation("Seeded Sovereign Account World v3.0 entities for dev administrators");
+        logger.LogInformation("Seeded Enterprise Account Console v4.0 entities for dev administrators");
     }
 }
-

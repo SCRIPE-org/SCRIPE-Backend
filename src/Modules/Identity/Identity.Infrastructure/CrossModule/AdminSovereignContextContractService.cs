@@ -6,7 +6,6 @@ namespace Identity.Infrastructure.CrossModule;
 
 /// <summary>
 /// Default implementation of <see cref="IAdminSovereignContextContract"/> backed by <see cref="IdentityDbContext"/>.
-/// Uses <c>AsNoTracking()</c> for zero-allocation read queries.
 /// </summary>
 public sealed class AdminSovereignContextContractService : IAdminSovereignContextContract
 {
@@ -17,97 +16,38 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
         _dbContext = dbContext;
     }
 
-    /// <inheritdoc />
-    public async Task<bool> HasValidCredentialAsync(
+    public async Task<AdminSovereignContextDto?> GetAdminContextAsync(
         Guid adminId,
-        string credentialType,
         CancellationToken ct = default
     )
     {
-        var nowUtc = DateTime.UtcNow;
-        return await _dbContext.AdminCredentials
+        var admin = await _dbContext.Admins
+            .IgnoreQueryFilters()
             .AsNoTracking()
-            .AnyAsync(
-                c => c.AdminId == adminId
-                    && !c.IsDeleted
-                    && (c.Category == credentialType || c.CredentialTitle == credentialType)
-                    && c.VerificationStatus == "Verified"
-                    && (c.ExpiresAtUtc == null || c.ExpiresAtUtc > nowUtc),
-                ct
-            );
-    }
+            .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
-    /// <inheritdoc />
-    public async Task<AdminTelemetryPreferencesDto> GetPreferencesAsync(
-        Guid adminId,
-        CancellationToken ct = default
-    )
-    {
+        if (admin is null)
+            return null;
+
         var pref = await _dbContext.AdminPreferences
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
 
-        if (pref is null)
-        {
-            return new AdminTelemetryPreferencesDto(
-                adminId,
-                "UTC",
-                "km/h",
-                "m",
-                "kg",
-                "C",
-                "TacticalAnalyst",
-                "4-3-3",
-                false
-            );
-        }
+        var fullName = $"{admin.FirstName} {admin.LastName}".Trim();
+        if (string.IsNullOrWhiteSpace(fullName))
+            fullName = admin.Username;
 
-        var isImperial = string.Equals(pref.TelemetryUnitSystem, "imperial", StringComparison.OrdinalIgnoreCase);
-
-        return new AdminTelemetryPreferencesDto(
-            adminId,
-            pref.OperatingTimezone,
-            isImperial ? "mph" : "km/h",
-            isImperial ? "yd" : "m",
-            isImperial ? "lbs" : "kg",
-            isImperial ? "F" : "C",
-            pref.AiCopilotPersonaJson,
-            pref.TacticalIdentityJson,
-            pref.PrivacyBlurEnabled
-        );
-    }
-
-    /// <inheritdoc />
-    public async Task<AdminActiveDelegationDto?> GetActiveDelegationAsync(
-        Guid adminId,
-        CancellationToken ct = default
-    )
-    {
-        var nowUtc = DateTime.UtcNow;
-        var delegation = await _dbContext.AdminDelegations
-            .AsNoTracking()
-            .Where(
-                d => d.DelegateAdminId == adminId
-                    && !d.IsDeleted
-                    && d.RevokedAtUtc == null
-                    && d.StartsAtUtc <= nowUtc
-                    && d.ExpiresAtUtc > nowUtc
-            )
-            .OrderByDescending(d => d.StartsAtUtc)
-            .FirstOrDefaultAsync(ct);
-
-        if (delegation is null)
-        {
-            return null;
-        }
-
-        return new AdminActiveDelegationDto(
-            delegation.Id,
-            delegation.PrincipalAdminId,
-            delegation.DelegateAdminId,
-            delegation.GrantedScopesJson,
-            delegation.StartsAtUtc,
-            delegation.ExpiresAtUtc
+        return new AdminSovereignContextDto(
+            admin.Id,
+            admin.TenantId,
+            fullName,
+            admin.Email,
+            admin.StaffCode,
+            admin.ActiveBranchName,
+            admin.IsAvailableForOperations,
+            pref?.OperatingTimezone ?? "Africa/Cairo",
+            pref?.LanguageCode ?? "en"
         );
     }
 }

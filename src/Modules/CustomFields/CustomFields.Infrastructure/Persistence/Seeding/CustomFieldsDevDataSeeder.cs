@@ -10,7 +10,7 @@ namespace CustomFields.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Development data seeder for CustomFields module.
 /// Seeds field groups, option sets, custom field definitions, and extensible entity values
-/// for sports parties and venue facilities across multi-tenant test scenarios.
+/// for sports parties, venue facilities, CRM, and B2B Admin dossiers across multi-tenant test scenarios.
 /// </summary>
 public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
 {
@@ -35,6 +35,17 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
 
         var extensibleTypes = new List<ExtensibleEntityType>
         {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Key = "identity.admin",
+                OwningModule = "Identity",
+                DisplayNameEn = "Administrator",
+                DisplayNameAr = "المسؤول",
+                PermissionResource = "admins",
+                HasFrontendScreen = true,
+                CreatedAt = utcNow
+            },
             new()
             {
                 Id = Guid.NewGuid(),
@@ -113,6 +124,23 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             .IgnoreQueryFilters()
             .Where(g => g.TenantId == null)
             .ToListAsync(ct);
+
+        var adminDossierGroup = existingGroups.FirstOrDefault(g => g.StableKey == "b2b_admin_dossier");
+        if (adminDossierGroup == null)
+        {
+            adminDossierGroup = new FieldGroup
+            {
+                Id = Guid.NewGuid(),
+                TenantId = null,
+                EntityTypeKey = "identity.admin",
+                StableKey = "b2b_admin_dossier",
+                LabelEn = "B2B Executive Governance",
+                LabelAr = "الحوكمة التنفيذية",
+                SortOrder = 1,
+                CreatedAt = utcNow
+            };
+            context.FieldGroups.Add(adminDossierGroup);
+        }
 
         var athleticGroup = existingGroups.FirstOrDefault(g => g.StableKey == "athletic_profile");
         if (athleticGroup == null)
@@ -299,6 +327,48 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
 
         var fieldSpecs = new DevFieldSpec[]
         {
+            new(
+                Key: "executive_department",
+                EntityTypeKey: "identity.admin",
+                LabelEn: "Executive Department",
+                LabelAr: "الإدارة التنفيذية",
+                Type: CustomFieldValueType.Text,
+                Required: false,
+                PlaceholderEn: "e.g. Commercial & Venue Operations",
+                PlaceholderAr: "مثال: العمليات التجارية والمنشآت",
+                Options: null,
+                OptionsAr: null,
+                SortOrder: 1,
+                GroupId: adminDossierGroup?.Id
+            ),
+            new(
+                Key: "cost_center_code",
+                EntityTypeKey: "identity.admin",
+                LabelEn: "ERP Cost Center Code",
+                LabelAr: "رمز مركز التكلفة",
+                Type: CustomFieldValueType.Text,
+                Required: false,
+                PlaceholderEn: "e.g. CC-HQ-4100",
+                PlaceholderAr: "مثال: CC-HQ-4100",
+                Options: null,
+                OptionsAr: null,
+                SortOrder: 2,
+                GroupId: adminDossierGroup?.Id
+            ),
+            new(
+                Key: "branch_escalation_tier",
+                EntityTypeKey: "identity.admin",
+                LabelEn: "Branch Escalation Tier",
+                LabelAr: "مستوى التصعيد التشغيلي",
+                Type: CustomFieldValueType.Select,
+                Required: false,
+                PlaceholderEn: "Select escalation tier",
+                PlaceholderAr: "اختر مستوى التصعيد",
+                Options: "Tier 1 - Branch Lead\nTier 2 - Regional Director\nTier 3 - Executive Board",
+                OptionsAr: "المستوى 1 - مدير الفرع\nالمستوى 2 - المدير الإقليمي\nالمستوى 3 - المجلس التنفيذي",
+                SortOrder: 3,
+                GroupId: adminDossierGroup?.Id
+            ),
             new(
                 Key: "jersey_number",
                 EntityTypeKey: "party.person",
@@ -518,13 +588,13 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
 
         await context.SaveChangesAsync(ct);
 
-        // ── 5. Seed CustomFieldValues for Test Athletes, Coaches, and Facilities ──
+        // ── 5. Seed CustomFieldValues for B2B Admins, Test Athletes, Coaches, and Facilities ──
         var existingValues = await context.CustomFieldValues
             .IgnoreQueryFilters()
             .ToListAsync(ct);
 
         void EnsureValue(
-            Guid tenantId,
+            Guid? tenantId,
             Guid ownerId,
             string entityTypeKey,
             string fieldKey,
@@ -553,6 +623,15 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 context.CustomFieldValues.Add(val);
             }
         }
+
+        // B2B Admins ("identity.admin")
+        EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "executive_department", v => v.ValueText = "Executive Commercial & Venue Operations");
+        EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "cost_center_code", v => v.ValueText = "CC-AHLY-400");
+        EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AhlySuperAdminId, "identity.admin", "branch_escalation_tier", v => v.ValueText = "Tier 3 - Executive Board");
+
+        EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "executive_department", v => v.ValueText = "Multi-Branch Facility Administration");
+        EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "cost_center_code", v => v.ValueText = "CC-CITY-200");
+        EnsureValue(DevSeedConstants.CityTenantId, DevSeedConstants.CitySuperAdminId, "identity.admin", "branch_escalation_tier", v => v.ValueText = "Tier 2 - Regional Director");
 
         // Omar Farouk (Athlete at Ahly)
         EnsureValue(DevSeedConstants.AhlyTenantId, DevSeedConstants.AthleteOmarPartyId, "party.person", "jersey_number", v => v.ValueNumber = 10);

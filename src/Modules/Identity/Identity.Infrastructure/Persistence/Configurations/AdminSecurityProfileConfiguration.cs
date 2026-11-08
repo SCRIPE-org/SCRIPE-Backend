@@ -14,13 +14,7 @@ public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<AdminS
         builder.ToTable("admin_security_profiles", "identity");
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.DuressPinHash).HasMaxLength(128);
         builder.Property(x => x.AllowedCidrsJson).HasMaxLength(2000);
-        builder.Property(x => x.SigningKeyPublicPem).HasMaxLength(4000);
-        builder.Property(x => x.SigningPinHash).HasMaxLength(128);
-        builder.Property(x => x.DigitalSealSvg).HasMaxLength(8000);
-        builder.Property(x => x.EncryptedVaultCiphertext).HasMaxLength(8000);
-        builder.Property(x => x.CalDavFeedTokenHash).HasMaxLength(128);
         builder.Property(x => x.SupportVerificationPin).HasMaxLength(16);
 
         builder.HasIndex(x => x.AdminId).IsUnique();

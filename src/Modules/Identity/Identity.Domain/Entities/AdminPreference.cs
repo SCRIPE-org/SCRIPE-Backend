@@ -1,103 +1,75 @@
-using System;
 using System.ComponentModel.DataAnnotations;
-using Core.Domain.Primitives;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// 1:1 Versioned workstation ergonomics, accessibility, regional telemetry, AI copilot, and notification preferences.
+/// Persisted workstation and regional formatting preferences per Administrator.
+/// Synced between client local state and server database across devices.
 /// </summary>
 public class AdminPreference : AuditableEntity<Guid>
 {
-    /// <summary>Owning administrator identifier (1:1).</summary>
     public Guid AdminId { get; set; }
+    public virtual Admin Admin { get; set; } = null!;
 
-    /// <summary>Navigation property to the owning administrator.</summary>
-    public virtual Admin? Admin { get; set; }
-
-    /// <summary>Optional tenant scope for tenant-affiliated administrators.</summary>
     public Guid? TenantId { get; set; }
 
-    /// <summary>Schema version for forward-compatible preference migrations.</summary>
-    public int SchemaVersion { get; set; } = 1;
+    public int SchemaVersion { get; set; } = 4;
 
-    /// <summary>Relay vNext theme mode (dark, light, system).</summary>
+    /// <summary>Theme mode: "dark", "light", or "system".</summary>
     [MaxLength(32)]
     public string ThemeMode { get; set; } = "dark";
 
-    /// <summary>Active club accent hue token (signal-lime, ahly-crimson, mineral-cyan, royal-gold).</summary>
+    /// <summary>Relay vNext accent hue token (e.g. "lime", "emerald", "cyan", "amber").</summary>
     [MaxLength(32)]
-    public string AccentHue { get; set; } = "signal-lime";
+    public string AccentHue { get; set; } = "lime";
 
-    /// <summary>Interface spacing density (comfortable, compact).</summary>
+    /// <summary>UI density mode: "comfortable" or "compact".</summary>
     [MaxLength(32)]
     public string InterfaceDensity { get; set; } = "comfortable";
 
-    /// <summary>Broadcast / Projector Privacy Blur mode (Alt+P) state.</summary>
+    /// <summary>Whether Broadcast / Screen-Share Privacy Blur (Alt+P) is active by default.</summary>
     public bool PrivacyBlurEnabled { get; set; }
 
-    /// <summary>Pitch-side outdoor sunlight ultra-contrast mode.</summary>
-    public bool SunlightModeEnabled { get; set; }
-
-    /// <summary>Color-blind tactical palette mode (none, protanopia, deuteranopia, tritanopia).</summary>
-    [MaxLength(32)]
-    public string ColorBlindMode { get; set; } = "none";
-
-    /// <summary>Reduced motion accessibility preference.</summary>
+    /// <summary>Whether reduced motion / zero spring physics is enforced.</summary>
     public bool ReducedMotionEnabled { get; set; }
 
-    /// <summary>Screen-reader ARIA verbosity level (standard, verbose, tactical).</summary>
+    /// <summary>ARIA live region verbosity: "minimal", "standard", or "verbose".</summary>
     [MaxLength(32)]
     public string AriaVerbosity { get; set; } = "standard";
 
-    /// <summary>Typography scale percentage (90, 100, 110, 120).</summary>
+    /// <summary>Typography scale percentage (100, 110, 125).</summary>
     public int TypographyScale { get; set; } = 100;
 
-    /// <summary>Preferred UI language code (en, ar).</summary>
+    /// <summary>Preferred interface language ("en" or "ar").</summary>
     [MaxLength(16)]
     public string LanguageCode { get; set; } = "en";
 
-    /// <summary>IANA operating timezone for local display of UTC timestamps.</summary>
+    /// <summary>IANA operating timezone identifier (e.g. "Africa/Cairo", "UTC").</summary>
     [MaxLength(64)]
     public string OperatingTimezone { get; set; } = "Africa/Cairo";
 
-    /// <summary>Numeral rendering system (latn: 123, arab: ١٢٣).</summary>
+    /// <summary>Numeral system: "latn" (123) or "arab" (١٢٣).</summary>
     [MaxLength(32)]
     public string NumeralSystem { get; set; } = "latn";
 
-    /// <summary>Calendar display mode (gregory, hijri-dual).</summary>
+    /// <summary>Calendar display mode: "gregory", "islamic", or "dual".</summary>
     [MaxLength(32)]
     public string CalendarSystem { get; set; } = "gregory";
 
-    /// <summary>First day of the operational week (Saturday, Sunday, Monday).</summary>
+    /// <summary>First day of week: "saturday", "sunday", or "monday".</summary>
     [MaxLength(16)]
-    public string FirstDayOfWeek { get; set; } = "Saturday";
+    public string FirstDayOfWeek { get; set; } = "saturday";
 
-    /// <summary>Athletic telemetry measurement unit system (metric: km/h, kg, °C | imperial: mph, lbs, °F).</summary>
-    [MaxLength(32)]
-    public string TelemetryUnitSystem { get; set; } = "metric";
-
-    /// <summary>JSON configuration for Tactical Identity Canvas (formation, pressing height, build-up style).</summary>
+    /// <summary>JSON-serialized notification channel matrix and quiet hours mirror.</summary>
     [MaxLength(4000)]
-    public string TacticalIdentityJson { get; set; } = "{}";
+    public string? NotificationMatrixJson { get; set; }
 
-    /// <summary>JSON configuration for SCRIPE AI Tactical Copilot persona, metric weights, and UTC briefing schedule.</summary>
+    /// <summary>JSON-serialized custom keyboard shortcut overrides.</summary>
     [MaxLength(4000)]
-    public string AiCopilotPersonaJson { get; set; } = "{}";
+    public string? LaunchpadHotkeysJson { get; set; }
 
-    /// <summary>JSON configuration for multi-channel alert routing and Match-Day Kickoff Focus Mode.</summary>
+    /// <summary>JSON-serialized saved workstation view presets.</summary>
     [MaxLength(4000)]
-    public string NotificationMatrixJson { get; set; } = "{}";
-
-    /// <summary>JSON configuration for custom hotkeys and default landing workspace per branch.</summary>
-    [MaxLength(4000)]
-    public string LaunchpadHotkeysJson { get; set; } = "{}";
-
-    /// <summary>JSON array of saved filter presets and recent background exports.</summary>
-    [MaxLength(4000)]
-    public string SavedPresetsJson { get; set; } = "[]";
-
-    /// <summary>JSON ledger of B2B scouting expenses and B2B2C guardian wallet preferences.</summary>
-    [MaxLength(4000)]
-    public string ExpenseLedgerJson { get; set; } = "{}";
+    public string? SavedPresetsJson { get; set; }
 }

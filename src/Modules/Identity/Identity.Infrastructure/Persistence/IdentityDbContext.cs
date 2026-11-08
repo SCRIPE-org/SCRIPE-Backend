@@ -107,15 +107,11 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<OperationalScopeGrant> OperationalScopeGrants => Set<OperationalScopeGrant>();
     public DbSet<DeviceRegistration> DeviceRegistrations => Set<DeviceRegistration>();
 
-    // Sovereign Account World v3.0 Bounded Entities
+    // Enterprise Account Console v4.0 Bounded Entities
     public DbSet<PersonalAccessToken> PersonalAccessTokens => Set<PersonalAccessToken>();
     public DbSet<AdminSecurityProfile> AdminSecurityProfiles => Set<AdminSecurityProfile>();
     public DbSet<AdminPreference> AdminPreferences => Set<AdminPreference>();
-    public DbSet<AdminCredential> AdminCredentials => Set<AdminCredential>();
     public DbSet<AdminDelegation> AdminDelegations => Set<AdminDelegation>();
-    public DbSet<AdminDevice> AdminDevices => Set<AdminDevice>();
-    public DbSet<AdminSshKey> AdminSshKeys => Set<AdminSshKey>();
-    public DbSet<AdminWebhook> AdminWebhooks => Set<AdminWebhook>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -556,6 +552,27 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             .Where(a => !a.IsDeleted)
             .Select(a => a.Id)
             .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> GetRecipientEmailAsync(Guid recipientId, CancellationToken ct = default)
+    {
+        var adminEmail = await Admins
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => a.Id == recipientId && !a.IsDeleted)
+            .Select(a => a.Email)
+            .FirstOrDefaultAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(adminEmail))
+            return adminEmail;
+
+        return await Users
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(u => u.Id == recipientId && !u.IsDeleted)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync(ct);
     }
 
     private void ApplyProviderSpecificIndexFilters(ModelBuilder modelBuilder)
