@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,7 @@ public sealed class RemovePasskeyHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly ILogger<RemovePasskeyHandler> _logger;
+    private readonly INotificationService? _notificationService;
 
     public RemovePasskeyHandler(
         ICurrentUser currentUser,
@@ -28,7 +30,8 @@ public sealed class RemovePasskeyHandler
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
-        ILogger<RemovePasskeyHandler> logger)
+        ILogger<RemovePasskeyHandler> logger,
+        INotificationService? notificationService = null)
     {
         _currentUser = currentUser;
         _passkeyRepository = passkeyRepository;
@@ -36,6 +39,7 @@ public sealed class RemovePasskeyHandler
         _auditService = auditService;
         _l = localizer;
         _logger = logger;
+        _notificationService = notificationService;
     }
 
     public async Task<Result> Handle(RemovePasskeyCommand request, CancellationToken ct)
@@ -63,6 +67,21 @@ public sealed class RemovePasskeyHandler
                 DeviceName = passkey.DeviceName,
             }),
             ct);
+
+        if (_notificationService is not null)
+        {
+            await _notificationService.SendAsync(
+                "WebAuthn Passkey Revoked",
+                $"Hardware passkey '{passkey.DeviceName}' was removed from your account.",
+                NotificationType.Warning,
+                NotificationTarget.User,
+                userId: adminId.Value,
+                tenantId: _currentUser.TenantId,
+                category: NotificationCategory.Security,
+                actionUrl: "/account/security",
+                ct: ct
+            );
+        }
 
         _logger.LogInformation(
             "Passkey {PasskeyId} removed for admin {AdminId}, device: {DeviceName}",

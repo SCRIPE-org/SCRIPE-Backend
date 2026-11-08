@@ -1,0 +1,21 @@
+using Core.Application.Idempotency;
+using FluentValidation;
+
+namespace Identity.Application.Commands.Account;
+
+/// <summary>
+/// Validator for <see cref="CreateAccountGovernanceActionCommand"/>.
+/// </summary>
+public sealed class CreateAccountGovernanceActionCommandValidator
+    : AbstractValidator<CreateAccountGovernanceActionCommand>
+{
+    public CreateAccountGovernanceActionCommandValidator()
+    {
+        RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);
+        RuleFor(v => v.Payload).NotNull();
+        RuleFor(v => v.Payload.ActionType)
+            .NotEmpty()
+            .MaximumLength(32)
+            .When(v => v.Payload is not null);
+    }
+}

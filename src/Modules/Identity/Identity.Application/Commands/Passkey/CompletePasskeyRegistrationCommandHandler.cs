@@ -1,8 +1,9 @@
-using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -28,6 +29,7 @@ public sealed class CompletePasskeyRegistrationHandler
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly ILogger<CompletePasskeyRegistrationHandler> _logger;
     private readonly IMemoryCache? _cache;
+    private readonly INotificationService? _notificationService;
 
     public CompletePasskeyRegistrationHandler(
         ICurrentUser currentUser,
@@ -38,7 +40,8 @@ public sealed class CompletePasskeyRegistrationHandler
         IAuditService auditService,
         IIdEncryptionService idEncryptionService,
         ILogger<CompletePasskeyRegistrationHandler> logger,
-        IMemoryCache? cache = null)
+        IMemoryCache? cache = null,
+        INotificationService? notificationService = null)
     {
         _currentUser = currentUser;
         _passkeyRepository = passkeyRepository;
@@ -49,6 +52,7 @@ public sealed class CompletePasskeyRegistrationHandler
         _idEncryptionService = idEncryptionService;
         _logger = logger;
         _cache = cache;
+        _notificationService = notificationService;
     }
 
     public async Task<Result<PasskeyRegistrationResult>> Handle(
@@ -59,7 +63,6 @@ public sealed class CompletePasskeyRegistrationHandler
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
-        // Load and validate the stored challenge tolerantly (unpadded, padded, raw)
         var rawChallenge = WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger)
             ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger);
         if (string.IsNullOrEmpty(rawChallenge))
@@ -106,7 +109,6 @@ public sealed class CompletePasskeyRegistrationHandler
 
         try
         {
-            // Verify attestation with WebAuthn service
             var (credentialId, publicKey, signCount, isDiscoverable) =
                 await _webAuthnService.CompleteRegistrationAsync(
                     challengeBytes,
@@ -115,11 +117,9 @@ public sealed class CompletePasskeyRegistrationHandler
 
             var credentialIdBase64 = Convert.ToBase64String(credentialId);
 
-            // Check for duplicate credential
             if (await _passkeyRepository.CredentialExistsAsync(credentialIdBase64, ct))
                 return Result.Failure<PasskeyRegistrationResult>(Error.Conflict(ErrorCodes.AlreadyExists, "This passkey is already registered."));
 
-            // Store the credential
             var passkey = new AdminPasskey
             {
                 Id = Guid.NewGuid(),
@@ -136,7 +136,6 @@ public sealed class CompletePasskeyRegistrationHandler
 
             await _passkeyRepository.AddAsync(passkey, ct);
 
-            // Mark challenge as consumed in cache and repository
             if (_cache != null)
             {
                 _cache.Remove($"passkey_challenge:{b64Url}");
@@ -152,7 +151,6 @@ public sealed class CompletePasskeyRegistrationHandler
             }
             await _unitOfWork.SaveChangesAsync(ct);
 
-            // Audit
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasskeyRegistered,
                 System.Text.Json.JsonSerializer.Serialize(new
@@ -162,6 +160,21 @@ public sealed class CompletePasskeyRegistrationHandler
                     IsDiscoverable = isDiscoverable,
                 }),
                 ct);
+
+            if (_notificationService is not null)
+            {
+                await _notificationService.SendAsync(
+                    "New WebAuthn Passkey Enrolled",
+                    $"Hardware passkey '{request.DeviceName}' was enrolled on your enterprise account.",
+                    NotificationType.Info,
+                    NotificationTarget.User,
+                    userId: adminId.Value,
+                    tenantId: _currentUser.TenantId,
+                    category: NotificationCategory.Security,
+                    actionUrl: "/account/security",
+                    ct: ct
+                );
+            }
 
             _logger.LogInformation(
                 "Passkey registered for admin {AdminId}, device: {DeviceName}",

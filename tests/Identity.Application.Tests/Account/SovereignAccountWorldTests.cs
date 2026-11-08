@@ -1,312 +1,551 @@
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
-using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
+using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Account;
+using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Account;
 using Identity.Domain.Entities;
-using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
+using Xunit;
 
 namespace Identity.Application.Tests.Account;
 
 /// <summary>
-/// Unit tests for Sovereign Account World v3.0 handlers, Zero-Trust security evaluator,
-/// Silent Duress Canary, Travel Shield, Plan/Quotas (-1 Unlimited), B2B Expense Persistence,
-/// SSH Key / PAT creation, Signing PIN hashing, and AstraFlow security pipeline behavior.
+/// Unit tests for the Clean 9-Page B2B Enterprise Account Console (v4.0):
+/// 1. IP CIDR Allowlist & 15-Minute Biometric Sudo Elevation
+/// 2. Emergency Account Lockdown (requiring exact username or 'LOCKDOWN')
+/// 3. Personal Profile Dossier & Dynamic Custom Fields ("identity.admin")
+/// 4. Platform Sovereign vs. Tenant Plan/Quotas & 3-State Capabilities Matrix
+/// 5. SHA-256 Personal Access Token (PAT) Generation & Security Notification Dispatch
+/// 6. Live Notification Matrix Persistence & 1-Click Test Alert Dispatch
 /// </summary>
 public sealed class SovereignAccountWorldTests
 {
-    private readonly ISovereignAccountRepository _sovereignRepo = Substitute.For<ISovereignAccountRepository>();
+    private readonly ISovereignAccountRepository _sovereignRepo =
+        Substitute.For<ISovereignAccountRepository>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IRefreshTokenRepository _refreshTokenRepo =
+        Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
-    private readonly IPublisher _publisher = Substitute.For<IPublisher>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly ISender _sender = Substitute.For<ISender>();
+    private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly INotificationService _notificationService =
+        Substitute.For<INotificationService>();
+    private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
 
-    [Fact]
-    public async Task EvaluateSilentDuressCanary_ShouldPublishSecurityDuressTriggeredEvent_WhenPinMatchesHash()
+    public SovereignAccountWorldTests()
     {
-        var adminId = Guid.NewGuid();
-        var tenantId = Guid.NewGuid();
-        var duressPin = "911911";
-        var profile = new AdminSecurityProfile
-        {
-            Id = Guid.NewGuid(),
-            AdminId = adminId,
-            TenantId = tenantId,
-            DuressPinHash = SovereignAccountSecurityEvaluator.HashSha256(duressPin),
-        };
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc_{ci.Arg<Guid>():N}");
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(ci =>
+            {
+                var input = ci.ArgAt<string>(0);
+                if (
+                    input.StartsWith("enc_", StringComparison.Ordinal)
+                    && Guid.TryParseExact(input[4..], "N", out var g)
+                )
+                {
+                    return (Guid?)g;
+                }
+                if (Guid.TryParse(input, out var raw))
+                {
+                    return (Guid?)raw;
+                }
+                return null;
+            });
 
-        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(profile);
-
-        var evaluator = new SovereignAccountSecurityEvaluator(_sovereignRepo, _publisher, _auditService, _cache);
-
-        var matched = await evaluator.EvaluateSilentDuressCanaryAsync(adminId, tenantId, duressPin, "196.219.44.12");
-
-        matched.Should().BeTrue();
-        await _publisher.Received(1).Publish(
-            Arg.Is<SecurityDuressTriggeredEvent>(e => e.AdminId == adminId && e.TenantId == tenantId),
-            Arg.Any<CancellationToken>()
-        );
+        _mapper
+            .Map<AdminResponse>(Arg.Any<Admin>())
+            .Returns(ci =>
+            {
+                var a = ci.Arg<Admin>();
+                return new AdminResponse(
+                    $"enc_{a.Id:N}",
+                    a.Username,
+                    a.FirstName,
+                    a.LastName,
+                    a.PhoneNumber,
+                    a.Email,
+                    a.ProfileImageUrl,
+                    a.IsActive,
+                    a.LastLoginAt,
+                    a.CreatedAt,
+                    a.ModifiedAt,
+                    a.Notes,
+                    [],
+                    [],
+                    a.TenantId.HasValue ? $"enc_{a.TenantId.Value:N}" : null,
+                    a.Tenant?.Name,
+                    a.IsSuperAdmin,
+                    a.IsProtected,
+                    a.IsAccountActivated,
+                    a.MustChangePassword
+                );
+            });
     }
 
-    [Fact]
-    public async Task VerifyMutationPosture_ShouldBlockMutation_WhenTravelShieldActiveAndNoSudoSession()
+    [Theory]
+    [InlineData("10.24.5.12", "[\"10.24.0.0/16\"]", true)]
+    [InlineData("192.168.1.50", "[\"10.24.0.0/16\"]", false)]
+    [InlineData("203.0.113.9", "[\"0.0.0.0/0\"]", true)]
+    public async Task EvaluateIpAllowlist_ShouldEnforceCidrBlocksCorrectly(
+        string clientIp,
+        string allowedCidrsJson,
+        bool expectedAllowed
+    )
     {
+        // Arrange
         var adminId = Guid.NewGuid();
-        var profile = new AdminSecurityProfile
-        {
-            Id = Guid.NewGuid(),
-            AdminId = adminId,
-            TravelShieldEnabled = true,
-            TravelShieldExpiresAtUtc = DateTime.UtcNow.AddHours(24),
-        };
+        _sovereignRepo
+            .GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new AdminSecurityProfile
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    AllowedCidrsJson = allowedCidrsJson,
+                }
+            );
 
-        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, null, Arg.Any<CancellationToken>())
-            .Returns(profile);
+        var evaluator = new SovereignAccountSecurityEvaluator(_sovereignRepo, _cache);
 
-        var evaluator = new SovereignAccountSecurityEvaluator(_sovereignRepo, _publisher, _auditService, _cache);
-
-        var blocked = await evaluator.VerifyMutationPostureAsync(adminId, null, false, true);
-        blocked.IsFailure.Should().BeTrue();
-        blocked.Error.Code.Should().Be("ACCOUNT_TRAVEL_SHIELD_ACTIVE");
-
-        evaluator.GrantSudoSession(adminId);
-        var allowedAfterSudo = await evaluator.VerifyMutationPostureAsync(adminId, null, false, true);
-        allowedAfterSudo.IsSuccess.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task GetAccountPlanQueryHandler_ShouldComputeUnlimitedQuotasAndThreeStateFeatureMatrixFromProviders()
-    {
-        var adminId = Guid.NewGuid();
-        var tenantId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
-        _currentUser.Permissions.Returns(new[] { "football.tactics.approve" });
-
-        var admin = new Admin
-        {
-            Id = adminId,
-            TenantId = tenantId,
-            Username = "director",
-            Email = "director@scripe.org",
-            PasswordHash = "hash",
-            IsActive = true,
-        };
-        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId, SupportVerificationPin = "774411" });
-        _sovereignRepo.GetResourceUsageCountsAsync(adminId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(new SovereignResourceUsageCounts(2, 3, 1, 5, 4));
-
-        var subStatusProvider = Substitute.For<ISubscriptionStatusProvider>();
-        subStatusProvider.GetTenantSubscriptionInfoAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantSubscriptionInfo("Active", "Sports Ultra", null, DateTime.UtcNow.AddMonths(8), 14));
-
-        var subPricingSummary = Substitute.For<ISubscriptionPricingSummary>();
-        subPricingSummary.GetForTenantAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantPricingSummaryDto("USD", 2400m, 2400m, "Annual", "Active", DateTime.UtcNow.AddMonths(8), false));
-
-        var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, "Football.TacticalBoard", Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.IsEnabledAsync(tenantId, "Finance.TreasuryEscrow", Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.IsEnabledAsync(tenantId, "AI.QuantumDroneScouting", Arg.Any<CancellationToken>()).Returns(false);
-        featureChecker.GetLimitAsync(tenantId, "Identity.MaxAdminsPerTenant", Arg.Any<CancellationToken>()).Returns(-1);
-
-        var featureProvider = Substitute.For<IModuleFeatureProvider>();
-        featureProvider.GetFeatures().Returns(new[]
-        {
-            new FeatureDefinition("Football.TacticalBoard", "Tactical Board", "لوحة التكتيك", ValueType: "Boolean"),
-            new FeatureDefinition("Finance.TreasuryEscrow", "Treasury Escrow", "حساب الضمان", ValueType: "Boolean"),
-            new FeatureDefinition("AI.QuantumDroneScouting", "Quantum Scouting", "كشاف الذكاء", ValueType: "Boolean"),
-            new FeatureDefinition("Identity.MaxAdminsPerTenant", "Max Admins", "الحد الأقصى للمديرين", ValueType: "Numeric", DefaultValue: "-1"),
-        });
-
-        var permProvider = Substitute.For<IModulePermissionProvider>();
-        permProvider.GetPermissions().Returns(new[]
-        {
-            new PermissionDefinition("football.tactics", "approve", "Approve Tactics", "اعتماد", "Approve", "اعتماد", RequiredFeature: "Football.TacticalBoard"),
-            new PermissionDefinition("finance.treasury", "sign", "Sign Treasury", "توقيع", "Sign", "توقيع", RequiredFeature: "Finance.TreasuryEscrow"),
-        });
-
-        var handler = new GetAccountPlanQueryHandler(
-            _adminRepo,
-            _sovereignRepo,
-            subStatusProvider,
-            subPricingSummary,
-            featureChecker,
-            new[] { featureProvider },
-            new[] { permProvider },
-            _currentUser
+        // Act
+        var (allowed, reason) = await evaluator.EvaluateIpAllowlistAsync(
+            adminId,
+            clientIp,
+            CancellationToken.None
         );
 
-        var result = await handler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.EditionCode.Should().Be("sports-ultra");
-        result.Value.Quotas.Should().Contain(q => q.LimitValue == -1 && q.IsUnlimited);
-        result.Value.FeaturesMatrix.Select(f => f.State).Should().Contain(new[]
+        // Assert
+        Assert.Equal(expectedAllowed, allowed);
+        if (!expectedAllowed)
         {
-            "AllowedActive",
-            "ClubOwnsRequestRole",
-            "LockedUpgrade",
-        });
+            Assert.NotNull(reason);
+            Assert.Contains(clientIp, reason);
+        }
     }
 
     [Fact]
-    public async Task CreateAccountIntegrationItemCommandHandler_ShouldHashPatAndReturnOneTimeSecret()
+    public async Task SovereignAccountSecurityBehavior_ShouldBlockSudoProtectedCommand_WhenNotElevated()
     {
+        // Arrange
         var adminId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IpAddress.Returns("127.0.0.1");
 
-        PersonalAccessToken? capturedPat = null;
-        _sovereignRepo.AddPersonalAccessTokenAsync(Arg.Do<PersonalAccessToken>(p => capturedPat = p), Arg.Any<CancellationToken>())
-            .Returns(ci => ci.Arg<PersonalAccessToken>());
+        var evaluator = new SovereignAccountSecurityEvaluator(_sovereignRepo, _cache);
+        var behavior = new SovereignAccountSecurityBehavior<StrictSudoTestCommand, Result>(
+            _currentUser,
+            evaluator
+        );
 
-        var handler = new CreateAccountIntegrationItemCommandHandler(_sovereignRepo, _unitOfWork, _auditService, _currentUser);
-        var cmd = new CreateAccountIntegrationItemCommand(new CreateAccountIntegrationItemRequest(
-            "pat",
-            "Matchday Analytics Notebook",
-            new[] { "tactics:read", "telemetry:export" },
-            60
-        ));
+        var cmd = new StrictSudoTestCommand(StepUpToken: null);
 
-        var result = await handler.Handle(cmd, CancellationToken.None);
+        // Act
+        var blockedResult = await behavior.Handle(
+            cmd,
+            () => Task.FromResult(Result.Success()),
+            CancellationToken.None
+        );
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.OneTimePlaintextSecret.Should().NotBeNullOrWhiteSpace();
-        result.Value.OneTimePlaintextSecret.Should().StartWith("scr_pat_");
-        capturedPat.Should().NotBeNull();
-        capturedPat!.TokenHash.Should().Be(SovereignAccountSecurityEvaluator.HashSha256(result.Value.OneTimePlaintextSecret!));
-        capturedPat.TokenHash.Should().NotBe(result.Value.OneTimePlaintextSecret);
+        // Assert — blocked before elevation
+        Assert.True(blockedResult.IsFailure);
+        Assert.Equal("Identity.SudoRequired", blockedResult.Error.Code);
+
+        // Act 2 — grant 15-min Sudo elevation and retry
+        evaluator.GrantSudoElevation(adminId);
+        var allowedResult = await behavior.Handle(
+            cmd,
+            () => Task.FromResult(Result.Success()),
+            CancellationToken.None
+        );
+
+        // Assert
+        Assert.True(allowedResult.IsSuccess);
     }
 
     [Fact]
-    public async Task CreateAccountIntegrationItemCommandHandler_ShouldCreateSshKey_ForSshKeyDiscriminator()
+    public async Task UpdateAccountSecurity_EmergencyLockdown_ShouldRequireMatchingConfirmationPhrase_AndRevokeAllSessions()
     {
-        var adminId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
-
-        AdminSshKey? capturedKey = null;
-        _sovereignRepo.AddSshKeyAsync(Arg.Do<AdminSshKey>(k => capturedKey = k), Arg.Any<CancellationToken>())
-            .Returns(ci => ci.Arg<AdminSshKey>());
-
-        var handler = new CreateAccountIntegrationItemCommandHandler(_sovereignRepo, _unitOfWork, _auditService, _currentUser);
-        var cmd = new CreateAccountIntegrationItemCommand(new CreateAccountIntegrationItemRequest(
-            "SSH_KEY",
-            "MacBook Pro M4 Tactical Key",
-            PublicKeyMaterial: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITacticalKey2026"
-        ));
-
-        var result = await handler.Handle(cmd, CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.IntegrationType.Should().Be("ssh");
-        capturedKey.Should().NotBeNull();
-        capturedKey!.Title.Should().Be("MacBook Pro M4 Tactical Key");
-        capturedKey.FingerprintSha256.Should().StartWith("SHA256:");
-    }
-
-    [Fact]
-    public async Task CreateAccountBillingItemCommandHandler_ShouldPersistExpenseIntoAdminPreferenceLedger()
-    {
+        // Arrange
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
         _currentUser.TenantId.Returns(tenantId);
 
-        var pref = new AdminPreference
+        var admin = new Admin
         {
-            Id = Guid.NewGuid(),
-            AdminId = adminId,
+            Id = adminId,
             TenantId = tenantId,
-            ExpenseLedgerJson = "{\"corporateCardLast4\":\"8842\",\"monthlyLimitUsd\":15000,\"facilityCreditBalanceUsd\":2450,\"expenses\":[],\"invoices\":[]}",
+            Username = "seif.enterprise",
+            Email = "seif@scripe.org",
+            PasswordHash = "hash",
         };
-        _sovereignRepo.GetOrCreatePreferenceAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(pref);
+        _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _sovereignRepo
+            .GetOrCreateSecurityProfileAsync(
+                adminId,
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId });
 
-        var createHandler = new CreateAccountBillingItemCommandHandler(_sovereignRepo, _unitOfWork, _auditService, _currentUser);
-        var createResult = await createHandler.Handle(
-            new CreateAccountBillingItemCommand(new CreateAccountBillingItemRequest("Scouting & Travel", "CAF Champions League Final Scouting", 620.00m, "USD")),
+        var evaluator = new SovereignAccountSecurityEvaluator(_sovereignRepo, _cache);
+        var handler = new UpdateAccountSecurityCommandHandler(
+            _currentUser,
+            _adminRepo,
+            _refreshTokenRepo,
+            _sovereignRepo,
+            evaluator,
+            _unitOfWork,
+            _auditService,
+            _sender,
+            _localizer,
+            _notificationService
+        );
+
+        // Act 1 — invalid phrase should fail validation
+        var badResult = await handler.Handle(
+            new UpdateAccountSecurityCommand(
+                new UpdateAccountSecurityRequest(
+                    TriggerEmergencyLockdown: true,
+                    LockdownConfirmationPhrase: "wrong-phrase"
+                )
+            ),
             CancellationToken.None
         );
 
-        createResult.IsSuccess.Should().BeTrue();
-        createResult.Value.Should().StartWith("RCP-");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        Assert.True(badResult.IsFailure);
+        await _refreshTokenRepo
+            .DidNotReceive()
+            .RevokeAllForAdminAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
 
-        var queryHandler = new GetAccountBillingQueryHandler(_adminRepo, _sovereignRepo, _currentUser);
-        var billingResult = await queryHandler.Handle(new GetAccountBillingQuery(), CancellationToken.None);
+        // Act 2 — typing exact 'LOCKDOWN' revokes all sessions and sends Security alert
+        _sender
+            .Send(Arg.Any<GetAccountSecurityQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AccountSecurityDto(
+                        90,
+                        true,
+                        8,
+                        DateTime.UtcNow,
+                        false,
+                        89,
+                        [],
+                        false,
+                        null,
+                        ["0.0.0.0/0"],
+                        "127.0.0.1",
+                        true
+                    )
+                )
+            );
 
-        billingResult.IsSuccess.Should().BeTrue();
-        billingResult.Value.Expenses.Should().ContainSingle(e => e.Description == "CAF Champions League Final Scouting" && e.AmountUsd == 620.00m);
-        billingResult.Value.MonthlySpentUsd.Should().Be(620.00m);
+        var validResult = await handler.Handle(
+            new UpdateAccountSecurityCommand(
+                new UpdateAccountSecurityRequest(
+                    TriggerEmergencyLockdown: true,
+                    LockdownConfirmationPhrase: "LOCKDOWN"
+                )
+            ),
+            CancellationToken.None
+        );
+
+        Assert.True(validResult.IsSuccess);
+        await _refreshTokenRepo
+            .Received(1)
+            .RevokeAllForAdminAsync(
+                adminId,
+                Arg.Is<string>(s => s.Contains("Emergency Account Lockdown")),
+                Arg.Any<CancellationToken>()
+            );
+        await _notificationService
+            .Received(1)
+            .SendAsync(
+                Arg.Is<string>(s => s.Contains("Emergency Account Lockdown")),
+                Arg.Any<string>(),
+                NotificationType.Error,
+                NotificationTarget.User,
+                adminId,
+                tenantId,
+                NotificationCategory.Security,
+                "/account/security",
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
-    public async Task UpsertAccountCredentialCommandHandler_ShouldPersistHashedSigningPin_WhenActionIsSetSigningPin()
+    public async Task CreateAccountIntegrationItem_Pat_ShouldHashSecretWithSha256_AndTriggerSecurityNotification()
     {
+        // Arrange
         var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.TenantId.Returns(tenantId);
 
-        var secProfile = new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId };
-        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, null, Arg.Any<CancellationToken>()).Returns(secProfile);
+        PersonalAccessToken? capturedPat = null;
+        _sovereignRepo
+            .AddPersonalAccessTokenAsync(
+                Arg.Do<PersonalAccessToken>(p => capturedPat = p),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.Arg<PersonalAccessToken>());
 
-        var handler = new UpsertAccountCredentialCommandHandler(_sovereignRepo, _unitOfWork, _auditService, _currentUser);
-        var cmd = new UpsertAccountCredentialCommand(new UpsertAccountCredentialRequest(
-            "SET_SIGNING_PIN",
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            "SCRIPE-SEAL-UEFA-PRO",
-            "884422"
-        ));
+        var handler = new CreateAccountIntegrationItemCommandHandler(
+            _currentUser,
+            _sovereignRepo,
+            _unitOfWork,
+            _idEncryption,
+            _auditService,
+            _localizer,
+            _notificationService
+        );
 
+        var cmd = new CreateAccountIntegrationItemCommand(
+            new CreateAccountIntegrationItemRequest(
+                ItemType: "PAT",
+                Name: "Enterprise BI Sync CLI",
+                Scopes: ["identity:read", "crm:read"],
+                ExpiresInDays: 90
+            )
+        );
+
+        // Act
         var result = await handler.Handle(cmd, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        secProfile.SigningPinHash.Should().Be(SovereignAccountSecurityEvaluator.HashSha256("884422"));
-        secProfile.DigitalSealSvg.Should().Be("SCRIPE-SEAL-UEFA-PRO");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.False(string.IsNullOrWhiteSpace(result.Value.OneTimePlaintextSecret));
+        Assert.StartsWith("scr_pat_", result.Value.OneTimePlaintextSecret);
+
+        Assert.NotNull(capturedPat);
+        Assert.NotEqual(result.Value.OneTimePlaintextSecret, capturedPat!.TokenHash);
+        Assert.Equal(
+            SovereignAccountSecurityEvaluator.HashSha256(result.Value.OneTimePlaintextSecret!),
+            capturedPat.TokenHash
+        );
+
+        await _notificationService
+            .Received(1)
+            .SendAsync(
+                Arg.Is<string>(t => t.Contains("Personal Access Token")),
+                Arg.Any<string>(),
+                NotificationType.Warning,
+                NotificationTarget.User,
+                adminId,
+                Arg.Any<Guid?>(),
+                NotificationCategory.Security,
+                "/account/integrations",
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
-    public async Task SovereignAccountSecurityBehavior_ShouldBlockRespectTravelShieldCommand_UntilSudoElevated()
+    public async Task GetAccountDossier_And_UpdateMyProfile_ShouldReadAndSaveDynamicCustomFields()
     {
+        // Arrange
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+
+        var admin = new Admin
+        {
+            Id = adminId,
+            TenantId = tenantId,
+            Username = "admin.ahly",
+            Email = "admin@ahly.com",
+            FirstName = "Mahmoud",
+            LastName = "El-Khatib",
+            PasswordHash = "hash",
+            IsAccountActivated = true,
+        };
+        _adminRepo
+            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
+        _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _sovereignRepo
+            .GetOrCreatePreferenceAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(new AdminPreference { Id = Guid.NewGuid(), AdminId = adminId });
+        _sovereignRepo
+            .GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<AdminClubMembershipReadModel>());
+
+        var customFieldService = Substitute.For<ISetupAccountCustomFieldService>();
+        customFieldService
+            .GetFieldsForSetupAsync("identity.admin", adminId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new List<SetupCustomFieldDto>
+                {
+                    new(
+                        "executive_department",
+                        "Executive Department",
+                        "الإدارة التنفيذية",
+                        null,
+                        null,
+                        "text",
+                        false,
+                        0,
+                        null,
+                        null,
+                        1,
+                        "Commercial Operations"
+                    ),
+                }
+            );
+        customFieldService
+            .SaveFieldsFromSetupAsync(
+                "identity.admin",
+                adminId,
+                tenantId,
+                Arg.Any<IReadOnlyDictionary<string, object?>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success());
+
+        var queryHandler = new GetAccountDossierQueryHandler(
+            _currentUser,
+            _adminRepo,
+            _sovereignRepo,
+            _idEncryption,
+            _mapper,
+            _localizer,
+            customFieldService
+        );
+
+        // Act 1 — Query Dossier
+        var dossierResult = await queryHandler.Handle(
+            new GetAccountDossierQuery(),
+            CancellationToken.None
+        );
+
+        // Assert 1
+        Assert.True(dossierResult.IsSuccess);
+        Assert.True(dossierResult.Value.IsEmailVerified);
+        Assert.Contains(dossierResult.Value.CustomFields, f => f.Key == "executive_department");
+
+        // Act 2 — Update Profile with CustomFields
+        var updateHandler = new UpdateMyProfileCommandHandler(
+            _adminRepo,
+            _unitOfWork,
+            _auditService,
+            _localizer,
+            _cache,
+            customFieldService
+        );
+        var updateResult = await updateHandler.Handle(
+            new UpdateMyProfileCommand(
+                adminId,
+                FirstName: "Mahmoud",
+                LastName: "El-Khatib",
+                PhoneNumber: "+201000000001",
+                CustomFields: new Dictionary<string, object?>
+                {
+                    ["executive_department"] = "Executive Board & Strategy",
+                }
+            ),
+            CancellationToken.None
+        );
+
+        // Assert 2
+        Assert.True(updateResult.IsSuccess);
+        await customFieldService
+            .Received(1)
+            .SaveFieldsFromSetupAsync(
+                "identity.admin",
+                adminId,
+                tenantId,
+                Arg.Is<IReadOnlyDictionary<string, object?>>(d =>
+                    d.ContainsKey("executive_department")
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task GetAccountPlan_ShouldAdaptBetweenPlatformSovereignAndTenantAdmin()
+    {
+        // Arrange
         var adminId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
 
-        var profile = new AdminSecurityProfile
+        var platformAdmin = new Admin
         {
-            Id = Guid.NewGuid(),
-            AdminId = adminId,
-            TravelShieldEnabled = true,
-            TravelShieldExpiresAtUtc = DateTime.UtcNow.AddHours(12),
+            Id = adminId,
+            TenantId = null,
+            IsSuperAdmin = true,
+            Username = "superadmin",
+            Email = "root@scripe.org",
+            PasswordHash = "hash",
         };
-        _sovereignRepo.GetOrCreateSecurityProfileAsync(adminId, null, Arg.Any<CancellationToken>()).Returns(profile);
 
-        var evaluator = new SovereignAccountSecurityEvaluator(_sovereignRepo, _publisher, _auditService, _cache);
-        var behavior = new SovereignAccountSecurityBehavior<DeleteAccountCredentialCommand, Result>(evaluator, _currentUser);
-        var cmd = new DeleteAccountCredentialCommand(Guid.NewGuid());
+        _adminRepo
+            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(platformAdmin);
+        _sovereignRepo
+            .GetOrCreateSecurityProfileAsync(
+                adminId,
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new AdminSecurityProfile
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    SupportVerificationPin = "991-204",
+                }
+            );
+        _sovereignRepo
+            .GetResourceUsageCountsAsync(adminId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new TenantResourceUsageCounts(4, 6, 3, 2));
 
-        var blocked = await behavior.Handle(cmd, () => Task.FromResult(Result.Success()), CancellationToken.None);
-        blocked.IsFailure.Should().BeTrue();
-        blocked.Error.Code.Should().Be("ACCOUNT_TRAVEL_SHIELD_ACTIVE");
+        var handler = new GetAccountPlanQueryHandler(
+            _currentUser,
+            _adminRepo,
+            _sovereignRepo,
+            _unitOfWork,
+            _mapper,
+            _localizer
+        );
 
-        evaluator.GrantSudoSession(adminId);
-        var allowed = await behavior.Handle(cmd, () => Task.FromResult(Result.Success()), CancellationToken.None);
-        allowed.IsSuccess.Should().BeTrue();
+        // Act
+        var result = await handler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.IsPlatformSovereign);
+        Assert.Equal(
+            "Platform Sovereign Tier — Unrestricted System Access",
+            result.Value.EditionDisplayName
+        );
+        Assert.Contains(result.Value.Quotas, q => q.QuotaCode == "Identity.MaxAdmins" && q.IsUnlimited);
+    }
+
+    public sealed record StrictSudoTestCommand(string? StepUpToken)
+        : ICommand,
+            ISovereignSudoProtectedCommand
+    {
+        public bool EnforceStrictStepUp => true;
     }
 }

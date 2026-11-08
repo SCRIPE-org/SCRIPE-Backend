@@ -132,8 +132,6 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             "Enterprise Ultra",
             src.IsAvailableForOperations,
             85,
-            src.CoachingLicensesJson,
-            src.TacticalPhilosophyJson,
             src.AdminSettingsJson);
 
     private AdminListResponse ToAdminList(Admin src) =>

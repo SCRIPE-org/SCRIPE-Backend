@@ -22,6 +22,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly INotificationService? _notificationService;
 
     public Disable2FACommandHandler(
         IAdminRepository adminRepository,
@@ -29,7 +30,8 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INotificationService? notificationService = null
     )
     {
         _adminRepository = adminRepository;
@@ -38,6 +40,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _notificationService = notificationService;
     }
 
     public async Task<Result<bool>> Handle(Disable2FACommand request, CancellationToken ct)
@@ -107,6 +110,21 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
             ),
             ct
         );
+
+        if (_notificationService is not null)
+        {
+            await _notificationService.SendAsync(
+                "Two-Factor Authentication (2FA) Disabled",
+                "TOTP Multi-Factor Authentication was disabled on your enterprise account.",
+                Core.Domain.Enums.NotificationType.Warning,
+                Core.Domain.Enums.NotificationTarget.User,
+                userId: admin.Id,
+                tenantId: admin.TenantId,
+                category: Core.Domain.Enums.NotificationCategory.Security,
+                actionUrl: "/account/security",
+                ct: ct
+            );
+        }
 
         return true;
     }

@@ -1,19 +1,16 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for UpdateMyProfileCommand — self-service profile update.
-/// Allows updating personal info (FirstName, LastName, PhoneNumber) and sports credentials/operational parameters.
-/// Uses AdminId from JWT claims — no data scope check needed (admin is editing their own profile).
+/// Handler for UpdateMyProfileCommand — self-service B2B profile & custom fields update.
 /// </summary>
 public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProfileCommand, Result>
 {
@@ -22,7 +19,7 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly IMemoryCache? _cache;
-    private readonly ISovereignAccountRepository? _sovereignRepository;
+    private readonly ISetupAccountCustomFieldService? _customFieldService;
 
     public UpdateMyProfileCommandHandler(
         IAdminRepository adminRepository,
@@ -30,7 +27,7 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         IAuditService auditService,
         ILocalizer localizer,
         IMemoryCache? cache = null,
-        ISovereignAccountRepository? sovereignRepository = null
+        ISetupAccountCustomFieldService? customFieldService = null
     )
     {
         _adminRepository = adminRepository;
@@ -38,7 +35,7 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         _auditService = auditService;
         _l = localizer;
         _cache = cache;
-        _sovereignRepository = sovereignRepository;
+        _customFieldService = customFieldService;
     }
 
     public async Task<Result> Handle(UpdateMyProfileCommand request, CancellationToken ct)
@@ -49,7 +46,6 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        // Track changes for audit
         var changes = new List<string>();
 
         if (request.FirstName != null && request.FirstName != admin.FirstName)
@@ -94,27 +90,15 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
             admin.ActiveBranchName = request.ActiveBranchName;
         }
 
-        if (request.IsAvailableForOperations.HasValue && request.IsAvailableForOperations.Value != admin.IsAvailableForOperations)
+        if (
+            request.IsAvailableForOperations.HasValue
+            && request.IsAvailableForOperations.Value != admin.IsAvailableForOperations
+        )
         {
-            changes.Add($"IsAvailableForOperations: {admin.IsAvailableForOperations} → {request.IsAvailableForOperations.Value}");
+            changes.Add(
+                $"IsAvailableForOperations: {admin.IsAvailableForOperations} → {request.IsAvailableForOperations.Value}"
+            );
             admin.IsAvailableForOperations = request.IsAvailableForOperations.Value;
-        }
-
-        if (request.CoachingLicensesJson != null && request.CoachingLicensesJson != admin.CoachingLicensesJson)
-        {
-            changes.Add("CoachingLicenses updated");
-            admin.CoachingLicensesJson = request.CoachingLicensesJson;
-        }
-
-        if (request.TacticalPhilosophyJson != null && request.TacticalPhilosophyJson != admin.TacticalPhilosophyJson)
-        {
-            changes.Add("TacticalPhilosophy updated");
-            admin.TacticalPhilosophyJson = request.TacticalPhilosophyJson;
-            if (_sovereignRepository is not null)
-            {
-                var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(admin.Id, admin.TenantId, ct);
-                pref.TacticalIdentityJson = request.TacticalPhilosophyJson;
-            }
         }
 
         if (request.AdminSettingsJson != null && request.AdminSettingsJson != admin.AdminSettingsJson)
@@ -123,9 +107,24 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
             admin.AdminSettingsJson = request.AdminSettingsJson;
         }
 
+        if (request.CustomFields is { Count: > 0 } && _customFieldService is not null)
+        {
+            var cfResult = await _customFieldService.SaveFieldsFromSetupAsync(
+                "identity.admin",
+                admin.Id,
+                admin.TenantId,
+                request.CustomFields,
+                ct
+            );
+            if (cfResult.IsFailure)
+                return cfResult;
+
+            changes.Add("CustomFields updated");
+        }
+
         if (changes.Count == 0)
         {
-            return Result.Success(); // Nothing changed
+            return Result.Success();
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

@@ -1,0 +1,67 @@
+using System.Text.Json;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Account;
+
+/// <summary>
+/// Command handler for <see cref="DeleteAccountIntegrationItemCommand"/>.
+/// Revokes a Personal Access Token (PAT) owned by the current administrator.
+/// </summary>
+public sealed class DeleteAccountIntegrationItemCommandHandler
+    : IRequestHandler<DeleteAccountIntegrationItemCommand, Result>
+{
+    private readonly ICurrentUser _currentUser;
+    private readonly ISovereignAccountRepository _sovereignRepository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
+
+    public DeleteAccountIntegrationItemCommandHandler(
+        ICurrentUser currentUser,
+        ISovereignAccountRepository sovereignRepository,
+        IIdentityUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption,
+        IAuditService auditService,
+        ILocalizer localizer
+    )
+    {
+        _currentUser = currentUser;
+        _sovereignRepository = sovereignRepository;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+        _auditService = auditService;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(
+        DeleteAccountIntegrationItemCommand request,
+        CancellationToken ct
+    )
+    {
+        if (_currentUser.Id is not Guid adminId)
+            return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
+
+        if (_idEncryption.TryDecrypt(request.EncryptedItemId) is not Guid id)
+            return Error.Validation(ErrorCodes.ValidationFailed, "Invalid integration item ID.");
+
+        var removed = await _sovereignRepository.RevokePersonalAccessTokenAsync(adminId, id, ct);
+        if (!removed)
+            return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        await _auditService.LogSecurityEventAsync(
+            "Account.PersonalAccessTokenRevoked",
+            JsonSerializer.Serialize(new { AdminId = adminId, PatId = id }),
+            ct
+        );
+
+        return Result.Success();
+    }
+}

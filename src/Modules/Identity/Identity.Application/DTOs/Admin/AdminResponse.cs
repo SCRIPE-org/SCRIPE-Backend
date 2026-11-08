@@ -46,7 +46,5 @@ public sealed record AdminResponse(
     string? EditionName = null,
     bool IsAvailableForOperations = true,
     int SecurityScore = 85,
-    string? CoachingLicensesJson = null,
-    string? TacticalPhilosophyJson = null,
     string? AdminSettingsJson = null
 );

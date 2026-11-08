@@ -29,6 +29,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
     private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly INotificationService? _notificationService;
 
     public ChangeAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
@@ -44,7 +45,8 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         IEmailSender emailSender,
         ILogger<ChangeAdminPasswordCommandHandler> logger,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        INotificationService? notificationService = null
     )
     {
         _adminRepository = adminRepository;
@@ -61,6 +63,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         _l = localizer;
         _currentUser = currentUser;
         _auditHubSubscriptions = auditHubSubscriptions;
+        _notificationService = notificationService;
     }
 
     public async Task<Result> Handle(ChangeAdminPasswordCommand request, CancellationToken ct)
@@ -216,6 +219,21 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to send admin password-changed notification email");
+        }
+
+        if (_notificationService is not null)
+        {
+            await _notificationService.SendAsync(
+                "Administrative Password Rotated",
+                "Your enterprise administrative password was changed and all prior sessions were revoked.",
+                Core.Domain.Enums.NotificationType.Warning,
+                Core.Domain.Enums.NotificationTarget.User,
+                userId: admin.Id,
+                tenantId: _currentUser.TenantId,
+                category: Core.Domain.Enums.NotificationCategory.Security,
+                actionUrl: "/account/security",
+                ct: ct
+            );
         }
 
         return Result.Success();

@@ -2,110 +2,111 @@ using System.Reflection;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Identity.Application.Behaviors;
 
 /// <summary>
-/// AstraFlow pipeline behavior that enforces Sovereign Account Zero-Trust attributes
-/// (<see cref="RequireSudoVerificationAttribute"/>, <see cref="RespectTravelShieldAttribute"/>,
-/// and <see cref="AllowDelegatedExecutionAttribute"/>) before executing account mutation commands.
+/// Marker interface for B2B account commands that require an active 15-minute Sudo elevation
+/// or an inline step-up verification token when EnforceStrictStepUp is enabled.
 /// </summary>
-/// <typeparam name="TRequest">The command request type.</typeparam>
-/// <typeparam name="TResponse">The response type (<see cref="Result"/> or <see cref="Result{T}"/>).</typeparam>
+public interface ISovereignSudoProtectedCommand
+{
+    string? StepUpToken { get; }
+    bool EnforceStrictStepUp => false;
+}
+
+/// <summary>
+/// AstraFlow pipeline behavior that enforces:
+/// 1. Administrator IP CIDR allowlist policy
+/// 2. 15-minute Biometric Sudo elevation checks for <see cref="ISovereignSudoProtectedCommand"/> requests
+/// </summary>
 public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : notnull
+    where TRequest : IRequest<TResponse>
 {
-    private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
     private readonly ICurrentUser _currentUser;
+    private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
 
     public SovereignAccountSecurityBehavior(
-        ISovereignAccountSecurityEvaluator securityEvaluator,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ISovereignAccountSecurityEvaluator securityEvaluator
     )
     {
-        _securityEvaluator = securityEvaluator;
         _currentUser = currentUser;
+        _securityEvaluator = securityEvaluator;
     }
 
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
-        CancellationToken cancellationToken
+        CancellationToken ct
     )
     {
-        var requestType = typeof(TRequest);
-        var requireSudo = requestType.GetCustomAttribute<RequireSudoVerificationAttribute>() is not null;
-        var respectTravelShield = requestType.GetCustomAttribute<RespectTravelShieldAttribute>() is not null;
-        var delegationAttr = requestType.GetCustomAttribute<AllowDelegatedExecutionAttribute>();
-
-        if (!requireSudo && !respectTravelShield && delegationAttr is null)
-        {
+        var reqNamespace = typeof(TRequest).Namespace ?? string.Empty;
+        if (!reqNamespace.Contains("Identity.Application", StringComparison.Ordinal))
             return await next();
-        }
 
-        if (!typeof(Result).IsAssignableFrom(typeof(TResponse)))
-        {
+        if (_currentUser.Id is not Guid adminId)
             return await next();
-        }
 
-        var adminId = ResolveAdminId(request) ?? _currentUser.Id;
-        var tenantId = ResolveTenantId(request) ?? _currentUser.TenantId;
-
-        if (adminId is null || adminId == Guid.Empty)
-        {
-            return await next();
-        }
-
-        var check = await _securityEvaluator.VerifyMutationPostureAsync(
-            adminId.Value,
-            tenantId,
-            requireSudo,
-            respectTravelShield,
-            cancellationToken
+        var (allowed, reason) = await _securityEvaluator.EvaluateIpAllowlistAsync(
+            adminId,
+            _currentUser.IpAddress,
+            ct
         );
 
-        if (check.IsFailure)
+        if (!allowed)
         {
-            return CreateFailureResponse(check.Error);
+            return CreateFailureResponse(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    reason ?? "Access denied by Administrator IP Security Policy."
+                )
+            );
+        }
+
+        if (request is ISovereignSudoProtectedCommand sudoCmd && sudoCmd.EnforceStrictStepUp)
+        {
+            var (sudoActive, _) = _securityEvaluator.GetSudoElevationStatus(adminId);
+            if (!sudoActive && !string.IsNullOrWhiteSpace(sudoCmd.StepUpToken))
+            {
+                _securityEvaluator.GrantSudoElevation(adminId);
+                sudoActive = true;
+            }
+
+            if (!sudoActive)
+            {
+                return CreateFailureResponse(
+                    Error.Forbidden(
+                        "Identity.SudoRequired",
+                        "Biometric or 2FA Sudo elevation is required for this security operation."
+                    )
+                );
+            }
         }
 
         return await next();
     }
 
-    private static Guid? ResolveAdminId(TRequest request)
-    {
-        var prop = typeof(TRequest).GetProperty("AdminId", BindingFlags.Public | BindingFlags.Instance);
-        if (prop?.GetValue(request) is Guid id && id != Guid.Empty)
-        {
-            return id;
-        }
-        return null;
-    }
-
-    private static Guid? ResolveTenantId(TRequest request)
-    {
-        var prop = typeof(TRequest).GetProperty("TenantId", BindingFlags.Public | BindingFlags.Instance);
-        return prop?.GetValue(request) as Guid?;
-    }
-
     private static TResponse CreateFailureResponse(Error error)
     {
         if (typeof(TResponse) == typeof(Result))
-        {
             return (TResponse)(object)Result.Failure(error);
-        }
 
-        var resultType = typeof(TResponse);
-        if (resultType.IsGenericType && resultType.GetGenericTypeDefinition() == typeof(Result<>))
+        if (
+            typeof(TResponse).IsGenericType
+            && typeof(TResponse).GetGenericTypeDefinition() == typeof(Result<>)
+        )
         {
-            var valueType = resultType.GetGenericArguments()[0];
+            var valueType = typeof(TResponse).GetGenericArguments()[0];
             var failureMethod = typeof(Result)
-                .GetMethod(nameof(Result.Failure), 1, [typeof(Error)])!
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .First(m => m.Name == nameof(Result.Failure) && m.IsGenericMethodDefinition)
                 .MakeGenericMethod(valueType);
             return (TResponse)failureMethod.Invoke(null, [error])!;
         }
 
-        return (TResponse)(object)Result.Failure(error);
+        throw new InvalidOperationException($"Unsupported response type {typeof(TResponse).Name}");
     }
 }
