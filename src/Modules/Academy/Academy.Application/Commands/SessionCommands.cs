@@ -8,20 +8,20 @@ using Core.Application.Common;
 namespace Academy.Application.Commands;
 
 public sealed record CreateTrainingSessionCommand(TrainingSessionSchedule Schedule)
-    : IRequest<Result<TrainingSessionDto>>, IRequireFeature
+    : ICommand<TrainingSessionDto>, IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
 public sealed record RescheduleTrainingSessionCommand(Guid SessionId, TrainingSessionSchedule Schedule)
-    : IRequest<Result<TrainingSessionDto>>, IRequireFeature
+    : ICommand<TrainingSessionDto>, IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
 public sealed record TransitionTrainingSessionCommand(
     Guid SessionId, TrainingSessionStatus Target, string? ExpectedVersion, string? Reason)
-    : IRequest<Result<TrainingSessionDto>>, IRequireFeature
+    : ICommand<TrainingSessionDto>, IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
