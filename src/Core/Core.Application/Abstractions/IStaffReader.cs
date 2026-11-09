@@ -20,4 +20,7 @@ public sealed record StaffSummary(Guid StaffId, Guid TenantId, string FullName, 
 public interface IStaffReader
 {
     Task<Result<StaffSummary>> GetByIdAsync(Guid tenantId, Guid staffId, CancellationToken ct = default);
+
+    /// <summary>Resolves a unique active staff link for an authenticated Identity actor in this tenant.</summary>
+    Task<Guid?> GetActiveStaffIdForUserAsync(Guid tenantId, Guid identityUserId, CancellationToken ct = default);
 }

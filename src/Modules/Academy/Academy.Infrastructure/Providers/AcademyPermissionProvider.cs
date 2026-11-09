@@ -395,6 +395,18 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
             ),
             new(
                 Resource: "academy-sessions",
+                Action: "view-all",
+                DescriptionEn: "View sessions beyond personal coaching assignments within the effective branch scope.",
+                DescriptionAr: "عرض الحصص خارج التكليفات التدريبية الشخصية ضمن نطاق الفروع المصرّح به.",
+                NameEn: "View Unassigned Training Sessions",
+                NameAr: "عرض الحصص غير المعيّنة",
+                Category: "Academy Delivery",
+                RequiredModule: "Academy",
+                RequiredFeature: "Academy.Enabled",
+                DefaultRoles: GetRolesForPermission("academy-sessions.view-all")
+            ),
+            new(
+                Resource: "academy-sessions",
                 Action: "create",
                 DescriptionEn: "Schedule training sessions and field assignments.",
                 DescriptionAr: "جدولة حصص تدريبية جديدة وتعيين الملاعب.",
