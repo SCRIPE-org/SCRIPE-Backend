@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
@@ -28,6 +29,8 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly ISender _mediator;
     private readonly ICurrentUser _currentUser;
+    private readonly IAcademyCodexSessionContract? _sessionContract;
+    private readonly IAcademyCodexAttendanceContract? _attendanceContract;
 
     public GetAcademyOperationalMetricsQueryHandler(
         IAcademyRepository<AcademyEnrollment> enrollmentRepository,
@@ -39,7 +42,9 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         IAcademyRepository<AcademyTrial> trialRepository,
         IAcademyRepository<AcademyAthlete> athleteRepository,
         ISender mediator,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyCodexSessionContract? sessionContract = null,
+        IAcademyCodexAttendanceContract? attendanceContract = null)
     {
         _enrollmentRepository = enrollmentRepository;
         _offeringRepository = offeringRepository;
@@ -51,6 +56,8 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         _athleteRepository = athleteRepository;
         _mediator = mediator;
         _currentUser = currentUser;
+        _sessionContract = sessionContract;
+        _attendanceContract = attendanceContract;
     }
 
     public async Task<Result<AcademyOperationalMetricsResponse>> Handle(GetAcademyOperationalMetricsQuery request, CancellationToken ct)
@@ -458,6 +465,56 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             : Array.Empty<AcademyFeesSummaryByCurrencyDto>();
 
         var financialReceivables = new FinancialReceivablesSnapshotDto(currencySummaries, asOfUtc);
+
+        // 14. Integrated Codex S5 / S6 metrics (when contracts registered)
+        if (_sessionContract != null && _attendanceContract != null)
+        {
+            var queryFrom = request.FromUtc ?? asOfUtc.AddMonths(-1);
+            var queryTo = request.ToUtc ?? asOfUtc;
+
+            int totalExpectedEntries = 0;
+            int totalPresentEntries = 0;
+            foreach (var group in groups)
+            {
+                var attResult = await _attendanceContract.GetAttendanceRatesByGroupAsync(tenantId, group.Id, queryFrom, queryTo, ct);
+                if (attResult.IsSuccess && attResult.Value != null)
+                {
+                    totalExpectedEntries += attResult.Value.TotalExpectedEntries;
+                    totalPresentEntries += attResult.Value.PresentEntries;
+                }
+            }
+
+            var overallAttendanceRate = totalExpectedEntries > 0
+                ? Math.Round((decimal)totalPresentEntries * 100m / totalExpectedEntries, 1)
+                : 0m;
+
+            int totalSessions = 0;
+            int completedSessions = 0;
+            decimal totalSessionHours = 0m;
+            foreach (var off in accessibleOfferings)
+            {
+                var sessResult = await _sessionContract.GetSessionsByOfferingAsync(tenantId, off.Id, queryFrom, queryTo, ct);
+                if (sessResult.IsSuccess && sessResult.Value != null)
+                {
+                    totalSessions += sessResult.Value.Count;
+                    completedSessions += sessResult.Value.Count(s => s.Status == "Completed");
+                    totalSessionHours += sessResult.Value.Sum(s => (decimal)(s.EndTimeUtc - s.StartTimeUtc).TotalHours);
+                }
+            }
+
+            var sessionUtilizationRate = totalSessions > 0
+                ? Math.Round((decimal)completedSessions * 100m / totalSessions, 1)
+                : 0m;
+
+            deferredCodexMetrics = new DeferredCodexMetricsDto(
+                AttendanceRatePercent: overallAttendanceRate,
+                CoachSessionWorkloadHours: Math.Round(totalSessionHours, 2),
+                SessionUtilizationRatePercent: sessionUtilizationRate,
+                Status: "INTEGRATED",
+                Reason: "Integrated with live Codex S5 Training Sessions and S6 Attendance persistence.",
+                ExpectedMetrics: new[] { "AttendanceRatePercent", "CoachSessionWorkloadHours", "SessionUtilizationRatePercent" }
+            );
+        }
 
         return Result<AcademyOperationalMetricsResponse>.Success(new AcademyOperationalMetricsResponse(
             TotalRegisteredAthletes: totalRegisteredAthletes,

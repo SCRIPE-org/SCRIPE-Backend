@@ -106,8 +106,8 @@ public sealed class AcademyAnalyticsController : ControllerBase
     {
         var contractSpec = new
         {
-            status = "BLOCKED_PENDING_CODEX_S5_S6",
-            integrationPhase = "Phase 2 post-Codex PR verification",
+            status = "INTEGRATED",
+            integrationPhase = "Phase 2 S0-S8 merged contracts active",
             sessionContract = new
             {
                 name = "IAcademyCodexSessionContract",

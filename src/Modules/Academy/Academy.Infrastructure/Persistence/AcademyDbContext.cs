@@ -35,6 +35,9 @@ public abstract class AcademyDbContext : BaseDbContext
     public DbSet<TrainingGroupCoach> GroupCoaches => Set<TrainingGroupCoach>();
     public DbSet<TrainingSession> TrainingSessions => Set<TrainingSession>();
     public DbSet<TrainingSessionCoach> SessionCoaches => Set<TrainingSessionCoach>();
+    public DbSet<SessionAttendance> SessionAttendances => Set<SessionAttendance>();
+    public DbSet<AttendanceBulkReceipt> AttendanceBulkReceipts => Set<AttendanceBulkReceipt>();
+    public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
