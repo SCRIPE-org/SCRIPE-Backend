@@ -100,13 +100,13 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
 
         var denominatorRules = new Dictionary<string, string>
         {
-            ["TotalRegisteredAthletes"] = "Total athlete profiles registered in this tenant and accessible branch scope.",
-            ["UniqueAthletesWithEnrollments"] = "Distinct AthleteId count among all historical and active enrollments.",
-            ["TotalUniqueAthletes"] = "Deduplicated count of distinct AthleteId among currently Active enrollments across all sports.",
+            ["TotalRegisteredAthletes"] = "Total athlete profiles registered in the tenant with primary branch or active offering enrollment within the authorized operational branch scope.",
+            ["UniqueAthletesWithEnrollments"] = "Distinct AthleteId count among all historical and active enrollments in the authorized operational scope.",
+            ["TotalUniqueAthletes"] = "Deduplicated count of distinct AthleteId among currently Active enrollments across all sports in the authorized operational scope.",
             ["ActiveEnrollmentsCount"] = "Total count of enrollments in Active status; one athlete can have multiple active enrollments.",
             ["MultiSportAthletesCount"] = "Unique athletes with active enrollments in offerings across two or more distinct sports.",
-            ["GroupFillRatePercent"] = "Effective-dated active memberships (StartDate <= today <= EndDate and Status == Active) divided by MaxCapacity. 0.0% when MaxCapacity is 0.",
-            ["TrialConversionRatePercent"] = "Accepted trials (numerator) divided by attended/evaluated trials (denominator). Unattended trials excluded from rate calculation."
+            ["GroupFillRatePercent"] = "Capacity-weighted group fill rate: Sum of effective-dated active memberships (StartDate <= today <= EndDate and Status == Active) across groups divided by sum of maximum group capacities. 0.0% when total capacity is 0.",
+            ["TrialConversionRatePercent"] = "Admission decision conversion rate: Accepted trials divided by total decided trials (Accepted + Rejected). In-progress trials (Requested, Scheduled, Attended/Evaluated awaiting decision) are excluded from the conversion rate denominator."
         };
 
         var metadata = new MetricFreshnessMetadataDto(
@@ -127,14 +127,58 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             ExpectedMetrics: new[] { "AttendanceRatePercent", "CoachSessionWorkloadHours", "SessionUtilizationRatePercent" }
         );
 
-        // Load total registered athletes
+        // Determine authorized operational branch set for the actor
+        bool isExplicitBranchQuery = request.BranchId.HasValue && request.BranchId.Value != Guid.Empty;
+        bool isTenantWideActor = MultiBranchScopeEvaluator.HasTenantWideBranchAccess(_currentUser, tenantId);
+
+        HashSet<Guid>? authorizedBranchIds = null;
+        if (isExplicitBranchQuery)
+        {
+            authorizedBranchIds = new HashSet<Guid> { request.BranchId!.Value };
+        }
+        else if (!isTenantWideActor)
+        {
+            authorizedBranchIds = new HashSet<Guid>();
+            var claimBranch = _currentUser.GetClaim("branch_id");
+            if (!string.IsNullOrWhiteSpace(claimBranch) && Guid.TryParse(claimBranch, out var claimBId))
+            {
+                if (MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, claimBId))
+                {
+                    authorizedBranchIds.Add(claimBId);
+                }
+            }
+
+            foreach (var off in allOfferings)
+            {
+                if (MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, off.BranchId))
+                {
+                    authorizedBranchIds.Add(off.BranchId);
+                }
+            }
+        }
+
+        // Load all athlete records under this tenant
         var allAthletes = await _athleteRepository.FindAsync(a => a.TenantId == tenantId, ct);
-        var totalRegisteredAthletes = allAthletes.Count;
+
+        if (!isExplicitBranchQuery && !isTenantWideActor && authorizedBranchIds != null)
+        {
+            foreach (var ath in allAthletes)
+            {
+                if (ath.PrimaryBranchId.HasValue && MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, ath.PrimaryBranchId.Value))
+                {
+                    authorizedBranchIds.Add(ath.PrimaryBranchId.Value);
+                }
+            }
+        }
 
         if (accessibleOfferings.Count == 0)
         {
+            var zeroOfferingRegisteredCount = authorizedBranchIds == null
+                ? allAthletes.Count
+                : allAthletes.Count(a => a.PrimaryBranchId.HasValue && authorizedBranchIds.Contains(a.PrimaryBranchId.Value));
+
             return Result<AcademyOperationalMetricsResponse>.Success(new AcademyOperationalMetricsResponse(
-                TotalRegisteredAthletes: totalRegisteredAthletes,
+                TotalRegisteredAthletes: zeroOfferingRegisteredCount,
                 UniqueAthletesWithEnrollments: 0,
                 TotalEnrollmentsCount: 0,
                 ActiveEnrollmentsCount: 0,
@@ -173,8 +217,14 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         }
 
         // 4. Compute unique athletes, total enrollments, and active enrollments
+        var athleteIdsWithEnrollments = allEnrollments.Select(e => e.AthleteId).ToHashSet();
+        var totalRegisteredAthletes = authorizedBranchIds == null
+            ? allAthletes.Count
+            : allAthletes.Count(a => (a.PrimaryBranchId.HasValue && authorizedBranchIds.Contains(a.PrimaryBranchId.Value)) ||
+                                     athleteIdsWithEnrollments.Contains(a.Id));
+
         var totalEnrollmentsCount = allEnrollments.Count;
-        var uniqueAthletesWithEnrollments = allEnrollments.Select(e => e.AthleteId).Distinct().Count();
+        var uniqueAthletesWithEnrollments = athleteIdsWithEnrollments.Count;
 
         var activeEnrollments = allEnrollments.Where(e => e.Status == EnrollmentStatus.Active).ToList();
         var totalUniqueAthletes = activeEnrollments.Select(e => e.AthleteId).Distinct().Count();
@@ -373,9 +423,10 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         var acceptedTrials = trials.Count(t => t.Status == TrialStatus.Accepted);
         var rejectedTrials = trials.Count(t => t.Status == TrialStatus.Rejected);
 
-        var evaluatedOrAttended = attendedTrials + acceptedTrials + rejectedTrials;
-        var conversionRate = evaluatedOrAttended > 0
-            ? Math.Round((decimal)acceptedTrials * 100m / evaluatedOrAttended, 1)
+        // Admission decisions conversion rate: Accepted / (Accepted + Rejected)
+        var decidedTrials = acceptedTrials + rejectedTrials;
+        var conversionRate = decidedTrials > 0
+            ? Math.Round((decimal)acceptedTrials * 100m / decidedTrials, 1)
             : 0m;
 
         var trialFunnel = new TrialFunnelMetricDto(
