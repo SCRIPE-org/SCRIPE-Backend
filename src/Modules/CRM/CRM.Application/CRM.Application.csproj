@@ -24,7 +24,7 @@
 
   <ItemGroup>
     <PackageReference Include="AstraFlow.Mediator" Version="1.13.0" />
-    <PackageReference Include="AstraFlow.Mapper" Version="1.13.0" />
+    <PackageReference Include="AstraFlow.Mapper" Version="2.2.0" />
   </ItemGroup>
 
 </Project>
