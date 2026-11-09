@@ -28,11 +28,7 @@ public sealed partial class TrainingSessionService(
     {
         if (user.TenantId is not { } tenant || !user.HasPermission(SessionAccessPolicy.View))
             return Denied();
-        if (filter.Page is < 1 or > 1_000_000 || filter.PageSize is < 1 or > 100
-            || filter.FromUtc is { Kind: not DateTimeKind.Utc }
-            || filter.ToUtc is { Kind: not DateTimeKind.Utc }
-            || filter.ToUtc <= filter.FromUtc
-            || (filter.Status is { } status && !Enum.IsDefined(status)))
+        if (!filter.IsValid())
             return Invalid("filter");
 
         var scope = SessionAccessPolicy.GetScope(user, SessionAccessPolicy.View);

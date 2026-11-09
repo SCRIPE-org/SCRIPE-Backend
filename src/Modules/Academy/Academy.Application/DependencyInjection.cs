@@ -16,7 +16,8 @@ public static class DependencyInjection
         this IServiceCollection services)
     {
 
-        return services.AddScoped<TrainingSessionService>();
+        return services.AddScoped<TrainingSessionService>()
+            .AddScoped<SessionAttendanceService>();
     }
 
     /// <summary>

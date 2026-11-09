@@ -36,4 +36,12 @@ public sealed record TrainingSessionGroupContextDto(
 public sealed record TrainingSessionFilter(
     int Page = 1, int PageSize = 25, DateTime? FromUtc = null, DateTime? ToUtc = null,
     Guid? BranchId = null, Guid? GroupId = null, TrainingSessionStatus? Status = null,
-    Guid? CoachStaffMemberId = null);
+    Guid? CoachStaffMemberId = null)
+{
+    public bool IsValid() =>
+        Page is >= 1 and <= 1_000_000 && PageSize is >= 1 and <= 100
+        && FromUtc is not { Kind: not DateTimeKind.Utc }
+        && ToUtc is not { Kind: not DateTimeKind.Utc }
+        && !(ToUtc <= FromUtc)
+        && (Status is not { } status || Enum.IsDefined(status));
+}

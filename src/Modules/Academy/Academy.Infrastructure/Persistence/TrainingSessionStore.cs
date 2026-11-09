@@ -72,6 +72,10 @@ public sealed class TrainingSessionStore(AcademyDbContext db) : ITrainingSession
         // Read the fence BEFORE the overlap query. EF writes the new revision and the schedule in
         // one transaction; if another writer won in between, no part of this schedule is saved.
         var tenantId = session.TenantId.GetValueOrDefault();
+        if (!create && await db.Set<SessionAttendance>().AnyAsync(
+                mark => mark.TenantId == tenantId && mark.SessionId == session.Id, ct))
+            return false;
+
         var fences = db.Set<TrainingSessionSchedulingFence>();
         var fence = await fences.SingleOrDefaultAsync(f => f.Id == tenantId && f.TenantId == tenantId, ct);
         var selected = coaches.Select(c => c.StaffMemberId).ToArray();
@@ -144,7 +148,7 @@ public sealed class TrainingSessionStore(AcademyDbContext db) : ITrainingSession
         }
     }
 
-    private static bool IsUniqueViolation(Exception? error) => error switch
+    internal static bool IsUniqueViolation(Exception? error) => error switch
     {
         PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } => true,
         SqlException { Number: 2601 or 2627 } => true,

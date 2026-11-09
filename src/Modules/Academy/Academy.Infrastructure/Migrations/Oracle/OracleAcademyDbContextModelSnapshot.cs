@@ -626,6 +626,102 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.ToTable("Trials", "ACADEMY");
                 });
 
+            modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACTOR_ID");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("FINGERPRINT");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("IDEMPOTENCY_KEY");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("RESPONSE_JSON");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SESSION_ID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("TenantId", "SessionId", "ActorId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("AttendanceBulkReceipts", "ACADEMY");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.AttendanceCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACTOR_ID");
+
+                    b.Property<string>("AfterJson")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("AFTER_JSON");
+
+                    b.Property<Guid>("AthleteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ATHLETE_ID");
+
+                    b.Property<string>("BeforeJson")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("BEFORE_JSON");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CHANGED_AT_UTC");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REASON");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SESSION_ID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("TenantId", "SessionId", "AthleteId", "ChangedAtUtc");
+
+                    b.ToTable("AttendanceCorrections", "ACADEMY");
+                });
+
             modelBuilder.Entity("Academy.Domain.Entities.ExternalLocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -939,6 +1035,94 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "SeasonId");
 
                     b.ToTable("Offerings", "academy");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.SessionAttendance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AthleteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ATHLETE_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REASON");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("RECORDED_AT_UTC");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RECORDED_BY");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SESSION_ID");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("TenantId", "SessionId", "AthleteId")
+                        .IsUnique();
+
+                    b.ToTable("SessionAttendance", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.TrainingGroup", b =>
@@ -1498,6 +1682,24 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.ToTable("OUTBOX_MESSAGES", "ACADEMY");
                 });
 
+            modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>
+                {
+                    b.HasOne("Academy.Domain.Entities.TrainingSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.AttendanceCorrection", b =>
+                {
+                    b.HasOne("Academy.Domain.Entities.TrainingSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Academy.Domain.Entities.GroupMembership", b =>
                 {
                     b.HasOne("Academy.Domain.Entities.AcademyAthlete", "Athlete")
@@ -1523,6 +1725,15 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.Navigation("Enrollment");
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.SessionAttendance", b =>
+                {
+                    b.HasOne("Academy.Domain.Entities.TrainingSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.TrainingGroup", b =>

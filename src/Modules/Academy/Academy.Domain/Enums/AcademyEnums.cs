@@ -69,7 +69,9 @@ public enum AttendanceStatus
     Present = 2,
     AbsentUnexcused = 3,
     AbsentExcused = 4,
-    Late = 5
+    Late = 5,
+    Medical = 6,
+    Remote = 7
 }
 
 public enum BillingStatus

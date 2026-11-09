@@ -22,7 +22,7 @@ public static class SessionAccessPolicy
         return GetScope(user, permission).Allows(branch, assigned);
     }
 
-    public static SessionPermissionScope GetScope(ICurrentUser user, string permission)
+    public static SessionPermissionScope GetScope(ICurrentUser user, string permission, string? unassignedPermission = null)
     {
         var scope = user.PermissionScopes?.GetValueOrDefault(permission);
         if (user.IsSystemProtectedAdmin)
@@ -36,10 +36,11 @@ public static class SessionAccessPolicy
         var allBranches = scope is "all_branches" or "all_tenants";
         var tenantWide = allBranches || (scope is "own_tenant" or "hierarchy" && branchClaim is null);
         var assignmentOnly = scope == "own";
-        if (permission == View)
+        if (permission == View || unassignedPermission is not null)
         {
-            var unassignedScope = user.PermissionScopes?.GetValueOrDefault(ViewAll);
-            assignmentOnly |= !user.HasPermission(ViewAll) || unassignedScope == "own"
+            var expansionPermission = unassignedPermission ?? ViewAll;
+            var unassignedScope = user.PermissionScopes?.GetValueOrDefault(expansionPermission);
+            assignmentOnly |= !user.HasPermission(expansionPermission) || unassignedScope == "own"
                 || (unassignedScope is null && branchClaim is null);
             if (!assignmentOnly && branchClaim.HasValue && unassignedScope is not ("all_branches" or "all_tenants"))
             {

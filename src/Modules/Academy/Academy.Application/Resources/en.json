@@ -25,6 +25,23 @@
     "coachNotAssigned": "Select coaches assigned to the group for the session date, or designate a substitute.",
     "coachQualification": "A selected coach does not have a valid qualification for this sport and session date."
   },
+  "attendance": {
+    "forbidden": "You do not have permission to perform this attendance action.",
+    "notFound": "The requested session or attendance mark was not found.",
+    "filter": "Use a valid date range, status and page size.",
+    "bulkRequest": "Provide a session version, a retry key and between 1 and 200 attendance marks.",
+    "athlete": "Each attendance mark must identify an athlete.",
+    "duplicateAthlete": "An athlete can appear only once in a bulk request.",
+    "status": "Select a supported attendance status.",
+    "reason": "Enter a reason for an excused or medical mark. Reasons can be up to 500 characters.",
+    "sessionClosed": "Attendance cannot be changed for this session.",
+    "conflict": "The session or attendance changed. Reload the register and try again.",
+    "rosterConflict": "One or more athletes are no longer eligible or already have a saved mark. Reload the register.",
+    "idempotencyConflict": "This retry key already belongs to a different request.",
+    "expectedVersion": "A valid session and attendance version are required. Reload the register.",
+    "correctionReason": "Enter a correction reason of up to 500 characters.",
+    "noChange": "Change the status or attendance reason before submitting a correction."
+  },
   "entity": {
     "notFound": "{entity} not found",
     "alreadyExists": "{entity} already exists",
